@@ -29,8 +29,12 @@ import java.util.Map;
  */
 public class MenuLateral extends VBox {
 
-    private record Opcion(String clave, String texto, String grupo, ToggleButton boton, Label nombre,
+    private record Opcion(String clave, String texto, String grupo, String icono, ToggleButton boton, Label nombre,
                           Label detalle, Label contador, Tooltip ayuda, javafx.scene.shape.Circle punto) {
+    }
+
+    /** Sección a la que se puede saltar con «Ir a…» (Ctrl+K). */
+    public record Destino(String clave, String texto, String grupo, String icono, String pendientes, Runnable ir) {
     }
 
     private final ToggleGroup grupo = new ToggleGroup();
@@ -42,6 +46,8 @@ public class MenuLateral extends VBox {
     private final BooleanProperty compacto = new SimpleBooleanProperty(false);
     private final VBox textosMarca;
     private final Button alternar = new Button();
+    private final Button irA = new Button();
+    private Runnable alBuscar;
     private final StackPane logo;
     private String grupoEnCurso = "";
     private static final Tooltip AYUDA_LOGO = new Tooltip("Mostrar los nombres del menú");
@@ -77,7 +83,39 @@ public class MenuLateral extends VBox {
         alternar.setOnAction(e -> compacto.set(!compacto.get()));
         alternar.managedProperty().bind(alternar.visibleProperty());
 
-        getChildren().addAll(marca, desplazable);
+        // «Ir a…»: a la vista para que se sepa que existe el atajo Ctrl+K.
+        Label textoIrA = new Label("Ir a…");
+        textoIrA.getStyleClass().add("nav-ir-a-texto");
+        textoIrA.managedProperty().bind(textoIrA.visibleProperty());
+        Label teclaIrA = new Label("Ctrl K");
+        teclaIrA.getStyleClass().addAll("kbd", "nav-ir-a-tecla");
+        teclaIrA.managedProperty().bind(teclaIrA.visibleProperty());
+        Region espacioIrA = new Region();
+        HBox.setHgrow(espacioIrA, Priority.ALWAYS);
+        espacioIrA.managedProperty().bind(textoIrA.visibleProperty());
+        HBox contenidoIrA = new HBox(9, new FontIcon("mdi2m-magnify"), textoIrA, espacioIrA, teclaIrA);
+        contenidoIrA.setAlignment(Pos.CENTER_LEFT);
+        irA.setGraphic(contenidoIrA);
+        irA.getStyleClass().add("nav-ir-a");
+        irA.setMaxWidth(Double.MAX_VALUE);
+        irA.setFocusTraversable(false);
+        irA.setAccessibleText("Ir a una sección (Ctrl+K)");
+        irA.setTooltip(new Tooltip("Ir a una sección escribiendo su nombre (Ctrl+K)"));
+        irA.setOnAction(e -> {
+            if (alBuscar != null) {
+                alBuscar.run();
+            }
+        });
+        irA.managedProperty().bind(irA.visibleProperty());
+        irA.setVisible(false);
+        contenidoIrA.prefWidthProperty().bind(irA.widthProperty().subtract(24));
+        compacto.addListener((o, a, b) -> {
+            textoIrA.setVisible(!b);
+            teclaIrA.setVisible(!b);
+        });
+
+        VBox.setMargin(irA, new javafx.geometry.Insets(6, 10, 4, 10));
+        getChildren().addAll(marca, irA, desplazable);
 
         grupo.selectedToggleProperty().addListener((o, antes, ahora) -> {
             if (ahora == null && antes != null) {
@@ -142,7 +180,7 @@ public class MenuLateral extends VBox {
         Tooltip ayuda = new Tooltip(texto);
         boton.setOnAction(e -> accion.run());
         opciones.getChildren().add(boton);
-        porClave.put(clave, new Opcion(clave, texto, grupoEnCurso, boton, nombre, detalle, contador, ayuda, punto));
+        porClave.put(clave, new Opcion(clave, texto, grupoEnCurso, icono, boton, nombre, detalle, contador, ayuda, punto));
         aplicarCompacto();
         return boton;
     }
@@ -194,6 +232,21 @@ public class MenuLateral extends VBox {
         if (dosLineas) {
             o.boton().getStyleClass().add("con-detalle");
         }
+    }
+
+    /** Las secciones del menú, en orden, con sus pendientes; ir() equivale a hacer clic en la opción. */
+    public java.util.List<Destino> destinos() {
+        return porClave.values().stream()
+                .map(o -> new Destino(o.clave(), o.texto(), o.grupo(), o.icono(),
+                        o.contador().isVisible() || o.punto().isVisible() ? o.contador().getText() : "",
+                        o.boton()::fire))
+                .toList();
+    }
+
+    /** Muestra el botón «Ir a…» (y lo que hace al pulsarlo). */
+    public void setAlBuscar(Runnable accion) {
+        this.alBuscar = accion;
+        irA.setVisible(accion != null);
     }
 
     public ReadOnlyStringProperty grupoActualProperty() {

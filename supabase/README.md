@@ -27,6 +27,7 @@ Las migraciones están en [`migrations/`](migrations/) y se aplican en orden:
 | `…050400_indices_y_perfil` | Índices para consultas frecuentes |
 | `…060000_sincronizacion_cajas` | Las cajas sincronizan todo; función `subir_cambios` |
 | `…060100_bajar_cambios` | Función `bajar_cambios` (lo que cambió desde la última vez, por tabla) |
+| `…20261223090000_venta_en_ruta` | Venta en ruta: tipo de sucursal (TIENDA/RUTA), vehículos, chequeo, jornadas, ventas de ruta y bandeja `ruta_envios`. Lo que manda la app del camión: [RUTA.md](RUTA.md) |
 
 Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLite, `src/main/resources/db/migration`), para que la sincronización sea directa. Convenciones:
 
@@ -98,12 +99,34 @@ El registro libre está **desactivado**: las cuentas solo las crea el administra
 | `vincular_usuario(p_usuario_id, p_correo)` | Ligar una persona con su cuenta de Auth (solo administrador) |
 | `subir_cambios(p_cambios)` | La caja sube un lote de filas tal como están en su base local, en una transacción |
 | `bajar_cambios(p_cursores, p_limite)` | La caja baja lo que cambió en cada tabla desde su último cursor |
+| `push_suscribir(p_endpoint, p_p256dh, p_auth, p_dispositivo)` / `push_desuscribir(p_endpoint)` | El panel registra o quita el equipo de un administrador para los avisos push (ver [Avisos push](#avisos-push)) |
+| `push_equipos(p_endpoint)` / `push_quitar(p_id)` | El administrador ve qué equipos reciben los avisos (marca el suyo) y quita uno, p. ej. un teléfono perdido |
 
-Función Edge [`vincular-caja`](functions/vincular-caja/index.ts): conecta una computadora nueva con el usuario y la contraseña de un administrador (ver [Cajas de escritorio](#cajas-de-escritorio)).
+Función Edge [`vincular-caja`](functions/vincular-caja/index.ts): conecta una computadora nueva con el usuario y la contraseña de un administrador (ver [Cajas de escritorio](#cajas-de-escritorio)). Nunca la deja en una sucursal de ruta: las rutas no llevan cajas de escritorio.
+
+Venta en ruta (`ruta_*`): ver [RUTA.md](RUTA.md). Las sucursales de ruta sí bajan a las cajas (el almacén las surte), pero sus jornadas, ventas y chequeos viven en tablas que las cajas no piden.
+
+## Avisos push
+
+Lo urgente le llega al administrador como notificación aunque tenga el panel cerrado (migración `…100000_avisos_push`):
+
+1. En el panel, campana → «Activar»: el navegador se suscribe y el equipo queda en `push_suscripciones` (con `push_suscribir`; la tabla no se lee ni se cambia por la API y no baja a las cajas).
+2. Cada 5 minutos **pg_cron** corre `privado.push_disparar()`: busca lo nuevo (falla crítica en el chequeo, camión más de 2 horas sin ubicación, envíos con error, cortes con diferencia, productos bajo el mínimo), lo marca en `privado.push_enviados` para no repetirlo y, solo si hay algo y alguien suscrito, llama con **pg_net** a la función Edge [`avisos-push`](functions/avisos-push/index.ts).
+3. La función lo manda a cada equipo activo de un administrador activo. Un equipo que canceló su suscripción queda inactivo solo.
+
+Secretos (no están en el repositorio):
+
+| Dónde | Nombre | Qué es |
+|---|---|---|
+| Vault | `avisos_push_url` | URL de la función |
+| Vault y secretos de la función | `avisos_push_secreto` / `AVISOS_PUSH_SECRETO` | Lo que la base manda para que la función sepa que es ella |
+| Secretos de la función | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Llaves con las que se firman los avisos. La pública también está en la web (`src/lib/push.js`): si se cambian, hay que cambiarla ahí |
+
+Desplegar: `supabase functions deploy avisos-push --use-api --no-verify-jwt` (revisa ella misma quién llama). En una base local sin los secretos de Vault no se llama a nada.
 
 ## Tiempo real
 
-Publicadas en Realtime (respetan el RLS): `ventas`, `turnos_caja`, `ordenes_reabastecimiento`, `bloqueos_acceso`.
+Publicadas en Realtime (respetan el RLS): `ventas`, `turnos_caja`, `ordenes_reabastecimiento`, `bloqueos_acceso`, `ruta_envios`.
 
 ## Ejemplos (supabase-js)
 

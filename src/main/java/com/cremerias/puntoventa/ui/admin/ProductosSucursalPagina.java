@@ -175,10 +175,11 @@ public class ProductosSucursalPagina extends Pagina {
                 (f, v) -> v.signum() == 0 ? "Sin control" : Cantidades.formatear(f.fila().producto().unidad(), v))
                 .numero().ancho(116).ayuda("Lo que se pide es hasta llegar a este máximo. «Sin control» = no se pide solo.")
                 .columna()));
-        // Solo las excepciones llevan etiqueta: una fila sin etiqueta tiene existencia y no espera orden.
-        columnasInventario.add(tabla.etiqueta("Estado", FilaDetallada::estado,
-                e -> e == EstadoInventario.OK ? null : textoEstado(e), ProductosSucursalPagina::tonoEstado)
-                .ancho(150).ayuda("Solo se marcan los agotados, los que están en su mínimo y los que esperan su orden.")
+        // Todas las filas dicen su estado (una celda vacía parece un error); lo normal va en gris para
+        // que las excepciones resalten.
+        columnasInventario.add(tabla.etiqueta("Estado", FilaDetallada::estado, ProductosSucursalPagina::textoEstado,
+                        e -> e == EstadoInventario.OK ? Etiqueta.Tono.NEUTRO : tonoEstado(e))
+                .ancho(150).ayuda("Resaltan los agotados, los que están en su mínimo y los que esperan su orden.")
                 .columna());
 
         // Precios y costos

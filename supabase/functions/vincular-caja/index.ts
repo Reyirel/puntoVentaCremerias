@@ -96,8 +96,9 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
     let sucursalId: string | null = caja?.sucursal_id ?? null;
     if (!sucursalId) {
         // Como en la caja: la primera sucursal que no es el almacén; si no hay, el almacén.
+        // Las rutas no llevan cajas de escritorio (la base lo impide).
         const { data: sucursales, error } = await db.from('sucursales').select('id')
-            .eq('activo', true).is('eliminado_en', null)
+            .eq('activo', true).is('eliminado_en', null).neq('tipo', 'RUTA')
             .order('es_almacen').order('creado_en').limit(1);
         if (error) throw new Error(error.message);
         sucursalId = sucursales?.[0]?.id ?? null;

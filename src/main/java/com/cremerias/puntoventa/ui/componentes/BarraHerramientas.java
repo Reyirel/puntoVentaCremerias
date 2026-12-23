@@ -91,6 +91,8 @@ public class BarraHerramientas extends VBox {
     public CustomTextField buscador(String ayuda) {
         buscador = new CustomTextField();
         buscador.setPromptText(ayuda);
+        // Si el texto de ayuda no cabe, el lector de pantalla lo dice completo.
+        buscador.setAccessibleText(ayuda);
         buscador.getStyleClass().add("campo-busqueda-admin");
         buscador.setLeft(new FontIcon("mdi2m-magnify"));
         Button borrar = new Button(null, new FontIcon("mdi2c-close"));
@@ -134,6 +136,8 @@ public class BarraHerramientas extends VBox {
      */
     public <T> ComboBox<T> filtro(String nombre, ComboBox<T> combo, T todos, Function<T, String> texto) {
         configurarCombo(combo, texto);
+        // Sin etiqueta visible (el valor «Todas las sucursales» la sustituye): el lector de pantalla dice el filtro.
+        combo.setAccessibleText("Filtrar por " + nombre.toLowerCase());
         combo.valueProperty().addListener((o, a, b) -> cambio());
         izquierda.getChildren().add(combo);
         filtros.add(new Filtro(nombre, () -> combo.getValue() != null && !Objects.equals(combo.getValue(), todos),
@@ -156,6 +160,7 @@ public class BarraHerramientas extends VBox {
                                 Runnable limpiar, Observable... cambia) {
         asegurarMasFiltros();
         Label etiqueta = new Label(nombre);
+        etiqueta.setLabelFor(control);
         etiqueta.getStyleClass().add("etiqueta-filtro");
         etiqueta.managedProperty().bind(etiqueta.visibleProperty());
         etiqueta.setVisible(!nombre.isBlank());
@@ -191,6 +196,7 @@ public class BarraHerramientas extends VBox {
         masFiltros.setGraphic(new HBox(8, new FontIcon("mdi2t-tune-variant"), contenido));
         ((HBox) masFiltros.getGraphic()).setAlignment(Pos.CENTER_LEFT);
         masFiltros.setMinWidth(Region.USE_PREF_SIZE);
+        masFiltros.setAccessibleText("Más filtros");
         adicionales.visibleProperty().bind(masFiltros.selectedProperty());
         izquierda.getChildren().add(masFiltros);
     }

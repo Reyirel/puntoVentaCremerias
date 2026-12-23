@@ -106,6 +106,7 @@ public final class DialogoCorte {
             piezas.setMinWidth(72);
             piezas.getStyleClass().add("corte-piezas");
             Campos.soloNumeros(piezas, 0);
+            piezas.setAccessibleText("Cuántas piezas de " + nombre.getText().toLowerCase());
             piezas.textProperty().addListener((o, a, b) -> recalcular.run());
             Label sub = new Label("—");
             sub.getStyleClass().add("corte-subtotal");
@@ -142,8 +143,19 @@ public final class DialogoCorte {
         javafx.scene.control.Button botonCerrar =
                 d.agregarBoton("Cerrar turno", "mdi2c-cash-check", cerrar, "accent", "large");
         d.setAlCancelar(d::cerrar);
-        // Enter lleva al botón; un segundo Enter confirma (evita cerrar el turno por accidente).
-        d.setAlConfirmar(botonCerrar::requestFocus);
+        // Enter pasa a la siguiente denominación (se cuenta sin soltar el teclado); desde la última o
+        // desde las notas lleva al botón, y un segundo Enter confirma (evita cerrar el turno por accidente).
+        d.setAlConfirmar(() -> {
+            javafx.scene.Node foco = botonCerrar.getScene() == null ? null : botonCerrar.getScene().getFocusOwner();
+            int i = campos.indexOf(foco);
+            if (i >= 0 && i < campos.size() - 1) {
+                campos.get(i + 1).requestFocus();
+            } else if (i == campos.size() - 1) {
+                notas.requestFocus();
+            } else {
+                botonCerrar.requestFocus();
+            }
+        });
         d.setFocoInicial(campos.getFirst());
         dialogos.mostrar(d);
     }

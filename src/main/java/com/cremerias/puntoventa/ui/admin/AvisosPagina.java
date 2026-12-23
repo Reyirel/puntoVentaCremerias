@@ -112,7 +112,7 @@ public class AvisosPagina extends Pagina {
     @Override
     public void alMostrar() {
         carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
-                a.admin().alertas().productosSinVenta(), a.admin().sucursales().activas(),
+                a.admin().alertas().productosSinVenta(), a.admin().sucursales().tiendas(),
                 a.ctx().reconciliacion().negativos(a.usuario()).size(),
                 a.admin().recepciones().diferencias(true, a.usuario()).size()), this::pintar,
                 e -> secciones.getChildren().setAll(EstadoVacio.error("No se pudieron revisar los pendientes.",

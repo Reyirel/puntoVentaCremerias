@@ -17,7 +17,7 @@ public class IndicadoresPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        vista = new IndicadoresVista(a.ctx().indicadores(), a.usuario(), () -> a.admin().sucursales().activas(),
+        vista = new IndicadoresVista(a.ctx().indicadores(), a.usuario(), () -> a.admin().sucursales().tiendas(),
                 a.ctx()::nombreSucursal, a.dialogos(), a.avisos());
         return vista.nodo();
     }

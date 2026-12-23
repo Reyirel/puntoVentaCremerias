@@ -222,7 +222,7 @@ public final class AppContext implements AutoCloseable {
     }
 
     private static Optional<String> sucursalPrincipal(java.sql.Connection c) throws java.sql.SQLException {
-        try (var ps = c.prepareStatement("SELECT id FROM sucursales WHERE eliminado_en IS NULL AND es_almacen = 0 ORDER BY creado_en LIMIT 1");
+        try (var ps = c.prepareStatement("SELECT id FROM sucursales WHERE eliminado_en IS NULL AND es_almacen = 0 AND tipo <> 'RUTA' ORDER BY creado_en LIMIT 1");
              var rs = ps.executeQuery()) {
             return rs.next() ? Optional.of(rs.getString(1)) : Optional.empty();
         }

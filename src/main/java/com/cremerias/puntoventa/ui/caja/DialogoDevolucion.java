@@ -152,6 +152,11 @@ final class DialogoDevolucion {
             x.cantidad.getStyleClass().add("devolucion-cantidad");
             x.cantidad.setDisable(r.disponible().signum() <= 0);
             x.cantidad.setAccessibleText("Cantidad a devolver de " + r.descripcion());
+            x.cantidad.focusedProperty().addListener((o, a, enfocado) -> {
+                if (enfocado) {
+                    javafx.application.Platform.runLater(x.cantidad::selectAll);
+                }
+            });
             x.cantidad.textProperty().addListener((o, a, b) -> recalcular.run());
             Label unidad = new Label(Cantidades.unidadCaptura(r.unidad()));
             unidad.getStyleClass().add("unidad-campo");
@@ -166,6 +171,20 @@ final class DialogoDevolucion {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPrefViewportHeight(Math.min(260, 56 + 52.0 * venta.renglones().size()));
         scroll.getStyleClass().add("scroll-surtido");
+
+        // Lo más común es que regrese todo lo que se llevó: un clic llena lo que falta por devolver.
+        javafx.scene.control.Button todo = new javafx.scene.control.Button("Devolver todo lo del ticket",
+                new org.kordamp.ikonli.javafx.FontIcon("mdi2s-select-all"));
+        todo.getStyleClass().addAll("flat", "small");
+        todo.setOnAction(e -> {
+            for (Renglon x : renglones) {
+                if (!x.cantidad.isDisabled()) {
+                    x.cantidad.setText(Cantidades.aCaptura(x.r.unidad(), x.r.disponible()));
+                }
+            }
+        });
+        todo.setVisible(renglones.stream().filter(x -> !x.cantidad.isDisabled()).count() > 0);
+        todo.setManaged(todo.isVisible());
 
         Segmentado<DevolucionService.Tipo> tipo = new Segmentado<DevolucionService.Tipo>()
                 .opcion(DevolucionService.Tipo.DEVOLUCION, "Devolución", "mdi2c-cash-refund")
@@ -187,12 +206,26 @@ final class DialogoDevolucion {
         motivo.setPromptText("Ej. Venía echado a perder");
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, a, b) -> campoMotivo.setError(null));
+        // Motivos frecuentes: un clic en vez de escribirlo (se puede completar después).
+        javafx.scene.layout.FlowPane motivos = new javafx.scene.layout.FlowPane(6, 6);
+        for (String m : List.of("Caducado", "Venía echado a perder", "Empaque dañado", "No era lo que pidió",
+                "Se cobró de más")) {
+            javafx.scene.control.Button chip = new javafx.scene.control.Button(m);
+            chip.getStyleClass().addAll("small", "chip-motivo");
+            chip.setAccessibleText("Motivo: " + m);
+            chip.setOnAction(e -> {
+                motivo.setText(m);
+                motivo.requestFocus();
+                motivo.end();
+            });
+            motivos.getChildren().add(chip);
+        }
         VBox resumen = Formulario.resumen("Reembolso al cliente", total,
                 etiqueta("Lo que regresa en buen estado vuelve al inventario; lo dañado o caducado no se vuelve a vender "
                         + "y queda como pérdida al costo."));
 
-        d.setContenido(scroll, Formulario.campo("Tipo", new VBox(6, tipo, ayudaTipo)),
-                Formulario.campo("Cómo se reembolsa", metodo), campoMotivo, resumen);
+        d.setContenido(scroll, todo, Formulario.campo("Tipo", new VBox(6, tipo, ayudaTipo)),
+                Formulario.campo("Cómo se reembolsa", metodo), campoMotivo, motivos, resumen);
 
         Runnable registrar = () -> {
             List<DevolucionService.LineaDevolucion> lineas = new ArrayList<>();
@@ -236,6 +269,25 @@ final class DialogoDevolucion {
         d.separarBotones();
         d.agregarBoton("Registrar devolución", "mdi2c-check", registrar, "accent");
         d.setAlCancelar(d::cerrar);
+        // Enter: de una cantidad a la siguiente, de la última al motivo y del motivo a registrar
+        // (que de todos modos pide la autorización del supervisor).
+        d.setAlConfirmar(() -> {
+            javafx.scene.Node foco = d.getScene() == null ? null : d.getScene().getFocusOwner();
+            List<Renglon> activos = renglones.stream().filter(x -> !x.cantidad.isDisabled()).toList();
+            for (int i = 0; i < activos.size(); i++) {
+                if (foco == activos.get(i).cantidad) {
+                    if (i + 1 < activos.size()) {
+                        activos.get(i + 1).cantidad.requestFocus();
+                    } else {
+                        motivo.requestFocus();
+                    }
+                    return;
+                }
+            }
+            if (foco == motivo) {
+                registrar.run();
+            }
+        });
         renglones.stream().filter(x -> !x.cantidad.isDisabled()).findFirst().ifPresent(x -> d.setFocoInicial(x.cantidad));
         d.vigilarCambios(motivo);
         dialogos.mostrar(d);

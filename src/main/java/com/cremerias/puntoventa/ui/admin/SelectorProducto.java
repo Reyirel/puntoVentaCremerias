@@ -11,7 +11,11 @@ import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 
-/** ComboBox de productos que filtra mientras se escribe (sin importar acentos). */
+/**
+ * ComboBox de productos que filtra mientras se escribe (sin importar acentos), por nombre, clave,
+ * código de inventario o código de barras de cualquier presentación. Con el lector: al escanear un
+ * código que es de un solo producto, queda elegido sin abrir la lista.
+ */
 final class SelectorProducto {
 
     private SelectorProducto() {
@@ -21,7 +25,7 @@ final class SelectorProducto {
         FilteredList<ProductoCatalogo> filtrados = new FilteredList<>(FXCollections.observableArrayList(productos));
         ComboBox<ProductoCatalogo> combo = new ComboBox<>(filtrados);
         combo.setEditable(true);
-        combo.setPromptText("Escribe para buscar un producto");
+        combo.setPromptText("Escribe o escanea un producto");
         combo.setVisibleRowCount(12);
         combo.setConverter(new StringConverter<>() {
             @Override
@@ -41,15 +45,39 @@ final class SelectorProducto {
             }
             String t = normalizar(texto);
             Platform.runLater(() -> {
-                filtrados.setPredicate(p -> t.isEmpty() || normalizar(p.nombre()).contains(t)
-                        || (p.clave() != null && p.clave().equalsIgnoreCase(t))
-                        || (p.codigoInventario() != null && p.codigoInventario().equalsIgnoreCase(t)));
+                filtrados.setPredicate(p -> t.isEmpty() || normalizar(p.nombre()).contains(t) || porCodigo(p, t));
+                // Un código de barras exacto (el lector lo escribe completo de golpe) que es de un solo
+                // producto: se elige solo. Las claves cortas no, para no interrumpir a quien teclea "201".
+                List<ProductoCatalogo> exactos = t.length() < 6 ? List.of()
+                        : productos.stream().filter(p -> porCodigoBarras(p, t)).toList();
+                if (exactos.size() == 1 && combo.getValue() != exactos.getFirst()) {
+                    ProductoCatalogo elegido1 = exactos.getFirst();
+                    // La presentación del código (ej. la caja de 12): quien use el selector puede tomarla.
+                    combo.getProperties().put(PRESENTACION_ESCANEADA, elegido1.presentaciones().stream()
+                            .filter(pr -> pr.codigoBarras() != null && pr.codigoBarras().equalsIgnoreCase(t))
+                            .findFirst().orElse(null));
+                    combo.hide();
+                    filtrados.setPredicate(p -> true);
+                    combo.setValue(elegido1);
+                    combo.getEditor().setText(elegido1.nombre());
+                    combo.getEditor().end();
+                    return;
+                }
                 if (!t.isEmpty() && !combo.isShowing() && combo.isFocused() && !filtrados.isEmpty()) {
                     combo.show();
                 }
             });
         });
         return combo;
+    }
+
+    /** Clave de la presentación cuyo código se escaneó (en {@code combo.getProperties()}). */
+    static final String PRESENTACION_ESCANEADA = "selector.presentacionEscaneada";
+
+    /** Presentación del último código escaneado, si el producto se eligió así; la consume (una vez). */
+    static com.cremerias.puntoventa.model.Presentacion presentacionEscaneada(ComboBox<ProductoCatalogo> combo) {
+        Object pr = combo.getProperties().remove(PRESENTACION_ESCANEADA);
+        return pr instanceof com.cremerias.puntoventa.model.Presentacion p ? p : null;
     }
 
     /** Producto elegido (aunque el usuario solo haya escrito el nombre completo). */
@@ -59,6 +87,19 @@ final class SelectorProducto {
             p = combo.getConverter().fromString(combo.getEditor().getText());
         }
         return p;
+    }
+
+    /** El texto es la clave, el código de inventario o el código de barras de una presentación. */
+    private static boolean porCodigo(ProductoCatalogo p, String t) {
+        return (p.clave() != null && p.clave().equalsIgnoreCase(t))
+                || (p.codigoInventario() != null && p.codigoInventario().equalsIgnoreCase(t))
+                || (p.presentaciones() != null && p.presentaciones().stream()
+                .anyMatch(pr -> pr.codigoBarras() != null && pr.codigoBarras().equalsIgnoreCase(t)));
+    }
+
+    private static boolean porCodigoBarras(ProductoCatalogo p, String t) {
+        return p.presentaciones() != null && p.presentaciones().stream()
+                .anyMatch(pr -> pr.codigoBarras() != null && pr.codigoBarras().equalsIgnoreCase(t));
     }
 
     private static String normalizar(String texto) {

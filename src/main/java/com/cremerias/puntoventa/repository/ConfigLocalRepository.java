@@ -13,6 +13,9 @@ public class ConfigLocalRepository {
     public static final String MOVIMIENTO_REDUCIDO = "ui.movimiento_reducido";
     public static final String MENU_COMPACTO = "ui.menu_compacto";
     public static final String TICKET_NEGRITAS = "ticket.todo_en_negritas";
+    /** Prefijo: se le agrega el id del usuario (cada persona ve el tutorial una vez en cada caja). */
+    public static final String TAMANO_INTERFAZ = "ui.tamano";
+    public static final String TUTORIAL_VISTO = "ui.tutorial_visto.";
 
     public Optional<String> obtener(Connection c, String clave) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("SELECT valor FROM config_local WHERE clave = ?")) {

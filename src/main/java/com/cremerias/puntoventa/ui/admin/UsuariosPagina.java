@@ -274,6 +274,20 @@ public class UsuariosPagina extends Pagina {
         Formulario.Campo campoPassword = Formulario.campo("Contraseña", password);
         Formulario.Campo campoConfirmar = Formulario.campo("Confirmar contraseña", confirmar);
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
+        // Usuario sugerido a partir del nombre (María López → mlopez) mientras no lo escriban a mano.
+        if (nuevo) {
+            boolean[] sugerido = {true};
+            usuario.textProperty().addListener((o, x, y) -> {
+                if (usuario.isFocused()) {
+                    sugerido[0] = y == null || y.isBlank();
+                }
+            });
+            nombre.textProperty().addListener((o, x, y) -> {
+                if (sugerido[0]) {
+                    usuario.setText(sugerirUsuario(y));
+                }
+            });
+        }
         usuario.textProperty().addListener((o, x, y) -> campoUsuario.setError(null));
         confirmar.passwordProperty().addListener((o, x, y) -> campoConfirmar.setError(null));
         sucursal.valueProperty().addListener((o, x, y) -> campoSucursal.setError(null));
@@ -313,7 +327,12 @@ public class UsuariosPagina extends Pagina {
                     () -> nuevo
                             ? a.admin().usuarios().crear(nombreTexto, usuarioTexto, clave, rolElegido, sucursalId, a.usuario())
                             : a.admin().usuarios().editar(u, nombreTexto, usuarioTexto, rolElegido, sucursalId, a.usuario()),
-                    this::cargar);
+                    () -> {
+                        cargar();
+                        if (nuevo && rolElegido != Rol.ADMINISTRADOR) {
+                            ofrecerHorario(usuarioTexto.strip());
+                        }
+                    });
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton(nuevo ? "Crear usuario" : "Guardar cambios", "mdi2c-check", guardar, "accent");
@@ -322,6 +341,27 @@ public class UsuariosPagina extends Pagina {
         d.setFocoInicial(nombre);
         d.vigilarCambios(nombre, usuario, password, confirmar, rolCombo, sucursal);
         a.dialogos().mostrar(d);
+    }
+
+    /** Al dar de alta a un empleado: sin horario puede entrar a cualquier hora, así que se ofrece fijarlo ya. */
+    private void ofrecerHorario(String usuarioTexto) {
+        a.admin().usuarios().listar().stream().map(UsuarioService.Fila::usuario)
+                .filter(x -> x.usuario().equalsIgnoreCase(usuarioTexto)).findFirst()
+                .ifPresent(nuevo -> a.avisos().conAccion("Sin horario, " + nuevo.nombreCompleto()
+                                + " puede entrar a cualquier hora.", "Fijar horario",
+                        () -> DialogoHorario.mostrar(a, nuevo, this::cargar)));
+    }
+
+    /** Inicial del nombre + primer apellido, sin acentos ni espacios: «María López Ruiz» → «mlopez». */
+    static String sugerirUsuario(String nombreCompleto) {
+        String limpio = java.text.Normalizer.normalize(nombreCompleto == null ? "" : nombreCompleto,
+                        java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z ]", " ").strip();
+        if (limpio.isEmpty()) {
+            return "";
+        }
+        String[] partes = limpio.split("\\s+");
+        return partes.length == 1 ? partes[0] : partes[0].charAt(0) + partes[1];
     }
 
     private void password(Usuario u) {

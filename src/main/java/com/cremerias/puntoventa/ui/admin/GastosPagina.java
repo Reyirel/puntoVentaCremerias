@@ -180,6 +180,11 @@ public class GastosPagina extends Pagina {
                         this::cargar));
     }
 
+    /** Lo último que se usó al registrar: el siguiente gasto nuevo arranca igual (se capturan por tandas). */
+    private LocalDate ultimaFecha;
+    private CategoriaGasto ultimaCategoria;
+    private TipoGasto ultimoTipo;
+
     private void formulario(Gasto g) {
         boolean nuevoGasto = g == null;
         Sucursal s = sucursal.getValue();
@@ -189,13 +194,14 @@ public class GastosPagina extends Pagina {
         Dialogo d = new Dialogo(nuevoGasto ? "Nuevo gasto" : "Editar gasto", Formatos.sucursal(s), "mdi2c-cash-minus",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
-        DatePicker fecha = new DatePicker(nuevoGasto ? LocalDate.now() : g.fecha().atZone(ZoneId.systemDefault()).toLocalDate());
+        DatePicker fecha = new DatePicker(nuevoGasto ? (ultimaFecha != null ? ultimaFecha : LocalDate.now())
+                : g.fecha().atZone(ZoneId.systemDefault()).toLocalDate());
         fecha.setEditable(false);
         ComboBox<CategoriaGasto> categoria = new ComboBox<>(FXCollections.observableArrayList(CategoriaGasto.values()));
-        categoria.setValue(nuevoGasto ? CategoriaGasto.RENTA : g.categoria());
+        categoria.setValue(nuevoGasto ? (ultimaCategoria != null ? ultimaCategoria : CategoriaGasto.RENTA) : g.categoria());
         Segmentado<TipoGasto> tipoGasto = new Segmentado<TipoGasto>()
                 .opcion(TipoGasto.FIJO, "Fijo").opcion(TipoGasto.VARIABLE, "Variable");
-        tipoGasto.setValor(nuevoGasto ? TipoGasto.FIJO : g.tipo());
+        tipoGasto.setValor(nuevoGasto ? (ultimoTipo != null ? ultimoTipo : TipoGasto.FIJO) : g.tipo());
         TextField concepto = new TextField(nuevoGasto ? "" : g.concepto());
         concepto.setPromptText("Ej. Renta de octubre");
         CampoDinero monto = new CampoDinero().normal();
@@ -212,7 +218,7 @@ public class GastosPagina extends Pagina {
         monto.textProperty().addListener((o, x, y) -> campoMonto.setError(null));
         d.setContenido(Formulario.fila(Formulario.campo("Fecha", fecha), campoTipo),
                 Formulario.campo("Categoría", categoria), campoConcepto, campoMonto, Formulario.opcional("Nota", nota));
-        Runnable guardar = () -> {
+        java.util.function.Consumer<Boolean> guardarYSeguir = otro -> {
             boolean valido = true;
             if (concepto.getText() == null || concepto.getText().isBlank()) {
                 campoConcepto.setError("Escribe el concepto del gasto.");
@@ -230,10 +236,24 @@ public class GastosPagina extends Pagina {
                     categoria.getValue(), tipoGasto.getValor(), concepto.getText(), monto.centavosOCero(),
                     nota.getText().isBlank() ? null : nota.getText(), nuevoGasto ? null : g.usuarioId(),
                     nuevoGasto ? null : g.usuario());
+            if (nuevoGasto) {
+                ultimaFecha = fecha.getValue();
+                ultimaCategoria = categoria.getValue();
+                ultimoTipo = tipoGasto.getValor();
+            }
             a.guardar(d, (nuevoGasto ? "Gasto registrado: " : "Gasto actualizado: ") + concepto.getText().strip(),
-                    () -> a.admin().gastos().guardar(aGuardar, a.usuario()), this::cargar);
+                    () -> a.admin().gastos().guardar(aGuardar, a.usuario()), () -> {
+                        cargar();
+                        if (otro) {
+                            formulario(null);
+                        }
+                    });
         };
+        Runnable guardar = () -> guardarYSeguir.accept(false);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        if (nuevoGasto) {
+            d.agregarBoton("Registrar y agregar otro", "mdi2p-plus", () -> guardarYSeguir.accept(true), "");
+        }
         d.agregarBoton(nuevoGasto ? "Registrar gasto" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);

@@ -37,11 +37,16 @@ public class IndicadorConexion extends HBox {
         punto.getStyleClass().add("punto-estado");
         estado.getStyleClass().add("estado-conexion");
         estado.getChildren().addAll(punto, texto);
-        Tooltip detalle = new Tooltip();
-        detalle.setWrapText(true);
-        detalle.setMaxWidth(360);
-        detalle.textProperty().bind(sincronizador.detalleProperty());
-        Tooltip.install(estado, detalle);
+        // Primero qué significa el estado para quien atiende (¿puedo seguir vendiendo?); debajo, el detalle técnico.
+        Tooltip ayudaEstado = new Tooltip();
+        ayudaEstado.setWrapText(true);
+        ayudaEstado.setMaxWidth(360);
+        ayudaEstado.textProperty().bind(Bindings.createStringBinding(() -> {
+            String d = sincronizador.detalleProperty().get();
+            return d == null || d.isBlank() || d.equals(explicacion.get()) ? explicacion.get()
+                    : explicacion.get() + "\n\n" + d;
+        }, explicacion, sincronizador.detalleProperty()));
+        Tooltip.install(estado, ayudaEstado);
 
         pendientes.setGraphic(new FontIcon("mdi2c-cloud-upload-outline"));
         pendientes.getStyleClass().add("pendientes-subir");
@@ -61,6 +66,8 @@ public class IndicadorConexion extends HBox {
         sincronizador.estadoProperty().addListener((obs, antes, ahora) -> actualizar(ahora));
         actualizar(sincronizador.estadoProperty().get());
     }
+
+    private final javafx.beans.property.StringProperty explicacion = new javafx.beans.property.SimpleStringProperty("");
 
     private void actualizar(EstadoNube nube) {
         for (PseudoClass p : List.of(EN_LINEA, SINCRONIZANDO, SIN_CONEXION, ERROR)) {
@@ -85,6 +92,16 @@ public class IndicadorConexion extends HBox {
                 estado.pseudoClassStateChanged(ERROR, true);
             }
         }
-        estado.setAccessibleText("Conexión: " + texto.getText());
+        String explicacion = switch (nube) {
+            case SOLO_LOCAL -> "Esta caja trabaja sin nube: todo se guarda solo en este equipo.";
+            case SIN_CONEXION -> "No hay internet, pero puedes seguir vendiendo con normalidad.\n"
+                    + "Todo se guarda en este equipo y se sube solo cuando vuelva la conexión.";
+            case SINCRONIZANDO -> "Subiendo y bajando cambios de la nube. Puedes seguir trabajando.";
+            case AL_DIA -> "Conectado a la nube: los cambios se comparten con las demás sucursales.";
+            case ERROR -> "La nube rechazó algunos cambios. Se reintentan solos; si el aviso sigue, avisa al administrador.\n"
+                    + "Puedes seguir vendiendo: nada se pierde.";
+        };
+        this.explicacion.set(explicacion);
+        estado.setAccessibleText("Conexión: " + texto.getText() + ". " + explicacion);
     }
 }

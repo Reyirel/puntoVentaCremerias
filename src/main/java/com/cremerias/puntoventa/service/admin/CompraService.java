@@ -424,6 +424,28 @@ public class CompraService {
         });
     }
 
+    /**
+     * Costo unitario de la compra más reciente de este producto en esta presentación (nula = por la
+     * unidad del producto). Sirve de propuesta al capturar una compra nueva: casi siempre se repite.
+     */
+    public Optional<Long> ultimoCosto(String productoId, String presentacionId) {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT d.costo_unitario_centavos
+                    FROM compra_detalle d
+                    JOIN compras k ON k.id = d.compra_id
+                    WHERE d.producto_id = ? AND d.presentacion_id IS ? AND d.cantidad_pagada > 0
+                    ORDER BY k.fecha DESC, k.rowid DESC
+                    LIMIT 1""")) {
+                ps.setString(1, productoId);
+                ps.setString(2, presentacionId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? Optional.of(rs.getLong(1)) : Optional.<Long>empty();
+                }
+            }
+        });
+    }
+
     public Detalle detalle(String compraId) {
         return database.con(c -> {
             Resumen resumen;

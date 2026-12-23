@@ -124,6 +124,10 @@ class Subida {
                     for (int i = 1; i <= meta.getColumnCount(); i++) {
                         poner(fila, meta.getColumnName(i), rs.getObject(i));
                     }
+                    if ("sucursales".equals(tabla)) {
+                        // El tipo (tienda o ruta) lo decide la nube; la caja nunca lo cambia.
+                        fila.remove("tipo");
+                    }
                     filas.add(json.createObjectNode().put("tabla", tabla).set("fila", fila));
                 }
             }

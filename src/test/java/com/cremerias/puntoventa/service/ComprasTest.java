@@ -101,6 +101,17 @@ class ComprasTest extends EscenarioBase {
     }
 
     @Test
+    void laCompraNuevaProponeElCostoDeLaUltimaCompraDeEsaPresentacion() {
+        ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
+        assertTrue(admin.compras().ultimoCosto(leche.id(), caja().id()).isEmpty());
+        comprar(linea("Leche entera 1 L", caja(), "10", "0", 30000));
+        comprar(linea("Leche entera 1 L", caja(), "5", "0", 31500), linea("Leche entera 1 L", null, "6", "0", 2700));
+        // Por caja, el de la compra más reciente; por pieza suelta, el suyo propio.
+        assertEquals(31500L, admin.compras().ultimoCosto(leche.id(), caja().id()).orElseThrow());
+        assertEquals(2700L, admin.compras().ultimoCosto(leche.id(), null).orElseThrow());
+    }
+
+    @Test
     void cadaCompraConservaElCostoRealDeSuLote() {
         // Refresco a $31 y después a $32: cada lote se queda con su costo y se surte primero el más viejo.
         ProductoCatalogo refresco = catalogoAdmin("Refresco de cola 600 ml");

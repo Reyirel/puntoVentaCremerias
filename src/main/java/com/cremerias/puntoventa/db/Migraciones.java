@@ -51,7 +51,8 @@ public class Migraciones {
             "V17__compras_y_proveedores.sql",
             "V18__ajustes_y_transformaciones.sql",
             "V19__devoluciones.sql",
-            "V20__recepcion_y_cancelacion_de_surtidos.sql"
+            "V20__recepcion_y_cancelacion_de_surtidos.sql",
+            "V21__tipo_de_sucursal.sql"
     );
 
     /**

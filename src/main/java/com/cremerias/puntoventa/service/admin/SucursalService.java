@@ -43,6 +43,14 @@ public class SucursalService {
         return database.con(c -> consultar(c, "WHERE es_almacen = 1")).stream().findFirst();
     }
 
+    /**
+     * Sucursales activas que son tiendas (con caja): sin las rutas, que venden con la app del
+     * teléfono y cuyas ventas no están en esta base. Para indicadores y avisos de venta.
+     */
+    public List<Sucursal> tiendas() {
+        return database.con(c -> consultar(c, "WHERE activo = 1 AND es_almacen = 0 AND eliminado_en IS NULL AND tipo <> 'RUTA'"));
+    }
+
     /** Todas las ubicaciones con inventario: almacén primero y luego sucursales activas. */
     public List<Sucursal> ubicaciones() {
         List<Sucursal> lista = new ArrayList<>();

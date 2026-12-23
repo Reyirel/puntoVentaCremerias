@@ -128,8 +128,8 @@ final class DialogoCantidad {
         if (granel) {
             contenido.getChildren().add(new HBox(porPeso, porImporte));
         } else {
-            Button menos = boton("mdi2m-minus", () -> ajustar(campo, -1));
-            Button mas = boton("mdi2p-plus", () -> ajustar(campo, 1));
+            Button menos = boton("mdi2m-minus", "Una menos", () -> ajustar(campo, -1));
+            Button mas = boton("mdi2p-plus", "Una más", () -> ajustar(campo, 1));
             HBox.setHgrow(campo, Priority.ALWAYS);
             campo.setMaxWidth(Double.MAX_VALUE);
             HBox fila = new HBox(8, menos, campo, mas);
@@ -167,8 +167,9 @@ final class DialogoCantidad {
         campo.end();
     }
 
-    private static Button boton(String icono, Runnable accion) {
+    private static Button boton(String icono, String nombre, Runnable accion) {
         Button b = new Button(null, new FontIcon(icono));
+        b.setAccessibleText(nombre);
         b.getStyleClass().addAll("button-icon", "boton-cantidad-grande");
         b.setFocusTraversable(false);
         b.setOnAction(e -> accion.run());

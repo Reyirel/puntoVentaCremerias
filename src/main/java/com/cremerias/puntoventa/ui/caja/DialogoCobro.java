@@ -134,6 +134,7 @@ final class DialogoCobro {
         VBox contenido = new VBox(6, icon, nombre, kbd);
         contenido.setAlignment(Pos.CENTER);
         ToggleButton boton = new ToggleButton(null, contenido);
+        boton.setAccessibleText("Pagar con " + texto.toLowerCase() + " (" + tecla + ")");
         boton.getStyleClass().add("cobro-forma");
         boton.setUserData(valor);
         boton.setToggleGroup(formas);

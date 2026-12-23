@@ -108,6 +108,8 @@ final class DialogoHorario {
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar horario", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(guardar);
+        d.setFocoInicial(filas.getFirst().entrada());
         a.dialogos().mostrar(d);
     }
 
@@ -116,6 +118,12 @@ final class DialogoHorario {
         campo.setText(valor == null ? "" : valor.toString());
         campo.setPrefColumnCount(5);
         campo.setAlignment(Pos.CENTER);
+        // Al entrar se selecciona la hora para escribir encima (09:00 → 08:30 sin borrar).
+        campo.focusedProperty().addListener((o, x, enfocado) -> {
+            if (enfocado) {
+                javafx.application.Platform.runLater(campo::selectAll);
+            }
+        });
         return campo;
     }
 

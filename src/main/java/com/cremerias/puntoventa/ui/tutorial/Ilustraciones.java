@@ -1,0 +1,803 @@
+package com.cremerias.puntoventa.ui.tutorial;
+
+import javafx.animation.Animation;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.ParallelTransition;
+import javafx.animation.PathTransition;
+import javafx.animation.ScaleTransition;
+import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
+import javafx.beans.binding.Bindings;
+import javafx.css.PseudoClass;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.CubicCurveTo;
+import javafx.scene.shape.Line;
+import javafx.scene.shape.MoveTo;
+import javafx.scene.shape.Path;
+import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Ilustraciones animadas del tutorial, dibujadas con figuras e íconos (sin imágenes): toman los
+ * colores del tema claro u oscuro desde la hoja de estilos (clases {@code tut-*}).
+ *
+ * <p>Cada figura se coloca en su estado final y la animación la lleva hasta ahí desde el inicio de
+ * cada vuelta. Así, con "Reducir animaciones" basta con no reproducirla: se ve la escena completa
+ * y quieta.
+ */
+public final class Ilustraciones {
+
+    public static final double ANCHO = 560;
+    public static final double ALTO = 210;
+
+    private static final PseudoClass ACTIVA = PseudoClass.getPseudoClass("activa");
+
+    /** Lienzo con sus figuras y la animación que se repite mientras el paso está a la vista. */
+    public record Escena(Pane lienzo, Animation animacion) {
+    }
+
+    private Ilustraciones() {
+    }
+
+    // ------------------------------------------------------------------ escenas
+
+    /** El negocio de un vistazo: tiendas, almacén y rutas alrededor de la cremería. */
+    public static Escena bienvenida() {
+        Pane p = lienzo();
+        StackPane centro = ficha("mdi2c-cheese", 104, "tut-acento");
+        ubicar(centro, ANCHO / 2 - 52, 46);
+        StackPane tienda = ficha("mdi2s-storefront-outline", 60, "tut-suave");
+        ubicar(tienda, 92, 26);
+        StackPane almacen = ficha("mdi2w-warehouse", 60, "tut-suave");
+        ubicar(almacen, 96, 122);
+        StackPane camion = ficha("mdi2t-truck-delivery-outline", 60, "tut-suave");
+        ubicar(camion, 404, 26);
+        StackPane nube = ficha("mdi2c-cloud-outline", 60, "tut-suave");
+        ubicar(nube, 400, 122);
+        p.getChildren().addAll(linea(152, 56, 228, 88), linea(156, 152, 228, 120), linea(404, 56, 332, 88),
+                linea(400, 152, 332, 120), centro, tienda, almacen, camion, nube);
+
+        ScaleTransition latido = new ScaleTransition(Duration.millis(900), centro);
+        latido.setFromX(1);
+        latido.setFromY(1);
+        latido.setToX(1.07);
+        latido.setToY(1.07);
+        latido.setAutoReverse(true);
+        latido.setCycleCount(Animation.INDEFINITE);
+
+        Timeline aparecen = new Timeline();
+        aparecer(aparecen, tienda, 0.2, 0, 12);
+        aparecer(aparecen, almacen, 0.5, 0, 12);
+        aparecer(aparecen, camion, 0.8, 0, 12);
+        aparecer(aparecen, nube, 1.1, 0, 12);
+        return new Escena(p, new ParallelTransition(latido, aparecen));
+    }
+
+    /** Sin internet la caja guarda todo; al volver la conexión sube sola a la nube. */
+    public static Escena sinInternet() {
+        Pane p = lienzo();
+        StackPane caja = ficha("mdi2m-monitor-dashboard", 84, "tut-acento");
+        ubicar(caja, 60, 44);
+        StackPane nube = ficha("mdi2c-cloud-outline", 84, "tut-suave");
+        ubicar(nube, 416, 44);
+        FontIcon senal = icono("mdi2w-wifi", 30, "tut-icono-exito");
+        StackPane senalCaja = new StackPane(senal);
+        ubicar(senalCaja, ANCHO / 2 - 20, 30);
+        senalCaja.setPrefSize(40, 40);
+
+        Label textoCaja = texto("Se guarda en la caja", "tut-nota");
+        ubicarCentro(textoCaja, 102, 148, 180);
+        Label textoNube = texto("Se sincroniza sola", "tut-nota");
+        ubicarCentro(textoNube, 458, 148, 180);
+        p.getChildren().addAll(caja, nube, senalCaja, textoCaja, textoNube);
+
+        List<Circle> paquetes = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Circle c = new Circle(6);
+            c.getStyleClass().add("tut-paquete");
+            c.setCenterX(160 + i * 64);
+            c.setCenterY(86);
+            paquetes.add(c);
+            p.getChildren().add(c);
+        }
+
+        Timeline t = new Timeline();
+        // 0–2 s: sin internet, la caja sigue trabajando; 2–4.4 s: vuelve la señal y todo sube.
+        t.getKeyFrames().add(new KeyFrame(Duration.ZERO, e -> {
+            senal.setIconLiteral("mdi2w-wifi-off");
+            reemplazarClase(senal, "tut-icono-exito", "tut-icono-peligro");
+            textoNube.setText("Esperando conexión…");
+        }));
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(2), e -> {
+            senal.setIconLiteral("mdi2w-wifi");
+            reemplazarClase(senal, "tut-icono-peligro", "tut-icono-exito");
+            textoNube.setText("Se sincroniza sola");
+        }));
+        for (int i = 0; i < paquetes.size(); i++) {
+            Circle c = paquetes.get(i);
+            double inicio = 2.1 + i * 0.25;
+            double distancia = 416 - c.getCenterX();
+            t.getKeyFrames().addAll(
+                    new KeyFrame(Duration.ZERO, new KeyValue(c.translateXProperty(), -(c.getCenterX() - 150)),
+                            new KeyValue(c.opacityProperty(), 1)),
+                    new KeyFrame(Duration.seconds(inicio), new KeyValue(c.translateXProperty(), -(c.getCenterX() - 150)),
+                            new KeyValue(c.opacityProperty(), 1)),
+                    new KeyFrame(Duration.seconds(inicio + 1.2), new KeyValue(c.translateXProperty(), distancia,
+                            Interpolator.EASE_IN), new KeyValue(c.opacityProperty(), 0)));
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(4.6)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Se escanea el código y el producto entra a la venta; el total se actualiza solo. */
+    public static Escena escanear() {
+        Pane p = lienzo();
+        StackPane lector = ficha("mdi2b-barcode", 104, "tut-acento");
+        ubicar(lector, 44, 50);
+        Rectangle laser = new Rectangle(70, 3);
+        laser.getStyleClass().add("tut-laser");
+        laser.setX(61);
+        laser.setY(74);
+        p.getChildren().addAll(lector, laser);
+
+        String[][] productos = {{"Queso Oaxaca 0.500 kg", "$95.00"}, {"Crema 1 L", "$48.00"}, {"Jamón 0.250 kg", "$42.50"}};
+        String[] totales = {"$95.00", "$143.00", "$185.50"};
+        VBox venta = panel(310);
+        List<Node> filas = new ArrayList<>();
+        for (String[] prod : productos) {
+            Node fila = fila(prod[0], prod[1]);
+            filas.add(fila);
+            venta.getChildren().add(fila);
+        }
+        Label total = texto("Total  $185.50", "tut-total");
+        HBox pie = new HBox(espacio(), total);
+        pie.getStyleClass().add("tut-pie-panel");
+        venta.getChildren().add(pie);
+        ubicar(venta, 206, 26);
+        p.getChildren().add(venta);
+
+        TranslateTransition barrido = new TranslateTransition(Duration.millis(700), laser);
+        barrido.setFromY(0);
+        barrido.setToY(52);
+        barrido.setAutoReverse(true);
+        barrido.setCycleCount(Animation.INDEFINITE);
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> total.setText("Total  $0.00")));
+        for (int i = 0; i < filas.size(); i++) {
+            double s = 0.6 + i * 1.1;
+            aparecer(t, filas.get(i), s, 18, 0);
+            String valor = totales[i];
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s + 0.2), e -> total.setText("Total  " + valor)));
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(5)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, new ParallelTransition(barrido, t));
+    }
+
+    /** Las teclas de función de la caja, una por una, con lo que hace cada una. */
+    public static Escena atajos() {
+        String[][] teclas = {
+                {"F1", "Buscar un producto"}, {"F2", "Cambiar la cantidad"}, {"F3", "Poner la venta en espera"},
+                {"F4", "Recuperar una venta en espera"}, {"F5", "Ver las ventas del turno"},
+                {"F6", "Entrada o retiro de efectivo"}, {"F7", "Devolución de un ticket"},
+                {"F8", "Quitar la venta en curso"}, {"F9", "Corte de caja"}, {"F12", "Cobrar"}};
+        Pane p = lienzo();
+        HBox fila = new HBox(8);
+        fila.setAlignment(Pos.CENTER);
+        fila.setPrefWidth(ANCHO);
+        List<Label> etiquetas = new ArrayList<>();
+        for (String[] tecla : teclas) {
+            Label l = new Label(tecla[0]);
+            l.getStyleClass().add("tut-tecla");
+            etiquetas.add(l);
+            fila.getChildren().add(l);
+        }
+        ubicar(fila, 0, 58);
+        Label descripcion = texto("", "tut-leyenda");
+        descripcion.setPrefWidth(ANCHO);
+        descripcion.setAlignment(Pos.CENTER);
+        ubicar(descripcion, 0, 126);
+        p.getChildren().addAll(fila, descripcion);
+
+        // Estado quieto: la tecla más usada.
+        int ultima = teclas.length - 1;
+        etiquetas.get(ultima).pseudoClassStateChanged(ACTIVA, true);
+        descripcion.setText(teclas[ultima][0] + " · " + teclas[ultima][1]);
+
+        Timeline t = new Timeline();
+        for (int i = 0; i < teclas.length; i++) {
+            int indice = i;
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(i * 1.1), e -> {
+                for (int j = 0; j < etiquetas.size(); j++) {
+                    etiquetas.get(j).pseudoClassStateChanged(ACTIVA, j == indice);
+                }
+                descripcion.setText(teclas[indice][0] + " · " + teclas[indice][1]);
+            }));
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(teclas.length * 1.1)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Se elige cómo paga el cliente y sale el ticket. */
+    public static Escena cobro() {
+        Pane p = lienzo();
+        StackPane impresora = ficha("mdi2p-printer-outline", 84, "tut-suave");
+        ubicar(impresora, 70, 104);
+        VBox ticket = new VBox(5);
+        ticket.getStyleClass().add("tut-ticket");
+        ticket.setPrefSize(76, 96);
+        for (int i = 0; i < 5; i++) {
+            Rectangle r = new Rectangle(i == 4 ? 30 : 52, 4);
+            r.getStyleClass().add("tut-renglon");
+            ticket.getChildren().add(r);
+        }
+        ubicar(ticket, 74, 14);
+        p.getChildren().addAll(ticket, impresora);
+
+        String[][] metodos = {{"mdi2c-cash", "Efectivo"}, {"mdi2c-credit-card-outline", "Tarjeta"},
+                {"mdi2b-bank-transfer", "Transferencia"}};
+        VBox opciones = new VBox(10);
+        List<HBox> chips = new ArrayList<>();
+        for (String[] m : metodos) {
+            HBox chip = new HBox(10, icono(m[0], 20, "tut-icono"), texto(m[1], "tut-chip-texto"));
+            chip.setAlignment(Pos.CENTER_LEFT);
+            chip.getStyleClass().add("tut-chip");
+            chip.setPrefWidth(220);
+            chips.add(chip);
+            opciones.getChildren().add(chip);
+        }
+        Label cambio = texto("Cambio: $14.50", "tut-total");
+        opciones.getChildren().add(cambio);
+        ubicar(opciones, 270, 30);
+        p.getChildren().add(opciones);
+        chips.getFirst().pseudoClassStateChanged(ACTIVA, true);
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> cambio.setOpacity(0)));
+        for (int i = 0; i < chips.size(); i++) {
+            int indice = i;
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(0.2 + i * 0.7), e -> marcarSolo(chips, indice)));
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(2.4), e -> marcarSolo(chips, 0)));
+        aparecer(t, cambio, 2.6, 0, 8);
+        t.getKeyFrames().addAll(
+                new KeyFrame(Duration.ZERO, new KeyValue(ticket.translateYProperty(), 92), new KeyValue(ticket.opacityProperty(), 0)),
+                new KeyFrame(Duration.seconds(2.9), new KeyValue(ticket.translateYProperty(), 92), new KeyValue(ticket.opacityProperty(), 0)),
+                new KeyFrame(Duration.seconds(3.0), new KeyValue(ticket.opacityProperty(), 1)),
+                new KeyFrame(Duration.seconds(4.2), new KeyValue(ticket.translateYProperty(), 0, Interpolator.EASE_OUT)),
+                new KeyFrame(Duration.seconds(5.6)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Al cerrar el turno se cuenta el efectivo y se compara con lo que debía haber. */
+    public static Escena corte() {
+        Pane p = lienzo();
+        StackPane calculadora = ficha("mdi2c-calculator-variant-outline", 96, "tut-acento");
+        ubicar(calculadora, 54, 54);
+        p.getChildren().add(calculadora);
+
+        List<Node> monedas = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            Rectangle moneda = new Rectangle(64, 14);
+            moneda.setArcWidth(14);
+            moneda.setArcHeight(14);
+            moneda.getStyleClass().add("tut-moneda");
+            moneda.setX(206);
+            moneda.setY(164 - i * 17);
+            monedas.add(moneda);
+            p.getChildren().add(moneda);
+        }
+
+        VBox resumen = panel(230);
+        resumen.getChildren().addAll(fila("Esperado en caja", "$2,450.00"), fila("Contado", "$2,450.00"));
+        HBox cuadra = new HBox(8, icono("mdi2c-check-circle-outline", 20, "tut-icono-exito"), texto("El corte cuadra", "tut-exito"));
+        cuadra.setAlignment(Pos.CENTER_LEFT);
+        cuadra.getStyleClass().add("tut-pie-panel");
+        resumen.getChildren().add(cuadra);
+        ubicar(resumen, 300, 44);
+        p.getChildren().add(resumen);
+
+        Timeline t = new Timeline();
+        for (int i = 0; i < monedas.size(); i++) {
+            Node m = monedas.get(i);
+            double s = 0.2 + i * 0.35;
+            t.getKeyFrames().addAll(
+                    new KeyFrame(Duration.ZERO, new KeyValue(m.translateYProperty(), -150), new KeyValue(m.opacityProperty(), 0)),
+                    new KeyFrame(Duration.seconds(s), new KeyValue(m.translateYProperty(), -150), new KeyValue(m.opacityProperty(), 0)),
+                    new KeyFrame(Duration.seconds(s + 0.4), new KeyValue(m.translateYProperty(), 0, Interpolator.EASE_IN),
+                            new KeyValue(m.opacityProperty(), 1)));
+        }
+        aparecer(t, cuadra, 2.4, 0, 8);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(4.6)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** El cajero pide permiso y el supervisor autoriza con su contraseña. */
+    public static Escena autorizacion(String pedido) {
+        Pane p = lienzo();
+        StackPane cajero = ficha("mdi2a-account-outline", 76, "tut-suave");
+        ubicar(cajero, 52, 64);
+        StackPane supervisor = ficha("mdi2a-account-tie-outline", 76, "tut-suave");
+        ubicar(supervisor, 432, 64);
+        FontIcon candado = icono("mdi2l-lock-outline", 46, "tut-icono-acento");
+        StackPane centro = new StackPane(candado);
+        centro.getStyleClass().add("tut-circulo-borde");
+        centro.setPrefSize(92, 92);
+        ubicar(centro, ANCHO / 2 - 46, 56);
+
+        Label burbuja = texto(pedido, "tut-burbuja");
+        ubicar(burbuja, 30, 22);
+        HBox pin = new HBox(8);
+        pin.setAlignment(Pos.CENTER);
+        List<Node> puntos = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Circle c = new Circle(6);
+            c.getStyleClass().add("tut-pin");
+            puntos.add(c);
+            pin.getChildren().add(c);
+        }
+        ubicar(pin, 432, 154);
+        pin.setPrefWidth(76);
+        Label resultado = texto("Autorizado", "tut-exito");
+        resultado.setPrefWidth(ANCHO);
+        resultado.setAlignment(Pos.CENTER);
+        ubicar(resultado, 0, 166);
+        p.getChildren().addAll(cajero, supervisor, centro, burbuja, pin, resultado);
+        candado.setIconLiteral("mdi2l-lock-open-check-outline");
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> {
+            candado.setIconLiteral("mdi2l-lock-outline");
+            reemplazarClase(candado, "tut-icono-exito", "tut-icono-acento");
+        }));
+        aparecer(t, burbuja, 0.3, 0, 10);
+        for (int i = 0; i < puntos.size(); i++) {
+            aparecer(t, puntos.get(i), 1.4 + i * 0.3, 0, 0);
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(2.9), e -> {
+            candado.setIconLiteral("mdi2l-lock-open-check-outline");
+            reemplazarClase(candado, "tut-icono-acento", "tut-icono-exito");
+        }));
+        aparecer(t, resultado, 3.0, 0, 8);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(5)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** El almacén surte a las sucursales y a las rutas: el camión lleva la mercancía. */
+    public static Escena surtido() {
+        Pane p = lienzo();
+        StackPane almacen = ficha("mdi2w-warehouse", 92, "tut-acento");
+        ubicar(almacen, 36, 58);
+        StackPane tienda = ficha("mdi2s-storefront-outline", 66, "tut-suave");
+        ubicar(tienda, 452, 20);
+        StackPane ruta = ficha("mdi2m-map-marker-path", 66, "tut-suave");
+        ubicar(ruta, 452, 124);
+        Label etiquetaTienda = texto("Sucursal", "tut-nota");
+        ubicarCentro(etiquetaTienda, 485, 88, 120);
+        Label etiquetaRuta = texto("Ruta", "tut-nota");
+        ubicarCentro(etiquetaRuta, 485, 192, 120);
+        p.getChildren().addAll(linea(128, 104, 452, 53), linea(128, 104, 452, 157), almacen, tienda, ruta,
+                etiquetaTienda, etiquetaRuta);
+
+        StackPane camion = ficha("mdi2t-truck-delivery-outline", 48, "tut-camion");
+        ubicar(camion, 266, 54);
+        p.getChildren().add(camion);
+
+        // Recorrido: almacén → sucursal → almacén → ruta.
+        double ox = 266;
+        double oy = 54;
+        Timeline t = new Timeline(
+                new KeyFrame(Duration.ZERO, new KeyValue(camion.translateXProperty(), 130 - ox),
+                        new KeyValue(camion.translateYProperty(), 80 - oy)),
+                new KeyFrame(Duration.seconds(1.6), new KeyValue(camion.translateXProperty(), 396 - ox, Interpolator.EASE_BOTH),
+                        new KeyValue(camion.translateYProperty(), 30 - oy, Interpolator.EASE_BOTH)),
+                new KeyFrame(Duration.seconds(2.1), new KeyValue(camion.translateXProperty(), 396 - ox),
+                        new KeyValue(camion.translateYProperty(), 30 - oy)),
+                new KeyFrame(Duration.seconds(2.2), new KeyValue(camion.translateXProperty(), 130 - ox),
+                        new KeyValue(camion.translateYProperty(), 80 - oy)),
+                new KeyFrame(Duration.seconds(3.8), new KeyValue(camion.translateXProperty(), 396 - ox, Interpolator.EASE_BOTH),
+                        new KeyValue(camion.translateYProperty(), 134 - oy, Interpolator.EASE_BOTH)),
+                new KeyFrame(Duration.seconds(4.6), new KeyValue(camion.translateXProperty(), 396 - ox),
+                        new KeyValue(camion.translateYProperty(), 134 - oy)));
+        t.getKeyFrames().addAll(
+                new KeyFrame(Duration.seconds(1.5), new KeyValue(camion.opacityProperty(), 1)),
+                new KeyFrame(Duration.seconds(2.1), new KeyValue(camion.opacityProperty(), 0)),
+                new KeyFrame(Duration.seconds(2.2), new KeyValue(camion.opacityProperty(), 1)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Lotes: lo que entró primero es lo primero que sale (PEPS). */
+    public static Escena peps() {
+        Pane p = lienzo();
+        String[] fechas = {"2 oct", "5 oct", "9 oct", "12 oct", "15 oct"};
+        double paso = 92;
+        double x0 = 76;
+        List<Node> lotes = new ArrayList<>();
+        for (int i = 0; i < fechas.length; i++) {
+            VBox lote = new VBox(4, icono("mdi2p-package-variant-closed", 34, "tut-icono-acento"), texto(fechas[i], "tut-nota"));
+            lote.setAlignment(Pos.CENTER);
+            lote.getStyleClass().add("tut-lote");
+            lote.setPrefSize(78, 82);
+            ubicar(lote, x0 + i * paso, 54);
+            lotes.add(lote);
+            p.getChildren().add(lote);
+        }
+        Node nuevo = lotes.getLast();
+        nuevo.setOpacity(0);
+        HBox sale = new HBox(6, icono("mdi2a-arrow-left", 18, "tut-icono-acento"), texto("Sale primero", "tut-leyenda-chica"));
+        sale.setAlignment(Pos.CENTER_LEFT);
+        ubicar(sale, 64, 152);
+        Label entra = texto("Entra al final", "tut-leyenda-chica");
+        ubicar(entra, 400, 152);
+        p.getChildren().addAll(sale, entra);
+
+        Node primero = lotes.getFirst();
+        Timeline t = new Timeline(
+                new KeyFrame(Duration.ZERO, new KeyValue(primero.translateXProperty(), 0), new KeyValue(primero.opacityProperty(), 1),
+                        new KeyValue(nuevo.opacityProperty(), 0)),
+                new KeyFrame(Duration.seconds(1.0), new KeyValue(primero.translateXProperty(), 0), new KeyValue(primero.opacityProperty(), 1)),
+                new KeyFrame(Duration.seconds(1.6), new KeyValue(primero.translateXProperty(), -70, Interpolator.EASE_IN),
+                        new KeyValue(primero.opacityProperty(), 0)));
+        for (int i = 1; i < lotes.size(); i++) {
+            Node lote = lotes.get(i);
+            t.getKeyFrames().addAll(
+                    new KeyFrame(Duration.ZERO, new KeyValue(lote.translateXProperty(), 0)),
+                    new KeyFrame(Duration.seconds(1.7), new KeyValue(lote.translateXProperty(), 0)),
+                    new KeyFrame(Duration.seconds(2.3), new KeyValue(lote.translateXProperty(), -paso, Interpolator.EASE_BOTH)));
+        }
+        t.getKeyFrames().addAll(
+                new KeyFrame(Duration.seconds(2.2), new KeyValue(nuevo.opacityProperty(), 0)),
+                new KeyFrame(Duration.seconds(2.6), new KeyValue(nuevo.opacityProperty(), 1)),
+                new KeyFrame(Duration.seconds(4.0)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Barras de ventas que crecen hacia la meta. */
+    public static Escena indicadores() {
+        Pane p = lienzo();
+        double base = 178;
+        double[] altos = {62, 88, 74, 112, 96, 132, 120};
+        String[] dias = {"L", "M", "M", "J", "V", "S", "D"};
+        Line meta = new Line(70, base - 110, 490, base - 110);
+        meta.getStyleClass().add("tut-meta");
+        Label textoMeta = texto("Meta", "tut-leyenda-chica");
+        ubicar(textoMeta, 496, base - 120);
+        p.getChildren().addAll(meta, textoMeta);
+
+        Timeline t = new Timeline();
+        for (int i = 0; i < altos.length; i++) {
+            Rectangle barra = new Rectangle(38, altos[i]);
+            barra.setArcWidth(8);
+            barra.setArcHeight(8);
+            barra.getStyleClass().add(altos[i] >= 110 ? "tut-barra-meta" : "tut-barra");
+            barra.setX(84 + i * 58);
+            barra.yProperty().bind(Bindings.subtract(base, barra.heightProperty()));
+            Label dia = texto(dias[i], "tut-leyenda-chica");
+            dia.setPrefWidth(38);
+            dia.setAlignment(Pos.CENTER);
+            ubicar(dia, 84 + i * 58, base + 6);
+            p.getChildren().addAll(barra, dia);
+            double s = 0.1 + i * 0.18;
+            t.getKeyFrames().addAll(
+                    new KeyFrame(Duration.ZERO, new KeyValue(barra.heightProperty(), 0)),
+                    new KeyFrame(Duration.seconds(s), new KeyValue(barra.heightProperty(), 0)),
+                    new KeyFrame(Duration.seconds(s + 0.7), new KeyValue(barra.heightProperty(), altos[i], Interpolator.EASE_OUT)));
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(4.2)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** El camión recorre su ruta; antes de salir se revisa el vehículo. */
+    public static Escena ruta() {
+        Pane p = lienzo();
+        Path camino = new Path(new MoveTo(250, 172), new CubicCurveTo(320, 40, 390, 200, 520, 60));
+        camino.getStyleClass().add("tut-camino");
+        p.getChildren().add(camino);
+        // Puntos de la curva en t = 0, 0.4, 0.7 y 1.
+        double[][] paradas = {{250, 172}, {338, 116}, {418, 121}, {520, 60}};
+        for (double[] parada : paradas) {
+            Circle c = new Circle(parada[0], parada[1], 7);
+            c.getStyleClass().add("tut-parada");
+            p.getChildren().add(c);
+        }
+
+        VBox chequeo = panel(170);
+        String[] puntos = {"Llantas", "Frenos", "Luces", "Refrigeración"};
+        List<Node> filas = new ArrayList<>();
+        for (String punto : puntos) {
+            HBox f = new HBox(8, icono("mdi2c-check-circle", 18, "tut-icono-exito"), texto(punto, "tut-fila-texto"));
+            f.setAlignment(Pos.CENTER_LEFT);
+            filas.add(f);
+            chequeo.getChildren().add(f);
+        }
+        ubicar(chequeo, 18, 22);
+        StackPane camion = ficha("mdi2t-truck-outline", 44, "tut-camion");
+        ubicar(camion, 250 - 22, 172 - 22);
+        p.getChildren().addAll(chequeo, camion);
+
+        Timeline revisar = new Timeline();
+        for (int i = 0; i < filas.size(); i++) {
+            aparecer(revisar, filas.get(i), 0.2 + i * 0.45, 10, 0);
+        }
+        revisar.getKeyFrames().add(new KeyFrame(Duration.seconds(2.2)));
+
+        PathTransition recorrido = new PathTransition(Duration.seconds(3.6), camino, camion);
+        recorrido.setInterpolator(Interpolator.EASE_BOTH);
+        recorrido.setDelay(Duration.seconds(2.2));
+
+        Timeline pausa = new Timeline(new KeyFrame(Duration.seconds(6.6)));
+        ParallelTransition todo = new ParallelTransition(revisar, recorrido, pausa);
+        todo.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, todo);
+    }
+
+    /** El menú lateral del administrador, grupo por grupo. */
+    public static Escena menu() {
+        return menu(new String[][]{
+                {"mdi2w-warehouse", "Almacén", "Productos, precios, inventario, compras y surtidos"},
+                {"mdi2s-storefront-outline", "Sucursales", "Tiendas y rutas, mínimos y máximos, devoluciones"},
+                {"mdi2c-cash-minus", "Finanzas", "Crédito de sucursales, gastos y cortes de caja"},
+                {"mdi2a-account-group-outline", "Personal", "Usuarios y horarios, nómina y comisiones"},
+                {"mdi2c-chart-line", "Análisis", "Indicadores e historial de movimientos"}});
+    }
+
+    /** El menú lateral del supervisor: lo de su sucursal. */
+    public static Escena menuSupervisor() {
+        return menu(new String[][]{
+                {"mdi2c-cash-register", "Caja", "Vender y cobrar, igual que un cajero"},
+                {"mdi2c-calculator-variant-outline", "Cortes de caja", "Los cortes de los turnos de tu sucursal"},
+                {"mdi2t-truck-check-outline", "Recepción", "Confirmar lo que llega del almacén"},
+                {"mdi2c-clipboard-edit-outline", "Ajustes", "Corregir existencias: conteo, daño o caducidad"},
+                {"mdi2k-keyboard-return", "Devoluciones", "Lo que regresan tus clientes"}});
+    }
+
+    private static Escena menu(String[][] grupos) {
+        Pane p = lienzo();
+        VBox lateral = new VBox(2);
+        lateral.getStyleClass().add("tut-menu");
+        lateral.setPrefWidth(200);
+        List<HBox> opciones = new ArrayList<>();
+        for (String[] g : grupos) {
+            HBox o = new HBox(10, icono(g[0], 18, "tut-icono-menu"), texto(g[1], "tut-menu-texto"));
+            o.setAlignment(Pos.CENTER_LEFT);
+            o.getStyleClass().add("tut-menu-opcion");
+            opciones.add(o);
+            lateral.getChildren().add(o);
+        }
+        ubicar(lateral, 30, 10);
+        Label detalle = texto("", "tut-leyenda");
+        detalle.setWrapText(true);
+        detalle.setPrefWidth(280);
+        ubicar(detalle, 252, 82);
+        p.getChildren().addAll(lateral, detalle);
+        marcarSolo(opciones, 0);
+        detalle.setText(grupos[0][2]);
+
+        Timeline t = new Timeline();
+        for (int i = 0; i < grupos.length; i++) {
+            int indice = i;
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(i * 1.6), e -> {
+                marcarSolo(opciones, indice);
+                detalle.setText(grupos[indice][2]);
+            }));
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(grupos.length * 1.6)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** La campana junta lo que necesita atención. */
+    public static Escena avisos() {
+        Pane p = lienzo();
+        StackPane campana = ficha("mdi2b-bell-outline", 96, "tut-acento");
+        ubicar(campana, 56, 54);
+        Label contador = texto("3", "tut-contador-aviso");
+        ubicar(contador, 128, 50);
+        p.getChildren().addAll(campana, contador);
+
+        String[][] avisos = {
+                {"mdi2a-alert-outline", "Existencia baja: Queso Oaxaca"},
+                {"mdi2t-truck-alert-outline", "Surtido recibido con diferencia"},
+                {"mdi2c-clock-alert-outline", "Producto sin venta en 7 días"}};
+        VBox lista = new VBox(10);
+        List<Node> filas = new ArrayList<>();
+        for (String[] a : avisos) {
+            HBox f = new HBox(10, icono(a[0], 18, "tut-icono-aviso"), texto(a[1], "tut-fila-texto"));
+            f.setAlignment(Pos.CENTER_LEFT);
+            f.getStyleClass().add("tut-chip");
+            f.setPrefWidth(300);
+            filas.add(f);
+            lista.getChildren().add(f);
+        }
+        ubicar(lista, 210, 42);
+        p.getChildren().add(lista);
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> contador.setText("0")));
+        t.getKeyFrames().addAll(
+                new KeyFrame(Duration.ZERO, new KeyValue(campana.rotateProperty(), 0)),
+                new KeyFrame(Duration.seconds(0.15), new KeyValue(campana.rotateProperty(), 14)),
+                new KeyFrame(Duration.seconds(0.3), new KeyValue(campana.rotateProperty(), -14)),
+                new KeyFrame(Duration.seconds(0.45), new KeyValue(campana.rotateProperty(), 8)),
+                new KeyFrame(Duration.seconds(0.6), new KeyValue(campana.rotateProperty(), 0)));
+        for (int i = 0; i < filas.size(); i++) {
+            double s = 0.7 + i * 0.7;
+            aparecer(t, filas.get(i), s, 18, 0);
+            String valor = String.valueOf(i + 1);
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s), e -> contador.setText(valor)));
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(4.4)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Dónde volver a ver el tutorial: en el menú de la cuenta, arriba a la derecha. */
+    public static Escena volverAVer() {
+        Pane p = lienzo();
+        HBox cuenta = new HBox(8, texto("AB", "tut-avatar"), texto("Tu cuenta", "tut-fila-texto"),
+                icono("mdi2c-chevron-down", 16, "tut-icono"));
+        cuenta.setAlignment(Pos.CENTER_LEFT);
+        cuenta.getStyleClass().add("tut-chip");
+        ubicar(cuenta, 310, 8);
+
+        VBox menu = panel(230);
+        menu.setSpacing(2);
+        String[][] opciones = {{"mdi2w-weather-night", "Tema oscuro"}, {"mdi2m-motion-pause-outline", "Reducir animaciones"},
+                {"mdi2s-school-outline", "Ver tutorial"}, {"mdi2l-logout", "Cerrar sesión"}};
+        List<HBox> filas = new ArrayList<>();
+        for (String[] o : opciones) {
+            HBox f = new HBox(10, icono(o[0], 16, "tut-icono"), texto(o[1], "tut-fila-texto"));
+            f.setAlignment(Pos.CENTER_LEFT);
+            f.getStyleClass().add("tut-menu-opcion-claro");
+            filas.add(f);
+            menu.getChildren().add(f);
+        }
+        ubicar(menu, 310, 50);
+        filas.get(2).pseudoClassStateChanged(ACTIVA, true);
+        FontIcon cursor = icono("mdi2c-cursor-default", 28, "tut-cursor");
+        StackPane puntero = new StackPane(cursor);
+        ubicar(puntero, 470, 136);
+        p.getChildren().addAll(cuenta, menu, puntero);
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> filas.get(2).pseudoClassStateChanged(ACTIVA, false)));
+        aparecer(t, menu, 0.9, 0, -8);
+        t.getKeyFrames().addAll(
+                new KeyFrame(Duration.ZERO, new KeyValue(puntero.translateXProperty(), -260), new KeyValue(puntero.translateYProperty(), 40)),
+                new KeyFrame(Duration.seconds(0.2), new KeyValue(puntero.translateXProperty(), -260), new KeyValue(puntero.translateYProperty(), 40)),
+                new KeyFrame(Duration.seconds(0.8), new KeyValue(puntero.translateXProperty(), -20, Interpolator.EASE_BOTH),
+                        new KeyValue(puntero.translateYProperty(), -98, Interpolator.EASE_BOTH)),
+                new KeyFrame(Duration.seconds(1.4), new KeyValue(puntero.translateXProperty(), -20),
+                        new KeyValue(puntero.translateYProperty(), -98)),
+                new KeyFrame(Duration.seconds(2.2), new KeyValue(puntero.translateXProperty(), 0, Interpolator.EASE_BOTH),
+                        new KeyValue(puntero.translateYProperty(), 0, Interpolator.EASE_BOTH)),
+                new KeyFrame(Duration.seconds(2.3), e -> filas.get(2).pseudoClassStateChanged(ACTIVA, true)),
+                new KeyFrame(Duration.seconds(4.4)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    // ------------------------------------------------------------------ piezas
+
+    static Pane lienzo() {
+        Pane p = new Pane();
+        p.getStyleClass().add("tut-lienzo");
+        p.setPrefSize(ANCHO, ALTO);
+        p.setMinSize(ANCHO, ALTO);
+        p.setMaxSize(ANCHO, ALTO);
+        Rectangle recorte = new Rectangle(ANCHO, ALTO);
+        recorte.setArcWidth(20);
+        recorte.setArcHeight(20);
+        p.setClip(recorte);
+        return p;
+    }
+
+    /** Círculo con un ícono al centro. */
+    static StackPane ficha(String icono, double tamano, String clase) {
+        Circle fondo = new Circle(tamano / 2);
+        fondo.getStyleClass().addAll("tut-circulo", clase);
+        StackPane s = new StackPane(fondo, icono(icono, (int) Math.round(tamano * 0.48), "tut-icono-" + clase.substring(4)));
+        s.setPrefSize(tamano, tamano);
+        s.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        s.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        return s;
+    }
+
+    static FontIcon icono(String literal, int tamano, String clase) {
+        FontIcon i = new FontIcon(literal);
+        i.setIconSize(tamano);
+        // En línea: la hoja de estilos general fija el tamaño de todos los íconos y le ganaría a setIconSize.
+        // Se agrega al estilo que ya trae (ahí Ikonli guarda la fuente de los íconos).
+        i.setStyle(i.getStyle() + ";-fx-icon-size: " + tamano + "px;");
+        i.getStyleClass().add(clase);
+        return i;
+    }
+
+    static Label texto(String texto, String clase) {
+        Label l = new Label(texto);
+        l.getStyleClass().add(clase);
+        return l;
+    }
+
+    private static VBox panel(double ancho) {
+        VBox v = new VBox(8);
+        v.getStyleClass().add("tut-panel");
+        v.setPrefWidth(ancho);
+        return v;
+    }
+
+    private static HBox fila(String nombre, String valor) {
+        HBox f = new HBox(texto(nombre, "tut-fila-texto"), espacio(), texto(valor, "tut-fila-valor"));
+        f.setAlignment(Pos.CENTER_LEFT);
+        return f;
+    }
+
+    private static Region espacio() {
+        Region r = new Region();
+        HBox.setHgrow(r, Priority.ALWAYS);
+        return r;
+    }
+
+    private static Line linea(double x1, double y1, double x2, double y2) {
+        Line l = new Line(x1, y1, x2, y2);
+        l.getStyleClass().add("tut-enlace");
+        return l;
+    }
+
+    private static void ubicar(Node n, double x, double y) {
+        n.relocate(x, y);
+    }
+
+    private static void ubicarCentro(Label l, double centroX, double y, double ancho) {
+        l.setPrefWidth(ancho);
+        l.setAlignment(Pos.CENTER);
+        l.relocate(centroX - ancho / 2, y);
+    }
+
+    private static void marcarSolo(List<? extends Node> nodos, int indice) {
+        for (int i = 0; i < nodos.size(); i++) {
+            nodos.get(i).pseudoClassStateChanged(ACTIVA, i == indice);
+        }
+    }
+
+    private static void reemplazarClase(Node n, String quitar, String poner) {
+        n.getStyleClass().remove(quitar);
+        if (!n.getStyleClass().contains(poner)) {
+            n.getStyleClass().add(poner);
+        }
+    }
+
+    /**
+     * En cada vuelta el nodo empieza oculto (y desplazado {@code dx, dy}) y aparece en el segundo
+     * {@code s}; fuera de la animación queda visible en su lugar.
+     */
+    private static void aparecer(Timeline t, Node n, double s, double dx, double dy) {
+        t.getKeyFrames().addAll(
+                new KeyFrame(Duration.ZERO, new KeyValue(n.opacityProperty(), 0),
+                        new KeyValue(n.translateXProperty(), dx), new KeyValue(n.translateYProperty(), dy)),
+                new KeyFrame(Duration.seconds(s), new KeyValue(n.opacityProperty(), 0),
+                        new KeyValue(n.translateXProperty(), dx), new KeyValue(n.translateYProperty(), dy)),
+                new KeyFrame(Duration.seconds(s + 0.35), new KeyValue(n.opacityProperty(), 1),
+                        new KeyValue(n.translateXProperty(), 0, Interpolator.EASE_OUT),
+                        new KeyValue(n.translateYProperty(), 0, Interpolator.EASE_OUT)));
+    }
+}

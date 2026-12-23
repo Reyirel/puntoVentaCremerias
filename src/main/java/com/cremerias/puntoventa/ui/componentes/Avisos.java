@@ -56,6 +56,13 @@ public class Avisos {
         mostrar(mensaje, "mdi2i-information-outline", "info", null, null, DURACION);
     }
 
+    /** Aviso que reemplaza al anterior con la misma clave (p. ej. al cambiar varias veces el tamaño). */
+    public void infoUnico(String clave, String mensaje) {
+        contenedor.getChildren().removeIf(n -> clave.equals(n.getProperties().get(CLAVE)));
+        mostrar(mensaje, "mdi2i-information-outline", "info", null, null, DURACION);
+        contenedor.getChildren().getLast().getProperties().put(CLAVE, clave);
+    }
+
     public void advertencia(String mensaje) {
         mostrar(mensaje, "mdi2a-alert-outline", "advertencia", null, null, DURACION_CON_ACCION);
     }
@@ -72,6 +79,8 @@ public class Avisos {
     public void errorConAccion(String mensaje, String textoAccion, Runnable accion) {
         mostrar(mensaje, "mdi2a-alert-circle-outline", "error", textoAccion, accion, DURACION_ERROR);
     }
+
+    private static final String CLAVE = "aviso.clave";
 
     private void mostrar(String mensaje, String icono, String tono, String textoAccion, Runnable accion,
                          Duration duracion) {

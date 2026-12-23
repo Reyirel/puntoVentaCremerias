@@ -119,7 +119,7 @@ public class DevolucionesPagina extends Pagina {
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barraClientes = new BarraHerramientas();
-        barraClientes.buscador("Buscar folio, ticket, motivo o quién atendió");
+        barraClientes.buscador("Buscar folio, ticket o motivo");
         sucursal = barraClientes.filtro("Sucursal", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre()
                 : Formatos.sucursal(s));
         sucursal.setValue(TODAS);

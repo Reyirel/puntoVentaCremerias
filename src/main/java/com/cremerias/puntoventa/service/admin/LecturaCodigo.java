@@ -1,0 +1,90 @@
+package com.cremerias.puntoventa.service.admin;
+
+import com.cremerias.puntoventa.model.Presentacion;
+import com.cremerias.puntoventa.model.ProductoCatalogo;
+import com.cremerias.puntoventa.model.Unidad;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Lo que se leyó con el escáner (o se tecleó) al armar un surtido, por ejemplo la carga de un camión.
+ *
+ * <ul>
+ *   <li>Código de barras de una presentación: suma esa presentación (una caja de 12 son 12 piezas).</li>
+ *   <li>Clave o código de inventario del producto: suma una unidad de su presentación principal.</li>
+ *   <li>{@code 3*código} suma tres, como en la caja.</li>
+ *   <li>Una presentación a granel (por peso) no trae cantidad: hay que pesar.</li>
+ * </ul>
+ */
+public final class LecturaCodigo {
+
+    private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:\\.\\d{1,3})?)\\s*\\*\\s*(.*)$");
+
+    /**
+     * @param cantidadBase cuánto se suma en la unidad base del producto; nulo si hay que pesar
+     */
+    public record Lectura(ProductoCatalogo producto, Presentacion presentacion, BigDecimal cantidadBase) {
+
+        public boolean pidePeso() {
+            return cantidadBase == null;
+        }
+    }
+
+    private LecturaCodigo() {
+    }
+
+    public static Optional<Lectura> interpretar(String texto, List<ProductoCatalogo> productos) {
+        if (texto == null || texto.isBlank()) {
+            return Optional.empty();
+        }
+        String codigo = texto.strip();
+        BigDecimal veces = BigDecimal.ONE;
+        Matcher m = MULTIPLICADOR.matcher(codigo);
+        if (m.matches()) {
+            veces = new BigDecimal(m.group(1));
+            codigo = m.group(2).strip();
+            if (veces.signum() <= 0 || codigo.isEmpty()) {
+                return Optional.empty();
+            }
+        }
+
+        for (ProductoCatalogo p : productos) {
+            if (!p.activo()) {
+                continue;
+            }
+            for (Presentacion pr : p.presentaciones()) {
+                if (pr.activo() && pr.codigoBarras() != null && pr.codigoBarras().strip().equals(codigo)) {
+                    return Optional.of(lectura(p, pr, veces));
+                }
+            }
+        }
+        for (ProductoCatalogo p : productos) {
+            if (p.activo() && (igual(p.clave(), codigo) || igual(p.codigoInventario(), codigo))) {
+                return Optional.of(lectura(p, p.principal(), veces));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Lectura lectura(ProductoCatalogo p, Presentacion pr, BigDecimal veces) {
+        if (pr == null) {
+            return new Lectura(p, null, p.unidad() == Unidad.KG ? null : veces.setScale(0, RoundingMode.HALF_UP));
+        }
+        if (pr.granel()) {
+            return new Lectura(p, pr, null);
+        }
+        BigDecimal base = veces.multiply(pr.factor());
+        // Las piezas van enteras; los kilos (una pieza de queso de 0.400 kg) con 3 decimales.
+        base = p.unidad() == Unidad.KG ? base.setScale(3, RoundingMode.HALF_UP) : base.setScale(0, RoundingMode.HALF_UP);
+        return new Lectura(p, pr, base);
+    }
+
+    private static boolean igual(String a, String b) {
+        return a != null && !a.isBlank() && a.strip().equalsIgnoreCase(b);
+    }
+}

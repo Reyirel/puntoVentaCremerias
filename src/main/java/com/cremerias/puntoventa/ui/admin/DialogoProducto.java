@@ -59,6 +59,11 @@ final class DialogoProducto {
     }
 
     static void mostrar(AdminContexto a, ProductoCatalogo p, Runnable alGuardar) {
+        mostrar(a, p, alGuardar, null);
+    }
+
+    /** {@code categoriaInicial}: al dar de alta varios seguidos se conserva la categoría del anterior. */
+    private static void mostrar(AdminContexto a, ProductoCatalogo p, Runnable alGuardar, String categoriaInicial) {
         boolean nuevo = p == null;
         Dialogo d = new Dialogo(nuevo ? "Nuevo producto" : "Editar producto",
                 nuevo ? "Captura sus datos y las presentaciones en que se vende." : p.nombre(),
@@ -74,6 +79,8 @@ final class DialogoProducto {
         categoria.setPromptText("Elige o escribe una nueva");
         if (!nuevo && p.categoria() != null) {
             categoria.setValue(p.categoria());
+        } else if (nuevo && categoriaInicial != null && !categoriaInicial.isBlank()) {
+            categoria.setValue(categoriaInicial);
         }
         TextField marca = new TextField(nuevo || p.marca() == null ? "" : p.marca());
         marca.setPromptText("Ej. Lala");
@@ -311,7 +318,7 @@ final class DialogoProducto {
         d.setContenido(generales, venta, seccionPresentaciones, seccionGramaje, seccionTemporada, seccionAviso);
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
 
-        Runnable guardar = () -> {
+        java.util.function.Consumer<Boolean> guardarYSeguir = otro -> {
             if (nombre.getText() == null || nombre.getText().isBlank()) {
                 campoNombre.setError("Escribe el nombre del producto.");
                 nombre.requestFocus();
@@ -337,10 +344,21 @@ final class DialogoProducto {
                     categoria.getEditor().getText(), marca.getText(), clave.getText(), codigoInventario.getText(),
                     unidad.getValue(), merma.isSelected(), disponibilidad.getValue(), temporada, lista, List.copyOf(eliminadas),
                     gramaje.gramos().orElse(null), merma.isSelected() ? cantidadMerma.gramos().orElse(null) : null, aviso);
+            String categoriaElegida = categoria.getEditor().getText();
             a.guardar(d, (nuevo ? "Producto creado: " : "Producto actualizado: ") + nombre.getText().strip(),
-                    () -> a.admin().productos().guardar(datos, a.usuario()), alGuardar);
+                    () -> a.admin().productos().guardar(datos, a.usuario()), () -> {
+                        alGuardar.run();
+                        if (otro) {
+                            // Alta de varios productos seguidos: formulario limpio con la misma categoría.
+                            mostrar(a, null, alGuardar, categoriaElegida);
+                        }
+                    });
         };
+        Runnable guardar = () -> guardarYSeguir.accept(false);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        if (nuevo) {
+            d.agregarBoton("Crear y agregar otro", "mdi2p-plus", () -> guardarYSeguir.accept(true), "");
+        }
         d.agregarBoton(nuevo ? "Crear producto" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(nombre);

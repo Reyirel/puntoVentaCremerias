@@ -3,6 +3,8 @@ package com.cremerias.puntoventa.ui;
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Sesion;
 import com.cremerias.puntoventa.ui.componentes.MenuLateral;
+import com.cremerias.puntoventa.ui.tutorial.Tutorial;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.CheckMenuItem;
@@ -53,6 +55,29 @@ public class InicioController {
         if (vista.controlador() instanceof ConMenuLateral conMenu) {
             MenuLateral menu = conMenu.menuLateral();
             lateral.getChildren().setAll(menu);
+            // «Ir a…» (Ctrl+K): saltar a cualquier sección escribiendo su nombre.
+            Runnable irA = () -> {
+                if (!navegador.dialogos().hayAbierto()) {
+                    com.cremerias.puntoventa.ui.componentes.IrA.mostrar(navegador.dialogos(), menu.destinos());
+                }
+            };
+            menu.setAlBuscar(irA);
+            javafx.event.EventHandler<javafx.scene.input.KeyEvent> atajoIrA = e -> {
+                if (e.isShortcutDown() && e.getCode() == javafx.scene.input.KeyCode.K) {
+                    irA.run();
+                    e.consume();
+                }
+            };
+            // En la escena (no en un nodo) para que funcione aunque el foco esté en cualquier lado;
+            // se quita al cerrar sesión, cuando esta vista sale de la ventana.
+            lateral.sceneProperty().addListener((o, antes, ahora) -> {
+                if (antes != null) {
+                    antes.removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, atajoIrA);
+                }
+                if (ahora != null) {
+                    ahora.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, atajoIrA);
+                }
+            });
             lateral.setVisible(true);
             lateral.setManaged(true);
             ruta.setVisible(true);
@@ -69,6 +94,16 @@ public class InicioController {
             marcaLugar.setText("· " + sucursal);
         }
         contenido.getChildren().setAll(vista.nodo());
+
+        // La primera vez que esta persona entra en esta caja: recorrido de bienvenida.
+        if (!navegador.contexto().preferencias().tutorialVisto(sesion.usuario().id())) {
+            Platform.runLater(() -> mostrarTutorial(sesion, rol));
+        }
+    }
+
+    private void mostrarTutorial(Sesion sesion, Rol rol) {
+        Tutorial.mostrar(navegador.dialogos(), rol,
+                () -> navegador.contexto().preferencias().guardarTutorialVisto(sesion.usuario().id()));
     }
 
     private static String vistaDe(Rol rol) {
@@ -113,14 +148,35 @@ public class InicioController {
         movimiento.setSelected(navegador.movimientoReducido());
         movimiento.setOnAction(e -> navegador.alternarMovimientoReducido());
 
+        // Las pantallas suelen estar elevadas y lejos de quien atiende: todo se puede ver más grande.
+        javafx.scene.control.Menu tamano = new javafx.scene.control.Menu("Tamaño de la pantalla",
+                new FontIcon("mdi2m-magnify-plus-outline"));
+        javafx.scene.control.ToggleGroup grupoTamano = new javafx.scene.control.ToggleGroup();
+        for (int porcentaje : new int[]{100, 115, 130, 150}) {
+            javafx.scene.control.RadioMenuItem opcion = new javafx.scene.control.RadioMenuItem(
+                    porcentaje == 100 ? "Normal (100 %)" : porcentaje + " %");
+            opcion.setToggleGroup(grupoTamano);
+            opcion.setUserData(porcentaje);
+            opcion.setOnAction(e -> navegador.fijarTamano(porcentaje));
+            tamano.getItems().add(opcion);
+        }
+        MenuItem ayudaTamano = new MenuItem("También con Ctrl + / Ctrl − / Ctrl 0");
+        ayudaTamano.setDisable(true);
+        tamano.getItems().addAll(new SeparatorMenuItem(), ayudaTamano);
+
+        MenuItem tutorial = new MenuItem("Ver tutorial", new FontIcon("mdi2s-school-outline"));
+        tutorial.setOnAction(e -> mostrarTutorial(sesion, rol));
+
         MenuItem salir = new MenuItem("Cerrar sesión", new FontIcon("mdi2l-logout"));
         salir.getStyleClass().add("peligro");
         salir.setOnAction(e -> navegador.cerrarSesion());
 
-        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, new SeparatorMenuItem(), salir);
+        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, tamano, tutorial,
+                new SeparatorMenuItem(), salir);
         menuUsuario.setOnShowing(e -> {
             tema.setSelected(navegador.temaOscuro());
             movimiento.setSelected(navegador.movimientoReducido());
+            grupoTamano.getToggles().forEach(t -> t.setSelected(t.getUserData().equals(navegador.tamano())));
         });
     }
 }

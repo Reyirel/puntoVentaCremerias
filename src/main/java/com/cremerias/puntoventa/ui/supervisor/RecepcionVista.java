@@ -130,6 +130,7 @@ public class RecepcionVista {
         List<TextField> campos = new ArrayList<>();
         List<Label> diferencias = new ArrayList<>();
         Label resumen = new Label("Llegó completo.");
+        Button[] botonConfirmar = new Button[1];
         Runnable recalcular = () -> {
             int faltan = 0;
             int invalidas = 0;
@@ -150,6 +151,9 @@ public class RecepcionVista {
                     Etiqueta.aplicar(etiqueta, "Faltan " + Cantidades.formatear(l.unidad(), dif), Etiqueta.Tono.AVISO);
                 }
             }
+            if (botonConfirmar[0] != null) {
+                botonConfirmar[0].setText(invalidas > 0 || faltan == 0 ? "Llegó completo" : "Confirmar con faltantes");
+            }
             resumen.setText(invalidas > 0 ? "Revisa las cantidades marcadas: lo que llegó no puede ser más de lo enviado."
                     : faltan == 0 ? "Llegó completo." : faltantes(faltan) + " Se reportará como diferencia: sale de "
                     + "tu existencia y el administrador decide si regresó a la bodega o se perdió.");
@@ -167,6 +171,12 @@ public class RecepcionVista {
             llego.getStyleClass().add("recepcion-llego");
             llego.setAccessibleText("Cantidad que llegó de " + l.producto());
             llego.textProperty().addListener((o, a, b) -> recalcular.run());
+            // Al entrar al campo se selecciona el número: se escribe encima sin tener que borrar.
+            llego.focusedProperty().addListener((o, a, enfocado) -> {
+                if (enfocado) {
+                    javafx.application.Platform.runLater(llego::selectAll);
+                }
+            });
             Label unidad = new Label(Cantidades.unidadCaptura(l.unidad()));
             unidad.getStyleClass().add("unidad-campo");
             HBox celda = new HBox(6, llego, unidad);
@@ -211,7 +221,8 @@ public class RecepcionVista {
             });
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        d.agregarBoton("Confirmar recepción", "mdi2c-check", confirmar, "accent");
+        botonConfirmar[0] = d.agregarBoton("Llegó completo", "mdi2c-check", confirmar, "accent");
+        recalcular.run();
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(confirmar);
         if (!campos.isEmpty()) {

@@ -66,6 +66,9 @@ import java.util.function.Predicate;
 public class TablaDatos<T> {
 
     private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final String ANCHO_BASE = "tabla.anchoBase";
+    /** Las columnas se encogen hasta este porcentaje de su ancho antes de desplazar la tabla de lado. */
+    private static final double ENCOGIMIENTO_MAXIMO = 0.65;
 
     /** Acción de una fila (botón de ícono o entrada del menú «Más acciones»). */
     public record Accion<T>(String icono, Function<T, String> texto, Consumer<T> ejecutar, Predicate<T> visible,
@@ -105,6 +108,7 @@ public class TablaDatos<T> {
     private TableColumn<T, ?> flexible;
     private double minimoFlexible = 180;
     private boolean recreacionPendiente;
+    private boolean ajustando;
     private ScrollBar barraVertical;
     private Estado estado = Estado.CARGANDO;
     private Node nodoCargando = EstadoVacio.cargando("Cargando…");
@@ -303,25 +307,59 @@ public class TablaDatos<T> {
         ajustarFlexible();
     }
 
-    /** El espacio sobrante es para la columna flexible; si no cabe todo, se desplaza horizontalmente. */
+    /**
+     * El espacio sobrante es para la columna flexible. Si falta espacio, primero se encogen las
+     * demás columnas (hasta {@link #ENCOGIMIENTO_MAXIMO} de su ancho) para que las acciones de la
+     * fila, que van al final, sigan a la vista; solo si aún no cabe, la tabla se desplaza de lado.
+     */
     private void ajustarFlexible() {
-        if (flexible == null || !flexible.isVisible() || tabla.getWidth() <= 0) {
+        if (flexible == null || !flexible.isVisible() || tabla.getWidth() <= 0 || ajustando) {
             return;
         }
-        double disponible = tabla.getWidth() - tabla.snappedLeftInset() - tabla.snappedRightInset()
-                - (barraVertical != null && barraVertical.isVisible() ? barraVertical.getWidth() : 0) - 1;
-        // Las columnas propias, no getVisibleLeafColumns(): esa lista se actualiza después de que
-        // avisa el cambio de visibilidad y contaría la columna recién mostrada como oculta.
-        double otras = 0;
-        for (TableColumn<T, ?> c : tabla.getColumns()) {
-            if (c != flexible && c.isVisible()) {
-                otras += c.getWidth();
+        ajustando = true;
+        try {
+            double disponible = tabla.getWidth() - tabla.snappedLeftInset() - tabla.snappedRightInset()
+                    - (barraVertical != null && barraVertical.isVisible() ? barraVertical.getWidth() : 0) - 1;
+            // Las columnas propias, no getVisibleLeafColumns(): esa lista se actualiza después de que
+            // avisa el cambio de visibilidad y contaría la columna recién mostrada como oculta.
+            double base = 0;
+            double encogible = 0;
+            for (TableColumn<T, ?> c : tabla.getColumns()) {
+                if (c != flexible && c.isVisible()) {
+                    base += anchoBase(c);
+                    encogible += anchoBase(c) - limiteEncogido(c);
+                }
             }
+            double faltante = base + minimoFlexible - disponible;
+            double proporcion = faltante <= 0 || encogible <= 0 ? 0 : Math.min(1, faltante / encogible);
+            double otras = 0;
+            for (TableColumn<T, ?> c : tabla.getColumns()) {
+                if (c != flexible && c.isVisible()) {
+                    double ancho = Math.floor(anchoBase(c) - (anchoBase(c) - limiteEncogido(c)) * proporcion);
+                    if (Math.abs(c.getPrefWidth() - ancho) > 0.5) {
+                        c.setPrefWidth(ancho);
+                    }
+                    otras += ancho;
+                }
+            }
+            double ancho = Math.max(minimoFlexible, Math.floor(disponible - otras));
+            if (Math.abs(flexible.getPrefWidth() - ancho) > 0.5) {
+                flexible.setPrefWidth(ancho);
+            }
+        } finally {
+            ajustando = false;
         }
-        double ancho = Math.max(minimoFlexible, Math.floor(disponible - otras));
-        if (Math.abs(flexible.getPrefWidth() - ancho) > 0.5) {
-            flexible.setPrefWidth(ancho);
-        }
+    }
+
+    /** Ancho pedido por la página (o por el usuario al arrastrar el borde), antes de encoger. */
+    private static double anchoBase(TableColumn<?, ?> c) {
+        return c.getProperties().get(ANCHO_BASE) instanceof Double d ? d : c.getPrefWidth();
+    }
+
+    /** Lo más que se encoge una columna; las de ancho fijo (acciones) no se encogen. */
+    private static double limiteEncogido(TableColumn<?, ?> c) {
+        double base = anchoBase(c);
+        return c.isResizable() ? Math.min(base, Math.max(c.getMinWidth(), base * ENCOGIMIENTO_MAXIMO)) : base;
     }
 
     /**
@@ -348,7 +386,7 @@ public class TablaDatos<T> {
         double total = 16;
         for (TableColumn<T, ?> c : tabla.getColumns()) {
             if (c.isVisible()) {
-                total += c == flexible ? minimoFlexible : c.getPrefWidth();
+                total += c == flexible ? minimoFlexible : anchoBase(c);
             }
         }
         return total;
@@ -356,9 +394,19 @@ public class TablaDatos<T> {
 
     private void instalarAyudasEncabezado() {
         for (Node n : tabla.lookupAll(".column-header")) {
-            if (n instanceof TableColumnHeader h && h.getTableColumn() != null
-                    && h.getTableColumn().getProperties().get("ayuda") instanceof String ayuda) {
-                Tooltip.install(h, new Tooltip(ayuda));
+            if (!(n instanceof TableColumnHeader h) || h.getTableColumn() == null) {
+                continue;
+            }
+            String titulo = h.getTableColumn().getText();
+            Object ayuda = h.getTableColumn().getProperties().get("ayuda");
+            // Si la columna se encoge, el título se recorta («Prod…»): la ayuda siempre trae el nombre completo.
+            String texto = ayuda instanceof String a ? (titulo == null || titulo.isBlank() ? a : titulo + ": " + a)
+                    : titulo;
+            if (texto != null && !texto.isBlank()) {
+                Tooltip t = new Tooltip(texto);
+                t.setWrapText(true);
+                t.setMaxWidth(360);
+                Tooltip.install(h, t);
             }
         }
     }
@@ -381,6 +429,14 @@ public class TablaDatos<T> {
             this.columna = columna;
             columna.setPrefWidth(120);
             columna.setMinWidth(56);
+            columna.getProperties().put(ANCHO_BASE, 120.0);
+            // Cualquier cambio de ancho que no hace el ajuste automático (la página o el usuario al
+            // arrastrar el borde) es el nuevo ancho deseado.
+            columna.prefWidthProperty().addListener((o, a, b) -> {
+                if (!ajustando && columna != flexible) {
+                    columna.getProperties().put(ANCHO_BASE, b.doubleValue());
+                }
+            });
             columna.widthProperty().addListener((o, a, b) -> {
                 if (columna != flexible) {
                     ajustarFlexible();

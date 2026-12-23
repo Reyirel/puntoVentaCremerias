@@ -316,6 +316,7 @@ public class CajaController {
                 boton.getStyleClass().addAll("button-icon", "flat", "danger", "boton-quitar");
                 boton.setFocusTraversable(false);
                 boton.setTooltip(new Tooltip("Quitar (Supr)"));
+                boton.setAccessibleText("Quitar producto de la venta");
                 boton.setOnAction(e -> quitar(getItem()));
                 setAlignment(Pos.CENTER);
             }
@@ -328,8 +329,22 @@ public class CajaController {
         });
 
         tablaCarrito.getColumns().setAll(List.of(numero, producto, precio, cantidad, importe, quitar));
-        producto.prefWidthProperty().bind(tablaCarrito.widthProperty()
-                .subtract(48 + 120 + 170 + 130 + 60 + 18));
+        // El producto se queda con el espacio que sobra, pero nunca menos de 200 px: si la pantalla es
+        // angosta (o la interfaz está agrandada), se encogen primero las demás columnas.
+        List<TableColumn<LineaVenta, LineaVenta>> fijas = List.of(numero, precio, cantidad, importe, quitar);
+        double[] anchos = {48, 120, 170, 130, 60};
+        double sumaFijas = java.util.Arrays.stream(anchos).sum();
+        tablaCarrito.widthProperty().addListener((o, a, b) -> {
+            double disponible = b.doubleValue() - 18;
+            double factor = Math.max(0.6, Math.min(1, (disponible - 200) / sumaFijas));
+            double usado = 0;
+            for (int i = 0; i < fijas.size(); i++) {
+                double ancho = Math.floor(anchos[i] * factor);
+                fijas.get(i).setPrefWidth(ancho);
+                usado += ancho;
+            }
+            producto.setPrefWidth(Math.max(200, disponible - usado));
+        });
 
         tablaCarrito.setRowFactory(t -> {
             TableRow<LineaVenta> fila = new TableRow<>();
@@ -403,8 +418,8 @@ public class CajaController {
     /** Cantidad con botones − / + (piezas) o botón para capturar el peso (granel). */
     private final class CeldaCantidad extends TableCell<LineaVenta, LineaVenta> {
         private final Label valor = new Label();
-        private final Button menos = botonCantidad("mdi2m-minus");
-        private final Button mas = botonCantidad("mdi2p-plus");
+        private final Button menos = botonCantidad("mdi2m-minus", "Una pieza menos (−)");
+        private final Button mas = botonCantidad("mdi2p-plus", "Una pieza más (+)");
         private final Button peso = new Button();
         private final HBox piezas = new HBox(6, menos, valor, mas);
 
@@ -440,8 +455,10 @@ public class CajaController {
             }
         }
 
-        private Button botonCantidad(String icono) {
+        private Button botonCantidad(String icono, String nombre) {
             Button b = new Button(null, new FontIcon(icono));
+            b.setAccessibleText(nombre);
+            b.setTooltip(new Tooltip(nombre));
             b.getStyleClass().addAll("button-icon", "rounded", "boton-cantidad");
             b.setFocusTraversable(false);
             return b;
@@ -617,6 +634,8 @@ public class CajaController {
             boton.setMaxWidth(Double.MAX_VALUE);
             boton.setFocusTraversable(false);
             boton.setTooltip(new Tooltip(TOOLTIPS_ACCIONES[i]));
+            // El texto va dentro del gráfico: sin esto un lector de pantalla no sabría qué botón es.
+            boton.setAccessibleText(a[0] + " (" + a[2] + "): " + TOOLTIPS_ACCIONES[i]);
             Runnable accion = (Runnable) a[3];
             boton.setOnAction(e -> accion.run());
             contenido.prefWidthProperty().bind(boton.widthProperty().subtract(28));
@@ -637,7 +656,29 @@ public class CajaController {
             texto.getStyleClass().add("atajo-texto");
             HBox atajo = new HBox(6, tecla, texto);
             atajo.setAlignment(Pos.CENTER_LEFT);
+            atajo.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            atajo.managedProperty().bind(atajo.visibleProperty());
             barraAtajos.getChildren().add(atajo);
+        }
+        // Siempre en un renglón: si no cabe (p. ej. con el menú lateral abierto), se esconden primero
+        // los del final (F12, Supr, F2), que ya se ven en sus propios botones.
+        barraAtajos.widthProperty().addListener((o, a, b) -> acomodarAtajos());
+    }
+
+    private void acomodarAtajos() {
+        double disponible = barraAtajos.getWidth() - barraAtajos.snappedLeftInset() - barraAtajos.snappedRightInset();
+        if (disponible <= 0) {
+            return;
+        }
+        double usado = 0;
+        boolean cabe = true;
+        for (javafx.scene.Node n : barraAtajos.getChildren()) {
+            double ancho = n.prefWidth(-1) + (usado > 0 ? barraAtajos.getHgap() : 0);
+            cabe = cabe && usado + ancho <= disponible;
+            n.setVisible(cabe);
+            if (cabe) {
+                usado += ancho;
+            }
         }
     }
 
@@ -1380,6 +1421,7 @@ public class CajaController {
             iniciarTurno();
             return;
         }
+        actualizarInfoTurno();
         Dialogo d = new Dialogo("Caja con turno abierto",
                 "El turno de " + t.usuarioNombre() + " sigue abierto desde las "
                         + HORA.format(t.abiertoEn().atZone(ZoneId.systemDefault())) + ".",
@@ -1405,6 +1447,12 @@ public class CajaController {
             iniciarTurno();
         }, "accent");
         d.setFocoInicial(continuar);
+        // Se puede cerrar (X o Esc) para ir a otra sección del menú; la caja vuelve a preguntar al vender.
+        d.setAlCancelar(() -> {
+            d.cerrar();
+            avisos.info("La caja sigue con el turno de " + t.usuarioNombre()
+                    + ". Te volverá a preguntar cuando quieras vender.");
+        });
         dialogos.mostrar(d);
     }
 
@@ -1470,7 +1518,12 @@ public class CajaController {
 
     private boolean cajaAbierta() {
         if (turno == null) {
-            abrirTurno();
+            if (ctx.caja().turnoAbierto().isPresent()) {
+                // Otro usuario dejó su turno abierto: se pregunta qué hacer en vez de fallar al abrir uno nuevo.
+                verificarTurno();
+            } else {
+                abrirTurno();
+            }
         }
         return turno != null;
     }
@@ -1524,8 +1577,11 @@ public class CajaController {
 
     private void actualizarInfoTurno() {
         if (turno == null) {
-            infoTurno.setText("Sin turno · se abre con la siguiente venta");
-            infoVentas.setText("");
+            // Dos renglones cortos en lugar de uno largo que se recorta en la tarjeta.
+            infoTurno.setText("Sin turno propio");
+            infoVentas.setText(ctx.caja().turnoAbierto()
+                    .map(t -> "Sigue abierto el turno de " + t.usuarioNombre())
+                    .orElse("Se abre con la siguiente venta"));
             return;
         }
         ResumenTurno r = ctx.caja().resumen(turno);

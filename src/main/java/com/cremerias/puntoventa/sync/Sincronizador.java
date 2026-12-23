@@ -208,7 +208,18 @@ public class Sincronizador implements AutoCloseable {
     }
 
     @Override
+    /**
+     * Detiene las revisiones y espera (poco) a que termine la que esté en curso, para que nada siga
+     * usando la base después de cerrar la app.
+     */
     public void close() {
         ejecutor.shutdownNow();
+        try {
+            if (!ejecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                log.warn("La sincronización no terminó a tiempo al cerrar; lo pendiente se sube al volver a abrir");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

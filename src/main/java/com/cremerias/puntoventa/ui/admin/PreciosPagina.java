@@ -212,7 +212,7 @@ public class PreciosPagina extends Pagina {
         }
 
         barraReglas = new BarraHerramientas();
-        barraReglas.buscador("Buscar producto, categoría, sucursal o folio");
+        barraReglas.buscador("Buscar producto o categoría");
         filtroCanal = barraReglas.filtro("Canal", new ComboBox<>(FXCollections.observableArrayList(FiltroCanal.values())),
                 FiltroCanal.TODOS, f -> f.texto);
         filtroCanal.setValue(FiltroCanal.TODOS);
@@ -337,6 +337,22 @@ public class PreciosPagina extends Pagina {
     }
 
     private void formularioRegla(ReglaPrecio r) {
+        formularioRegla(r, null, null, null);
+    }
+
+    /** Desde la lista de precios: el margen de un producto en el canal y sucursal que se están viendo. */
+    private void margenDeProducto(PreciosService.FilaLista f) {
+        ReglaPrecio regla = f.regla();
+        if (regla != null && regla.activo() && f.producto().id().equals(regla.productoId())) {
+            formularioRegla(regla);
+            return;
+        }
+        Sucursal s = sucursalLista.getValue();
+        formularioRegla(null, f.producto(), canalLista.getValor(), s == null || s.id() == null ? null : s);
+    }
+
+    private void formularioRegla(ReglaPrecio r, ProductoCatalogo productoInicial, ReglaPrecio.Canal canalInicial,
+                                 Sucursal sucursalInicial) {
         boolean nueva = r == null;
         Dialogo d = new Dialogo(nueva ? "Nueva regla de precio" : "Editar regla " + r.folio(),
                 "El porcentaje convierte el costo en precio para el canal que elijas.", "mdi2p-percent-outline",
@@ -459,6 +475,16 @@ public class PreciosPagina extends Pagina {
             hasta.setValue(r.vigenteHasta());
             notas.setText(r.notas());
         } else {
+            if (canalInicial != null) {
+                canal.setValor(canalInicial);
+            }
+            if (productoInicial != null) {
+                alcance.setValor("PRODUCTO");
+                producto.setValue(productoInicial);
+            }
+            if (sucursalInicial != null) {
+                sucursal.setValue(sucursalInicial);
+            }
             alCambiarProducto.run();
         }
         alCambiarAlcance.run();
@@ -790,6 +816,9 @@ public class PreciosPagina extends Pagina {
                 .numero().ancho(130).ayuda("Precio menos costo por unidad del producto, con la presentación principal.");
         lista.formato("Margen", PreciosPagina::margen, (f, v) -> v == null ? "—" : texto(v) + " %").numero().ancho(96)
                 .ayuda("Utilidad entre precio: la parte del precio que queda de ganancia.");
+        lista.acciones(Accion.<PreciosService.FilaLista>boton("mdi2p-percent-outline", "Margen de este producto",
+                this::margenDeProducto));
+        lista.setAlActivar(this::margenDeProducto);
         lista.marcar("atenuada", f -> f.costoBaseCentavos() == 0);
         lista.setVacio(new EstadoVacio("mdi2f-format-list-bulleted", "No hay productos activos.", null));
         lista.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con esa búsqueda.", barraLista::limpiar));

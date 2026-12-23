@@ -34,6 +34,24 @@ public class PreferenciasService {
         return database.con(c -> config.obtener(c, ConfigLocalRepository.TEMA)).map("oscuro"::equals).orElse(false);
     }
 
+    /** Tamaño de la interfaz en porcentaje (100 = normal). Es del equipo, no de cada usuario. */
+    public int tamano() {
+        return database.con(c -> config.obtener(c, ConfigLocalRepository.TAMANO_INTERFAZ)).map(v -> {
+            try {
+                return Integer.parseInt(v);
+            } catch (NumberFormatException e) {
+                return 100;
+            }
+        }).orElse(100);
+    }
+
+    public void guardarTamano(int porcentaje) {
+        database.con(c -> {
+            config.guardar(c, ConfigLocalRepository.TAMANO_INTERFAZ, String.valueOf(porcentaje));
+            return null;
+        });
+    }
+
     public void guardarTemaOscuro(boolean oscuro) {
         database.con(c -> {
             config.guardar(c, ConfigLocalRepository.TEMA, oscuro ? "oscuro" : "claro");
@@ -66,6 +84,15 @@ public class PreferenciasService {
 
     public void guardarTicketEnNegritas(boolean negritas) {
         marcar(ConfigLocalRepository.TICKET_NEGRITAS, negritas);
+    }
+
+    /** Si esta persona ya vio (o saltó) el tutorial de bienvenida en esta caja. */
+    public boolean tutorialVisto(String usuarioId) {
+        return marcada(ConfigLocalRepository.TUTORIAL_VISTO + usuarioId);
+    }
+
+    public void guardarTutorialVisto(String usuarioId) {
+        marcar(ConfigLocalRepository.TUTORIAL_VISTO + usuarioId, true);
     }
 
     private boolean marcada(String clave) {

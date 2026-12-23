@@ -42,10 +42,25 @@ class AppContextTest {
 
     @AfterEach
     void restaurar() {
+        cerrarArchivoDeLog();
         if (homeAnterior == null) {
             System.clearProperty(HOME);
         } else {
             System.setProperty(HOME, homeAnterior);
+        }
+    }
+
+    /**
+     * El log se escribe dentro de la carpeta de la caja ({@code cremerias.home}), que aquí es la
+     * temporal de la prueba. En Windows un archivo abierto no se puede borrar, así que se cierra antes
+     * de que JUnit limpie la carpeta. Por reflexión: el módulo de la app no depende de logback.
+     */
+    private static void cerrarArchivoDeLog() {
+        Object fabrica = org.slf4j.LoggerFactory.getILoggerFactory();
+        try {
+            fabrica.getClass().getMethod("reset").invoke(fabrica);
+        } catch (ReflectiveOperationException e) {
+            // Otra implementación de SLF4J: no hay archivo que cerrar.
         }
     }
 

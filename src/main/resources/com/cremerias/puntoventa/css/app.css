@@ -581,7 +581,7 @@
     -fx-background-radius: 4;
     -fx-padding: 0 5 0 5;
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11px;
+    -fx-font-size: 12px;
     -fx-text-fill: -texto-secundario;
 }
 
@@ -841,7 +841,7 @@
 .nav-grupo {
     -fx-text-fill: -nav-titulo;
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11.5px;
+    -fx-font-size: 12px;
     -fx-padding: 8 8 3 12;
 }
 
@@ -936,7 +936,7 @@
     -fx-background-radius: 9;
     -fx-text-fill: #FFFFFF;
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11px;
+    -fx-font-size: 12px;
     -fx-padding: 1 6 1 6;
     -fx-alignment: center;
 }
@@ -966,7 +966,7 @@
 
 .nav-pie .nav-pie-etiqueta {
     -fx-text-fill: -nav-titulo;
-    -fx-font-size: 11.5px;
+    -fx-font-size: 12px;
     -fx-font-family: "Inter SemiBold";
 }
 
@@ -1235,7 +1235,7 @@
     -fx-background-radius: 8;
     -fx-text-fill: #FFFFFF;
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11px;
+    -fx-font-size: 12px;
     -fx-padding: 0 5 0 5;
     -fx-alignment: center;
 }
@@ -1788,7 +1788,7 @@
     -fx-background-radius: 9;
     -fx-text-fill: -neutro;
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11.5px;
+    -fx-font-size: 12px;
     -fx-padding: 0 6 0 6;
     -fx-alignment: center;
 }
@@ -3174,7 +3174,7 @@
 
 .ultimo-etiqueta {
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 11.5px;
+    -fx-font-size: 12px;
     -fx-text-fill: -texto-secundario;
 }
 
@@ -3638,4 +3638,308 @@ HBox:con-pendientes .accion-texto {
     -fx-border-color: -borde-sutil;
     -fx-border-radius: 8;
     -fx-padding: 12 16 12 16;
+}
+
+/* =====================================================================
+   Tutorial de bienvenida (ui/tutorial): ilustraciones hechas con figuras,
+   con los colores del tema para que se vean bien en claro y oscuro.
+   ===================================================================== */
+
+.tut-escenario {
+    -fx-alignment: center;
+}
+
+.tut-lienzo {
+    -fx-background-color: -superficie-sutil;
+    -fx-background-radius: 10;
+    -fx-border-color: -borde-sutil;
+    -fx-border-radius: 10;
+}
+
+.tut-paso {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+    -fx-text-fill: -acento-texto;
+}
+
+.tut-titulo {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 19px;
+    -fx-text-fill: -texto;
+}
+
+.tut-texto {
+    -fx-font-size: 14px;
+    -fx-text-fill: -texto-secundario;
+    -fx-line-spacing: 2;
+}
+
+.tut-punto {
+    -fx-fill: -borde-fuerte;
+    -fx-cursor: hand;
+}
+
+.tut-punto:actual {
+    -fx-fill: -acento;
+    -fx-scale-x: 1.3;
+    -fx-scale-y: 1.3;
+}
+
+/* --- Figuras --- */
+
+.tut-circulo.tut-acento { -fx-fill: -acento-suave; -fx-stroke: -acento-borde; -fx-stroke-width: 2; }
+.tut-circulo.tut-suave { -fx-fill: -superficie; -fx-stroke: -borde; -fx-stroke-width: 1.5; }
+.tut-circulo.tut-camion { -fx-fill: -acento; -fx-stroke: transparent; }
+
+.tut-icono-acento { -fx-icon-color: -acento-texto; }
+.tut-icono-suave { -fx-icon-color: -texto-secundario; }
+.tut-icono-camion { -fx-icon-color: -texto-inverso; }
+.tut-icono { -fx-icon-color: -texto-secundario; }
+.tut-icono-exito { -fx-icon-color: -exito; }
+.tut-icono-peligro { -fx-icon-color: -peligro; }
+.tut-icono-aviso { -fx-icon-color: -aviso; }
+.tut-icono-menu { -fx-icon-color: -nav-texto; }
+.tut-cursor { -fx-icon-color: -texto; }
+
+.tut-circulo-borde {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 46;
+    -fx-border-color: -acento-borde;
+    -fx-border-width: 2;
+    -fx-border-radius: 46;
+}
+
+.tut-enlace {
+    -fx-stroke: -borde-fuerte;
+    -fx-stroke-width: 2;
+    -fx-stroke-dash-array: 6 6;
+}
+
+.tut-paquete { -fx-fill: -acento; }
+.tut-laser { -fx-fill: -peligro; -fx-opacity: 0.85; }
+
+.tut-panel {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 10;
+    -fx-border-color: -borde;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14 12 14;
+}
+
+.tut-pie-panel {
+    -fx-border-color: -borde-sutil transparent transparent transparent;
+    -fx-padding: 8 0 0 0;
+}
+
+.tut-fila-texto { -fx-font-size: 13px; -fx-text-fill: -texto; }
+.tut-fila-valor { -fx-font-family: "Inter SemiBold"; -fx-font-size: 13px; -fx-text-fill: -texto; }
+.tut-total { -fx-font-family: "Inter SemiBold"; -fx-font-size: 16px; -fx-text-fill: -acento-texto; }
+.tut-exito { -fx-font-family: "Inter SemiBold"; -fx-font-size: 14px; -fx-text-fill: -exito; }
+.tut-nota { -fx-font-size: 12px; -fx-text-fill: -texto-secundario; }
+.tut-leyenda { -fx-font-family: "Inter SemiBold"; -fx-font-size: 16px; -fx-text-fill: -texto; }
+.tut-leyenda-chica { -fx-font-size: 12px; -fx-text-fill: -texto-secundario; }
+
+.tut-tecla {
+    -fx-background-color: -superficie;
+    -fx-border-color: -borde -borde -borde-fuerte -borde;
+    -fx-border-width: 1 1 3 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 8 9 7 9;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13px;
+    -fx-text-fill: -texto-secundario;
+}
+
+.tut-tecla:activa {
+    -fx-background-color: -acento;
+    -fx-border-color: -acento-presionado;
+    -fx-text-fill: -texto-inverso;
+    -fx-translate-y: 2;
+}
+
+.tut-chip {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 8;
+    -fx-border-color: -borde;
+    -fx-border-radius: 8;
+    -fx-padding: 8 12 8 12;
+}
+
+.tut-chip:activa {
+    -fx-background-color: -acento-suave;
+    -fx-border-color: -acento-borde;
+}
+
+.tut-chip-texto { -fx-font-size: 13.5px; -fx-text-fill: -texto; }
+
+.tut-ticket {
+    -fx-background-color: white;
+    -fx-background-radius: 3;
+    -fx-border-color: -borde;
+    -fx-border-radius: 3;
+    -fx-padding: 10 12 10 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.12), 8, 0, 0, 2);
+}
+
+.tut-renglon { -fx-fill: #C5CCD4; }
+
+.tut-moneda { -fx-fill: -aviso-suave; -fx-stroke: -aviso; -fx-stroke-width: 1.5; }
+
+.tut-burbuja {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 10 10 10 2;
+    -fx-border-color: -borde;
+    -fx-border-radius: 10 10 10 2;
+    -fx-padding: 6 10 6 10;
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -texto;
+}
+
+.tut-pin { -fx-fill: -acento; }
+
+.tut-lote {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 8;
+    -fx-border-color: -borde;
+    -fx-border-radius: 8;
+}
+
+.tut-barra { -fx-fill: -acento-borde; }
+.tut-barra-meta { -fx-fill: -acento; }
+.tut-meta { -fx-stroke: -exito; -fx-stroke-width: 1.5; -fx-stroke-dash-array: 5 5; }
+
+.tut-camino {
+    -fx-stroke: -borde-fuerte;
+    -fx-stroke-width: 4;
+    -fx-stroke-dash-array: 10 8;
+    -fx-fill: transparent;
+    -fx-stroke-line-cap: round;
+}
+
+.tut-parada { -fx-fill: -superficie; -fx-stroke: -acento; -fx-stroke-width: 3; }
+
+.tut-menu {
+    -fx-background-color: -nav;
+    -fx-background-radius: 10;
+    -fx-padding: 8;
+}
+
+.tut-menu-opcion {
+    -fx-background-radius: 6;
+    -fx-padding: 6 10 6 10;
+}
+
+.tut-menu-texto { -fx-font-size: 13px; -fx-text-fill: -nav-texto; }
+
+.tut-menu-opcion:activa { -fx-background-color: -nav-activo; }
+.tut-menu-opcion:activa .tut-menu-texto { -fx-text-fill: -nav-texto-activo; }
+.tut-menu-opcion:activa .tut-icono-menu { -fx-icon-color: -acento-borde; }
+
+.tut-menu-opcion-claro {
+    -fx-background-radius: 6;
+    -fx-padding: 6 8 6 8;
+}
+
+.tut-menu-opcion-claro:activa { -fx-background-color: -acento-suave; }
+
+.tut-contador-aviso {
+    -fx-background-color: -peligro;
+    -fx-background-radius: 12;
+    -fx-min-width: 24;
+    -fx-min-height: 24;
+    -fx-alignment: center;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+    -fx-text-fill: white;
+}
+
+.tut-avatar {
+    -fx-background-color: -acento;
+    -fx-background-radius: 14;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-alignment: center;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11px;
+    -fx-text-fill: white;
+}
+
+/* ---------- «Ir a…» (Ctrl+K) ---------- */
+.button.nav-ir-a {
+    -fx-background-color: -nav-hover;
+    -fx-background-radius: 6;
+    -fx-border-color: -nav-borde;
+    -fx-border-radius: 6;
+    -fx-padding: 6 10 6 10;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+
+.button.nav-ir-a:hover {
+    -fx-background-color: -nav-activo;
+}
+
+.nav-ir-a .ikonli-font-icon {
+    -fx-icon-color: -nav-titulo;
+    -fx-icon-size: 16px;
+}
+
+.nav-ir-a-texto {
+    -fx-text-fill: -nav-texto;
+    -fx-font-size: 13px;
+}
+
+.kbd.nav-ir-a-tecla {
+    -fx-background-color: transparent;
+    -fx-border-color: -nav-borde;
+    -fx-text-fill: -nav-titulo;
+}
+
+.ir-a-lista {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+}
+
+.ir-a-lista .list-cell {
+    -fx-padding: 4 10 4 10;
+}
+
+.ir-a-nombre {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 14px;
+}
+
+.ir-a-grupo {
+    -fx-font-size: 12px;
+    -fx-text-fill: -texto-secundario;
+}
+
+.ir-a-icono {
+    -fx-icon-size: 20px;
+    -fx-icon-color: -acento;
+}
+
+.ir-a-pendientes {
+    -fx-background-color: -acento;
+    -fx-text-fill: white;
+    -fx-background-radius: 10;
+    -fx-padding: 1 8 1 8;
+    -fx-font-size: 12px;
+    -fx-font-family: "Inter SemiBold";
+}
+
+/* El elegido se distingue por fondo y barra, con el texto oscuro de siempre (legible con o sin foco). */
+.ir-a-lista .list-cell:filled:selected {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: transparent transparent transparent -acento;
+    -fx-border-width: 0 0 0 3;
+}
+
+.ir-a-lista .list-cell:filled:selected .ir-a-nombre {
+    -fx-text-fill: -color-fg-default;
+}
+
+.ir-a-lista .list-cell:filled:selected .ir-a-grupo {
+    -fx-text-fill: -color-fg-muted;
 }

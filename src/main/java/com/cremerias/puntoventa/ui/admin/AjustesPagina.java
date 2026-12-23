@@ -176,7 +176,7 @@ public class AjustesPagina extends Pagina {
         metricaSobrante = resumen.agregar("Sobrantes al costo");
         metricaAjustes = resumen.agregar("Ajustes");
         barraAjustes = new BarraHerramientas();
-        barraAjustes.buscador("Buscar folio, producto, documento o nota");
+        barraAjustes.buscador("Buscar folio o producto");
         ubicacion = barraAjustes.filtro("Ubicación", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre()
                 : Formatos.sucursal(s));
         ubicacion.setValue(TODAS);

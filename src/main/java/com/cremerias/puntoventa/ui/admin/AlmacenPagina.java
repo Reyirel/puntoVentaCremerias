@@ -55,7 +55,7 @@ public class AlmacenPagina extends Pagina {
     /** Lo que se señala en la columna de estado (solo excepciones; lo normal va sin etiqueta). */
     private enum Situacion {
         AGOTADO("Agotado", Etiqueta.Tono.PELIGRO), DESHABILITADO("Deshabilitado", Etiqueta.Tono.NEUTRO),
-        NORMAL(null, Etiqueta.Tono.NEUTRO);
+        NORMAL("Con existencia", Etiqueta.Tono.NEUTRO);
 
         final String texto;
         final Etiqueta.Tono tono;
@@ -112,7 +112,7 @@ public class AlmacenPagina extends Pagina {
         metricaAgotados = resumen.agregar("Agotados");
 
         barra = new BarraHerramientas();
-        barra.buscador("Buscar producto, clave o código");
+        barra.buscador("Buscar producto o clave");
         estado = barra.filtro("Estado", new ComboBox<>(FXCollections.observableArrayList(Estado.values())),
                 Estado.TODOS, e -> e.texto);
         estado.setValue(Estado.TODOS);

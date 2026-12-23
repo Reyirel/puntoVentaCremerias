@@ -72,6 +72,11 @@ public class AuthService {
                     return new ResultadoLogin.Rechazado(falla.motivo(), falla.mensaje());
                 }
                 Usuario usuario = ((Verificacion.Correcta) verificacion).usuario();
+                if (esDeRuta(c, usuario.sucursalId())) {
+                    bitacora.registrar(c, usuarioTexto, usuario.id(), dispositivoId, false, "CUENTA_DE_RUTA");
+                    return new ResultadoLogin.Rechazado(Motivo.CUENTA_DE_RUTA,
+                            "Esta cuenta es de una ruta: se usa en la app del camión, no en la caja.");
+                }
                 Optional<AccesoService.Bloqueo> bloqueo = accesos.verificarEntrada(c, usuario);
                 if (bloqueo.isPresent()) {
                     bitacora.registrar(c, usuarioTexto, usuario.id(), dispositivoId, false, "FUERA_DE_HORARIO");
@@ -121,6 +126,18 @@ public class AuthService {
             });
         } finally {
             limpiar(password);
+        }
+    }
+
+    private static boolean esDeRuta(Connection c, String sucursalId) throws SQLException {
+        if (sucursalId == null) {
+            return false;
+        }
+        try (java.sql.PreparedStatement ps = c.prepareStatement("SELECT 1 FROM sucursales WHERE id = ? AND tipo = 'RUTA'")) {
+            ps.setString(1, sucursalId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         }
     }
 

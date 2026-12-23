@@ -131,7 +131,7 @@ public class SurtidosPagina extends Pagina {
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
-        barra.buscador("Buscar folio, sucursal o quién surtió");
+        barra.buscador("Buscar folio o sucursal");
         barra.agregar(periodo);
         sucursal = barra.filtro("Sucursal", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre() : Formatos.sucursal(s));
         sucursal.setPrefWidth(240);

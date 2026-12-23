@@ -286,7 +286,17 @@ final class DialogoCompra {
             l.costo.setPromptText("0.00");
             l.costo.setPrefColumnCount(7);
             l.costo.setAccessibleText("Costo unitario de " + p.nombre());
+            l.costo.focusedProperty().addListener((o, x, enfocado) -> {
+                if (enfocado) {
+                    Platform.runLater(l.costo::selectAll);
+                }
+            });
             l.costo.textProperty().addListener((o, x, y) -> recalcular[0].run());
+            // Propuesta: el costo de la última compra de este producto en esta presentación (casi siempre se repite).
+            a.admin().compras().ultimoCosto(p.id(), pr == null ? null : pr.id()).ifPresent(costo -> {
+                l.costo.setCentavos(costo);
+                l.costo.setTooltip(new Tooltip("Propuesto: el costo de la última compra. Cámbialo si subió o bajó."));
+            });
             lineas.add(l);
             d.marcarCambios();
             redibujar[0].run();
@@ -302,9 +312,15 @@ final class DialogoCompra {
             boolean varias = activas.size() > 1;
             presentacionNueva.setVisible(varias);
             presentacionNueva.setManaged(varias);
+            Presentacion escaneada = SelectorProducto.presentacionEscaneada(selector);
             if (varias) {
                 presentacionNueva.setItems(FXCollections.observableArrayList(activas));
-                presentacionNueva.setValue(activas.contains(p.principal()) ? p.principal() : activas.getFirst());
+                presentacionNueva.setValue(escaneada != null && activas.contains(escaneada) ? escaneada
+                        : activas.contains(p.principal()) ? p.principal() : activas.getFirst());
+            }
+            // Con el lector la presentación ya se sabe por el código: se agrega directo y se pasa a la cantidad.
+            if (escaneada != null) {
+                Platform.runLater(accionAgregar);
             }
         });
         selector.getEditor().setOnAction(e -> {
@@ -367,6 +383,32 @@ final class DialogoCompra {
         d.separarBotones();
         d.agregarBoton("Registrar compra", "mdi2c-check", registrar, "accent", "large");
         d.setAlCancelar(d::cerrar);
+        // Enter avanza como en una hoja: producto → Agregar → pagado → bonificado → costo → siguiente
+        // producto. Registrar la compra siempre es con el botón (nunca por un Enter de más).
+        d.setAlConfirmar(() -> {
+            javafx.scene.Node foco = d.getScene() == null ? null : d.getScene().getFocusOwner();
+            if (foco == selector.getEditor() || foco == selector || foco == presentacionNueva || foco == agregar) {
+                if (SelectorProducto.valor(selector) != null) {
+                    accionAgregar.run();
+                }
+                return;
+            }
+            for (Linea l : lineas) {
+                if (foco == l.pagada) {
+                    l.bonificada.requestFocus();
+                    return;
+                }
+                if (foco == l.bonificada) {
+                    l.costo.requestFocus();
+                    return;
+                }
+                if (foco == l.costo) {
+                    selector.requestFocus();
+                    return;
+                }
+            }
+            selector.requestFocus();
+        });
         d.setFocoInicial(proveedor.getItems().isEmpty() ? selector : proveedor);
         d.vigilarCambios(proveedor, documento, fechaDocumento, notas);
         a.dialogos().mostrar(d);

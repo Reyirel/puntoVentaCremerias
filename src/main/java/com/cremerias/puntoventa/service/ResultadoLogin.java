@@ -19,6 +19,8 @@ public sealed interface ResultadoLogin {
         CREDENCIALES_INVALIDAS,
         USUARIO_INACTIVO,
         USUARIO_BLOQUEADO,
-        FUERA_DE_HORARIO
+        FUERA_DE_HORARIO,
+        /** Usuario de una ruta (camión): entra con la app del teléfono, no en una caja. */
+        CUENTA_DE_RUTA
     }
 }

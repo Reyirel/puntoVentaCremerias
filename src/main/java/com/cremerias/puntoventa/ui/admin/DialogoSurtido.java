@@ -4,6 +4,7 @@ import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Unidad;
+import com.cremerias.puntoventa.service.admin.LecturaCodigo;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Campos;
@@ -162,6 +163,19 @@ final class DialogoSurtido {
         errorCaptura.managedProperty().bind(errorCaptura.visibleProperty());
         errorCaptura.setVisible(false);
 
+        // Lector de código de barras (o clave tecleada): cada lectura suma al surtido sin tocar el mouse.
+        // Así se arma rápido la carga de un camión: se escanea todo, se revisa la lista y se confirma.
+        TextField escaner = new TextField();
+        escaner.setId("surtido-escaner");
+        escaner.setPromptText("Escanea el código de barras o escribe la clave y Enter  (3*código suma tres)");
+        escaner.setAccessibleText("Escanear producto");
+        Label iconoEscaner = new Label(null, new FontIcon("mdi2b-barcode-scan"));
+        iconoEscaner.getStyleClass().add("unidad-campo");
+        Label ultimaLectura = Ui.texto("", "campo-ayuda");
+        ultimaLectura.managedProperty().bind(ultimaLectura.visibleProperty());
+        ultimaLectura.setVisible(false);
+        boolean[] escaneando = {false};
+
         List<Linea> lineas = new ArrayList<>();
         GridPane grid = new GridPane(12, 8);
         grid.getStyleClass().add("grid-surtido");
@@ -176,8 +190,8 @@ final class DialogoSurtido {
         scroll.setFitToWidth(true);
         scroll.setPrefViewportHeight(260);
         scroll.getStyleClass().add("scroll-surtido");
-        Label vacio = Ui.texto("Agrega los productos que vas a enviar: elige el producto, escribe la cantidad y presiona "
-                + "«Agregar» o Enter.", "campo-ayuda");
+        Label vacio = Ui.texto("Escanea los productos que vas a enviar (cada lectura suma uno; la caja suma sus piezas), "
+                + "o elige el producto, escribe la cantidad y presiona «Agregar» o Enter.", "campo-ayuda");
 
         // Resumen del dinero
         Label totalCosto = Ui.texto("$0.00", "surtido-total");
@@ -314,7 +328,9 @@ final class DialogoSurtido {
                 BigDecimal total = existente.base().add(cantidad);
                 existente.cantidad.setText(Cantidades.aCaptura(p.unidad(), total));
                 redibujar[0].run();
-                a.avisos().info(p.nombre() + ": ahora son " + Cantidades.formatear(p.unidad(), total) + " en el surtido.");
+                if (!escaneando[0]) {
+                    a.avisos().info(p.nombre() + ": ahora son " + Cantidades.formatear(p.unidad(), total) + " en el surtido.");
+                }
                 return;
             }
             Linea l = new Linea(p);
@@ -324,6 +340,11 @@ final class DialogoSurtido {
             l.cantidad.setAlignment(Pos.CENTER_RIGHT);
             l.cantidad.getStyleClass().add("campo-cantidad-surtido");
             l.cantidad.setAccessibleText("Cantidad de " + p.nombre());
+            l.cantidad.focusedProperty().addListener((o, x, enfocado) -> {
+                if (enfocado) {
+                    javafx.application.Platform.runLater(l.cantidad::selectAll);
+                }
+            });
             l.cantidad.textProperty().addListener((o, x, y) -> recalcular[0].run());
             l.botonPrecios.getStyleClass().addAll("boton-precios");
             l.botonPrecios.setGraphic(new FontIcon("mdi2t-tag-outline"));
@@ -363,8 +384,46 @@ final class DialogoSurtido {
             selector.getEditor().clear();
             selector.setValue(null);
             cantidadNueva.clear();
-            selector.requestFocus();
+            escaner.requestFocus();
         };
+        escaner.setOnAction(e -> {
+            errorCaptura.setVisible(false);
+            String texto = escaner.getText();
+            if (texto == null || texto.isBlank()) {
+                return;
+            }
+            LecturaCodigo.Lectura lectura = LecturaCodigo.interpretar(texto, productos).orElse(null);
+            if (lectura == null) {
+                errorCaptura.setText("No hay un producto activo con el código o clave «" + texto.strip() + "».");
+                errorCaptura.setVisible(true);
+                escaner.selectAll();
+                return;
+            }
+            if (lectura.pidePeso()) {
+                // A granel: se elige el producto abajo para escribir el peso.
+                selector.setValue(lectura.producto());
+                escaner.clear();
+                ultimaLectura.setText(lectura.producto().nombre() + ": escribe el peso y presiona Enter.");
+                ultimaLectura.setVisible(true);
+                return;
+            }
+            escaneando[0] = true;
+            try {
+                agregarLinea.accept(lectura.producto(), lectura.cantidadBase());
+            } finally {
+                escaneando[0] = false;
+            }
+            d.marcarCambios();
+            BigDecimal enSurtido = lineas.stream().filter(l -> l.producto.id().equals(lectura.producto().id()))
+                    .map(Linea::base).findFirst().orElse(lectura.cantidadBase());
+            ultimaLectura.setText("✓ " + lectura.producto().nombre()
+                    + (lectura.presentacion() == null ? "" : " (" + lectura.presentacion().nombre() + ")")
+                    + " +" + Cantidades.formatear(lectura.producto().unidad(), lectura.cantidadBase())
+                    + " · van " + Cantidades.formatear(lectura.producto().unidad(), enSurtido));
+            ultimaLectura.setVisible(true);
+            escaner.clear();
+            escaner.requestFocus();
+        });
         agregar.setOnAction(e -> accionAgregar.run());
         cantidadNueva.setOnAction(e -> accionAgregar.run());
         selector.valueProperty().addListener((o, x, p) -> {
@@ -387,7 +446,7 @@ final class DialogoSurtido {
         });
         sucursal.valueProperty().addListener((o, x, s) -> {
             campoSucursal.setError(null);
-            javafx.application.Platform.runLater(selector::requestFocus);
+            javafx.application.Platform.runLater(escaner::requestFocus);
             for (Linea l : lineas) {
                 l.precios = new HashMap<>(a.admin().surtidos().preciosSugeridos(s.id(), l.producto.id()));
                 if (l.promedio) {
@@ -408,7 +467,10 @@ final class DialogoSurtido {
         HBox captura = new HBox(8, selector, presentacionNueva, cantidadNueva, unidadNueva, agregar);
         captura.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(selector, Priority.ALWAYS);
-        VBox bloqueCaptura = new VBox(6, captura, errorCaptura);
+        HBox filaEscaner = new HBox(8, iconoEscaner, escaner);
+        filaEscaner.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(escaner, Priority.ALWAYS);
+        VBox bloqueCaptura = new VBox(6, filaEscaner, ultimaLectura, captura, errorCaptura);
         bloqueCaptura.getStyleClass().add("surtido-captura");
         VBox izquierda = new VBox(12, cabecera, bloqueCaptura, vacio, scroll, notas);
         HBox.setHgrow(izquierda, Priority.ALWAYS);
@@ -459,7 +521,7 @@ final class DialogoSurtido {
         d.separarBotones();
         d.agregarBoton(aprobando ? "Aprobar y surtir" : "Surtir", "mdi2t-truck-delivery-outline", surtir, "accent", "large");
         d.setAlCancelar(d::cerrar);
-        d.setFocoInicial(sucursalFija == null ? sucursal : selector);
+        d.setFocoInicial(sucursalFija == null ? sucursal : escaner);
         d.vigilarCambios(sucursal, pago, notas);
         a.dialogos().mostrar(d);
     }

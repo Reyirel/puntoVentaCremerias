@@ -50,6 +50,22 @@ class AuthServiceTest {
     }
 
     @Test
+    void unUsuarioDeRutaNoEntraEnLaCaja() {
+        // La nube marcó como ruta la sucursal del cajero: ese usuario es del camión.
+        database.con(c -> {
+            try (var ps = c.prepareStatement("UPDATE sucursales SET tipo = 'RUTA' WHERE id = "
+                    + "(SELECT sucursal_id FROM usuarios WHERE usuario = 'cajero')")) {
+                return ps.executeUpdate();
+            }
+        });
+        var resultado = auth.iniciarSesion("cajero", "cajero123".toCharArray(), ModoConexion.OFFLINE);
+        var rechazado = assertInstanceOf(ResultadoLogin.Rechazado.class, resultado);
+        assertEquals(ResultadoLogin.Motivo.CUENTA_DE_RUTA, rechazado.motivo());
+        // El administrador (almacén) sigue entrando.
+        assertRol("admin", "admin123", Rol.ADMINISTRADOR);
+    }
+
+    @Test
     void passwordIncorrectoSeRechazaYQuedaEnBitacora() {
         var resultado = auth.iniciarSesion("cajero", "mala".toCharArray(), ModoConexion.OFFLINE);
         var rechazado = assertInstanceOf(ResultadoLogin.Rechazado.class, resultado);

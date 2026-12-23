@@ -10,7 +10,11 @@ import com.cremerias.puntoventa.ui.componentes.Impresion;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.transform.Scale;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +31,20 @@ public class Navegador {
 
     private final Stage stage;
     private AppContext contexto;
+    /** Tamaños de la interfaz (porcentaje): las pantallas suelen estar lejos de quien atiende. */
+    private static final int[] TAMANOS = {100, 115, 130, 150};
+    /**
+     * Espacio mínimo que necesita la interfaz (la caja completa, con el botón «Cobrar» a la vista).
+     * Si al agrandar ya no cabría en el monitor, se agranda solo hasta donde cabe.
+     */
+    private static final double ANCHO_MINIMO = 1000;
+    private static final double ALTO_MINIMO = 660;
+
     private final StackPane raiz = new StackPane();
+    /** Raíz de la escena: la interfaz va dentro, escalada al tamaño elegido (diálogos y avisos incluidos). */
+    private final Pane lienzo = new Pane(raiz);
+    private final Scale escala = new Scale(1, 1, 0, 0);
+    private int tamano = 100;
     private final Dialogos dialogos = new Dialogos(raiz);
     private final Avisos avisos = new Avisos();
     private boolean temaOscuro;
@@ -36,17 +53,95 @@ public class Navegador {
         this.stage = stage;
         this.contexto = contexto;
         raiz.getStyleClass().add("app-raiz");
-        Scene scene = new Scene(raiz, 1200, 760);
+        raiz.getTransforms().add(escala);
+        lienzo.getStyleClass().add("app-lienzo");
+        lienzo.widthProperty().addListener((o, a, b) -> ajustarLienzo());
+        lienzo.heightProperty().addListener((o, a, b) -> ajustarLienzo());
+        Scene scene = new Scene(lienzo, 1200, 760);
+        // Ctrl + / Ctrl − / Ctrl 0 en cualquier pantalla, como en un navegador.
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (!e.isShortcutDown()) {
+                return;
+            }
+            KeyCode tecla = e.getCode();
+            if (tecla == KeyCode.PLUS || tecla == KeyCode.ADD || tecla == KeyCode.EQUALS) {
+                cambiarTamano(1);
+            } else if (tecla == KeyCode.MINUS || tecla == KeyCode.SUBTRACT) {
+                cambiarTamano(-1);
+            } else if (tecla == KeyCode.DIGIT0 || tecla == KeyCode.NUMPAD0) {
+                fijarTamano(100);
+            } else {
+                return;
+            }
+            e.consume();
+        });
         stage.setScene(scene);
         temaOscuro = contexto.preferencias().temaOscuro();
         Temas.aplicar(scene, temaOscuro);
         Diseno.movimientoReducidoProperty().set(Diseno.movimientoReducido() || contexto.preferencias().movimientoReducido());
         Impresion.configurar(contexto.preferencias().ticketEnNegritas(),
                 negritas -> this.contexto.preferencias().guardarTicketEnNegritas(negritas));
+        tamano = Math.max(TAMANOS[0], Math.min(TAMANOS[TAMANOS.length - 1], contexto.preferencias().tamano()));
+        fijarTamano(tamano);
     }
 
     public AppContext contexto() {
         return contexto;
+    }
+
+    /** Tamaño actual de la interfaz, en porcentaje. */
+    public int tamano() {
+        return tamano;
+    }
+
+    /** Un tamaño más grande (pasos > 0) o más chico. */
+    public void cambiarTamano(int pasos) {
+        int actual = 0;
+        for (int i = 0; i < TAMANOS.length; i++) {
+            if (TAMANOS[i] <= tamano) {
+                actual = i;
+            }
+        }
+        fijarTamano(TAMANOS[Math.max(0, Math.min(TAMANOS.length - 1, actual + pasos))]);
+    }
+
+    public void fijarTamano(int porcentaje) {
+        int nuevo = Math.max(TAMANOS[0], Math.min(TAMANOS[TAMANOS.length - 1], porcentaje));
+        boolean cambio = nuevo != tamano;
+        if (cambio) {
+            tamano = nuevo;
+            contexto.preferencias().guardarTamano(nuevo);
+        }
+        ajustarLienzo();
+        if (cambio) {
+            int aplicado = (int) Math.round(escala.getX() * 100);
+            avisos.infoUnico("tamano", aplicado < tamano
+                    ? "Pantalla al " + aplicado + " %: es lo más grande que cabe en este monitor"
+                    : "Pantalla al " + tamano + " %");
+        }
+    }
+
+    /** Lo más que se puede agrandar sin que la interfaz se salga de la ventana. */
+    private double factorMaximo() {
+        if (lienzo.getWidth() <= 0 || lienzo.getHeight() <= 0) {
+            return TAMANOS[TAMANOS.length - 1] / 100.0;
+        }
+        return Math.max(1, Math.min(lienzo.getWidth() / ANCHO_MINIMO, lienzo.getHeight() / ALTO_MINIMO));
+    }
+
+    /**
+     * Aplica el tamaño elegido (limitado a lo que cabe) y hace que la interfaz escalada ocupe justo
+     * la ventana: mide ventana ÷ escala. Se recalcula al cambiar el tamaño de la ventana.
+     */
+    private void ajustarLienzo() {
+        double factor = Math.min(tamano / 100.0, factorMaximo());
+        escala.setX(factor);
+        escala.setY(factor);
+        double ancho = lienzo.getWidth() / factor;
+        double alto = lienzo.getHeight() / factor;
+        raiz.setMinSize(ancho, alto);
+        raiz.setPrefSize(ancho, alto);
+        raiz.setMaxSize(ancho, alto);
     }
 
     /** La caja se acaba de conectar a la nube: las pantallas siguen con los servicios nuevos. */

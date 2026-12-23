@@ -418,3 +418,9 @@ enabled = true
 [functions.vincular-caja]
 enabled = true
 verify_jwt = false
+
+# Manda los avisos urgentes como notificación push a los administradores (functions/avisos-push).
+# La llaman la base (con un secreto) y el panel (con la sesión); la función revisa quién es.
+[functions.avisos-push]
+enabled = true
+verify_jwt = false
