@@ -1,0 +1,113 @@
+package com.cremerias.puntoventa.ui.tutorial;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javafx.application.Platform;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+class GuiasPantallasTest {
+
+    private static final Path UI = Path.of("src/main/java/com/cremerias/puntoventa/ui");
+    private static boolean hayPantalla;
+
+    @BeforeAll
+    static void iniciarJavaFx() {
+        try {
+            Platform.setImplicitExit(false);
+            Platform.startup(() -> {
+            });
+            hayPantalla = true;
+        } catch (IllegalStateException yaIniciado) {
+            hayPantalla = true;
+        } catch (RuntimeException | UnsatisfiedLinkError sinPantalla) {
+            hayPantalla = false;
+        }
+    }
+
+    /** Las claves del menú, leídas del código para que una pantalla nueva no se quede sin guía. */
+    private static List<String> clavesDelMenu(String archivo, String patron, String prefijo) throws IOException {
+        String codigo = Files.readString(UI.resolve(archivo));
+        Matcher m = Pattern.compile(patron).matcher(codigo);
+        List<String> claves = new ArrayList<>();
+        while (m.find()) {
+            claves.add(prefijo + m.group(1));
+        }
+        return claves;
+    }
+
+    @Test
+    void cadaPantallaDelMenuTieneSuGuia() throws IOException {
+        List<String> admin = clavesDelMenu("admin/AdminController.java", "\\bopcion\\(\"([a-z-]+)\"", "");
+        List<String> supervisor = clavesDelMenu("supervisor/SupervisorController.java",
+                "menu\\.opcion\\(\"([a-z-]+)\"", "sup.");
+        assertTrue(admin.size() >= 20, "se leyeron las opciones del administrador: " + admin);
+        assertEquals(8, supervisor.size(), "se leyeron las opciones del supervisor: " + supervisor);
+        List<String> todas = new ArrayList<>(admin);
+        todas.addAll(supervisor);
+        todas.add("caja");
+        for (String clave : todas) {
+            assertNotNull(GuiasPantallas.de(clave), "falta la guía de la pantalla «" + clave + "»");
+        }
+    }
+
+    @Test
+    void cadaGuiaExplicaParaQueSirveElFlujoYCadaParte() {
+        for (String clave : GuiasPantallas.claves()) {
+            GuiasPantallas.Guia guia = GuiasPantallas.de(clave);
+            assertFalse(guia.pantalla().isBlank(), clave);
+            assertTrue(guia.paraQue().length() > 30, clave + ": falta decir para qué sirve");
+            assertTrue(guia.flujo().size() >= 2, clave + ": el flujo necesita al menos dos etapas");
+            assertTrue(guia.flujo().size() <= 5, clave + ": más de 5 etapas no caben en una fila");
+            assertTrue(guia.puntos().size() >= 2, clave + ": muy pocos pasos");
+            for (GuiasPantallas.Punto punto : guia.puntos()) {
+                assertFalse(punto.titulo().isBlank(), clave);
+                assertTrue(punto.texto().length() > 15, clave + " → " + punto.titulo());
+                assertTrue(punto.texto().length() <= 240, clave + " → " + punto.titulo() + ": texto muy largo");
+            }
+        }
+    }
+
+    @Test
+    void losIconosExistenYLasGuiasSeArmanSinErrores() throws Exception {
+        Assumptions.assumeTrue(hayPantalla, "Este equipo no tiene pantalla para JavaFX");
+        CompletableFuture<Integer> resultado = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                int iconos = 0;
+                for (String clave : GuiasPantallas.claves()) {
+                    GuiasPantallas.Guia guia = GuiasPantallas.de(clave);
+                    for (GuiasPantallas.Etapa etapa : guia.flujo()) {
+                        new FontIcon(etapa.icono());
+                        iconos++;
+                    }
+                    for (GuiasPantallas.Punto punto : guia.puntos()) {
+                        new FontIcon(punto.icono());
+                        iconos++;
+                    }
+                }
+                for (String clave : GuiasPantallas.claves()) {
+                    assertEquals(1 + GuiasPantallas.de(clave).puntos().size(), GuiaPantalla.recorrerSinMostrar(clave));
+                }
+                resultado.complete(iconos);
+            } catch (Throwable t) {
+                resultado.completeExceptionally(t);
+            }
+        });
+        assertTrue(resultado.get(30, TimeUnit.SECONDS) > 100);
+    }
+}

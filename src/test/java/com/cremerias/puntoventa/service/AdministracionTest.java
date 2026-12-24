@@ -183,6 +183,30 @@ class AdministracionTest {
     }
 
     @Test
+    void laConsultaDeVentasMuestraLasDeTodasLasCajasSoloAlAdministrador() {
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        admin.surtidos().registrar(matriz, SurtidoService.FormaPago.EFECTIVO,
+                List.of(new SurtidoService.Linea(queso, new BigDecimal("10"), Map.of(queso.principal().id(), 21000L))),
+                null, administrador, null);
+        Sesion cajero = entrar("cajero", "cajero123");
+        Turno turno = caja.abrir(cajero, 0);
+        vender(cajero, turno, "queso oaxaca", "2");
+
+        LocalDate hoy = LocalDate.now();
+        List<VentaService.Registro> todas = ventas.listar(null, hoy, hoy, administrador);
+        assertEquals(1, todas.size());
+        VentaService.Registro venta = todas.getFirst();
+        assertEquals(cajero.usuario().nombreCompleto(), venta.cajero());
+        assertEquals("Efectivo", venta.metodos());
+        assertFalse(venta.cancelada());
+        assertEquals(venta.totalCentavos(), ventas.ticket(venta.id()).totalCentavos());
+        assertTrue(ventas.listar(null, hoy.minusDays(3), hoy.minusDays(1), administrador).isEmpty());
+
+        Usuario supervisor = entrar("supervisor", "super123").usuario();
+        assertThrows(RuntimeException.class, () -> ventas.listar(null, hoy, hoy, supervisor));
+    }
+
+    @Test
     void enLaCajaSeVendePrimeroAlPrecioAnteriorYLuegoAlNuevo() {
         ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
         admin.surtidos().registrar(matriz, SurtidoService.FormaPago.EFECTIVO,

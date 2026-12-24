@@ -16,6 +16,8 @@ public class ConfigLocalRepository {
     /** Prefijo: se le agrega el id del usuario (cada persona ve el tutorial una vez en cada caja). */
     public static final String TAMANO_INTERFAZ = "ui.tamano";
     public static final String TUTORIAL_VISTO = "ui.tutorial_visto.";
+    /** Guía de una pantalla ya vista: le sigue {@code <pantalla>.<usuarioId>}. */
+    public static final String GUIA_VISTA = "ui.guia_vista.";
 
     public Optional<String> obtener(Connection c, String clave) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("SELECT valor FROM config_local WHERE clave = ?")) {

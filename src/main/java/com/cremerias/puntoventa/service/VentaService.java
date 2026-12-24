@@ -388,6 +388,66 @@ public class VentaService {
         return database.con(c -> ventas.delTurno(c, turnoId));
     }
 
+    /** Una venta en la consulta de ventas (todas las cajas, por periodo). */
+    public record Registro(String id, String folio, java.time.Instant fecha, String sucursal, String cajero,
+                           BigDecimal articulos, long totalCentavos, String metodos, boolean cancelada,
+                           String motivoCancelacion) {
+    }
+
+    /**
+     * Ventas de un periodo para consultarlas y ver su ticket. Sin sucursal, las de todas (solo el
+     * administrador); con sucursal, las de esa (quien tiene alcance sobre ella).
+     */
+    public List<Registro> listar(String sucursalId, LocalDate desde, LocalDate hasta, Usuario quien) {
+        if (sucursalId == null) {
+            Permisos.exigirAdministrador(quien, "ver las ventas de todas las sucursales");
+        } else {
+            Permisos.exigirAlcance(quien, sucursalId, "ver las ventas");
+        }
+        java.time.ZoneId zona = java.time.ZoneId.systemDefault();
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT v.id, v.folio, v.fecha, COALESCE(s.nombre, '—'), COALESCE(u.nombre_completo, '—'),
+                           v.articulos, v.total_centavos, v.estado, v.motivo_cancelacion,
+                           (SELECT GROUP_CONCAT(metodo, ',') FROM venta_pagos p WHERE p.venta_id = v.id)
+                    FROM ventas v
+                    LEFT JOIN sucursales s ON s.id = v.sucursal_id
+                    LEFT JOIN usuarios u ON u.id = v.usuario_id
+                    WHERE v.fecha >= ? AND v.fecha < ? AND (? IS NULL OR v.sucursal_id = ?)
+                    ORDER BY v.fecha DESC""")) {
+                ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
+                ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
+                ps.setString(3, sucursalId);
+                ps.setString(4, sucursalId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    List<Registro> lista = new ArrayList<>();
+                    while (rs.next()) {
+                        lista.add(new Registro(rs.getString(1), rs.getString(2), Tiempo.leer(rs.getString(3)),
+                                rs.getString(4), rs.getString(5), BigDecimal.valueOf(rs.getDouble(6)),
+                                rs.getLong(7), metodos(rs.getString(10)), "CANCELADA".equals(rs.getString(8)),
+                                rs.getString(9)));
+                    }
+                    return lista;
+                }
+            }
+        });
+    }
+
+    private static String metodos(String lista) {
+        if (lista == null || lista.isBlank()) {
+            return "";
+        }
+        LinkedHashSet<String> nombres = new LinkedHashSet<>();
+        for (String m : lista.split(",")) {
+            try {
+                nombres.add(MetodoPago.valueOf(m.strip()).nombre());
+            } catch (IllegalArgumentException desconocido) {
+                nombres.add(m.strip());
+            }
+        }
+        return String.join(" + ", nombres);
+    }
+
     /**
      * Cancela una venta del turno abierto y regresa los productos a los mismos lotes. El motivo es
      * obligatorio y autoriza un supervisor de la sucursal o el administrador (también se revisa aquí,

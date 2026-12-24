@@ -4051,3 +4051,73 @@ HBox:con-pendientes .accion-texto {
     -fx-font-size: 13px;
     -fx-font-weight: 600;
 }
+
+/* --- Guía de cada pantalla («¿Cómo se usa?») --- */
+
+.guia-flujo {
+    -fx-padding: 14 8 14 8;
+}
+
+.guia-etapa {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 10;
+    -fx-border-color: -borde-sutil;
+    -fx-border-radius: 10;
+    -fx-padding: 8 6 10 6;
+}
+
+.guia-etapa-numero {
+    -fx-background-color: -acento;
+    -fx-background-radius: 999;
+    -fx-text-fill: -texto-inverso;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-alignment: center;
+}
+
+.guia-etapa-icono {
+    -fx-icon-size: 26px;
+    -fx-icon-color: -acento-texto;
+}
+
+.guia-etapa-texto {
+    -fx-font-size: 13px;
+    -fx-text-fill: -texto;
+}
+
+.guia-flecha {
+    -fx-icon-size: 20px;
+    -fx-icon-color: -borde-fuerte;
+}
+
+.guia-icono-fondo {
+    -fx-fill: -acento-suave;
+    -fx-stroke: -acento-borde;
+    -fx-stroke-width: 2;
+}
+
+.guia-icono-grande {
+    -fx-icon-size: 60px;
+    -fx-icon-color: -acento-texto;
+}
+
+.guia-icono-numero {
+    -fx-background-color: -acento;
+    -fx-background-radius: 999;
+    -fx-text-fill: -texto-inverso;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 14px;
+    -fx-min-width: 30px;
+    -fx-min-height: 30px;
+    -fx-alignment: center;
+}
+
+.boton-ayuda-pantalla {
+    -fx-text-fill: -acento-texto;
+}
+
+.boton-ayuda-pantalla .ikonli-font-icon {
+    -fx-icon-color: -acento-texto;
+}

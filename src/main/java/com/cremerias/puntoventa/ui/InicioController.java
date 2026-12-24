@@ -49,6 +49,13 @@ public class InicioController {
         String sucursal = navegador.contexto().nombreSucursal(sesion.usuario().sucursalId());
 
         barraEstado.getChildren().add(new IndicadorConexion(navegador.contexto().sincronizador()));
+        // Guías de cada pantalla: antes de cargar la vista, porque la primera pantalla ya las pide.
+        boolean bienvenidaPendiente = !navegador.contexto().preferencias().tutorialVisto(sesion.usuario().id());
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.configurar(navegador.dialogos(),
+                navegador.contexto().preferencias(), sesion.usuario().id());
+        if (bienvenidaPendiente) {
+            com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.esperarBienvenida();
+        }
         configurarMenuUsuario(sesion, rol);
 
         Navegador.Vista<Object> vista = navegador.cargarVista(vistaDe(rol));
@@ -96,14 +103,21 @@ public class InicioController {
         contenido.getChildren().setAll(vista.nodo());
 
         // La primera vez que esta persona entra en esta caja: recorrido de bienvenida.
-        if (!navegador.contexto().preferencias().tutorialVisto(sesion.usuario().id())) {
+        if (rol == Rol.CAJERO) {
+            com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("caja");
+        }
+        if (bienvenidaPendiente) {
             Platform.runLater(() -> mostrarTutorial(sesion, rol));
         }
     }
 
     private void mostrarTutorial(Sesion sesion, Rol rol) {
-        Tutorial.mostrar(navegador.dialogos(), rol,
-                () -> navegador.contexto().preferencias().guardarTutorialVisto(sesion.usuario().id()));
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.esperarBienvenida();
+        Tutorial.mostrar(navegador.dialogos(), rol, () -> {
+            navegador.contexto().preferencias().guardarTutorialVisto(sesion.usuario().id());
+            // Al terminar la bienvenida, la pantalla en la que está se explica (si nunca se explicó).
+            com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.terminoBienvenida();
+        });
     }
 
     private static String vistaDe(Rol rol) {
@@ -167,11 +181,15 @@ public class InicioController {
         MenuItem tutorial = new MenuItem("Ver tutorial", new FontIcon("mdi2s-school-outline"));
         tutorial.setOnAction(e -> mostrarTutorial(sesion, rol));
 
+        MenuItem guia = new MenuItem("Cómo se usa esta pantalla", new FontIcon("mdi2h-help-circle-outline"));
+        guia.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.mostrarActual());
+        menuUsuario.setOnShowing(e -> guia.setDisable(!com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.hayGuiaActual()));
+
         MenuItem salir = new MenuItem("Cerrar sesión", new FontIcon("mdi2l-logout"));
         salir.getStyleClass().add("peligro");
         salir.setOnAction(e -> navegador.cerrarSesion());
 
-        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, tamano, tutorial,
+        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, tamano, guia, tutorial,
                 new SeparatorMenuItem(), salir);
         menuUsuario.setOnShowing(e -> {
             tema.setSelected(navegador.temaOscuro());

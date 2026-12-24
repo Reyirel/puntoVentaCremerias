@@ -95,6 +95,15 @@ public class PreferenciasService {
         marcar(ConfigLocalRepository.TUTORIAL_VISTO + usuarioId, true);
     }
 
+    /** Si esta persona ya vio en esta caja la guía de una pantalla (se muestra una sola vez). */
+    public boolean guiaVista(String usuarioId, String pantalla) {
+        return marcada(ConfigLocalRepository.GUIA_VISTA + pantalla + "." + usuarioId);
+    }
+
+    public void guardarGuiaVista(String usuarioId, String pantalla) {
+        marcar(ConfigLocalRepository.GUIA_VISTA + pantalla + "." + usuarioId, true);
+    }
+
     private boolean marcada(String clave) {
         return database.con(c -> config.obtener(c, clave)).map("1"::equals).orElse(false);
     }

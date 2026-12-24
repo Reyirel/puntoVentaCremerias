@@ -85,6 +85,7 @@ public class AdminController implements ConMenuLateral {
         opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", DevolucionesPagina::new);
         opcion("cajas", "Estado de las cajas", "mdi2m-monitor-dashboard", EstadoCajasPagina::new);
         menu.grupo("Finanzas");
+        opcion("ventas", "Ventas", "mdi2r-receipt-text-outline", VentasPagina::new);
         opcion("credito", "Crédito", "mdi2c-credit-card-clock-outline", CreditoPagina::new);
         opcion("gastos", "Gastos", "mdi2c-cash-minus", GastosPagina::new);
         opcion("cortes", "Cortes de caja", "mdi2c-calculator-variant-outline", CortesPagina::new);
@@ -191,6 +192,7 @@ public class AdminController implements ConMenuLateral {
         Pagina pagina = paginas.computeIfAbsent(clave, k -> opcion.fabrica().apply(contexto));
         contenido.getChildren().setAll(pagina.vista());
         mostrar(pagina);
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar(clave);
     }
 
     private void mostrar(Pagina pagina) {

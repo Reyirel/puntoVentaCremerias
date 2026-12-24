@@ -115,6 +115,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void onCaja() {
         menu.seleccionar("caja");
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.caja");
         if (vistaCaja == null) {
             vistaCaja = navegador.cargar("caja-view.fxml");
         }
@@ -124,6 +125,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void onCortes() {
         menu.seleccionar("cortes");
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.cortes");
         if (vistaCortes == null) {
             vistaCortes = navegador.cargarVista("supervisor/cortes-view.fxml");
             vistaCortes.controlador().setAlCambiar(this::actualizarContador);
@@ -135,6 +137,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void onProductos() {
         menu.seleccionar("productos");
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.productos");
         if (vistaProductos == null) {
             vistaProductos = new ProductosVista(navegador);
         }
@@ -145,6 +148,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void onRecepcion() {
         menu.seleccionar("recepcion");
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.recepcion");
         if (vistaRecepcion == null) {
             vistaRecepcion = new RecepcionVista(navegador, this::actualizarContador);
         }
@@ -155,6 +159,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void onAjustes() {
         menu.seleccionar("ajustes");
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.ajustes");
         if (paginaAjustes == null) {
             paginaAjustes = new AjustesPagina(contextoSucursal(), sucursal());
         }
@@ -163,6 +168,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void onDevoluciones() {
         menu.seleccionar("devoluciones");
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.devoluciones");
         if (paginaDevoluciones == null) {
             paginaDevoluciones = new DevolucionesPagina(contextoSucursal(), sucursal());
         }
@@ -192,6 +198,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void onIndicadores() {
         menu.seleccionar("indicadores");
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.indicadores");
         if (vistaIndicadores == null) {
             // sin selector de sucursal: siempre la propia del supervisor, también validado en el servicio.
             vistaIndicadores = new IndicadoresVista(navegador.contexto().indicadores(), sesion.usuario(), null,
@@ -203,6 +210,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void onAccesos() {
         menu.seleccionar("accesos");
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.accesos");
         if (vistaAccesos == null) {
             vistaAccesos = new AccesosVista(navegador);
         }

@@ -32,7 +32,19 @@ public class EncabezadoPagina extends HBox {
         HBox.setHgrow(textos, Priority.ALWAYS);
         acciones.setAlignment(Pos.CENTER_RIGHT);
         acciones.setMinWidth(Region.USE_PREF_SIZE);
-        getChildren().addAll(textos, acciones);
+        getChildren().add(textos);
+        // «¿Cómo se usa?»: vuelve a abrir la guía de la pantalla (la primera vez se abre sola).
+        if (com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.disponible()) {
+            javafx.scene.control.Button ayuda = new javafx.scene.control.Button("¿Cómo se usa?",
+                    new org.kordamp.ikonli.javafx.FontIcon("mdi2h-help-circle-outline"));
+            ayuda.getStyleClass().addAll("flat", "boton-ayuda-pantalla");
+            ayuda.setMinWidth(Region.USE_PREF_SIZE);
+            ayuda.setFocusTraversable(false);
+            ayuda.setTooltip(new javafx.scene.control.Tooltip("Explica para qué sirve esta pantalla y cómo se usa"));
+            ayuda.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.mostrarActual());
+            getChildren().add(ayuda);
+        }
+        getChildren().add(acciones);
         setTitulo(titulo);
         setDescripcion(descripcion);
     }
