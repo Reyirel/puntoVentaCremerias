@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.sync;
 
+import com.cremerias.puntoventa.util.VersionApp;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.repository.SyncOutboxRepository;
 import javafx.application.Platform;
@@ -18,6 +19,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.time.LocalTime;
+import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.concurrent.Executors;
@@ -35,6 +37,7 @@ public class Sincronizador implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(Sincronizador.class);
     private static final int INTERVALO_SEGUNDOS = 10;
+    private static final Duration INTERVALO_REPORTE = Duration.ofMinutes(1);
     private static final int TIMEOUT_MS = 2_500;
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm:ss");
 
@@ -59,6 +62,10 @@ public class Sincronizador implements AutoCloseable {
     });
 
     private String ultimoProblema;
+    /** Cuándo avisó esta caja a la nube cómo está (se avisa cada minuto, no cada revisión). */
+    private long ultimoReporteNanos;
+    private boolean yaReporto;
+    private boolean reporteFallido;
 
     /** @param porConectar sin nube todavía, pero se conecta sola al entrar un administrador */
     public Sincronizador(Database database, String dispositivoId, ClienteSupabase nube, boolean porConectar) {
@@ -120,6 +127,17 @@ public class Sincronizador implements AutoCloseable {
      * Aparta en la nube un documento que solo una computadora puede registrar (llamada directa, no
      * por la cola: hay que saberlo antes de guardar). No usar desde el hilo de la interfaz.
      */
+    /**
+     * Cómo están todas las cajas de la empresa (último aviso, pendientes, versión). Necesita
+     * internet; solo responde a una caja del almacén central.
+     */
+    public java.util.List<EstadoCajas.Caja> estadoCajas() throws IOException, ErrorNube {
+        if (nube == null) {
+            throw new IllegalStateException("Esta computadora no está conectada a la nube.");
+        }
+        return EstadoCajas.consultar(nube);
+    }
+
     public Apartados.Apartado apartar(String tipo, String clave) {
         return Apartados.apartar(nube, dispositivoId, tipo, clave);
     }
@@ -158,17 +176,52 @@ public class Sincronizador implements AutoCloseable {
             String hecho = "Última sincronización: " + LocalTime.now().format(HORA)
                     + (rechazados > 0 ? "\n" + rechazados + " cambios rechazados por la nube (ver el log)" : "");
             ultimoProblema = null;
-            publicar(true, contarPendientes(), EstadoNube.AL_DIA, hecho);
+            int quedan = contarPendientes();
+            reportarEstado(quedan, rechazados);
+            publicar(true, quedan, EstadoNube.AL_DIA, hecho);
         } catch (IOException e) {
             avisar("Se perdió la conexión con la nube: " + e.getMessage(), null);
             publicar(false, contarPendientes(), EstadoNube.SIN_CONEXION,
                     "Se perdió la conexión con la nube; se reintenta en unos segundos.");
         } catch (ErrorNube e) {
             avisar("No se pudo sincronizar con la nube: " + e.getMessage(), null);
-            publicar(true, contarPendientes(), EstadoNube.ERROR, e.getMessage());
+            int quedan = contarPendientes();
+            // Hay internet pero algo falla: que el administrador la vea en línea y con lo que se le junta.
+            reportarEstado(quedan, contarRechazados());
+            publicar(true, quedan, EstadoNube.ERROR, e.getMessage());
         } catch (RuntimeException e) {
             avisar("Error al sincronizar con la nube", e);
-            publicar(true, contarPendientes(), EstadoNube.ERROR, String.valueOf(e.getMessage()));
+            int quedan = contarPendientes();
+            reportarEstado(quedan, contarRechazados());
+            publicar(true, quedan, EstadoNube.ERROR, String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** Avisa a la nube que esta caja sigue viva, cada minuto. Si falla, no detiene la sincronización. */
+    private void reportarEstado(int quedan, int rechazados) {
+        // Reloj interno: si la hora de Windows se corrige hacia atrás, la caja no deja de avisar.
+        long ahora = System.nanoTime();
+        if (yaReporto && ahora - ultimoReporteNanos < INTERVALO_REPORTE.toNanos()) {
+            return;
+        }
+        yaReporto = true;
+        ultimoReporteNanos = ahora;
+        try {
+            EstadoCajas.reportar(nube, quedan, rechazados, VersionApp.actual());
+            reporteFallido = false;
+        } catch (IOException | ErrorNube | RuntimeException e) {
+            if (!reporteFallido) {
+                log.warn("No se pudo avisar a la nube el estado de esta caja: {}", e.getMessage());
+            }
+            reporteFallido = true;
+        }
+    }
+
+    private int contarRechazados() {
+        try {
+            return database.con(outbox::contarRechazados);
+        } catch (RuntimeException e) {
+            return 0;
         }
     }
 

@@ -523,6 +523,79 @@ public final class Ilustraciones {
         return new Escena(p, t);
     }
 
+    /**
+     * Estado de las cajas: cada computadora avisa a la nube, cada una recibe su estado y la que hay
+     * que revisar sube al principio de la lista.
+     */
+    public static Escena estadoCajas() {
+        Pane p = lienzo();
+        StackPane nube = ficha("mdi2c-cloud-outline", 84, "tut-acento");
+        ubicar(nube, 30, 50);
+        Label etiquetaNube = texto("La nube", "tut-nota");
+        ubicarCentro(etiquetaNube, 72, 140, 120);
+        p.getChildren().addAll(nube, etiquetaNube);
+
+        // {nombre, estado, ícono, clase del ícono}; en el orden final (lo que hay que revisar primero).
+        String[][] cajas = {
+                {"Mercado · Caja 1", "Desconectada", "mdi2a-alert-octagon-outline", "tut-icono-peligro"},
+                {"Norte · Caja 1", "Sin actualizar", "mdi2a-alert-outline", "tut-icono-aviso"},
+                {"Centro · Caja 1", "En línea", "mdi2c-check-circle-outline", "tut-icono-exito"},
+                {"Centro · Caja 2", "En línea", "mdi2c-check-circle-outline", "tut-icono-exito"}};
+        // Lugar de cada caja antes de ordenar (así llegan los avisos).
+        int[] lugarInicial = {2, 3, 0, 1};
+        double alto = 27;
+        double ancho = 330;
+        VBox panel = panel(ancho);
+        panel.setSpacing(4);
+        panel.getChildren().add(new HBox(texto("Caja", "tut-nota"), espacio(), texto("Conexión", "tut-nota")));
+        Pane lista = new Pane();
+        lista.setPrefSize(ancho - 32, alto * cajas.length);
+        lista.setMinSize(ancho - 32, alto * cajas.length);
+        panel.getChildren().add(lista);
+        ubicar(panel, 190, 10);
+        p.getChildren().add(panel);
+
+        Timeline t = new Timeline();
+        double avisos = 0.4;
+        for (int i = 0; i < cajas.length; i++) {
+            Label estado = texto(cajas[i][1], "tut-fila-valor");
+            FontIcon marca = icono(cajas[i][2], 18, cajas[i][3]);
+            HBox fila = new HBox(8, icono("mdi2m-monitor", 16, "tut-icono-suave"), texto(cajas[i][0], "tut-fila-texto"),
+                    espacio(), estado, marca);
+            fila.setAlignment(Pos.CENTER_LEFT);
+            fila.setPrefWidth(ancho - 32);
+            fila.relocate(0, i * alto);
+            lista.getChildren().add(fila);
+            double desde = (lugarInicial[i] - i) * alto;
+            double s = avisos + lugarInicial[i] * 0.55;
+            aparecer(t, estado, s, 0, 0);
+            aparecer(t, marca, s, 0, 0);
+            t.getKeyFrames().addAll(
+                    new KeyFrame(Duration.ZERO, new KeyValue(fila.translateYProperty(), desde)),
+                    new KeyFrame(Duration.seconds(3.2), new KeyValue(fila.translateYProperty(), desde)),
+                    new KeyFrame(Duration.seconds(3.9), new KeyValue(fila.translateYProperty(), 0, Interpolator.EASE_BOTH)));
+            // La nube "recibe" el aviso de las cajas que sí se conectan.
+            if (i != 0) {
+                t.getKeyFrames().addAll(
+                        new KeyFrame(Duration.seconds(s - 0.15), new KeyValue(nube.scaleXProperty(), 1),
+                                new KeyValue(nube.scaleYProperty(), 1)),
+                        new KeyFrame(Duration.seconds(s), new KeyValue(nube.scaleXProperty(), 1.1),
+                                new KeyValue(nube.scaleYProperty(), 1.1)),
+                        new KeyFrame(Duration.seconds(s + 0.2), new KeyValue(nube.scaleXProperty(), 1),
+                                new KeyValue(nube.scaleYProperty(), 1)));
+            }
+        }
+        HBox pie = new HBox(6, icono("mdi2s-sort-variant", 16, "tut-icono-acento"),
+                texto("Lo que hay que revisar sale primero", "tut-nota"));
+        pie.setAlignment(Pos.CENTER_LEFT);
+        pie.getStyleClass().add("tut-pie-panel");
+        panel.getChildren().add(pie);
+        aparecer(t, pie, 4.0, 0, 8);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(6.5)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
     /** Lotes: lo que entró primero es lo primero que sale (PEPS). */
     public static Escena peps() {
         Pane p = lienzo();

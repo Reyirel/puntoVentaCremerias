@@ -2,6 +2,7 @@ package com.cremerias.puntoventa;
 
 import com.cremerias.puntoventa.ui.Fuentes;
 import com.cremerias.puntoventa.ui.Navegador;
+import com.cremerias.puntoventa.ui.Splash;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
@@ -16,36 +17,48 @@ public class App extends Application {
 
     private AppContext contexto;
     private Navegador navegador;
-    private Exception errorInicio;
-
-    @Override
-    public void init() {
-        try {
-            contexto = AppContext.iniciar();
-        } catch (Exception e) {
-            log.error("No se pudo iniciar la aplicación", e);
-            errorInicio = e;
-        }
-    }
 
     @Override
     public void start(Stage stage) {
-        if (errorInicio != null) {
-            Alert alerta = new Alert(Alert.AlertType.ERROR,
-                    "No se pudo preparar la base de datos de la caja.\n\n" + errorInicio.getMessage());
-            alerta.setHeaderText("Error al iniciar el punto de venta");
-            alerta.showAndWait();
-            Platform.exit();
-            return;
-        }
         Fuentes.cargar();
         cargarIcono(stage);
+        // Mientras la caja prepara su base (migraciones, respaldo), se ve el splash con su animación.
+        Splash splash = new Splash();
+        splash.mostrar();
+        Thread hilo = new Thread(() -> {
+            try {
+                AppContext listo = AppContext.iniciar();
+                Platform.runLater(() -> {
+                    contexto = listo;
+                    splash.setEstado("Listo");
+                    splash.cerrar(() -> abrir(stage));
+                });
+            } catch (Throwable e) {
+                // También errores graves (una librería que no carga): nunca dejar el splash a la vista sin salida.
+                log.error("No se pudo iniciar la aplicación", e);
+                Platform.runLater(() -> splash.cerrar(() -> fallo(e)));
+            }
+        }, "inicio");
+        // No es de fondo: si se cierra la app, primero termina de preparar la base (respaldo incluido).
+        hilo.setDaemon(false);
+        hilo.start();
+    }
+
+    private void abrir(Stage stage) {
         navegador = new Navegador(stage, contexto);
         stage.setMinWidth(760);
         stage.setMinHeight(620);
         navegador.mostrarLogin();
         stage.centerOnScreen();
         stage.show();
+    }
+
+    private static void fallo(Throwable e) {
+        Alert alerta = new Alert(Alert.AlertType.ERROR,
+                "No se pudo preparar la base de datos de la caja.\n\n" + e.getMessage());
+        alerta.setHeaderText("Error al iniciar el punto de venta");
+        alerta.showAndWait();
+        Platform.exit();
     }
 
     @Override

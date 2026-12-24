@@ -82,6 +82,7 @@ public class AdminController implements ConMenuLateral {
         opcion("productos-sucursal", "Productos por sucursal", "mdi2v-view-list-outline", ProductosSucursalPagina::new);
         opcion("limites", "Mínimos y máximos", "mdi2t-tune-vertical", LimitesPagina::new);
         opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", DevolucionesPagina::new);
+        opcion("cajas", "Estado de las cajas", "mdi2m-monitor-dashboard", EstadoCajasPagina::new);
         menu.grupo("Finanzas");
         opcion("credito", "Crédito", "mdi2c-credit-card-clock-outline", CreditoPagina::new);
         opcion("gastos", "Gastos", "mdi2c-cash-minus", GastosPagina::new);

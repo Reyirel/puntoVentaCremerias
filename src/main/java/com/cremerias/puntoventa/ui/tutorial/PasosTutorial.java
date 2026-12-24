@@ -123,6 +123,12 @@ public final class PasosTutorial {
                 "Los choferes venden con la app del camión. Antes de salir revisan el vehículo (llantas, frenos, luces…). "
                         + "Los vehículos, el chequeo y las jornadas de cada ruta se consultan en el panel web.",
                 Ilustraciones::ruta));
+        pasos.add(new Paso("Estado de las cajas",
+                "Cada computadora avisa a la nube cada minuto. En Sucursales → Estado de las cajas ves cuál está en "
+                        + "línea, cuál lleva rato desconectada, cuál tiene cambios por subir y cuál no tiene la versión más "
+                        + "nueva. Lo que hay que revisar sale primero. Una caja «Sin avisos todavía» puede tener la versión "
+                        + "anterior: sigue vendiendo y sincronizando, solo falta actualizarla.",
+                Ilustraciones::estadoCajas));
         pasos.add(new Paso("Autorizaciones y personal",
                 "En Usuarios y horarios das de alta a tu gente, eliges su rol y en qué horario puede entrar. Los "
                         + "supervisores autorizan en caja las cancelaciones, retiros y devoluciones.",

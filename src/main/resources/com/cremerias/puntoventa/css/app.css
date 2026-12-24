@@ -3985,3 +3985,37 @@ HBox:con-pendientes .accion-texto {
 
 .icono-celda { -fx-icon-size: 16px; -fx-icon-color: -texto-secundario; }
 .boton-periodo { -fx-min-height: 34; }
+
+/* ===================================================================
+   Splash de entrada (mientras la caja prepara su base)
+   =================================================================== */
+.splash {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 18;
+    -fx-border-color: -borde-sutil;
+    -fx-border-radius: 18;
+    -fx-padding: 34 40 30 40;
+    -fx-effect: dropshadow(gaussian, rgba(17, 24, 39, 0.22), 28, 0.15, 0, 8);
+}
+.splash-raiz { -fx-padding: 30; }
+.splash-logo {
+    -fx-background-color: -acento;
+    -fx-background-radius: 20;
+    -fx-min-width: 84; -fx-min-height: 84; -fx-max-width: 84; -fx-max-height: 84;
+    -fx-alignment: center;
+}
+.splash-logo-icono { -fx-icon-color: #FFFFFF; }
+.splash-nombre { -fx-font-family: "Inter SemiBold"; -fx-font-size: 28px; -fx-text-fill: -texto; }
+.splash-lema { -fx-font-size: 14px; -fx-text-fill: -texto-secundario; }
+.splash-categoria {
+    -fx-background-color: -superficie-sutil;
+    -fx-background-radius: 10;
+    -fx-min-width: 36; -fx-min-height: 36; -fx-max-width: 36; -fx-max-height: 36;
+    -fx-alignment: center;
+}
+.splash-categoria-icono { -fx-icon-color: -texto-tenue; }
+.splash-categoria:activa { -fx-background-color: -acento-suave; }
+.splash-categoria:activa .splash-categoria-icono { -fx-icon-color: -acento; }
+.splash-barra { -fx-background-color: -superficie-sutil; -fx-background-radius: 3; }
+.splash-barra-relleno { -fx-background-color: -acento; -fx-background-radius: 3; }
+.splash-estado { -fx-font-size: 12.5px; -fx-text-fill: -texto-secundario; }

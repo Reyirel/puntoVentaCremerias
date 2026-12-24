@@ -108,6 +108,23 @@
     </dependencies>
 
     <build>
+        <resources>
+            <!-- La versión de la app (pantalla «Estado de las cajas») sale del pom: solo ese archivo se filtra. -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>com/cremerias/puntoventa/version.properties</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>com/cremerias/puntoventa/version.properties</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
