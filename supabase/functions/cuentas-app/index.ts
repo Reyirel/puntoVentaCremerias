@@ -7,7 +7,13 @@
 // administrador: la caja manda el usuario y la contraseña del administrador
 // (los mismos de la caja) y se revisan contra usuarios_credenciales.
 //
+// Desde el panel web no se manda la contraseña: basta la sesión del administrador
+// (Authorization: Bearer <token de su sesión>).
+//
 // Acciones (campo "accion"):
+//   * crear_persona { nombre, usuario_nuevo, contrasena_caja, rol, sucursal_id }
+//       Alta de una persona en usuarios con su contraseña de la caja (como en la caja de
+//       escritorio). Con una ruta como sucursal es la cuenta del teléfono de ese camión.
 //   * estado    { usuario_id }                      → correo ligado y personal de ruta
 //   * cuenta    { usuario_id, correo, contrasena_nueva }
 //       Crea (o cambia la contraseña de) la cuenta con la que esa persona entra:
@@ -54,8 +60,13 @@ Deno.serve(async (peticion) => {
         return responder(400, { message: 'La petición no es JSON.' });
     }
     try {
-        const admin = await exigirAdministrador(texto(datos.usuario).toLowerCase(),
-            typeof datos.contrasena === 'string' ? datos.contrasena : '');
+        const admin = texto(datos.usuario)
+            ? await exigirAdministrador(texto(datos.usuario).toLowerCase(),
+                typeof datos.contrasena === 'string' ? datos.contrasena : '')
+            : await administradorDeLaSesion(peticion.headers.get('Authorization'));
+        if (texto(datos.accion) === 'crear_persona') {
+            return responder(200, await crearPersona(admin, datos));
+        }
         const usuarioId = texto(datos.usuario_id).toLowerCase();
         if (!UUID.test(usuarioId)) throw new Rechazo(400, 'Falta la persona.');
         const persona = await buscarPersona(usuarioId);
@@ -112,6 +123,65 @@ async function exigirAdministrador(usuario: string, contrasena: string) {
         throw new Rechazo(403, 'Solo un administrador puede crear cuentas de la app.');
     }
     return { id: admin.id as string, usuario: admin.usuario as string };
+}
+
+/** El administrador que inició sesión en el panel web (su token de Supabase Auth). */
+async function administradorDeLaSesion(cabecera: string | null) {
+    const token = cabecera?.startsWith('Bearer ') ? cabecera.slice(7).trim() : '';
+    const { data, error } = token ? await db.auth.getUser(token) : { data: null, error: null };
+    if (!token || error || !data?.user) throw new Rechazo(401, 'Inicia sesión como administrador.');
+    const { data: admin, error: errorAdmin } = await db.from('usuarios')
+        .select('id, usuario, rol, activo, eliminado_en').eq('auth_user_id', data.user.id).maybeSingle();
+    if (errorAdmin) throw new Error(errorAdmin.message);
+    if (!admin || !admin.activo || admin.eliminado_en || admin.rol !== 'ADMINISTRADOR') {
+        throw new Rechazo(403, 'Solo un administrador puede crear cuentas de la app.');
+    }
+    return { id: admin.id as string, usuario: admin.usuario as string };
+}
+
+/** Alta de una persona con las mismas reglas que la caja de escritorio. */
+async function crearPersona(admin: { id: string; usuario: string }, datos: Record<string, unknown>) {
+    const nombre = texto(datos.nombre);
+    const usuario = texto(datos.usuario_nuevo);
+    const contrasena = typeof datos.contrasena_caja === 'string' ? datos.contrasena_caja : '';
+    const rol = texto(datos.rol).toUpperCase();
+    let sucursalId = texto(datos.sucursal_id).toLowerCase() || null;
+    if (!nombre) throw new Rechazo(400, 'Escribe el nombre completo.');
+    if (!/^[A-Za-z0-9._-]{3,30}$/.test(usuario)) {
+        throw new Rechazo(400, 'El usuario debe tener de 3 a 30 letras o números, sin espacios.');
+    }
+    if (contrasena.length < 6) throw new Rechazo(400, 'La contraseña debe tener al menos 6 caracteres.');
+    if (!['ADMINISTRADOR', 'SUPERVISOR', 'CAJERO'].includes(rol)) throw new Rechazo(400, 'Elige el rol.');
+    if (rol === 'ADMINISTRADOR') {
+        // Como en la caja: el administrador trabaja en el almacén central.
+        const { data: almacen, error } = await db.from('sucursales').select('id').eq('es_almacen', true).limit(1).maybeSingle();
+        if (error) throw new Error(error.message);
+        sucursalId = almacen?.id ?? null;
+    } else {
+        if (!sucursalId || !UUID.test(sucursalId)) throw new Rechazo(400, 'Elige la sucursal o la ruta.');
+        const { data: suc, error } = await db.from('sucursales')
+            .select('id, activo, eliminado_en, es_almacen').eq('id', sucursalId).maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!suc || !suc.activo || suc.eliminado_en) throw new Rechazo(400, 'Esa sucursal no existe o está desactivada.');
+    }
+    const { data: repetido, error: errorRepetido } = await db.from('usuarios').select('nombre_completo')
+        .ilike('usuario', usuario.replace(/[\\%_]/g, (c) => '\\' + c)).limit(1).maybeSingle();
+    if (errorRepetido) throw new Error(errorRepetido.message);
+    if (repetido) throw new Rechazo(409, `El usuario "${usuario}" ya existe (${repetido.nombre_completo}).`);
+
+    const { data: nuevo, error } = await db.from('usuarios')
+        .insert({ nombre_completo: nombre, usuario, rol, sucursal_id: sucursalId, activo: true })
+        .select('id, usuario, nombre_completo, auth_user_id, sucursal_id').single();
+    if (error) throw new Error(error.message);
+    // Mismo hash que la caja (BCrypt $2a$, costo 12): así también entra a las cajas.
+    const { error: errorClave } = await db.from('usuarios_credenciales')
+        .insert({ usuario_id: nuevo.id, password_hash: bcrypt.hashSync(contrasena, 12) });
+    if (errorClave) {
+        await db.from('usuarios').delete().eq('id', nuevo.id);
+        throw new Error(errorClave.message);
+    }
+    await registrarAcceso(admin.usuario, admin.id, true, `Cuentas de la app: alta de ${usuario} desde el panel web`);
+    return { id: nuevo.id, ...(await estado(nuevo as Persona)) };
 }
 
 async function buscarPersona(usuarioId: string): Promise<Persona> {
