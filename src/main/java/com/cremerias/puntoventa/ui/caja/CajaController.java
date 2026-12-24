@@ -394,6 +394,7 @@ public class CajaController {
             if (actual != null) {
                 actual.importeProperty().removeListener(repintar);
                 actual.nivelProperty().removeListener(repintar);
+                actual.precioCajaProperty().removeListener(repintar);
             }
             actual = vacio ? null : item;
             if (actual == null) {
@@ -402,6 +403,7 @@ public class CajaController {
             }
             actual.importeProperty().addListener(repintar);
             actual.nivelProperty().addListener(repintar);
+            actual.precioCajaProperty().addListener(repintar);
             pintar();
             setGraphic(caja);
         }
@@ -411,11 +413,18 @@ public class CajaController {
                 return;
             }
             boolean mayoreo = actual.getNivel() != null && actual.getNivel() != Escala.Nivel.MENUDEO;
-            long precio = mayoreo ? actual.precioAplicado() : actual.producto().precioCentavos();
+            boolean precioCaja = actual.getPrecioCaja() != null;
+            long precio = mayoreo || precioCaja ? actual.precioAplicado() : actual.producto().precioCentavos();
             valor.setText(Dinero.formatear(precio) + (actual.producto().unidad() == Unidad.KG ? " /kg" : ""));
-            nivel.setVisible(mayoreo);
+            nivel.setVisible(mayoreo || precioCaja);
             if (mayoreo) {
                 Etiqueta.aplicar(nivel, actual.getNivel().nombre(), Etiqueta.Tono.ACENTO);
+                nivel.setTooltip(null);
+            } else if (precioCaja) {
+                // Las piezas sueltas juntaron una caja: se cobran a precio de caja.
+                Etiqueta.aplicar(nivel, "Precio de caja", Etiqueta.Tono.EXITO);
+                nivel.setTooltip(new javafx.scene.control.Tooltip(actual.getPrecioCaja()));
+                nivel.setAccessibleText("Precio de caja: " + actual.getPrecioCaja());
             }
         }
     }
@@ -922,7 +931,7 @@ public class CajaController {
         LineaVenta linea = carrito.agregar(producto, normalizada);
         limpiarCaptura();
         resaltar(linea);
-        mostrarUltimo(producto, normalizada, carrito.total() - totalAntes);
+        mostrarUltimo(producto, normalizada, carrito.total() - totalAntes, linea.getPrecioCaja());
     }
 
     /** Existencia del producto en la sucursal según el catálogo (se recarga después de cada venta). */
@@ -983,12 +992,14 @@ public class CajaController {
         quitar.play();
     }
 
-    private void mostrarUltimo(Producto producto, BigDecimal cantidad, long importe) {
+    private void mostrarUltimo(Producto producto, BigDecimal cantidad, long importe, String precioCaja) {
         ultimoNombre.setText(producto.nombre());
-        ultimoDetalle.setText(producto.unidad().formatear(cantidad)
-                + (producto.unidad() == Unidad.PZA ? (cantidad.compareTo(BigDecimal.ONE) == 0 ? " pza" : " pzas") : "")
-                + "  ×  " + Dinero.formatear(producto.precioCentavos())
-                + (producto.unidad() == Unidad.KG ? " /kg" : ""));
+        String piezas = producto.unidad().formatear(cantidad)
+                + (producto.unidad() == Unidad.PZA ? (cantidad.compareTo(BigDecimal.ONE) == 0 ? " pza" : " pzas") : "");
+        // Con precio de caja el importe no es cantidad × precio de pieza: se dice por qué.
+        ultimoDetalle.setText(precioCaja != null ? piezas + "  ·  con precio de caja"
+                : piezas + "  ×  " + Dinero.formatear(producto.precioCentavos())
+                        + (producto.unidad() == Unidad.KG ? " /kg" : ""));
         ultimoImporte.setText("+" + Dinero.formatear(importe));
         if (!tarjetaUltimo.isVisible()) {
             tarjetaUltimo.setVisible(true);
@@ -1234,7 +1245,7 @@ public class CajaController {
         carrito.reemplazar(lineas);
         if (!lineas.isEmpty()) {
             LineaVenta ultima = lineas.getLast();
-            mostrarUltimo(ultima.producto(), ultima.getCantidad(), ultima.getImporte());
+            mostrarUltimo(ultima.producto(), ultima.getCantidad(), ultima.getImporte(), ultima.getPrecioCaja());
         }
         if (faltantes > 0) {
             avisos.advertencia(faltantes + " producto(s) ya no están disponibles y no se agregaron.");

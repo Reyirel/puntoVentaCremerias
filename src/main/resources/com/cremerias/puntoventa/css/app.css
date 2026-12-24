@@ -3735,6 +3735,15 @@ HBox:con-pendientes .accion-texto {
 .tut-fila-valor { -fx-font-family: "Inter SemiBold"; -fx-font-size: 13px; -fx-text-fill: -texto; }
 .tut-total { -fx-font-family: "Inter SemiBold"; -fx-font-size: 16px; -fx-text-fill: -acento-texto; }
 .tut-exito { -fx-font-family: "Inter SemiBold"; -fx-font-size: 14px; -fx-text-fill: -exito; }
+.tut-peligro { -fx-font-family: "Inter SemiBold"; -fx-font-size: 14px; -fx-text-fill: -peligro; }
+.tut-caja-marco {
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 12;
+    -fx-border-color: -acento-borde;
+    -fx-border-width: 2;
+    -fx-border-style: segments(6, 4);
+    -fx-border-radius: 12;
+}
 .tut-nota { -fx-font-size: 12px; -fx-text-fill: -texto-secundario; }
 .tut-leyenda { -fx-font-family: "Inter SemiBold"; -fx-font-size: 16px; -fx-text-fill: -texto; }
 .tut-leyenda-chica { -fx-font-size: 12px; -fx-text-fill: -texto-secundario; }

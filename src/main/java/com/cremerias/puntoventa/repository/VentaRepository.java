@@ -217,7 +217,8 @@ public class VentaRepository {
 
         List<Ticket.Renglon> renglones = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT descripcion, unidad, cantidad, precio_unitario_centavos, importe_centavos, nivel_precio
+                SELECT descripcion, unidad, cantidad, precio_unitario_centavos, importe_centavos, nivel_precio,
+                       precio_lista_centavos
                 FROM venta_detalle WHERE venta_id = ? ORDER BY renglon""")) {
             ps.setString(1, ventaId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -226,7 +227,9 @@ public class VentaRepository {
                     String nivel = rs.getString(6);
                     renglones.add(new Ticket.Renglon(rs.getString(1), unidad,
                             unidad.normalizar(ProductoRepository.decimal(rs, "cantidad")), rs.getLong(4), rs.getLong(5),
-                            nivel == null || "MENUDEO".equals(nivel) ? null : Escala.Nivel.valueOf(nivel)));
+                            nivel == null || "MENUDEO".equals(nivel) ? null : Escala.Nivel.valueOf(nivel),
+                            // Sin mayoreo y más barato que la lista: se cobró a precio de caja.
+                            (nivel == null || "MENUDEO".equals(nivel)) && rs.getLong(7) > rs.getLong(4)));
                 }
             }
         }

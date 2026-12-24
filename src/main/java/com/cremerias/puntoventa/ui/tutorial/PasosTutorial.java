@@ -52,6 +52,11 @@ public final class PasosTutorial {
                         + "Lo que va por peso toma el kilo de la báscula. Para varias piezas iguales escribe, por ejemplo, "
                         + "3*código. El total se actualiza solo.",
                 Ilustraciones::escanear));
+        pasos.add(new Paso("Precio de caja automático",
+                "Si el cliente lleva piezas sueltas que juntan una caja (12 leches = 1 caja de 12), la caja las cobra solas "
+                        + "a precio de caja y lo que sobra a precio de pieza. No tienes que cambiar de código: verás la "
+                        + "etiqueta verde «Precio de caja» y el total baja. Solo pasa cuando la caja sale más barata.",
+                Ilustraciones::precioCaja));
         if (!resumido) {
             pasos.add(new Paso("Trabaja con el teclado",
                     "Las teclas de función hacen todo sin soltar el teclado. Las más usadas: F1 buscar, F2 cambiar la "
@@ -115,10 +120,14 @@ public final class PasosTutorial {
                         + "todas sus piezas) o usa «Lo que está en su mínimo» para llenarlo de un clic. «Surtir lo mismo otra "
                         + "vez» repite un surtido anterior. Si algo llega dañado o no llega, lo verás en Diferencias.",
                 Ilustraciones::surtido));
+        pasos.add(new Paso("Pedidos automáticos y verificar la carga",
+                "Cuando una sucursal llega a su mínimo, su pedido te llega solo a Órdenes de reabasto. Tú decides: "
+                        + "surtirlo (puedes cambiar cantidades), juntar varios en uno o rechazarlo. Antes de surtir, "
+                        + "«Verificar la carga con escáner» compara lo que sube al camión con lo pedido y te avisa lo que falta.",
+                Ilustraciones::verificarCarga));
         pasos.add(new Paso("El QR del pedido para el chofer",
-                "Cuando una sucursal llega a su mínimo, su pedido te llega solo a Órdenes. Antes de surtir, «Verificar la "
-                        + "carga con escáner» compara lo que subes al camión con lo pedido. Al surtir sale el QR: el chofer "
-                        + "lo escanea y la sucursal lo usa para verificar lo que llegó.",
+                "Al surtir sale un código QR con el pedido. El chofer lo escanea con la app del camión y la sucursal "
+                        + "lo usa para verificar lo que llegó. Si lo necesitas después, está en el menú de cada surtido.",
                 Ilustraciones::qrPedido));
         pasos.add(new Paso("Rutas y camiones",
                 "Los choferes venden con la app del camión. Antes de salir revisan el vehículo (llantas, frenos, luces…). "

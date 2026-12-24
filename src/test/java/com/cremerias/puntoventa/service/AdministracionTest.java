@@ -248,6 +248,24 @@ class AdministracionTest {
     }
 
     @Test
+    void catorceLechesSueltasSeCobranUnaCajaMasDosPiezasEnPantallaYAlGuardar() {
+        // Pieza $28.00 y Caja 12 a $320.00 (12 sueltas costarían $336.00).
+        Producto pieza = articulo("leche entera 1 l");
+        assertEquals("Leche entera 1 L", pieza.nombre());
+        com.cremerias.puntoventa.model.Carrito carrito = new com.cremerias.puntoventa.model.Carrito();
+        carrito.agregar(pieza, new BigDecimal("14"));
+        assertEquals(32000 + 2 * 2800, carrito.total());
+        assertEquals("12 pzas a precio de Caja 12 pzas", carrito.lineas().getFirst().getPrecioCaja());
+
+        Sesion cajero = entrar("cajero", "cajero123");
+        Turno turno = caja.abrir(cajero, 0);
+        com.cremerias.puntoventa.model.Ticket ticket = ventas.registrar(List.of(new VentaService.Renglon(pieza, new BigDecimal("14"))),
+                List.of(new Pago(MetodoPago.EFECTIVO, 50000, null)), cajero, turno);
+        assertEquals(carrito.total(), ticket.totalCentavos()); // lo cobrado = lo que se vio
+        assertTrue(ventas.ticket(ticket.ventaId()).renglones().getFirst().precioCaja()); // el ticket lo dice
+    }
+
+    @Test
     void unFaltanteDeInventarioQueDejaElProductoEnSuMinimoTambienGeneraLaOrden() {
         ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
         admin.limites().guardar(matriz,

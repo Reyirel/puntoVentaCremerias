@@ -97,9 +97,12 @@ public class Carrito {
         java.util.Map<String, BigDecimal> consumido = new java.util.HashMap<>();
         for (LineaVenta linea : lineas) {
             Producto p = linea.producto();
-            long lista = p.cotizar(consumido, linea.getCantidad()).totalCentavos();
+            Tarifa.Cotizacion cot = p.cotizar(consumido, linea.getCantidad());
+            long lista = cot.totalCentavos();
+            // Piezas sueltas que juntan una caja se cobran a precio de caja (si conviene).
+            PrecioCaja.Resultado caja = PrecioCaja.aplicar(p, cot.partes(), lista);
             Escala escala = Escalas.aplicable(p.escalas(), hoy, totalesBase.get(p.productoId()));
-            linea.aplicar(Escalas.aplicar(lista, linea.getCantidad(), escala));
+            linea.aplicar(Escalas.conCajas(lista, caja, linea.getCantidad(), escala), caja.detalle());
             suma += linea.getImporte();
             piezas = piezas.add(p.unidad().esGranel() ? BigDecimal.ONE : linea.getCantidad());
         }

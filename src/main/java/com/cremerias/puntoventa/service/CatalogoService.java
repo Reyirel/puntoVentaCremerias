@@ -164,7 +164,40 @@ public class CatalogoService {
                         BigDecimal.valueOf(rs.getDouble("merma_pct"))));
             }
         }
-        return lista;
+        return conCajas(lista);
+    }
+
+    /**
+     * A cada presentación por pieza le agrega las presentaciones mayores del mismo producto (caja,
+     * paquete) con su precio por lote, para el precio de caja automático en la venta.
+     */
+    static List<Producto> conCajas(List<Producto> lista) {
+        Map<String, List<Producto>> porProducto = new HashMap<>();
+        for (Producto p : lista) {
+            if (p.unidad() == Unidad.PZA && p.mermaPct().signum() == 0) {
+                porProducto.computeIfAbsent(p.productoId(), k -> new ArrayList<>()).add(p);
+            }
+        }
+        List<Producto> resultado = new ArrayList<>(lista.size());
+        for (Producto p : lista) {
+            List<com.cremerias.puntoventa.model.PrecioCaja.Caja> cajas = new ArrayList<>();
+            if (p.unidad() == Unidad.PZA && p.mermaPct().signum() == 0) {
+                for (Producto mayor : porProducto.getOrDefault(p.productoId(), List.of())) {
+                    if (mayor.factor().compareTo(p.factor()) > 0) {
+                        Map<String, Long> precios = new HashMap<>();
+                        mayor.tramos().forEach(t -> precios.put(t.loteId(), t.precioCentavos()));
+                        if (mayor.tramoExtra() != null) {
+                            precios.putIfAbsent(mayor.tramoExtra().loteId(), mayor.tramoExtra().precioCentavos());
+                        }
+                        int punto = mayor.nombre().lastIndexOf(" · ");
+                        String nombre = punto < 0 ? mayor.nombre() : mayor.nombre().substring(punto + 3);
+                        cajas.add(new com.cremerias.puntoventa.model.PrecioCaja.Caja(mayor.id(), nombre, mayor.factor(), precios));
+                    }
+                }
+            }
+            resultado.add(cajas.isEmpty() ? p : p.conCajas(cajas));
+        }
+        return resultado;
     }
 
     /**

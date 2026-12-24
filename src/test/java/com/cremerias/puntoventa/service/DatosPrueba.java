@@ -1377,7 +1377,7 @@ final class DatosPrueba {
         return ticket;
     }
 
-    /** Mismo cálculo que la venta: cada renglón toma de los lotes más antiguos a su precio. */
+    /** Mismo cálculo que la venta: cada renglón toma de los lotes más antiguos a su precio (y precio de caja). */
     private long cotizar(Suc s, List<VentaService.Renglon> renglones) {
         return db.con(c -> {
             Map<String, List<LoteRepository.Lote>> porProducto = new HashMap<>();
@@ -1391,8 +1391,10 @@ final class DatosPrueba {
                     porProducto.put(p.productoId(), lista);
                 }
                 PreciosLote.Tramos tramos = PreciosLote.de(lista, s.precios, p.id());
-                suma += Tarifa.cotizar(tramos.tramos(), tramos.extra(), p.factor(), consumido,
-                        p.unidad().normalizar(ren.cantidad())).totalCentavos();
+                Tarifa.Cotizacion cot = Tarifa.cotizar(tramos.tramos(), tramos.extra(), p.factor(), consumido,
+                        p.unidad().normalizar(ren.cantidad()));
+                // Piezas sueltas que juntan una caja se cobran a precio de caja, como en la caja.
+                suma += com.cremerias.puntoventa.model.PrecioCaja.aplicar(p, cot.partes(), cot.totalCentavos()).importe();
             }
             return suma;
         });

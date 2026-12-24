@@ -56,7 +56,8 @@ public final class TicketTexto {
             }
             String detalle = "  " + r.unidad().formatear(r.cantidad()) + " x "
                     + Dinero.formatear(r.precioCentavos()) + (r.unidad() == Unidad.KG ? "/kg" : "")
-                    + (r.nivel() == null ? "" : " " + r.nivel().nombre().toLowerCase());
+                    + (r.nivel() == null ? "" : " " + r.nivel().nombre().toLowerCase())
+                    + (r.precioCaja() ? " precio de caja" : "");
             out.ambos(detalle, Dinero.formatear(r.importeCentavos()));
         }
         out.separador();
