@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.service.admin;
 
+import com.cremerias.puntoventa.service.ReabastecimientoAutomatico;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.Unidad;
@@ -131,6 +132,7 @@ public class RecepcionSurtidoService {
     private final LoteRepository lotes = new LoteRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    private final ReabastecimientoAutomatico reabastecimiento = new ReabastecimientoAutomatico();
 
     public RecepcionSurtidoService(Database database, String dispositivoId, String almacenId) {
         this.database = database;
@@ -283,6 +285,7 @@ public class RecepcionSurtidoService {
             }
             String folio = bitacora.siguienteFolio(c, AccionBitacora.RECEPCION_SURTIDO.prefijo(), dispositivoId);
             List<String> diferencias = new ArrayList<>();
+            java.util.Set<String> pendientesDeRevisar = new java.util.LinkedHashSet<>();
             List<Object[]> detalle = new ArrayList<>();
             for (LineaEnviada e : surtido.lineas()) {
                 BigDecimal llego = recibido.get(e.surtidoDetalleId());
@@ -307,6 +310,7 @@ public class RecepcionSurtidoService {
                     inventario.registrar(c, e.productoId(), surtido.sucursalId(), e.loteId(), "DIFERENCIA_SURTIDO",
                             diferencia.negate(), recepcionId, quien.id(), (motivo == Motivo.DANADO ? "Llegó dañado en el surtido "
                                     : "No llegó en el surtido ") + surtido.folio());
+                    pendientesDeRevisar.add(e.productoId());
                     diferencias.add(e.producto() + (motivo == Motivo.DANADO ? " llegaron dañados " : " faltan ")
                             + Cantidades.formatear(e.unidad(), diferencia));
                 }
@@ -343,6 +347,10 @@ public class RecepcionSurtidoService {
                     ps.setString(9, x[3] == null ? null : ((Motivo) x[3]).name());
                     ps.executeUpdate();
                 }
+            }
+            // Lo que no llegó (o llegó dañado) se quita de la sucursal: si eso la deja en su mínimo, se vuelve a pedir.
+            for (String productoId : pendientesDeRevisar) {
+                reabastecimiento.revisar(c, surtido.sucursalId(), productoId, quien, dispositivoId);
             }
             return bitacora.registrar(c, AccionBitacora.RECEPCION_SURTIDO, quien, dispositivoId, "recepciones_surtido",
                     recepcionId, surtido.sucursal() + " recibió el surtido " + surtido.folio()

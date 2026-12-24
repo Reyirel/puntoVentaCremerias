@@ -248,6 +248,21 @@ class AdministracionTest {
     }
 
     @Test
+    void unFaltanteDeInventarioQueDejaElProductoEnSuMinimoTambienGeneraLaOrden() {
+        ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
+        admin.limites().guardar(matriz,
+                List.of(new LimitesService.Cambio(leche, new BigDecimal("45"), new BigDecimal("60"))), administrador);
+        assertEquals(0, admin.ordenes().contarPendientes()); // hay 48
+
+        // Sin vender nada: un conteo encuentra 4 piezas menos (48 → 44) y queda bajo su mínimo.
+        new AjusteService(db, dispositivo).registrar(java.util.UUID.randomUUID().toString(), matriz, leche,
+                AjusteService.Motivo.FALTANTE, new BigDecimal("-4"), null, null, null, administrador);
+        List<OrdenRepository.Orden> pendientes = admin.ordenes().pendientes();
+        assertEquals(1, pendientes.size());
+        assertEquals(0, new BigDecimal("16").compareTo(pendientes.getFirst().cantidadSugerida())); // 60 − 44
+    }
+
+    @Test
     void variasOrdenesDeUnaSucursalSeApruebanConUnSoloSurtido() {
         ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
         ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");

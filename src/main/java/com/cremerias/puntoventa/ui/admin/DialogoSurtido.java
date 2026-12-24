@@ -5,6 +5,7 @@ import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.service.admin.LecturaCodigo;
+import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Campos;
@@ -74,6 +75,9 @@ final class DialogoSurtido {
         final Label detalleCosto = new Label();
         final Button botonPrecios = new Button();
         final Label venta = new Label();
+        /** Al verificar la carga: lo que pedía el surtido (nulo si el producto no venía en el pedido). */
+        BigDecimal pedido;
+        final Label verificacion = new Label();
 
         Linea(ProductoCatalogo producto) {
             this.producto = producto;
@@ -222,6 +226,17 @@ final class DialogoSurtido {
         ultimaLectura.managedProperty().bind(ultimaLectura.visibleProperty());
         ultimaLectura.setVisible(false);
         boolean[] escaneando = {false};
+        // Verificar la carga: lo pedido queda aparte y cada escaneo cuenta lo que de verdad se sube al camión.
+        boolean[] verificando = {false};
+        Button verificar = Ui.boton("Verificar la carga con escáner", "mdi2c-clipboard-check-outline", "small");
+        verificar.setMinWidth(Region.USE_PREF_SIZE);
+        verificar.setTooltip(new Tooltip("Pone lo cargado en cero y compara cada escaneo con el pedido: así sabes "
+                + "que lo que sube al camión es justo lo que se pidió"));
+        Button dejarDeVerificar = Ui.boton("Dejar de verificar", "mdi2u-undo", "small", "flat");
+        dejarDeVerificar.setMinWidth(Region.USE_PREF_SIZE);
+        Label resumenCarga = Ui.texto("", "surtido-detalle");
+        resumenCarga.managedProperty().bind(resumenCarga.visibleProperty());
+        resumenCarga.setVisible(false);
 
         List<Linea> lineas = new ArrayList<>();
         GridPane grid = new GridPane(12, 8);
@@ -256,7 +271,7 @@ final class DialogoSurtido {
         VBox resumen = new VBox(8,
                 Ui.texto("Se envía (al costo)", "surtido-etiqueta"), totalCosto, totalInterno,
                 new Separator(),
-                Ui.texto("Valor a precio de venta", "surtido-etiqueta"), totalVenta, numProductos, bloqueCredito);
+                Ui.texto("Valor a precio de venta", "surtido-etiqueta"), totalVenta, numProductos, resumenCarga, bloqueCredito);
         resumen.getStyleClass().add("surtido-resumen");
         resumen.setPrefWidth(250);
         resumen.setMinWidth(230);
@@ -268,10 +283,39 @@ final class DialogoSurtido {
         // Lo que no necesita la base se actualiza al instante; el costeo por lotes y el saldo llegan después.
         recalcular[0] = () -> {
             long venta = 0;
+            int completos = 0;
+            int conPedido = 0;
             for (Linea l : lineas) {
                 BigDecimal base = l.base();
-                l.cantidad.pseudoClassStateChanged(ERROR, base.signum() <= 0
+                boolean porCargar = verificando[0] && l.pedido != null;
+                l.cantidad.pseudoClassStateChanged(ERROR, (base.signum() <= 0 && !porCargar)
                         || (l.costeo != null && !l.costeo.suficiente()));
+                if (verificando[0]) {
+                    String texto;
+                    String clase;
+                    if (l.pedido == null) {
+                        texto = "No venía en el pedido";
+                        clase = "texto-aviso";
+                    } else {
+                        conPedido++;
+                        int cmp = base.compareTo(l.pedido);
+                        if (cmp == 0) {
+                            completos++;
+                            texto = "✓ Completo";
+                            clase = "texto-exito";
+                        } else if (cmp < 0) {
+                            texto = "Faltan " + Cantidades.formatear(l.producto.unidad(), l.pedido.subtract(base));
+                            clase = "texto-peligro";
+                        } else {
+                            texto = "Sobran " + Cantidades.formatear(l.producto.unidad(), base.subtract(l.pedido));
+                            clase = "texto-aviso";
+                        }
+                    }
+                    l.verificacion.setText(texto);
+                    l.verificacion.setTooltip(l.pedido == null ? null
+                            : new Tooltip("Pedido: " + Cantidades.formatear(l.producto.unidad(), l.pedido)));
+                    l.verificacion.getStyleClass().setAll("label", clase);
+                }
                 l.botonPrecios.setText(resumenPrecios(l));
                 l.botonPrecios.pseudoClassStateChanged(ERROR, !l.preciosCompletos());
                 long v = SurtidoService.valorVenta(l.producto, base, l.precios);
@@ -279,6 +323,8 @@ final class DialogoSurtido {
                 venta += v;
             }
             totalVenta.setText(Dinero.formatear(venta));
+            resumenCarga.setVisible(verificando[0]);
+            resumenCarga.setText("Carga verificada: " + completos + " de " + conPedido + " completos");
             numProductos.setText(lineas.isEmpty() ? "Sin productos" : lineas.size() == 1 ? "1 producto" : lineas.size() + " productos");
             List<Linea> copia = List.copyOf(lineas);
             Map<Linea, BigDecimal> cantidades = new HashMap<>();
@@ -307,7 +353,8 @@ final class DialogoSurtido {
                     }
                     l.costo.setText(Dinero.formatear(l.costeo.costoCentavos()));
                     boolean insuficiente = !l.costeo.suficiente();
-                    l.cantidad.pseudoClassStateChanged(ERROR, insuficiente || l.base().signum() <= 0);
+                    l.cantidad.pseudoClassStateChanged(ERROR, insuficiente
+                            || (l.base().signum() <= 0 && !(verificando[0] && l.pedido != null)));
                     l.existencia.setText("En almacén: " + Cantidades.formatear(l.producto.unidad(), l.costeo.disponible()));
                     l.existencia.pseudoClassStateChanged(ERROR, insuficiente);
                     l.interno = c.internos().get(l);
@@ -354,8 +401,9 @@ final class DialogoSurtido {
                 l.existencia.getStyleClass().setAll("celda-secundaria", "existencia-almacen");
                 Label unidad = new Label(Cantidades.unidadCaptura(l.producto.unidad()));
                 unidad.getStyleClass().add("unidad-campo");
-                HBox cantidad = new HBox(6, l.cantidad, unidad);
-                cantidad.setAlignment(Pos.CENTER_LEFT);
+                HBox filaCantidad = new HBox(6, l.cantidad, unidad);
+                filaCantidad.setAlignment(Pos.CENTER_LEFT);
+                VBox cantidad = verificando[0] ? new VBox(2, filaCantidad, l.verificacion) : new VBox(filaCantidad);
                 VBox costo = new VBox(1, l.costo, l.detalleCosto);
                 l.costo.getStyleClass().setAll("celda-principal");
                 l.detalleCosto.getStyleClass().setAll("celda-secundaria");
@@ -363,6 +411,10 @@ final class DialogoSurtido {
                 l.venta.getStyleClass().setAll("celda-principal");
                 grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(l.producto.categoria(), l.producto.nombre(), producto), cantidad, costo, l.botonPrecios, l.venta, quitar);
             }
+            verificar.setVisible(!lineas.isEmpty() && !verificando[0]);
+            verificar.setManaged(verificar.isVisible());
+            dejarDeVerificar.setVisible(verificando[0]);
+            dejarDeVerificar.setManaged(verificando[0]);
             vacio.setVisible(lineas.isEmpty());
             vacio.setManaged(lineas.isEmpty());
             scroll.setVisible(!lineas.isEmpty());
@@ -477,7 +529,10 @@ final class DialogoSurtido {
             ultimaLectura.setText("✓ " + lectura.producto().nombre()
                     + (lectura.presentacion() == null ? "" : " (" + lectura.presentacion().nombre() + ")")
                     + " +" + Cantidades.formatear(lectura.producto().unidad(), lectura.cantidadBase())
-                    + " · van " + Cantidades.formatear(lectura.producto().unidad(), enSurtido));
+                    + " · van " + Cantidades.formatear(lectura.producto().unidad(), enSurtido)
+                    + lineas.stream().filter(l -> verificando[0] && l.producto.id().equals(lectura.producto().id())
+                            && l.pedido != null).findFirst()
+                            .map(l -> " de " + Cantidades.formatear(l.producto.unidad(), l.pedido)).orElse(""));
             ultimaLectura.setVisible(true);
             escaner.clear();
             escaner.requestFocus();
@@ -527,6 +582,10 @@ final class DialogoSurtido {
                 "Agrega los productos de esta sucursal que llegaron a su mínimo, con lo que les falta para su máximo"));
         llenarMinimos.disableProperty().bind(sucursal.valueProperty().isNull());
         llenarMinimos.setOnAction(e -> {
+            if (verificando[0]) {
+                a.avisos().info("Estás verificando la carga: primero pulsa «Dejar de verificar» para agregar productos al pedido.");
+                return;
+            }
             Sucursal destino = sucursal.getValue();
             if (destino == null) {
                 return;
@@ -568,7 +627,30 @@ final class DialogoSurtido {
         HBox captura = new HBox(8, selector, presentacionNueva, cantidadNueva, unidadNueva, agregar);
         captura.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(selector, Priority.ALWAYS);
-        HBox filaEscaner = new HBox(8, iconoEscaner, escaner);
+        verificar.setOnAction(e -> {
+            for (Linea l : lineas) {
+                l.pedido = l.base();
+                l.cantidad.setText(Cantidades.aCaptura(l.producto.unidad(), BigDecimal.ZERO));
+            }
+            verificando[0] = true;
+            redibujar[0].run();
+            ultimaLectura.setText("Escanea lo que subes al camión: cada producto se compara con lo pedido.");
+            ultimaLectura.setVisible(true);
+            escaner.requestFocus();
+        });
+        dejarDeVerificar.setOnAction(e -> {
+            lineas.removeIf(l -> l.pedido == null && l.base().signum() <= 0);
+            for (Linea l : lineas) {
+                if (l.pedido != null) {
+                    l.cantidad.setText(Cantidades.aCaptura(l.producto.unidad(), l.pedido));
+                }
+                l.pedido = null;
+            }
+            verificando[0] = false;
+            ultimaLectura.setVisible(false);
+            redibujar[0].run();
+        });
+        HBox filaEscaner = new HBox(8, iconoEscaner, escaner, verificar, dejarDeVerificar);
         filaEscaner.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(escaner, Priority.ALWAYS);
         VBox bloqueCaptura = new VBox(6, filaEscaner, ultimaLectura, captura, errorCaptura);
@@ -581,7 +663,8 @@ final class DialogoSurtido {
             contenido.add(Formulario.nota("mdi2i-information-outline", "Al aprobar, la mercancía se descuenta del almacén "
                     + "(primero los lotes más antiguos), entra a la sucursal con los precios que fijes, se genera el ticket "
                     + "del surtido y " + (ordenes.size() == 1 ? "la orden queda como aprobada" : "las órdenes quedan como aprobadas")
-                    + ". Puedes ajustar la cantidad que se envía; si quitas un producto, su orden sigue pendiente.", null));
+                    + ". Puedes ajustar la cantidad que se envía; si quitas un producto, su orden sigue pendiente. "
+                    + "Con «Verificar la carga con escáner» compruebas que lo que sube al camión es lo pedido.", null));
         }
         contenido.add(new HBox(20, izquierda, resumen));
         d.setContenido(contenido.toArray(javafx.scene.Node[]::new));
@@ -597,6 +680,8 @@ final class DialogoSurtido {
             redibujar[0].run();
         }
 
+        boolean[] revisadoConDiferencias = {false};
+        Runnable[] surtirAhora = new Runnable[1];
         Runnable surtir = () -> {
             if (sucursal.getValue() == null) {
                 campoSucursal.setError("Elige la sucursal que recibe.");
@@ -605,6 +690,46 @@ final class DialogoSurtido {
             if (lineas.isEmpty()) {
                 d.mostrarError("Agrega al menos un producto al surtido.");
                 return;
+            }
+            if (verificando[0]) {
+                List<String> faltan = new ArrayList<>();
+                List<String> sobran = new ArrayList<>();
+                for (Linea l : lineas) {
+                    BigDecimal base = l.base();
+                    if (l.pedido == null) {
+                        sobran.add(l.producto.nombre() + " (no venía en el pedido)");
+                    } else if (base.compareTo(l.pedido) < 0) {
+                        faltan.add(l.producto.nombre() + ": faltan "
+                                + Cantidades.formatear(l.producto.unidad(), l.pedido.subtract(base)));
+                    } else if (base.compareTo(l.pedido) > 0) {
+                        sobran.add(l.producto.nombre() + ": sobran "
+                                + Cantidades.formatear(l.producto.unidad(), base.subtract(l.pedido)));
+                    }
+                }
+                if (!revisadoConDiferencias[0] && (!faltan.isEmpty() || !sobran.isEmpty())) {
+                    StringBuilder m = new StringBuilder("La carga no es igual al pedido.\n");
+                    if (!faltan.isEmpty()) {
+                        m.append("\nFalta cargar:\n• ").append(String.join("\n• ", faltan)).append('\n');
+                    }
+                    if (!sobran.isEmpty()) {
+                        m.append("\nDe más:\n• ").append(String.join("\n• ", sobran)).append('\n');
+                    }
+                    m.append("\nSe envía solo lo que se cargó. Lo que no se cargó nada sale del surtido y su orden "
+                            + "sigue pendiente.");
+                    DialogoConfirmacion.mostrar(a.dialogos(), "Revisa la carga", m.toString(), "Surtir lo cargado", false,
+                            () -> {
+                                revisadoConDiferencias[0] = true;
+                                surtirAhora[0].run();
+                            });
+                    return;
+                }
+                // Lo que no se cargó nada no se envía (su orden queda pendiente).
+                lineas.removeIf(l -> l.pedido != null && l.base().signum() <= 0);
+                if (lineas.isEmpty()) {
+                    d.mostrarError("No se cargó ningún producto: escanea lo que sube al camión.");
+                    revisadoConDiferencias[0] = false;
+                    return;
+                }
             }
             Sucursal destino = sucursal.getValue();
             List<SurtidoService.Linea> datos = lineas.stream()
@@ -645,6 +770,7 @@ final class DialogoSurtido {
                         TicketTexto.lineasSurtido(detalle), mostrarQr);
             });
         };
+        surtirAhora[0] = surtir;
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.separarBotones();
         d.agregarBoton(aprobando ? "Aprobar y surtir" : "Surtir", "mdi2t-truck-delivery-outline", surtir, "accent", "large");

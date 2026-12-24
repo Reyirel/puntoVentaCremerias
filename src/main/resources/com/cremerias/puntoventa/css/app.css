@@ -4019,3 +4019,9 @@ HBox:con-pendientes .accion-texto {
 .splash-barra { -fx-background-color: -superficie-sutil; -fx-background-radius: 3; }
 .splash-barra-relleno { -fx-background-color: -acento; -fx-background-radius: 3; }
 .splash-estado { -fx-font-size: 12.5px; -fx-text-fill: -texto-secundario; }
+
+.texto-peligro {
+    -fx-text-fill: -peligro;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}

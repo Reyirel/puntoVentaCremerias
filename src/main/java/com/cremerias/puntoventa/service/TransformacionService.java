@@ -54,6 +54,8 @@ public class TransformacionService {
     private final LoteRepository lotes = new LoteRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    /** Si lo que salió deja al producto en su mínimo, se pide solo al almacén. */
+    private final ReabastecimientoAutomatico reabastecimiento = new ReabastecimientoAutomatico();
 
     public TransformacionService(Database database, String dispositivoId) {
         this.database = database;
@@ -123,6 +125,9 @@ public class TransformacionService {
                 inventario.registrar(c, origen.id(), ubicacion.id(), s.lote().id(), "TRANSFORMACION_SALIDA",
                         s.cantidad().negate(), id, quien.id(), "Transformación " + folio);
                 costo += s.costoCentavos();
+            }
+            if (!ubicacion.esAlmacen()) {
+                reabastecimiento.revisar(c, ubicacion.id(), origen.id(), quien, dispositivoId);
             }
             long costoUnitario = BigDecimal.valueOf(costo).divide(producido, 0, RoundingMode.HALF_UP).longValueExact();
             String lote = lotes.insertar(c, folio, destino.id(), ubicacion.id(), "ENTRADA", id, producido, costoUnitario,

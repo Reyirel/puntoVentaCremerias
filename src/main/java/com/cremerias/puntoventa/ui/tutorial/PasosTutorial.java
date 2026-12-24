@@ -116,8 +116,9 @@ public final class PasosTutorial {
                         + "vez» repite un surtido anterior. Si algo llega dañado o no llega, lo verás en Diferencias.",
                 Ilustraciones::surtido));
         pasos.add(new Paso("El QR del pedido para el chofer",
-                "Al surtir aparece un código QR con el pedido. El chofer lo escanea con la app del camión y la sucursal "
-                        + "lo usa para verificar lo que llegó. Si lo necesitas después, está en el menú de cada surtido.",
+                "Cuando una sucursal llega a su mínimo, su pedido te llega solo a Órdenes. Antes de surtir, «Verificar la "
+                        + "carga con escáner» compara lo que subes al camión con lo pedido. Al surtir sale el QR: el chofer "
+                        + "lo escanea y la sucursal lo usa para verificar lo que llegó.",
                 Ilustraciones::qrPedido));
         pasos.add(new Paso("Rutas y camiones",
                 "Los choferes venden con la app del camión. Antes de salir revisan el vehículo (llantas, frenos, luces…). "
