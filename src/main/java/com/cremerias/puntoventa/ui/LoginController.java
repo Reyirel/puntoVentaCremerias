@@ -251,6 +251,10 @@ public class LoginController {
             }
             case ResultadoLogin.Rechazado rechazado -> {
                 ocupado(false);
+                if (rechazado.bloqueoId() != null) {
+                    // El administrador o el supervisor lo ve en segundos, no en la siguiente revisión.
+                    navegador.contexto().sincronizador().revisarAhora();
+                }
                 // Primero se limpia: al cambiar el campo se oculta el error.
                 campoPassword.setText("");
                 mostrarError(ingreso.aviso() != null ? ingreso.aviso() : rechazado.mensaje());

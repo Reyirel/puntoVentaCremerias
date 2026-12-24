@@ -63,7 +63,7 @@ public class AvisosPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        VBox pagina = Ui.pagina("Avisos", "Lo que requiere tu atención. Se revisa solo cada 30 segundos.");
+        VBox pagina = Ui.pagina("Avisos", "Lo que requiere tu atención. Se actualiza sola en cuanto llega algo de otra caja.");
         secciones = new VBox(Diseno.ESPACIO_L);
         secciones.getChildren().add(EstadoVacio.cargando("Revisando pendientes…"));
 
@@ -263,7 +263,9 @@ public class AvisosPagina extends Pagina {
             lista.getChildren().add(fila);
         }
         VBox panel = Ui.panel("Accesos bloqueados por horario · " + bloqueos.size(),
-                "No pueden entrar hasta que les des acceso (también puede hacerlo un supervisor de su sucursal).", null, lista);
+                "El sistema no los dejó entrar porque intentaron fuera de su horario. Si está bien que trabajen, "
+                        + "pulsa «Dar acceso»: podrán entrar una vez. Si no, no hagas nada. "
+                        + "También puede dárselo un supervisor de su sucursal.", null, lista);
         quitarRelleno(panel);
         return panel;
     }
@@ -303,9 +305,14 @@ public class AvisosPagina extends Pagina {
 
     private void darAcceso(AccesoService.Bloqueo b) {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Dar acceso a " + b.usuario() + "?",
-                b.motivo().descripcion() + " (" + b.detalle() + "). Podrá iniciar sesión una vez.",
+                b.motivo().descripcion() + " (" + b.detalle() + ").\n\nPodrá entrar una sola vez: que vuelva a "
+                        + "escribir su usuario y contraseña. Si mañana vuelve a llegar fuera de horario, se "
+                        + "bloquea de nuevo.",
                 "Dar acceso", false,
-                () -> a.enFondo("Acceso autorizado: " + b.usuario(),
-                        () -> a.ctx().auth().accesos().autorizar(b.id(), a.usuario()), this::alMostrar));
+                () -> a.enFondo("Listo: " + b.usuario() + " ya puede entrar (que vuelva a intentarlo)",
+                        () -> a.ctx().auth().accesos().autorizar(b.id(), a.usuario()), () -> {
+                            a.ctx().sincronizador().revisarAhora();
+                            alMostrar();
+                        }));
     }
 }

@@ -51,6 +51,11 @@ public class SucursalService {
         return database.con(c -> consultar(c, "WHERE activo = 1 AND es_almacen = 0 AND eliminado_en IS NULL AND tipo <> 'RUTA'"));
     }
 
+    /** Rutas activas (camiones que venden con la app del teléfono). */
+    public List<Sucursal> rutas() {
+        return database.con(c -> consultar(c, "WHERE activo = 1 AND eliminado_en IS NULL AND tipo = 'RUTA'"));
+    }
+
     /** ¿La sucursal es una ruta (camión que vende con la app del teléfono)? */
     public boolean esRuta(String sucursalId) {
         return database.con(c -> {

@@ -1611,20 +1611,37 @@
     -fx-spacing: 6;
 }
 
-.estado-cargando {
-    -fx-alignment: center;
-    -fx-spacing: 10;
+/* ---------- Esqueleto de carga (renglones en gris mientras llegan los datos) ---------- */
+.esqueleto {
     -fx-background-color: -superficie;
 }
 
-.estado-cargando .progress-indicator {
-    -fx-pref-width: 26;
-    -fx-pref-height: 26;
+.esqueleto-mensaje {
+    -fx-text-fill: -texto-secundario;
+    -fx-font-size: 12px;
 }
 
-.estado-cargando .label {
-    -fx-text-fill: -texto-secundario;
-    -fx-font-size: 13px;
+.esqueleto-barra {
+    -fx-background-color: -borde;
+    -fx-background-radius: 6;
+}
+
+.esqueleto-icono {
+    -fx-background-radius: 8;
+}
+
+.esqueleto-fila {
+    -fx-padding: 6 0 6 0;
+    -fx-border-color: transparent transparent -borde transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-opacity: 0.9;
+}
+
+.esqueleto-tarjeta {
+    -fx-padding: 14;
+    -fx-border-color: -borde;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
 }
 
 /* ---------- Panel de detalle ---------- */

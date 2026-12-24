@@ -166,7 +166,7 @@ public class SurtidosPagina extends Pagina {
                     maestro.abrir();
                 }),
                 Accion.<SurtidoService.Resumen>boton("mdi2p-printer-outline", "Ticket para imprimir", this::ticket),
-                Accion.<SurtidoService.Resumen>menu("mdi2q-qrcode", s -> "QR del pedido (para el chofer)", this::qrPedido)
+                Accion.<SurtidoService.Resumen>boton("mdi2q-qrcode", "QR del pedido (para el chofer)", this::qrPedido)
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2r-repeat", s -> "Surtir lo mismo otra vez",
                         s -> DialogoSurtido.repetir(a, s, this::cargar))
@@ -339,15 +339,27 @@ public class SurtidosPagina extends Pagina {
                 PanelDetalle.dato("Surtió", s.usuario()));
         VBox lineas = PanelDetalle.seccion("Productos enviados", Ui.texto("Cargando…", "texto-secundario"));
         detalle.setContenido(cifras, lineas);
-        Button ticket = Ui.principal("Ver ticket", "mdi2p-printer-outline");
+        // Mientras va en camino lo que más se necesita es el QR para el chofer; ya recibido, el ticket.
+        RecepcionSurtidoService.Estado estado = estado(s);
+        boolean enCamino = estado == RecepcionSurtidoService.Estado.ENVIADO;
+        Button ticket = enCamino ? Ui.boton("Ticket", "mdi2p-printer-outline")
+                : Ui.principal("Ver ticket", "mdi2p-printer-outline");
         ticket.setOnAction(e -> ticket(s));
-        if (estado(s) == RecepcionSurtidoService.Estado.ENVIADO) {
+        List<Node> acciones = new ArrayList<>();
+        if (estado != RecepcionSurtidoService.Estado.CANCELADO) {
+            Button qr = enCamino ? Ui.principal("QR para el chofer", "mdi2q-qrcode")
+                    : Ui.boton("Ver QR", "mdi2q-qrcode");
+            qr.setOnAction(e -> qrPedido(s));
+            qr.setAccessibleText("Ver otra vez el QR del pedido " + s.folio() + " para que el chofer lo escanee");
+            acciones.add(qr);
+        }
+        acciones.add(enCamino ? 1 : 0, ticket);
+        if (enCamino) {
             Button cancelar = Ui.boton("Cancelar", "mdi2c-cancel", "flat", "danger");
             cancelar.setOnAction(e -> cancelar(s));
-            detalle.setAcciones(ticket, cancelar);
-        } else {
-            detalle.setAcciones(ticket);
+            acciones.add(cancelar);
         }
+        detalle.setAcciones(acciones.toArray(Node[]::new));
         cargaDetalle.cargar(() -> a.admin().surtidos().detalle(s.id()), d -> {
             List<Node> filas = new ArrayList<>();
             for (SurtidoService.DetalleLinea l : d.lineas()) {

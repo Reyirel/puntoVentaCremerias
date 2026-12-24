@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.ui.Navegador;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.MenuLateral;
+import javafx.application.Platform;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.fxml.FXML;
@@ -66,7 +67,7 @@ public class AdminController implements ConMenuLateral {
     @FXML
     private void initialize() {
         contexto = new AdminContexto(navegador, navegador.contexto(), navegador.contexto().admin(), sesion.usuario(),
-                navegador.dialogos(), navegador.avisos(), this::actualizarContadores, this::ir);
+                navegador.dialogos(), navegador.avisos(), this::recalcularAvisos, this::ir);
 
         opcion("avisos", "Avisos", "mdi2b-bell-outline", AvisosPagina::new);
         menu.grupo("Almacén");
@@ -114,13 +115,17 @@ public class AdminController implements ConMenuLateral {
         ir("avisos");
 
         contenido.addEventFilter(KeyEvent.KEY_PRESSED, this::atajos);
-        Timeline revision = new Timeline(new KeyFrame(Duration.seconds(30), e -> actualizarContadores()));
+        Timeline revision = new Timeline(new KeyFrame(Duration.seconds(15), e -> actualizarContadores()));
         revision.setCycleCount(Timeline.INDEFINITE);
         revision.play();
+        // Lo que llega de otras cajas (bloqueos, órdenes, diferencias) se ve al momento, sin esperar.
+        javafx.beans.value.ChangeListener<Number> alRecibir = (o, x, y) -> actualizarContadores();
+        contexto.ctx().sincronizador().recibidosProperty().addListener(alRecibir);
         contenido.sceneProperty().addListener((o, a, b) -> {
             if (b == null) {
                 revision.stop();
                 conteos.cancelar();
+                contexto.ctx().sincronizador().recibidosProperty().removeListener(alRecibir);
             }
         });
     }
@@ -197,15 +202,51 @@ public class AdminController implements ConMenuLateral {
     }
 
     /** Cuenta los pendientes en segundo plano y avisa de lo nuevo. */
+    private static final long CADA_PESADOS_NS = java.util.concurrent.TimeUnit.MINUTES.toNanos(2);
+    private boolean contando;
+    private boolean otraVez;
+    private volatile long pesadosEn;
+    private volatile int sinVentaGuardado;
+    private volatile int inventarioGuardado;
+
+    /** Recalcula todo al momento: lo usan las páginas cuando el administrador resuelve algo. */
+    private void recalcularAvisos() {
+        pesadosEn = 0;
+        actualizarContadores();
+    }
+
     private void actualizarContadores() {
+        // Nunca dos revisiones a la vez: si llega otra petición mientras cuenta, se repite una vez al
+        // terminar. Así no se ocupan los hilos con los que cargan las páginas.
+        if (contando) {
+            otraVez = true;
+            return;
+        }
+        contando = true;
         conteos.cargar(() -> {
-            contexto.admin().productos().revisarTemporadas();
+            // Órdenes y bloqueos se cuentan siempre (son los avisos urgentes y cuestan poco). Lo que
+            // recorre todo el inventario se recalcula a lo más cada 2 minutos.
+            long ahora = System.nanoTime();
+            if (pesadosEn == 0 || ahora - pesadosEn > CADA_PESADOS_NS) {
+                contexto.admin().productos().revisarTemporadas();
+                sinVentaGuardado = contexto.admin().alertas().productosSinVenta().size();
+                inventarioGuardado = contexto.ctx().reconciliacion().negativos(contexto.usuario()).size()
+                        + contexto.admin().recepciones().diferencias(true, contexto.usuario()).size();
+                pesadosEn = ahora;
+            }
             return new Conteos(contexto.admin().ordenes().contarPendientes(),
                     contexto.ctx().auth().accesos().contarPendientes(),
-                    contexto.admin().alertas().productosSinVenta().size(),
-                    contexto.ctx().reconciliacion().negativos(contexto.usuario()).size()
-                            + contexto.admin().recepciones().diferencias(true, contexto.usuario()).size());
+                    sinVentaGuardado, inventarioGuardado);
         }, c -> {
+            terminoDeContar();
+            // Si cambió algo y se está viendo Avisos u Órdenes, la página se refresca sola.
+            boolean cambio = c.ordenes() != ordenesAnteriores || c.bloqueos() != bloqueosAnteriores;
+            if (cambio && ordenesAnteriores >= 0 && ("avisos".equals(actual) || "ordenes".equals(actual))) {
+                Pagina vista = paginas.get(actual);
+                if (vista != null) {
+                    mostrar(vista);
+                }
+            }
             menu.setContador("ordenes", c.ordenes());
             menu.setContador("avisos", c.ordenes() + c.bloqueos() + c.sinVenta() + c.inventario());
             if (ordenesAnteriores >= 0 && c.ordenes() > ordenesAnteriores) {
@@ -219,6 +260,15 @@ public class AdminController implements ConMenuLateral {
             bloqueosAnteriores = c.bloqueos();
         }, e -> {
             // Los contadores no deben interrumpir el trabajo.
+            terminoDeContar();
         });
+    }
+
+    private void terminoDeContar() {
+        contando = false;
+        if (otraVez) {
+            otraVez = false;
+            Platform.runLater(this::actualizarContadores);
+        }
     }
 }

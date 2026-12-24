@@ -187,6 +187,19 @@ public final class AppContext implements AutoCloseable {
                 new CajaService(database, dispositivoId), administracion, porConectar);
     }
 
+    /**
+     * El proyecto de la nube de esta computadora (para las funciones que no usan la cuenta de la caja,
+     * como crear cuentas de la app). Vacío en la caja de prueba o sin nube configurada.
+     */
+    public Optional<ProyectoNube> proyectoNube() {
+        if (AppPaths.soloLocal()) {
+            return Optional.empty();
+        }
+        return ConfigNube.cargar(AppPaths.configNube())
+                .map(c -> new ProyectoNube(c.url(), c.clavePublica()))
+                .or(ProyectoNube::incluido);
+    }
+
     /** Esta computadora todavía no está conectada a la nube, pero se puede conectar sola. */
     public boolean porConectarALaNube() {
         return proyectoPorConectar() != null;

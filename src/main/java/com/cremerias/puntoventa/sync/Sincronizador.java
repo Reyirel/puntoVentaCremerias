@@ -57,6 +57,8 @@ public class Sincronizador implements AutoCloseable {
     private final ReadOnlyStringWrapper detalle = new ReadOnlyStringWrapper("");
     /** La nube rechazó la cuenta de esta caja: hay que volver a conectarla. */
     private volatile boolean cuentaRechazada;
+    /** Sube cada vez que llegan cambios de la nube: las pantallas lo escuchan para refrescarse al momento. */
+    private final javafx.beans.property.ReadOnlyLongWrapper recibidos = new javafx.beans.property.ReadOnlyLongWrapper(0);
     private final ScheduledExecutorService ejecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread hilo = new Thread(r, "sincronizador");
         hilo.setDaemon(true);
@@ -98,6 +100,10 @@ public class Sincronizador implements AutoCloseable {
      * Supabase ya no acepta la cuenta de esta caja (por ejemplo, se limpió la base de la nube): la
      * caja se vuelve a conectar al siguiente inicio de sesión.
      */
+    public javafx.beans.property.ReadOnlyLongProperty recibidosProperty() {
+        return recibidos.getReadOnlyProperty();
+    }
+
     public boolean cuentaDeCajaRechazada() {
         return cuentaRechazada;
     }
@@ -181,6 +187,9 @@ public class Sincronizador implements AutoCloseable {
             int bajados = bajada.bajar(nube);
             if (subidos > 0 || bajados > 0) {
                 log.info("Sincronizado con la nube: {} cambios subidos, {} registros bajados", subidos, bajados);
+            }
+            if (bajados > 0) {
+                Platform.runLater(() -> recibidos.set(recibidos.get() + 1));
             }
             int rechazados = database.con(outbox::contarRechazados);
             String hecho = "Última sincronización: " + LocalTime.now().format(HORA)

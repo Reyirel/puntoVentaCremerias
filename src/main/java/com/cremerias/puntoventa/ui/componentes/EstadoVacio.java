@@ -3,7 +3,6 @@ package com.cremerias.puntoventa.ui.componentes;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -82,14 +81,11 @@ public class EstadoVacio extends VBox {
         return e;
     }
 
-    /** Indicador de carga con el nombre de lo que se está cargando. */
+    /**
+     * Carga en curso: renglones en gris con la forma de la tabla que viene y el nombre de lo que
+     * se está cargando (ver {@link Esqueleto}).
+     */
     public static VBox cargando(String mensaje) {
-        ProgressIndicator progreso = new ProgressIndicator();
-        progreso.setMaxSize(26, 26);
-        Label l = new Label(mensaje);
-        VBox v = new VBox(10, progreso, l);
-        v.getStyleClass().add("estado-cargando");
-        v.setAlignment(Pos.CENTER);
-        return v;
+        return Esqueleto.renglones(mensaje);
     }
 }

@@ -178,7 +178,7 @@ public class IndicadoresVista {
         if (esAdmin && sucursalesSeleccionables != null) {
             contenido.getChildren().add(construirComparacion());
         }
-        estadoCarga = EstadoVacio.cargando("Calculando indicadores…");
+        estadoCarga = Esqueleto.tarjetas("Calculando indicadores…");
         estadoCarga.setMinHeight(320);
         zonaContenido = new StackPane(estadoCarga);
         pagina.getChildren().add(zonaContenido);

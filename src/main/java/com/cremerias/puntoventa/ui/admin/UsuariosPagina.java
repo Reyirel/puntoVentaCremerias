@@ -106,6 +106,8 @@ public class UsuariosPagina extends Pagina {
                 Accion.<UsuarioService.Fila>boton("mdi2c-clock-edit-outline", "Horario",
                         f -> DialogoHorario.mostrar(a, f.usuario(), this::cargar)),
                 Accion.<UsuarioService.Fila>menu("mdi2k-key-outline", f -> "Cambiar contraseña…", f -> password(f.usuario())),
+                Accion.<UsuarioService.Fila>menu("mdi2c-cellphone-key", f -> "App del camión y web…",
+                        f -> DialogoCuentasApp.mostrar(a, f.usuario())),
                 Accion.<UsuarioService.Fila>menu("mdi2e-eye-off-outline",
                         f -> f.usuario().activo() ? "Deshabilitar…" : "Habilitar…", f -> cambiarActivo(f.usuario())),
                 Accion.<UsuarioService.Fila>menu("mdi2t-trash-can-outline", f -> "Eliminar…", f -> eliminar(f.usuario()))
@@ -204,7 +206,10 @@ public class UsuariosPagina extends Pagina {
         verHorario.setOnAction(x -> DialogoHorario.mostrar(a, u, this::cargar));
         Button clave = Ui.secundario("Contraseña", "mdi2k-key-outline");
         clave.setOnAction(x -> password(u));
-        detalle.setAcciones(editar, verHorario, clave);
+        Button app = Ui.secundario("App y web", "mdi2c-cellphone-key");
+        app.setOnAction(x -> DialogoCuentasApp.mostrar(a, u));
+        app.setAccessibleText("Cuenta de la app del camión o del panel web, y PIN de ruta");
+        detalle.setAcciones(editar, verHorario, clave, app);
 
         if (u.rol() != Rol.ADMINISTRADOR) {
             cargaDetalle.cargar(() -> a.ctx().auth().accesos().horario(u.id()), mapa -> llenarHorario(horario, mapa),
@@ -290,7 +295,13 @@ public class UsuariosPagina extends Pagina {
         }
         usuario.textProperty().addListener((o, x, y) -> campoUsuario.setError(null));
         confirmar.passwordProperty().addListener((o, x, y) -> campoConfirmar.setError(null));
-        sucursal.valueProperty().addListener((o, x, y) -> campoSucursal.setError(null));
+        sucursal.valueProperty().addListener((o, x, y) -> {
+            campoSucursal.setError(null);
+            campoSucursal.ayuda(y != null && a.admin().sucursales().esRuta(y.id())
+                    ? "Es una ruta: esta cuenta entra al teléfono del camión, no a una caja. Después dale su "
+                            + "correo y contraseña en el menú ⋮ › «App del camión y web»."
+                    : null);
+        });
         VBox contenido = new VBox(14, campoNombre, campoUsuario);
         if (nuevo) {
             contenido.getChildren().add(Formulario.fila(campoPassword, campoConfirmar));

@@ -18,8 +18,8 @@ Las ventas de ruta **no** van a `ventas`: esa tabla baja a las cajas de escritor
 
 1. En el panel web, **Rutas › Vehículos**: alta de los vehículos.
 2. **Rutas › Rutas**: alta de la ruta (crea su sucursal) con su prefijo de folios.
-3. La cuenta del teléfono: una persona en `usuarios` con `sucursal_id` = la sucursal de la ruta (alta en la caja del almacén), su cuenta en *Authentication → Users* y `select vincular_usuario('<id>', '<correo>');`.
-4. **Distribuidores**: el personal (chofer, encargado, almacén) con su PIN. Las personas también son de `usuarios`.
+3. **La cuenta del teléfono**, desde la caja de escritorio: en *Usuarios* se da de alta una persona cuya sucursal es la ruta y, en su menú ⋮ › **App del camión y web**, se le pone correo y contraseña. La función [`cuentas-app`](functions/cuentas-app/index.ts) crea la cuenta de Auth y la liga (ya no hace falta *Authentication › Add user* ni `vincular_usuario`). A una persona que no es de ruta, ese mismo botón le da su cuenta del panel web.
+4. **Distribuidores**: el personal (chofer, encargado, almacén) con su PIN, en el mismo diálogo, sección *Personal de ruta*. Las personas también son de `usuarios`. (El panel web sigue pudiendo hacerlo con `ruta_guardar_personal`.)
 5. El almacén surte a la ruta desde la caja de escritorio, como a cualquier sucursal: así la ruta tiene lotes e inventario.
 
 ## La app, paso a paso

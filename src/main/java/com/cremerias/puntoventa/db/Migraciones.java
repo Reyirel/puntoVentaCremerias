@@ -53,7 +53,8 @@ public class Migraciones {
             "V19__devoluciones.sql",
             "V20__recepcion_y_cancelacion_de_surtidos.sql",
             "V21__tipo_de_sucursal.sql",
-            "V22__motivo_de_diferencia_en_recepcion.sql"
+            "V22__motivo_de_diferencia_en_recepcion.sql",
+            "V23__indices_de_existencias.sql"
     );
 
     /**

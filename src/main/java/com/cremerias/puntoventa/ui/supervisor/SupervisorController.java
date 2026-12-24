@@ -10,6 +10,7 @@ import com.cremerias.puntoventa.ui.admin.AjustesPagina;
 import com.cremerias.puntoventa.ui.admin.DevolucionesPagina;
 import com.cremerias.puntoventa.ui.admin.Pagina;
 import com.cremerias.puntoventa.ui.caja.CajaController;
+import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.IndicadoresVista;
 import com.cremerias.puntoventa.ui.componentes.MenuLateral;
 import com.cremerias.puntoventa.util.Cantidades;
@@ -47,6 +48,9 @@ public class SupervisorController implements ConMenuLateral {
     private Pagina paginaAjustes;
     private Pagina paginaDevoluciones;
     private int bloqueosAnteriores = -1;
+    private final Cargador conteos = new Cargador();
+    private boolean contando;
+    private boolean otraVez;
     /** Productos en su mínimo de los que ya se avisó; nulo hasta la primera revisión. */
     private Set<String> minimosAvisados;
 
@@ -94,12 +98,17 @@ public class SupervisorController implements ConMenuLateral {
         onCaja();
 
         // Los productos para ofertar cambian con el tiempo, no solo al navegar.
-        Timeline revision = new Timeline(new KeyFrame(Duration.seconds(30), e -> actualizarContador()));
+        Timeline revision = new Timeline(new KeyFrame(Duration.seconds(15), e -> actualizarContador()));
         revision.setCycleCount(Timeline.INDEFINITE);
         revision.play();
+        // Lo que llega de la nube (un bloqueo por horario, un surtido) se ve al momento.
+        javafx.beans.value.ChangeListener<Number> alRecibir = (o, x, y) -> actualizarContador();
+        navegador.contexto().sincronizador().recibidosProperty().addListener(alRecibir);
         contenido.sceneProperty().addListener((o, a, b) -> {
             if (b == null) {
                 revision.stop();
+                navegador.contexto().sincronizador().recibidosProperty().removeListener(alRecibir);
+                conteos.cancelar();
             }
         });
     }
@@ -201,33 +210,53 @@ public class SupervisorController implements ConMenuLateral {
         contenido.getChildren().setAll(vistaAccesos.nodo());
     }
 
-    private void actualizarContador() {
-        String sucursal = sesion.usuario().sucursalId();
-        int abiertas = sucursal == null ? 0 : navegador.contexto().caja().abiertosDeSucursal(sucursal).size();
-        menu.setContador("cortes", abiertas);
-        int ofertar = sucursal == null ? 0 : navegador.contexto().sinVenta().pendientes(Rol.SUPERVISOR, sucursal).size();
-        menu.setContador("productos", ofertar);
-        int bloqueos = sucursal == null ? 0 : navegador.contexto().auth().accesos().pendientesDeSucursal(sucursal).size();
-        menu.setContador("accesos", bloqueos);
-        int porRecibir = sucursal == null ? 0
-                : navegador.contexto().admin().recepciones().pendientes(sucursal, sesion.usuario()).size();
-        menu.setContador("recepcion", porRecibir);
-        menu.setDetalle("recepcion", porRecibir == 0 ? "Surtidos que llegan"
-                : porRecibir == 1 ? "1 surtido por confirmar" : porRecibir + " surtidos por confirmar", porRecibir > 0);
-        if (bloqueosAnteriores >= 0 && bloqueos > bloqueosAnteriores) {
-            navegador.avisos().conAccion("Un empleado de tu sucursal tiene el acceso bloqueado.", "Ver",
-                    this::onAccesos);
-        }
-        bloqueosAnteriores = bloqueos;
-        revisarMinimos(sucursal);
+    private record Conteos(int abiertas, int ofertar, int bloqueos, int porRecibir, List<Bajo> bajos) {
     }
 
     /**
-     * Cuenta los productos en su mínimo y avisa de los que acaban de llegar. No detiene la venta:
-     * lo que queda se sigue vendiendo y el aviso es para que el supervisor vea el reabastecimiento.
+     * Cuenta en segundo plano para no congelar la pantalla (corre cada 15 s, al llegar algo de la nube y
+     * después de cada venta). Nunca dos a la vez: si piden otra mientras cuenta, se repite una vez al final.
      */
-    private void revisarMinimos(String sucursal) {
-        List<Bajo> bajos = sucursal == null ? List.of() : navegador.contexto().inventarioSucursal().enMinimo(sucursal);
+    private void actualizarContador() {
+        if (contando) {
+            otraVez = true;
+            return;
+        }
+        contando = true;
+        String sucursal = sesion.usuario().sucursalId();
+        var ctx = navegador.contexto();
+        conteos.cargar(() -> sucursal == null ? new Conteos(0, 0, 0, 0, List.of()) : new Conteos(
+                ctx.caja().abiertosDeSucursal(sucursal).size(),
+                ctx.sinVenta().pendientes(Rol.SUPERVISOR, sucursal).size(),
+                ctx.auth().accesos().pendientesDeSucursal(sucursal).size(),
+                ctx.admin().recepciones().pendientes(sucursal, sesion.usuario()).size(),
+                ctx.inventarioSucursal().enMinimo(sucursal)), c -> {
+            terminoDeContar();
+            menu.setContador("cortes", c.abiertas());
+            menu.setContador("productos", c.ofertar());
+            menu.setContador("accesos", c.bloqueos());
+            menu.setContador("recepcion", c.porRecibir());
+            menu.setDetalle("recepcion", c.porRecibir() == 0 ? "Surtidos que llegan"
+                    : c.porRecibir() == 1 ? "1 surtido por confirmar" : c.porRecibir() + " surtidos por confirmar",
+                    c.porRecibir() > 0);
+            if (bloqueosAnteriores >= 0 && c.bloqueos() > bloqueosAnteriores) {
+                navegador.avisos().conAccion("Un empleado de tu sucursal tiene el acceso bloqueado.", "Ver",
+                        this::onAccesos);
+            }
+            bloqueosAnteriores = c.bloqueos();
+            revisarMinimos(c.bajos());
+        }, e -> terminoDeContar());
+    }
+
+    private void terminoDeContar() {
+        contando = false;
+        if (otraVez) {
+            otraVez = false;
+            Platform.runLater(this::actualizarContador);
+        }
+    }
+
+    private void revisarMinimos(List<Bajo> bajos) {
         menu.setDetalle("productos", bajos.isEmpty() ? "Existencias y precios" : bajos.size() + " en su mínimo",
                 !bajos.isEmpty());
         if (contenido.getScene() == null) {

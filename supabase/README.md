@@ -102,6 +102,8 @@ El registro libre está **desactivado**: las cuentas solo las crea el administra
 | `push_suscribir(p_endpoint, p_p256dh, p_auth, p_dispositivo)` / `push_desuscribir(p_endpoint)` | El panel registra o quita el equipo de un administrador para los avisos push (ver [Avisos push](#avisos-push)) |
 | `push_equipos(p_endpoint)` / `push_quitar(p_id)` | El administrador ve qué equipos reciben los avisos (marca el suyo) y quita uno, p. ej. un teléfono perdido |
 
+Función Edge [`cuentas-app`](functions/cuentas-app/index.ts): desde la caja de escritorio (Usuarios › menú ⋮ › *App del camión y web*), un administrador crea la cuenta del teléfono de una ruta o la del panel web de cualquier persona, y da de alta el personal de ruta con su PIN. Revisa la contraseña del administrador contra `usuarios_credenciales` (5 intentos en 15 minutos). Se despliega con `supabase functions deploy cuentas-app --use-api --no-verify-jwt`.
+
 Función Edge [`vincular-caja`](functions/vincular-caja/index.ts): conecta una computadora nueva con el usuario y la contraseña de cualquier usuario activo que no sea de una ruta (ver [Cajas de escritorio](#cajas-de-escritorio)). Nunca la deja en una sucursal de ruta: las rutas no llevan cajas de escritorio.
 
 Venta en ruta (`ruta_*`): ver [RUTA.md](RUTA.md). Las sucursales de ruta sí bajan a las cajas (el almacén las surte), pero sus jornadas, ventas y chequeos viven en tablas que las cajas no piden.

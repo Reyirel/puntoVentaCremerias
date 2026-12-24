@@ -194,10 +194,12 @@ final class DialogoCompra {
         Label numProductos = Ui.texto("Sin productos", "surtido-detalle");
         Label textoPolitica = Ui.texto(politica.nombre() + ".", "surtido-detalle");
         Label ayudaPolitica = Ui.texto(politica == CompraService.PoliticaBonificacion.PRORRATEAR
-                ? "El costo pagado se reparte entre todo lo recibido: el costo por pieza baja."
-                : "Lo bonificado entra en un lote aparte a costo cero; lo pagado conserva su costo.", "campo-ayuda");
+                ? "Lo que el proveedor te regala baja el costo de cada pieza: lo pagado se reparte entre todo "
+                        + "lo que llegó. No tienes que hacer nada aquí; se cambia en la página Compras."
+                : "Lo que el proveedor te regala entra aparte con costo $0; lo pagado conserva su costo. "
+                        + "No tienes que hacer nada aquí; se cambia en la página Compras.", "campo-ayuda");
         VBox resumen = new VBox(8, Ui.texto("Total a pagar al proveedor", "surtido-etiqueta"), total, numProductos,
-                new Separator(), Ui.texto("Mercancía bonificada", "surtido-etiqueta"), textoPolitica, ayudaPolitica);
+                new Separator(), Ui.texto("Mercancía de regalo (bonificada)", "surtido-etiqueta"), textoPolitica, ayudaPolitica);
         resumen.getStyleClass().add("surtido-resumen");
         resumen.setPrefWidth(250);
         resumen.setMinWidth(230);
