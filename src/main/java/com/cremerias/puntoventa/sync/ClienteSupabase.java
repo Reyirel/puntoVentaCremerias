@@ -84,8 +84,13 @@ public class ClienteSupabase implements Nube {
                 .build();
         HttpResponse<String> respuesta = enviar(peticion);
         if (respuesta.statusCode() >= 300) {
-            throw new ErrorNube(respuesta.statusCode(),
-                    "No se pudo iniciar sesión con la cuenta de la caja: " + mensaje(respuesta.body()));
+            String detalle = "No se pudo iniciar sesión con la cuenta de la caja: " + mensaje(respuesta.body());
+            String cuerpo = String.valueOf(respuesta.body());
+            if (respuesta.statusCode() == 400
+                    && (cuerpo.contains("invalid_credentials") || cuerpo.contains("Invalid login credentials"))) {
+                throw new CuentaDeCajaInvalida(respuesta.statusCode(), detalle);
+            }
+            throw new ErrorNube(respuesta.statusCode(), detalle);
         }
         JsonNode sesion = json.readTree(respuesta.body());
         token = sesion.path("access_token").asText(null);

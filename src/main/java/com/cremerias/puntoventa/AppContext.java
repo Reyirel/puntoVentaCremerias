@@ -189,7 +189,21 @@ public final class AppContext implements AutoCloseable {
 
     /** Esta computadora todavía no está conectada a la nube, pero se puede conectar sola. */
     public boolean porConectarALaNube() {
-        return porConectar != null;
+        return proyectoPorConectar() != null;
+    }
+
+    /**
+     * El proyecto con el que se puede conectar esta caja: el de una caja sin conectar o, si la nube
+     * ya no acepta la cuenta de la caja (se borró al limpiar la base), el que trae la aplicación.
+     */
+    private ProyectoNube proyectoPorConectar() {
+        if (porConectar != null) {
+            return porConectar;
+        }
+        if (sincronizador != null && sincronizador.cuentaDeCajaRechazada()) {
+            return ProyectoNube.incluido().orElse(null);
+        }
+        return null;
     }
 
     /**
@@ -201,7 +215,8 @@ public final class AppContext implements AutoCloseable {
      * y devuelve el nuevo.
      */
     public AppContext conectarALaNube(String usuario, char[] contrasena) throws IOException, ErrorNube {
-        if (porConectar == null) {
+        ProyectoNube proyecto = proyectoPorConectar();
+        if (proyecto == null) {
             throw new IllegalStateException("Esta caja ya está conectada a la nube o no trae el proyecto de Supabase");
         }
         String cajaId = caja.dispositivoId();
@@ -213,7 +228,7 @@ public final class AppContext implements AutoCloseable {
                 }
             }
         });
-        ConfigNube config = ConexionCaja.conectar(porConectar, usuario, contrasena, cajaId, nombre);
+        ConfigNube config = ConexionCaja.conectar(proyecto, usuario, contrasena, cajaId, nombre);
         CajaNueva.guardarCopiaSiTieneDatos(database, AppPaths.reserva());
         close();
         config.guardar(AppPaths.configNube());

@@ -55,6 +55,8 @@ public class Sincronizador implements AutoCloseable {
     private final ReadOnlyIntegerWrapper pendientes = new ReadOnlyIntegerWrapper(0);
     private final ReadOnlyObjectWrapper<EstadoNube> estado;
     private final ReadOnlyStringWrapper detalle = new ReadOnlyStringWrapper("");
+    /** La nube rechazó la cuenta de esta caja: hay que volver a conectarla. */
+    private volatile boolean cuentaRechazada;
     private final ScheduledExecutorService ejecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread hilo = new Thread(r, "sincronizador");
         hilo.setDaemon(true);
@@ -90,6 +92,14 @@ public class Sincronizador implements AutoCloseable {
 
     public ReadOnlyBooleanProperty enLineaProperty() {
         return enLinea.getReadOnlyProperty();
+    }
+
+    /**
+     * Supabase ya no acepta la cuenta de esta caja (por ejemplo, se limpió la base de la nube): la
+     * caja se vuelve a conectar al siguiente inicio de sesión.
+     */
+    public boolean cuentaDeCajaRechazada() {
+        return cuentaRechazada;
     }
 
     public boolean enLinea() {
@@ -176,6 +186,7 @@ public class Sincronizador implements AutoCloseable {
             String hecho = "Última sincronización: " + LocalTime.now().format(HORA)
                     + (rechazados > 0 ? "\n" + rechazados + " cambios rechazados por la nube (ver el log)" : "");
             ultimoProblema = null;
+            cuentaRechazada = false;
             int quedan = contarPendientes();
             reportarEstado(quedan, rechazados);
             publicar(true, quedan, EstadoNube.AL_DIA, hecho);
@@ -184,11 +195,15 @@ public class Sincronizador implements AutoCloseable {
             publicar(false, contarPendientes(), EstadoNube.SIN_CONEXION,
                     "Se perdió la conexión con la nube; se reintenta en unos segundos.");
         } catch (ErrorNube e) {
+            cuentaRechazada = e instanceof CuentaDeCajaInvalida;
             avisar("No se pudo sincronizar con la nube: " + e.getMessage(), null);
             int quedan = contarPendientes();
             // Hay internet pero algo falla: que el administrador la vea en línea y con lo que se le junta.
             reportarEstado(quedan, contarRechazados());
-            publicar(true, quedan, EstadoNube.ERROR, e.getMessage());
+            publicar(true, quedan, EstadoNube.ERROR, cuentaRechazada
+                    ? "La nube ya no reconoce la cuenta de esta caja. Entra (o cierra sesión y vuelve a entrar) con tu"
+                            + " usuario: la caja se conecta de nuevo sola y baja los datos de la nube."
+                    : e.getMessage());
         } catch (RuntimeException e) {
             avisar("Error al sincronizar con la nube", e);
             int quedan = contarPendientes();
