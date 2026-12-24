@@ -230,6 +230,7 @@ public class GastosPagina extends Pagina {
         monto.textProperty().addListener((o, x, y) -> campoMonto.setError(null));
         d.setContenido(Formulario.fila(Formulario.campo("Fecha", fecha), campoTipo),
                 Formulario.campo("Categoría", categoria), campoConcepto, campoMonto, Formulario.opcional("Nota", nota));
+        boolean[] duplicadoAvisado = {false};
         java.util.function.Consumer<Boolean> guardarYSeguir = otro -> {
             boolean valido = true;
             if (concepto.getText() == null || concepto.getText().isBlank()) {
@@ -242,6 +243,22 @@ public class GastosPagina extends Pagina {
             }
             if (!valido) {
                 return;
+            }
+            if (nuevoGasto && !duplicadoAvisado[0]) {
+                // Error común: registrar dos veces el mismo gasto (la renta, la luz). Se avisa una vez.
+                java.time.LocalDate dia = fecha.getValue() == null ? java.time.LocalDate.now() : fecha.getValue();
+                String buscado = Texto.normalizar(concepto.getText());
+                long importe = monto.centavosOCero();
+                var igual = a.admin().gastos().listar(a.usuario(), s.id(), java.time.YearMonth.from(dia)).stream()
+                        .filter(x -> x.montoCentavos() == importe && Texto.normalizar(x.concepto()).equals(buscado))
+                        .findFirst();
+                if (igual.isPresent()) {
+                    duplicadoAvisado[0] = true;
+                    d.mostrarError("Este mes ya hay un gasto «" + igual.get().concepto().strip() + "» de "
+                            + Dinero.formatear(importe) + " (folio " + igual.get().folio() + "). Si es otro distinto, "
+                            + "pulsa «Registrar gasto» otra vez.");
+                    return;
+                }
             }
             Instant instante = fecha.getValue() == null ? null : fecha.getValue().atStartOfDay(ZoneId.systemDefault()).toInstant();
             Gasto aGuardar = new Gasto(nuevoGasto ? null : g.id(), nuevoGasto ? null : g.folio(), s.id(), instante,
