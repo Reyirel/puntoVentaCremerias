@@ -117,8 +117,8 @@ public final class CajaNueva {
             try (var ps = c.prepareStatement("""
                     UPDATE dispositivo
                     SET sucursal_id = (SELECT id FROM sucursales
-                                       WHERE eliminado_en IS NULL AND es_almacen = 0
-                                       ORDER BY creado_en LIMIT 1)
+                                       WHERE eliminado_en IS NULL AND tipo <> 'RUTA'
+                                       ORDER BY es_almacen, creado_en LIMIT 1)
                     WHERE rowid = (SELECT MIN(rowid) FROM dispositivo) AND sucursal_id IS NULL""")) {
                 ps.executeUpdate();
             }

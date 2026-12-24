@@ -90,4 +90,23 @@ class PrecioCajaTest {
         assertEquals("12 pzas a precio de Caja 12", linea.getPrecioCaja());
         assertEquals(12 * 2800, linea.getImporteLista()); // se ve cuánto se ahorró
     }
+
+    @Test
+    void elMayoreoYElPrecioDeCajaNoSeJuntanSeCobraElMasBarato() {
+        PrecioCaja.Resultado caja = new PrecioCaja.Resultado(32000, "12 pzas a precio de Caja 12");
+        Escala diez = new Escala("e", "E-1", "p", null, null, Escala.Nivel.MAYOREO, new BigDecimal("6"),
+                Escala.Tipo.DESCUENTO_PCT, new BigDecimal("10"), null, null, null, true);
+        // Lista $336: el 10 % deja $302.40, más barato que la caja ($320); no $288 (10 % sobre la caja).
+        Escalas.Aplicacion a = Escalas.conCajas(33600, caja, new BigDecimal("12"), diez);
+        assertEquals(30240, a.importe());
+        assertEquals(Escala.Nivel.MAYOREO, a.nivel());
+        assertEquals(33600, a.importeLista());
+
+        Escala tres = new Escala("e", "E-1", "p", null, null, Escala.Nivel.MAYOREO, new BigDecimal("6"),
+                Escala.Tipo.DESCUENTO_PCT, new BigDecimal("3"), null, null, null, true);
+        // El 3 % deja $325.92: gana la caja ($320) y la línea queda con precio de caja, sin escala.
+        Escalas.Aplicacion b = Escalas.conCajas(33600, caja, new BigDecimal("12"), tres);
+        assertEquals(32000, b.importe());
+        assertEquals(Escala.Nivel.MENUDEO, b.nivel());
+    }
 }

@@ -117,6 +117,7 @@ public class SucursalService {
 
     /** Crea (id nulo) o edita una sucursal. Devuelve el folio. */
     public String guardar(String id, String codigo, String nombre, String direccion, String telefono, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "guardar sucursales");
         String cod = codigo == null ? "" : codigo.strip().toUpperCase();
         String nom = nombre == null ? "" : nombre.strip();
         if (cod.isEmpty() || nom.isEmpty()) {
@@ -171,6 +172,7 @@ public class SucursalService {
     }
 
     public String cambiarActivo(Sucursal sucursal, boolean activo, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "activar o desactivar sucursales");
         return database.enTransaccion(c -> {
             if (!activo) {
                 validarSinCajasAbiertas(c, sucursal);
@@ -189,6 +191,7 @@ public class SucursalService {
 
     /** Borrado lógico: deja de aparecer, pero sus ventas y movimientos se conservan. */
     public String eliminar(Sucursal sucursal, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "eliminar sucursales");
         return database.enTransaccion(c -> {
             validarSinCajasAbiertas(c, sucursal);
             try (PreparedStatement ps = c.prepareStatement(

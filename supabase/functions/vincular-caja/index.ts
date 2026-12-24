@@ -9,7 +9,8 @@
 //
 //   * Cualquier usuario activo puede conectar una caja (administrador,
 //     supervisor o cajero), menos las cuentas de una ruta, que se usan en la
-//     app del camión. Si la caja es nueva, queda en la sucursal de quien la
+//     app del camión. Una caja que el administrador desactivó solo la
+//     reactiva un administrador. Si la caja es nueva, queda en la sucursal de quien la
 //     conectó; si es administrador, en la primera tienda.
 //   * La contraseña se revisa contra el mismo hash BCrypt con el que entran
 //     las cajas (usuarios_credenciales).
@@ -100,8 +101,13 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
     }
 
     const { data: caja, error: errorCaja } = await db.from('dispositivo')
-        .select('id, sucursal_id, auth_user_id').eq('id', cajaId).maybeSingle();
+        .select('id, sucursal_id, auth_user_id, activo').eq('id', cajaId).maybeSingle();
     if (errorCaja) throw new Error(errorCaja.message);
+    // Una computadora que el administrador desactivó solo la vuelve a activar un administrador.
+    if (caja && caja.activo === false && persona.rol !== 'ADMINISTRADOR') {
+        await registrarAcceso(usuario, persona.id, cajaId, false, 'Conectar caja: computadora desactivada');
+        return responder(403, { message: 'El administrador desactivó esta computadora. Pídele que la vuelva a activar.' });
+    }
 
     let sucursalId: string | null = caja?.sucursal_id ?? null;
     if (!sucursalId && persona.rol !== 'ADMINISTRADOR') {
@@ -152,7 +158,8 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
     if (errorRegistro) throw new Error(errorRegistro.message);
 
     await registrarAcceso(usuario, persona.id, cajaId, true, 'Conectar caja: caja conectada a la nube');
-    return responder(200, { correo, contrasena: contrasenaCaja, caja_id: cajaId, sucursal_id: sucursalId });
+    // ya_registrada: la nube ya conocía esta caja (solo se perdió su cuenta): conserva sus datos.
+    return responder(200, { correo, contrasena: contrasenaCaja, caja_id: cajaId, sucursal_id: sucursalId, ya_registrada: !!caja });
 }
 
 async function buscarCuenta(correo: string): Promise<string | null> {

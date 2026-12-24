@@ -84,8 +84,8 @@ public class Sincronizador implements AutoCloseable {
                 : InetSocketAddress.createUnresolved(nube.config().url().getHost(), 443);
         if (nube == null) {
             detalle.set(porConectar
-                    ? "Esta caja todavía no está conectada a la nube: se conecta cuando entra un administrador"
-                            + " de la nube, con internet. Sus datos se cambian por los de la nube."
+                    ? "Esta caja todavía no está conectada a la nube: se conecta sola cuando entra cualquier"
+                            + " usuario de la nube, con internet. Sus datos se cambian por los de la nube."
                     : "Esta caja no tiene configurada la conexión con la nube: todo se guarda solo aquí.");
         }
     }

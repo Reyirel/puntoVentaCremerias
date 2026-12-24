@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.service.admin;
 
+import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.Rol;
@@ -45,6 +46,7 @@ public class AlertaService {
     }
 
     public String guardarDiasSinVenta(Sucursal sucursal, int dias, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "cambiar los avisos de días sin venta");
         if (dias < 1 || dias > 365) {
             throw new IllegalArgumentException("Los días deben estar entre 1 y 365.");
         }

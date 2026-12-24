@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.service.admin;
 
+import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
@@ -99,6 +100,7 @@ public class LimitesService {
     }
 
     public Guardado guardar(Sucursal sucursal, List<Cambio> cambios, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "cambiar mínimos y máximos");
         if (cambios.isEmpty()) {
             throw new IllegalArgumentException("No hay cambios que guardar.");
         }

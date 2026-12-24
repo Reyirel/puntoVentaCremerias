@@ -694,4 +694,16 @@ class AdministracionTest {
             return ahora;
         }
     }
+
+    @Test
+    void unSupervisorNoPuedeHacerLoDelAdministradorAunqueLlameDirectoAlServicio() {
+        Usuario supervisor = entrar("supervisor", "super123").usuario();
+        assertThrows(IllegalStateException.class, () -> admin.usuarios().crear("Intruso", "intruso",
+                "clave123".toCharArray(), Rol.CAJERO, matriz.id(), supervisor));
+        assertThrows(IllegalStateException.class, () -> admin.limites().guardar(matriz,
+                List.of(new LimitesService.Cambio(catalogoAdmin("Leche entera 1 L"), BigDecimal.ONE, BigDecimal.TEN)),
+                supervisor));
+        assertThrows(IllegalStateException.class,
+                () -> admin.sucursales().guardar(null, "X", "Otra", null, null, supervisor));
+    }
 }

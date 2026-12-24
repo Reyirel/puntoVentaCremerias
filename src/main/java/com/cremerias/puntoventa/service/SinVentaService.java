@@ -69,7 +69,7 @@ public class SinVentaService {
                     JOIN sucursales s ON s.id = e.sucursal_id
                     JOIN productos p ON p.id = e.producto_id
                     LEFT JOIN alertas_sucursal a ON a.sucursal_id = s.id
-                    WHERE s.es_almacen = 0 AND s.eliminado_en IS NULL AND s.activo = 1
+                    WHERE s.es_almacen = 0 AND s.eliminado_en IS NULL AND s.activo = 1 AND s.tipo <> 'RUTA'
                       AND p.eliminado_en IS NULL AND p.activo = 1 AND e.existencia > 0
                       AND (? IS NULL OR s.id = ?)""")) {
                 ps.setInt(1, DIAS_POR_DEFECTO);

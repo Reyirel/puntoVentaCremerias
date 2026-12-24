@@ -37,6 +37,18 @@ public final class ConexionCaja {
      */
     public static ConfigNube conectar(ProyectoNube proyecto, String usuario, char[] contrasena, String cajaId,
                                       String nombreCaja) throws IOException, ErrorNube {
+        return conectarCaja(proyecto, usuario, contrasena, cajaId, nombreCaja).config();
+    }
+
+    /**
+     * La cuenta de la caja y si la nube ya conocía esta caja: entonces solo se le dio una cuenta nueva
+     * y conserva sus datos (lo que no ha subido se sube); si es nueva para la nube, toma los de la nube.
+     */
+    public record Conexion(ConfigNube config, boolean yaRegistrada) {
+    }
+
+    public static Conexion conectarCaja(ProyectoNube proyecto, String usuario, char[] contrasena, String cajaId,
+                                        String nombreCaja) throws IOException, ErrorNube {
         ObjectNode cuerpo = JSON.createObjectNode()
                 .put("usuario", usuario.strip())
                 .put("contrasena", new String(contrasena))
@@ -64,6 +76,7 @@ public final class ConexionCaja {
         if (correo.isBlank() || clave.isBlank()) {
             throw new ErrorNube(500, "Supabase no devolvió la cuenta de la caja");
         }
-        return new ConfigNube(proyecto.url(), proyecto.clavePublica(), correo, clave);
+        return new Conexion(new ConfigNube(proyecto.url(), proyecto.clavePublica(), correo, clave),
+                cuenta.path("ya_registrada").asBoolean(false));
     }
 }

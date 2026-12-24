@@ -207,9 +207,10 @@ public final class AppContext implements AutoCloseable {
     }
 
     /**
-     * Conecta esta computadora a la nube con un administrador: Supabase crea y registra la cuenta de
-     * la caja, se guarda {@code supabase.properties} y los datos locales se cambian por los de la
-     * nube (los que hubiera quedan antes en una copia en {@link AppPaths#reserva()}).
+     * Conecta esta computadora a la nube con un usuario de la nube: Supabase crea y registra la cuenta
+     * de la caja y se guarda {@code supabase.properties}. Si la nube no conocía la caja, los datos
+     * locales se cambian por los de la nube (los que hubiera quedan antes en una copia en
+     * {@link AppPaths#reserva()}); si ya la conocía, los conserva y sube lo pendiente.
      *
      * <p>Si el usuario o la contraseña no sirven, no cambia nada. Si funciona, cierra este contexto
      * y devuelve el nuevo.
@@ -228,12 +229,21 @@ public final class AppContext implements AutoCloseable {
                 }
             }
         });
-        ConfigNube config = ConexionCaja.conectar(proyecto, usuario, contrasena, cajaId, nombre);
-        CajaNueva.guardarCopiaSiTieneDatos(database, AppPaths.reserva());
+        // Una caja que ya sincronizaba y solo perdió su cuenta (la nube todavía la conoce) conserva sus
+        // datos: lo que no ha subido se sube con la cuenta nueva. Si la nube no la conoce (caja nueva o
+        // base de la nube limpiada), sus datos se cambian por los de la nube, con una copia antes.
+        boolean reconexion = porConectar == null;
+        ConexionCaja.Conexion conexion = ConexionCaja.conectarCaja(proyecto, usuario, contrasena, cajaId, nombre);
+        boolean conservar = reconexion && conexion.yaRegistrada();
+        ConfigNube config = conexion.config();
+        if (!conservar) {
+            CajaNueva.guardarCopiaSiTieneDatos(database, AppPaths.reserva());
+        }
         close();
         config.guardar(AppPaths.configNube());
-        log.info("Caja {} conectada a la nube con la cuenta {}", nombre, config.correo());
-        return iniciar(true);
+        log.info("Caja {} conectada a la nube con la cuenta {}{}", nombre, config.correo(),
+                conservar ? " (conserva sus datos)" : "");
+        return iniciar(!conservar);
     }
 
     private static Optional<String> sucursalPrincipal(java.sql.Connection c) throws java.sql.SQLException {

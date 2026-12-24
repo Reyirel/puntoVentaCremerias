@@ -47,20 +47,25 @@ public final class Escalas {
     }
 
     /**
+     * Lo más barato entre el precio de caja automático y la escala de mayoreo (sin juntarlos). El
+     * importe de lista que se guarda sigue siendo el de pieza, para ver cuánto se ahorró.
+     */
+    public static Aplicacion conCajas(long importeLista, PrecioCaja.Resultado caja, BigDecimal cantidad, Escala escala) {
+        // Los descuentos no se juntan: se cobra lo más barato entre el mayoreo (sobre el precio de
+        // lista) y el precio de caja, nunca el mayoreo encima del precio de caja.
+        Aplicacion mayoreo = aplicar(importeLista, cantidad, escala);
+        if (caja.aplico() && caja.importe() < mayoreo.importe()) {
+            return new Aplicacion(Escala.Nivel.MENUDEO, null, importeLista, caja.importe());
+        }
+        return mayoreo;
+    }
+
+    /**
      * Importe del renglón con su nivel. Una escala que no baja el precio de lista (p. ej. un precio
      * fijo más alto que el lote actual) no se aplica: comprar más nunca cuesta más.
      *
      * @param cantidad cantidad en unidades de la presentación (kilos si es a granel)
      */
-    /**
-     * Precio de caja automático y luego la escala de mayoreo, si alguna baja más el precio. El
-     * importe de lista que se guarda sigue siendo el de pieza, para ver cuánto se ahorró.
-     */
-    public static Aplicacion conCajas(long importeLista, PrecioCaja.Resultado caja, BigDecimal cantidad, Escala escala) {
-        Aplicacion a = aplicar(caja.importe(), cantidad, escala);
-        return new Aplicacion(a.nivel(), a.escala(), importeLista, a.importe());
-    }
-
     public static Aplicacion aplicar(long importeLista, BigDecimal cantidad, Escala escala) {
         if (escala == null) {
             return new Aplicacion(Escala.Nivel.MENUDEO, null, importeLista, importeLista);

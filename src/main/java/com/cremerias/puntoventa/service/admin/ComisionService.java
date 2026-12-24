@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.service.admin;
 
+import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.Unidad;
@@ -168,6 +169,7 @@ public class ComisionService {
 
     /** Crea (id nulo) o edita una regla. Devuelve el folio. */
     public String guardar(Regla r, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "guardar reglas de comisión");
         validar(r);
         return database.enTransaccion(c -> {
             String ahora = Tiempo.ahora();
@@ -225,6 +227,7 @@ public class ComisionService {
     }
 
     public String eliminar(Regla r, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "eliminar reglas de comisión");
         return database.enTransaccion(c -> {
             String ahora = Tiempo.ahora();
             try (PreparedStatement ps = c.prepareStatement(

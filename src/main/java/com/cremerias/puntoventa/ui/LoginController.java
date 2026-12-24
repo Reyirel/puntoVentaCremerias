@@ -135,7 +135,8 @@ public class LoginController {
                         updateMessage("Conectando con la nube…");
                         return entrarConLaNube(contexto, usuario, paraLaNube, rechazado);
                     }
-                    if (local instanceof ResultadoLogin.Exitoso && contexto.porConectarALaNube()) {
+                    if (local instanceof ResultadoLogin.Exitoso && contexto.porConectarALaNube()
+                            && contexto.sincronizador().enLinea()) {
                         // Entró con los datos de esta computadora, pero la caja no está conectada:
                         // si el usuario también existe en la nube, la conecta ahora. Si no se puede
                         // (sin internet, usuario solo local), entra normal y se queda en local.
@@ -220,7 +221,8 @@ public class LoginController {
     }
 
     private void alTerminar(String usuario, Ingreso ingreso) {
-        if (ingreso.contexto() != navegador.contexto()) {
+        boolean recienConectada = ingreso.contexto() != navegador.contexto();
+        if (recienConectada) {
             // La caja se acaba de conectar a la nube: todo sigue con los servicios nuevos.
             navegador.cambiarContexto(ingreso.contexto());
             IndicadorConexion nuevo = new IndicadorConexion(ingreso.contexto().sincronizador());
@@ -231,6 +233,10 @@ public class LoginController {
             case ResultadoLogin.Exitoso exitoso -> {
                 navegador.contexto().preferencias().recordarUsuario(recordarUsuario.isSelected() ? usuario.strip() : null);
                 navegador.mostrarInicio(exitoso.sesion());
+                if (recienConectada) {
+                    navegador.avisos().info("Esta computadora quedó conectada a la nube. Si sus datos se cambiaron"
+                            + " por los de la nube, los que tenía quedaron en una copia en la carpeta «reserva».");
+                }
             }
             case ResultadoLogin.Rechazado rechazado -> {
                 ocupado(false);

@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.service.admin;
 
+import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.Rol;
@@ -63,6 +64,7 @@ public class UsuarioService {
     /** Crea un usuario. Devuelve el folio. */
     public String crear(String nombre, String usuario, char[] password, Rol rol, String sucursalId, Usuario quien) {
         try {
+            Permisos.exigirAdministrador(quien, "crear usuarios");
             validar(nombre, usuario, rol, sucursalId);
             validarPassword(password);
             String hash = hasher.hash(password);
@@ -80,6 +82,7 @@ public class UsuarioService {
     }
 
     public String editar(Usuario original, String nombre, String usuario, Rol rol, String sucursalId, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "editar usuarios");
         validar(nombre, usuario, rol, sucursalId);
         if (original.id().equals(quien.id()) && rol != Rol.ADMINISTRADOR) {
             throw new IllegalStateException("No puedes quitarte a ti mismo el rol de administrador.");
@@ -104,6 +107,7 @@ public class UsuarioService {
 
     public String cambiarPassword(Usuario usuario, char[] password, Usuario quien) {
         try {
+            Permisos.exigirAdministrador(quien, "cambiar contraseñas");
             validarPassword(password);
             String hash = hasher.hash(password);
             return database.enTransaccion(c -> {
@@ -125,6 +129,7 @@ public class UsuarioService {
     }
 
     public String cambiarActivo(Usuario usuario, boolean activo, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "activar o desactivar usuarios");
         if (usuario.id().equals(quien.id())) {
             throw new IllegalStateException("No puedes deshabilitar tu propio usuario.");
         }
@@ -142,6 +147,7 @@ public class UsuarioService {
     }
 
     public String eliminar(Usuario usuario, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "eliminar usuarios");
         if (usuario.id().equals(quien.id())) {
             throw new IllegalStateException("No puedes eliminar tu propio usuario.");
         }

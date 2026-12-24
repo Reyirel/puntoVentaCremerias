@@ -85,6 +85,7 @@ public class AccesoService {
 
     /** Guarda los 7 días de la semana. Devuelve el folio. */
     public String guardarHorario(Usuario empleado, List<HorarioDia> semana, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "cambiar horarios");
         for (HorarioDia dia : semana) {
             String error = dia.validar();
             if (error != null) {
