@@ -20,9 +20,12 @@ public final class Cantidades {
     private Cantidades() {
     }
 
-    /** "1,250 g" o "12 pzas". */
+    /** "250 g", "1.25 kg" o "12 pzas": desde un kilo se muestra en kilos, que es como se piensa en mostrador. */
     public static String formatear(Unidad unidadBase, BigDecimal cantidadBase) {
         if (unidadBase == Unidad.KG) {
+            if (cantidadBase.abs().compareTo(BigDecimal.ONE) >= 0) {
+                return new DecimalFormat("#,##0.###", SIMBOLOS).format(cantidadBase) + " kg";
+            }
             return new DecimalFormat("#,##0", SIMBOLOS).format(cantidadBase.movePointRight(3)) + " g";
         }
         String n = new DecimalFormat("#,##0.###", SIMBOLOS).format(cantidadBase);

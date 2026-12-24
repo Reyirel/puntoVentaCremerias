@@ -48,6 +48,8 @@ import java.util.function.Function;
 public class LimitesPagina extends Pagina {
 
     private static final PseudoClass MODIFICADA = PseudoClass.getPseudoClass("modificada");
+    private static final Tooltip AYUDA_SIN_CONTROL =
+            new Tooltip("Máximo en 0: este producto no pide órdenes solo. Pon un mínimo y un máximo para que la sucursal pida sola.");
     private static final PseudoClass MODIFICADO = PseudoClass.getPseudoClass("modificado");
 
     /** Qué pasa con la reposición del producto con los valores capturados. */
@@ -338,8 +340,9 @@ public class LimitesPagina extends Pagina {
         private void pintar() {
             Reposicion r = actual.reposicion();
             Etiqueta.aplicar(etiqueta, r.texto, r.tono);
+            etiqueta.setTooltip(r == Reposicion.SIN_CONTROL ? AYUDA_SIN_CONTROL : null);
             String texto = switch (r) {
-                case SIN_CONTROL -> "Máximo en 0: no se piden órdenes";
+                case SIN_CONTROL -> null;
                 case EN_MINIMO -> actual.modificado() ? "Al guardar se genera su orden" : "Ya tiene o tendrá su orden";
                 case REVISAR -> "Corrige antes de guardar";
                 case CONTROLADO -> null;

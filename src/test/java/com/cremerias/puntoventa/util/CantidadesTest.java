@@ -1,0 +1,28 @@
+package com.cremerias.puntoventa.util;
+
+import com.cremerias.puntoventa.model.Unidad;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class CantidadesTest {
+
+    @Test
+    void loDeGranelSeMuestraEnKilosDesdeUnKilo() {
+        assertEquals("250 g", Cantidades.formatear(Unidad.KG, new BigDecimal("0.250")));
+        assertEquals("1 kg", Cantidades.formatear(Unidad.KG, new BigDecimal("1.000")));
+        assertEquals("1.25 kg", Cantidades.formatear(Unidad.KG, new BigDecimal("1.250")));
+        assertEquals("20 kg", Cantidades.formatear(Unidad.KG, new BigDecimal("20")));
+        assertEquals("-2.5 kg", Cantidades.formatear(Unidad.KG, new BigDecimal("-2.5")));
+        assertEquals("12 pzas", Cantidades.formatear(Unidad.PZA, new BigDecimal("12")));
+        assertEquals("1 pza", Cantidades.formatear(Unidad.PZA, BigDecimal.ONE));
+    }
+
+    @Test
+    void laCapturaSigueEnGramos() {
+        assertEquals("1250", Cantidades.aCaptura(Unidad.KG, new BigDecimal("1.250")));
+        assertEquals("g", Cantidades.unidadCaptura(Unidad.KG));
+    }
+}
