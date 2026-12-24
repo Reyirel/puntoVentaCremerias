@@ -14,7 +14,7 @@ import java.util.Properties;
 
 /**
  * Proyecto de Supabase que trae la aplicación ({@code nube.properties}): con él una computadora
- * nueva se conecta sola la primera vez que entra un administrador (ver {@link ConexionCaja}). La
+ * nueva se conecta sola la primera vez que entra un usuario de la nube (ver {@link ConexionCaja}). La
  * clave es la pública: por sí sola no da acceso a nada.
  */
 public record ProyectoNube(URI url, String clavePublica) {

@@ -114,7 +114,7 @@ public final class AppContext implements AutoCloseable {
             porConectar = ProyectoNube.incluido().orElse(null);
             log.info(porConectar == null
                     ? "Sin conexión con la nube configurada ({}): la caja trabaja solo en local"
-                    : "Caja sin conectar a la nube ({}): se conecta cuando entre un administrador", AppPaths.configNube());
+                    : "Caja sin conectar a la nube ({}): se conecta cuando entre un usuario de la nube", AppPaths.configNube());
         } else {
             log.info("Caja conectada a la nube: {}", nube.config());
             try {
@@ -137,7 +137,7 @@ public final class AppContext implements AutoCloseable {
                 // caja sin conectar: al entrar un administrador de la nube se conecta con su propia
                 // cuenta y sus datos se cambian por los de la nube.
                 log.warn("La caja nunca ha recibido datos de la nube con la cuenta {}: se vuelve a conectar cuando"
-                        + " entre un administrador", nube.config().correo());
+                        + " entre un usuario de la nube", nube.config().correo());
                 porConectar = proyecto.get();
                 nube = null;
             }
@@ -146,7 +146,7 @@ public final class AppContext implements AutoCloseable {
         PasswordHasher hasher = new PasswordHasher();
         // Los usuarios y el catálogo de ejemplo solo se crean en una caja sin nube: en una caja de la
         // nube se subirían (usuarios con contraseñas conocidas y productos que no existen). Una caja
-        // que se puede conectar espera a que entre un administrador de la nube, que trae los de verdad.
+        // que se puede conectar espera a que entre un usuario de la nube, que trae los de verdad.
         // Devuelve la sucursal creada solo si la base es nueva (no tenía usuarios).
         // La caja de prueba arranca limpia: solo el administrador, sin sucursales ni catálogo de ejemplo.
         String sucursalNueva = soloLocal ? new DatosIniciales(database, hasher).sembrarSoloAdministrador()

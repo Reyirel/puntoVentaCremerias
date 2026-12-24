@@ -135,6 +135,16 @@ public class LoginController {
                         updateMessage("Conectando con la nube…");
                         return entrarConLaNube(contexto, usuario, paraLaNube, rechazado);
                     }
+                    if (local instanceof ResultadoLogin.Exitoso && contexto.porConectarALaNube()) {
+                        // Entró con los datos de esta computadora, pero la caja no está conectada:
+                        // si el usuario también existe en la nube, la conecta ahora. Si no se puede
+                        // (sin internet, usuario solo local), entra normal y se queda en local.
+                        updateMessage("Conectando con la nube…");
+                        Ingreso conNube = conectarSiSePuede(contexto, usuario, paraLaNube);
+                        if (conNube != null) {
+                            return conNube;
+                        }
+                    }
                     return new Ingreso(contexto, local, null);
                 } finally {
                     Arrays.fill(paraLaNube, '\0');
@@ -161,7 +171,7 @@ public class LoginController {
 
     /**
      * Esta computadora no está conectada a la nube y el usuario no entró con los datos locales: si
-     * es un administrador de la nube, se conecta la caja (trae usuarios, catálogo y existencias) y
+     * es un usuario de la nube, se conecta la caja (trae usuarios, catálogo y existencias) y
      * entra con los datos recién bajados.
      */
     private static Ingreso entrarConLaNube(AppContext contexto, String usuario, char[] password,
@@ -180,6 +190,31 @@ public class LoginController {
             log.error("La caja se conectó a la nube, pero no se pudieron preparar los datos", e);
             return new Ingreso(contexto, local, "La caja se conectó a la nube, pero no se pudieron preparar los datos ("
                     + e.getMessage() + "). Cierra la app y vuelve a abrirla.");
+        }
+        return new Ingreso(nuevo, nuevo.auth().iniciarSesion(usuario, password, ModoConexion.ONLINE), null);
+    }
+
+    /**
+     * La caja no está conectada y el usuario ya entró en local: intenta conectarla con el mismo
+     * usuario. Devuelve el ingreso con la caja ya conectada, o {@code null} si no se pudo y debe
+     * seguir con el ingreso local (sin avisar: la caja trabaja igual sin nube).
+     */
+    private static Ingreso conectarSiSePuede(AppContext contexto, String usuario, char[] password) {
+        AppContext nuevo;
+        try {
+            nuevo = contexto.conectarALaNube(usuario, password);
+        } catch (ErrorNube e) {
+            log.info("La caja sigue sin conectar a la nube: {}", e.getMessage());
+            return null;
+        } catch (IOException e) {
+            log.info("La caja sigue sin conectar a la nube: no se pudo llegar a Supabase ({})", e.getMessage());
+            return null;
+        } catch (RuntimeException e) {
+            // La caja ya cambió de cuenta y cerró sus datos: no se puede seguir con el ingreso local.
+            log.error("La caja se conectó a la nube, pero no se pudieron preparar los datos", e);
+            return new Ingreso(contexto, new ResultadoLogin.Rechazado(ResultadoLogin.Motivo.DATOS_INCOMPLETOS,
+                    "La caja se conectó a la nube, pero no se pudieron preparar los datos (" + e.getMessage()
+                            + "). Cierra la app y vuelve a abrirla.", null), null);
         }
         return new Ingreso(nuevo, nuevo.auth().iniciarSesion(usuario, password, ModoConexion.ONLINE), null);
     }

@@ -1,14 +1,16 @@
 // =====================================================================
 // Conecta una caja de escritorio nueva con la nube
 //
-// La caja manda el usuario y la contraseña de un administrador (los mismos
-// con los que entra en cualquier caja) y su id local. Si son correctos se
+// La caja manda el usuario y la contraseña de quien entra por primera vez
+// (los mismos con los que entra en cualquier caja) y su id local. Si son correctos se
 // crea la cuenta de Supabase Auth de esa caja, se registra la caja y se le
 // devuelven su correo y contraseña para que se sincronice sola. Así nadie
 // tiene que crear cuentas ni copiar supabase.properties a mano.
 //
-//   * Solo un ADMINISTRADOR activo puede conectar una caja: una caja ve los
-//     datos de todas las sucursales.
+//   * Cualquier usuario activo puede conectar una caja (administrador,
+//     supervisor o cajero), menos las cuentas de una ruta, que se usan en la
+//     app del camión. Si la caja es nueva, queda en la sucursal de quien la
+//     conectó; si es administrador, en la primera tienda.
 //   * La contraseña se revisa contra el mismo hash BCrypt con el que entran
 //     las cajas (usuarios_credenciales).
 //   * Cada intento queda en bitacora_accesos. Tras 5 contraseñas incorrectas
@@ -71,7 +73,7 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
 
     // El usuario no distingue mayúsculas (como en la caja); ilike con los comodines escapados.
     const { data: candidatos, error: errorUsuario } = await db.from('usuarios')
-        .select('id, usuario, rol, activo, eliminado_en, usuarios_credenciales(password_hash)')
+        .select('id, usuario, rol, activo, eliminado_en, sucursal_id, usuarios_credenciales(password_hash)')
         .ilike('usuario', usuario.replace(/[\\%_]/g, (c) => '\\' + c));
     if (errorUsuario) throw new Error(errorUsuario.message);
     const persona = (candidatos ?? []).find((u) => u.usuario.toLowerCase() === usuario && u.activo && !u.eliminado_en);
@@ -84,9 +86,17 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
         await registrarAcceso(usuario, persona?.id ?? null, null, false, FALLA);
         return responder(401, { message: 'Usuario o contraseña incorrectos.' });
     }
-    if (persona.rol !== 'ADMINISTRADOR') {
-        await registrarAcceso(usuario, persona.id, null, false, 'Conectar caja: no es administrador');
-        return responder(403, { message: 'La primera vez en esta computadora tiene que entrar un administrador.' });
+    // La sucursal de quien conecta: las cuentas de una ruta no llevan caja de escritorio.
+    let sucursalPersona: string | null = null;
+    if (persona.sucursal_id) {
+        const { data: suya, error } = await db.from('sucursales')
+            .select('id, tipo, activo, eliminado_en').eq('id', persona.sucursal_id).maybeSingle();
+        if (error) throw new Error(error.message);
+        if (suya?.tipo === 'RUTA') {
+            await registrarAcceso(usuario, persona.id, null, false, 'Conectar caja: cuenta de una ruta');
+            return responder(403, { message: 'Esta cuenta es de una ruta: se usa en la app del camión, no en una caja.' });
+        }
+        if (suya && suya.activo && !suya.eliminado_en) sucursalPersona = suya.id;
     }
 
     const { data: caja, error: errorCaja } = await db.from('dispositivo')
@@ -94,6 +104,9 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
     if (errorCaja) throw new Error(errorCaja.message);
 
     let sucursalId: string | null = caja?.sucursal_id ?? null;
+    if (!sucursalId && persona.rol !== 'ADMINISTRADOR') {
+        sucursalId = sucursalPersona;
+    }
     if (!sucursalId) {
         // Como en la caja: la primera sucursal que no es el almacén; si no hay, el almacén.
         // Las rutas no llevan cajas de escritorio (la base lo impide).
@@ -106,12 +119,18 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
 
     const contrasenaCaja = contrasenaAleatoria();
     let cuentaId: string | null = caja?.auth_user_id ?? null;
-    let correo: string;
+    let correo = '';
     if (cuentaId) {
         const { data, error } = await db.auth.admin.updateUserById(cuentaId, { password: contrasenaCaja });
-        if (error) throw new Error(error.message);
-        correo = data.user.email!;
-    } else {
+        if (data?.user?.email) {
+            correo = data.user.email;
+        } else {
+            // La cuenta de la caja se borró en Auth: se crea otra abajo.
+            console.warn('vincular-caja: la cuenta registrada de la caja ya no existe', error?.message);
+            cuentaId = null;
+        }
+    }
+    if (!cuentaId) {
         correo = `caja-${cajaId}@cremerias.local`;
         const { data, error } = await db.auth.admin.createUser({
             email: correo, password: contrasenaCaja, email_confirm: true,

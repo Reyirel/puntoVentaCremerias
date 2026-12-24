@@ -102,7 +102,7 @@ El registro libre está **desactivado**: las cuentas solo las crea el administra
 | `push_suscribir(p_endpoint, p_p256dh, p_auth, p_dispositivo)` / `push_desuscribir(p_endpoint)` | El panel registra o quita el equipo de un administrador para los avisos push (ver [Avisos push](#avisos-push)) |
 | `push_equipos(p_endpoint)` / `push_quitar(p_id)` | El administrador ve qué equipos reciben los avisos (marca el suyo) y quita uno, p. ej. un teléfono perdido |
 
-Función Edge [`vincular-caja`](functions/vincular-caja/index.ts): conecta una computadora nueva con el usuario y la contraseña de un administrador (ver [Cajas de escritorio](#cajas-de-escritorio)). Nunca la deja en una sucursal de ruta: las rutas no llevan cajas de escritorio.
+Función Edge [`vincular-caja`](functions/vincular-caja/index.ts): conecta una computadora nueva con el usuario y la contraseña de cualquier usuario activo que no sea de una ruta (ver [Cajas de escritorio](#cajas-de-escritorio)). Nunca la deja en una sucursal de ruta: las rutas no llevan cajas de escritorio.
 
 Venta en ruta (`ruta_*`): ver [RUTA.md](RUTA.md). Las sucursales de ruta sí bajan a las cajas (el almacén las surte), pero sus jornadas, ventas y chequeos viven en tablas que las cajas no piden.
 
@@ -164,10 +164,10 @@ La app de escritorio sigue trabajando siempre sobre su base local (SQLite) y se 
 - **Baja** con `bajar_cambios` lo que cambió en la nube (otras cajas, web, móvil) y lo guarda sin volver a encolarlo. Un registro con cambios locales que aún no suben no se toca.
 - Sin internet la caja trabaja igual; el indicador de la barra de estado dice si está en línea, sincronizando, sin conexión o con error (el detalle aparece al pasar el mouse).
 
-**Conectar una caja (automático):** en cualquier computadora, descargar el proyecto, abrir la app y **entrar con un usuario administrador** (el mismo usuario y contraseña de siempre), con internet. No hay que crear cuentas ni copiar archivos.
+**Conectar una caja (automático):** en cualquier computadora, descargar el proyecto, abrir la app y **entrar con cualquier usuario que ya exista en la nube** (administrador, supervisor o cajero; el mismo usuario y contraseña de siempre), con internet. No hay que crear cuentas ni copiar archivos.
 
 1. La app trae el proyecto de Supabase (`src/main/resources/com/cremerias/puntoventa/nube.properties`: URL y clave pública). Una computadora sin `supabase.properties` no crea los usuarios de ejemplo: espera a que entre alguien. Una caja conectada a la nube tampoco los crea nunca (se subirían a la nube con contraseñas conocidas).
-2. Si el usuario no está en la caja, la app llama a la función [`vincular-caja`](functions/vincular-caja/index.ts) con el usuario, la contraseña y el id local de la caja. La función revisa la contraseña contra `usuarios_credenciales`, exige que sea un **ADMINISTRADOR** activo, crea la cuenta de la caja (`caja-<id>@cremerias.local`, contraseña aleatoria) y registra la caja en `dispositivo`.
+2. Si el usuario no está en la caja, la app llama a la función [`vincular-caja`](functions/vincular-caja/index.ts) con el usuario, la contraseña y el id local de la caja. La función revisa la contraseña contra `usuarios_credenciales`, exige que el usuario esté activo y no sea de una ruta, crea la cuenta de la caja (`caja-<id>@cremerias.local`, contraseña aleatoria) y registra la caja en `dispositivo`. Una caja nueva queda en la sucursal de quien la conectó (si es administrador, en la primera tienda); una caja ya registrada conserva su sucursal.
 3. La app guarda esa cuenta en `~/.cremerias-pos/supabase.properties` (en Windows `C:\Users\<usuario>\.cremerias-pos`), baja todo de la nube y entra.
    - Si esa computadora ya tenía datos propios (se usó sin la nube), primero se guarda una copia en `~/.cremerias-pos/reserva/cremerias_antes_de_conectar_<fecha>.db` y luego se cambian por los de la nube. La caja conserva su id.
    - Después de eso cualquier usuario (cajero, supervisor) entra normal, también sin internet.
