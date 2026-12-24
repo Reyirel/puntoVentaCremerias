@@ -80,9 +80,11 @@ public class VentasPagina extends Pagina {
         metricaCanceladas = resumen.agregar("Canceladas");
 
         Pestanas pestanas = new Pestanas();
-        pestanas.agregar("Todas");
+        var todas = pestanas.agregar("Todas");
         soloCanceladas = pestanas.agregar("Solo canceladas");
         pestanas.seleccionProperty().addListener((o, x, y) -> filtrar());
+        metricaCanceladas.alPulsar("Ver solo las ventas canceladas", () -> soloCanceladas.setSelected(true));
+        metricaTickets.alPulsar("Ver todas las ventas", () -> todas.setSelected(true));
 
         desde = new DatePicker(LocalDate.now());
         hasta = new DatePicker(LocalDate.now());

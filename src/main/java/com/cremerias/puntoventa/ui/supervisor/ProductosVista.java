@@ -100,6 +100,11 @@ public class ProductosVista {
                 e -> e.texto);
         estado.setValue(Estado.TODOS);
         barra.setAlCambiar(this::filtrar);
+        // Tocar una tarjeta muestra solo esos productos (un clic en lugar de abrir el filtro).
+        metricaProductos.alPulsar("Ver todos los productos", () -> estado.setValue(Estado.TODOS));
+        metricaOfertar.alPulsar("Ver solo los productos para ofertar", () -> estado.setValue(Estado.OFERTAR));
+        metricaMinimo.alPulsar("Ver solo los productos en su mínimo", () -> estado.setValue(Estado.EN_MINIMO));
+        metricaAgotados.alPulsar("Ver solo los productos agotados", () -> estado.setValue(Estado.AGOTADOS));
 
         tabla.setClave(f -> f.producto().id());
         tabla.producto("Producto", f -> f.producto().nombre(), ProductosVista::detalle, f -> f.producto().categoria()).flexible(260);

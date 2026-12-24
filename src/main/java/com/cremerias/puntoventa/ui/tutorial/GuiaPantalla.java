@@ -46,6 +46,9 @@ public final class GuiaPantalla {
     private static boolean enEspera;
 
     private final GuiasPantallas.Guia guia;
+    /** La guía que está en pantalla y de qué pantalla es: al cambiar de pantalla se cierra. */
+    private static GuiaPantalla abierta;
+    private static String claveAbierta;
     private final Dialogo dialogo;
     private final StackPane escenario = new StackPane();
     private final Label contador = new Label();
@@ -119,6 +122,8 @@ public final class GuiaPantalla {
         GuiaPantalla.preferencias = preferencias;
         GuiaPantalla.usuarioId = usuarioId;
         GuiaPantalla.pantallaActual = null;
+        GuiaPantalla.abierta = null;
+        GuiaPantalla.claveAbierta = null;
         GuiaPantalla.enEspera = false;
     }
 
@@ -146,6 +151,9 @@ public final class GuiaPantalla {
      */
     public static void entrar(String clave) {
         pantallaActual = clave;
+        if (abierta != null && !clave.equals(claveAbierta)) {
+            abierta.cerrar();
+        }
         if (dialogos == null || enEspera || GuiasPantallas.de(clave) == null) {
             return;
         }
@@ -200,7 +208,13 @@ public final class GuiaPantalla {
     private static void mostrar(String clave) {
         GuiasPantallas.Guia guia = GuiasPantallas.de(clave);
         if (guia != null && dialogos != null) {
-            dialogos.mostrar(new GuiaPantalla(guia).dialogo);
+            if (abierta != null) {
+                abierta.cerrar();
+            }
+            GuiaPantalla g = new GuiaPantalla(guia);
+            abierta = g;
+            claveAbierta = clave;
+            dialogos.mostrar(g.dialogo);
         }
     }
 
@@ -348,6 +362,10 @@ public final class GuiaPantalla {
     }
 
     private void cerrar() {
+        if (abierta == this) {
+            abierta = null;
+            claveAbierta = null;
+        }
         if (cerrada) {
             return;
         }

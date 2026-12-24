@@ -60,6 +60,26 @@ public class ResumenMetricas extends HBox {
             getChildren().addAll(etiqueta, fila, contexto);
         }
 
+        /**
+         * La tarjeta responde al clic (o Enter/espacio con el teclado): por ejemplo, filtra la tabla
+         * para ver solo lo que cuenta. {@code ayuda} dice qué hace, para el cursor y el lector de pantalla.
+         */
+        public Metrica alPulsar(String ayuda, Runnable accion) {
+            getStyleClass().add("metrica-accion");
+            setFocusTraversable(true);
+            setAccessibleRole(javafx.scene.AccessibleRole.BUTTON);
+            setAccessibleText(etiqueta.getText() + ": " + ayuda);
+            javafx.scene.control.Tooltip.install(this, new javafx.scene.control.Tooltip(ayuda));
+            setOnMouseClicked(e -> accion.run());
+            setOnKeyPressed(e -> {
+                if (e.getCode() == javafx.scene.input.KeyCode.ENTER || e.getCode() == javafx.scene.input.KeyCode.SPACE) {
+                    e.consume();
+                    accion.run();
+                }
+            });
+            return this;
+        }
+
         public Metrica principal() {
             getStyleClass().add("principal");
             return this;

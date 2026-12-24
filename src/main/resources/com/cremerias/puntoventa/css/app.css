@@ -1083,6 +1083,21 @@
     -fx-alignment: center-left;
 }
 
+.metrica-accion {
+    -fx-cursor: hand;
+    -fx-background-radius: 8;
+}
+
+.metrica-accion:hover {
+    -fx-background-color: -superficie-hover;
+}
+
+.metrica-accion:focused {
+    -fx-border-color: -acento;
+    -fx-border-radius: 8;
+    -fx-border-width: 2;
+}
+
 .metrica-etiqueta {
     -fx-font-family: "Inter Medium";
     -fx-font-size: 12.5px;
