@@ -177,17 +177,19 @@ public class CortesController {
         // Quién hizo el corte va debajo del cajero solo si fue otra persona (casi siempre es el mismo).
         tablaCortes.dosLineas("Cajero", c -> c.turno().usuarioNombre(),
                 c -> c.cerradoPor() == null || c.cerradoPor().equals(c.turno().usuarioNombre()) ? null : "Corte: " + c.cerradoPor())
-                .flexible(170);
+                .flexible(140);
         tablaCortes.formato("Horario", c -> c.turno().abiertoEn(),
                 (c, v) -> HORA.format(v.atZone(ZoneId.systemDefault())) + " – " + HORA.format(c.cerradoEn().atZone(ZoneId.systemDefault())))
-                .ancho(122);
-        tablaCortes.numero("Tickets", CorteRealizado::numeroVentas, String::valueOf).ancho(80);
-        tablaCortes.dinero("Vendido", CorteRealizado::totalVendido).ancho(104);
-        tablaCortes.dinero("Esperado", CorteRealizado::efectivoEsperado).ancho(104).ayuda("Efectivo que debía haber en el cajón.");
-        tablaCortes.dinero("Contado", CorteRealizado::efectivoContado).ancho(104);
+                .ancho(132);
+        tablaCortes.numero("Tickets", CorteRealizado::numeroVentas, String::valueOf).ancho(80).oculta();
+        tablaCortes.dinero("Vendido", CorteRealizado::totalVendido).ancho(98);
+        tablaCortes.dinero("Esperado", CorteRealizado::efectivoEsperado).ancho(98).ayuda("Efectivo que debía haber en el cajón.");
+        tablaCortes.dinero("Contado", CorteRealizado::efectivoContado).ancho(98);
         tablaCortes.etiqueta("Diferencia", CorteRealizado::diferencia,
                 d -> d == 0 ? "Exacto" : (d < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(d)),
                 d -> d == 0 ? Etiqueta.Tono.EXITO : d < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(140);
+        // Por qué no cuadró: el cajero lo escribe al cerrar (obligatorio si hay diferencia).
+        tablaCortes.textoLargo("Motivo", c -> c.notas() == null ? "" : c.notas()).flexible(130);
         tablaCortes.texto("Hizo el corte", CorteRealizado::cerradoPor).ancho(170).oculta();
         tablaCortes.acciones(TablaDatos.Accion.<CorteRealizado>boton("mdi2r-receipt-text-outline", "Ver ticket del corte",
                 this::verTicket));
