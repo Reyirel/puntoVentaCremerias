@@ -55,6 +55,7 @@ public class ProductosPagina extends Pagina {
 
     private final Cargador carga = new Cargador();
     private TablaDatos<ProductoCatalogo> tabla;
+    private EstadoVacio sinResultados;
     private BarraHerramientas barra;
     private ComboBox<Estado> estado;
     private ComboBox<String> tipo;
@@ -120,10 +121,17 @@ public class ProductosPagina extends Pagina {
                 p -> p.codigoInventario() == null || p.codigoInventario().isBlank() ? null : "Inv. " + p.codigoInventario())
                 .ancho(120).ayuda("Clave o PLU de báscula; debajo, el código de inventario del almacén.");
         tabla.dosLineas("Se vende", p -> Formatos.seVende(p.unidad()), ProductosPagina::gramaje).ancho(140);
-        tabla.nodo("Presentaciones", ProductosPagina::presentaciones).ancho(210);
-        var columnaEstado = tabla.nodo("Estado", ProductosPagina::estado).ancho(196);
+        tabla.nodo("Presentaciones", ProductosPagina::presentaciones).ancho(210)
+                .exportar(p -> String.join(" / ", p.presentaciones().stream().filter(Presentacion::activo)
+                        .map(pr -> pr.codigoBarras() == null || pr.codigoBarras().isBlank() ? pr.nombre()
+                                : pr.nombre() + " (" + pr.codigoBarras() + ")").toList()));
+        var columnaEstado = tabla.nodo("Estado", ProductosPagina::estado).ancho(196)
+                .exportar(p -> (p.activo() ? "Activo" : "Deshabilitado") + (p.disponibilidad() == Disponibilidad.REGULAR ? ""
+                        : p.disponibilidad() == Disponibilidad.TEMPORADA ? " · Temporada" : " · Edición especial"));
         var columnaAcciones = tabla.acciones(
                 Accion.<ProductoCatalogo>boton("mdi2p-pencil-outline", "Editar", p -> DialogoProducto.mostrar(a, p, this::cargar)),
+                Accion.<ProductoCatalogo>menu("mdi2c-content-copy", p -> "Duplicar (otro sabor o tamaño)",
+                        p -> DialogoProducto.duplicar(a, p, this::cargar)),
                 Accion.<ProductoCatalogo>menu("mdi2e-eye-off-outline",
                                 p -> p.activo() ? "Deshabilitar (deja de venderse)" : "Habilitar", this::cambiarActivo)
                         .si(p -> p.disponibilidad() != Disponibilidad.REGULAR),
@@ -131,7 +139,17 @@ public class ProductosPagina extends Pagina {
         tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", "Aún no hay productos en el catálogo.",
                 "Crea el primero con «Nuevo producto».")
                 .accion("Nuevo producto", "mdi2p-plus", () -> DialogoProducto.mostrar(a, null, this::cargar)));
-        tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar));
+        // Al buscar un código de barras que nadie tiene (mercancía nueva) se ofrece darla de alta con él.
+        sinResultados = EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar)
+                .accion("Nuevo producto", "mdi2p-plus", () -> {
+                    String t = barra.busqueda();
+                    if (esCodigoDeBarras(t)) {
+                        DialogoProducto.nuevoConCodigo(a, t, this::cargar);
+                    } else {
+                        DialogoProducto.mostrar(a, null, this::cargar);
+                    }
+                });
+        tabla.setSinResultados(sinResultados);
         tabla.marcar("atenuada", p -> !p.activo());
         tabla.setAlActivar(p -> {
             mostrarDetalle(p);
@@ -219,10 +237,24 @@ public class ProductosPagina extends Pagina {
                 && (!soloMerma.isSelected() || p.sujetoMerma())
                 && (!sinGramaje.isSelected() || p.gramajeGramos() == null)
                 && (!conAviso.isSelected() || p.avisoSinVenta() != null));
+        if (sinResultados != null) {
+            if (esCodigoDeBarras(t)) {
+                sinResultados.setTextos("Ningún producto tiene el código " + t.strip() + ".",
+                        "Si es mercancía nueva, dala de alta: el código ya va capturado.");
+            } else {
+                sinResultados.setTextos("No encontramos productos con estos filtros.",
+                        "Prueba con otra búsqueda o quita algún filtro.");
+            }
+        }
         long activos = tabla.datos().stream().filter(ProductoCatalogo::activo).count();
-        barra.setResultados(tabla.mostrados() == tabla.total()
+        barra.exportar(tabla, "Productos");        barra.setResultados(tabla.mostrados() == tabla.total()
                 ? Texto.plural(tabla.total(), "producto", "productos") + " · " + activos + " activos"
                 : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "producto", "productos"));
+    }
+
+    /** Lo escaneado con el lector: solo dígitos y de 6 o más (las claves y PLU son más cortas). */
+    static boolean esCodigoDeBarras(String t) {
+        return t != null && t.strip().matches("\\d{6,}");
     }
 
     private static String marcaCategoria(ProductoCatalogo p) {

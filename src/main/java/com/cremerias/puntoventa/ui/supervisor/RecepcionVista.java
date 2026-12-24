@@ -191,11 +191,78 @@ public class RecepcionVista {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPrefViewportHeight(Math.min(300, 52 + 46.0 * p.lineas().size()));
         scroll.getStyleClass().add("scroll-surtido");
+        // Verificar con el lector: todo empieza en 0 y cada escaneo suma a su producto; al final se ve qué faltó.
+        List<com.cremerias.puntoventa.model.ProductoCatalogo> catalogo = ctx.admin().productos().listar();
+        TextField escaner = new TextField();
+        escaner.setPromptText("Escanea cada pieza que llegó y Enter  (12*código suma doce)");
+        escaner.setAccessibleText("Escáner de la recepción");
+        HBox.setHgrow(escaner, Priority.ALWAYS);
+        Label lectura = new Label();
+        lectura.getStyleClass().add("campo-ayuda");
+        lectura.setWrapText(true);
+        HBox filaEscaner = new HBox(8, new org.kordamp.ikonli.javafx.FontIcon("mdi2b-barcode-scan"), escaner);
+        filaEscaner.setAlignment(Pos.CENTER_LEFT);
+        VBox bloqueEscaner = new VBox(6, filaEscaner, lectura);
+        bloqueEscaner.getStyleClass().add("surtido-captura");
+        bloqueEscaner.setVisible(false);
+        bloqueEscaner.setManaged(false);
+        Button verificar = new Button("Verificar con escáner", new org.kordamp.ikonli.javafx.FontIcon("mdi2b-barcode-scan"));
+        verificar.getStyleClass().add("small");
+        verificar.setOnAction(e -> {
+            for (int i = 0; i < campos.size(); i++) {
+                campos.get(i).setText("0");
+            }
+            verificar.setVisible(false);
+            verificar.setManaged(false);
+            bloqueEscaner.setVisible(true);
+            bloqueEscaner.setManaged(true);
+            lectura.setText("Todo quedó en 0: escanea lo que llegó.");
+            escaner.requestFocus();
+        });
+        escaner.setOnAction(e -> {
+            String texto = escaner.getText();
+            if (texto == null || texto.isBlank()) {
+                return;
+            }
+            escaner.clear();
+            var leida = com.cremerias.puntoventa.service.admin.LecturaCodigo.interpretar(texto, catalogo).orElse(null);
+            if (leida == null) {
+                lectura.setText("✗ No hay un producto con el código o clave «" + texto.strip() + "».");
+                return;
+            }
+            if (leida.pidePeso()) {
+                lectura.setText(leida.producto().nombre() + " es a granel: escribe abajo el peso que llegó.");
+                return;
+            }
+            // Se suma al primer renglón de ese producto con lugar (un producto puede venir en varios lotes).
+            int destino = -1;
+            for (int i = 0; i < p.lineas().size(); i++) {
+                RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
+                if (!l.productoId().equals(leida.producto().id())) {
+                    continue;
+                }
+                destino = i;
+                BigDecimal actual = Cantidades.desdeCaptura(l.unidad(), campos.get(i).getText()).orElse(BigDecimal.ZERO);
+                if (actual.compareTo(l.enviada()) < 0) {
+                    break;
+                }
+            }
+            if (destino < 0) {
+                lectura.setText("✗ " + leida.producto().nombre() + " no viene en este surtido: apártalo y avisa al almacén.");
+                return;
+            }
+            RecepcionSurtidoService.LineaEnviada l = p.lineas().get(destino);
+            BigDecimal total = Cantidades.desdeCaptura(l.unidad(), campos.get(destino).getText()).orElse(BigDecimal.ZERO)
+                    .add(leida.cantidadBase());
+            campos.get(destino).setText(Cantidades.aCaptura(l.unidad(), total));
+            lectura.setText("✓ " + l.producto() + " · van " + Cantidades.formatear(l.unidad(), total) + " de "
+                    + Cantidades.formatear(l.unidad(), l.enviada()));
+        });
         TextField notas = new TextField();
         notas.setPromptText("Ej. La caja de crema venía golpeada");
         resumen.setWrapText(true);
         resumen.getStyleClass().add("campo-ayuda");
-        d.setContenido(scroll, resumen, Formulario.opcional("Notas", notas));
+        d.setContenido(verificar, bloqueEscaner, scroll, resumen, Formulario.opcional("Notas", notas));
         recalcular.run();
 
         Runnable confirmar = () -> {
@@ -224,7 +291,14 @@ public class RecepcionVista {
         botonConfirmar[0] = d.agregarBoton("Llegó completo", "mdi2c-check", confirmar, "accent");
         recalcular.run();
         d.setAlCancelar(d::cerrar);
-        d.setAlConfirmar(confirmar);
+        // Enter en el escáner suma la pieza leída; nunca confirma la recepción.
+        d.setAlConfirmar(() -> {
+            if (d.getScene() != null && d.getScene().getFocusOwner() == escaner) {
+                escaner.getOnAction().handle(new javafx.event.ActionEvent(escaner, escaner));
+            } else {
+                confirmar.run();
+            }
+        });
         if (!campos.isEmpty()) {
             d.setFocoInicial(campos.getFirst());
         }

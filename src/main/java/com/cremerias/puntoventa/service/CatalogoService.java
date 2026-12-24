@@ -167,6 +167,40 @@ public class CatalogoService {
         return lista;
     }
 
+    /**
+     * Lo que más se vende en esta sucursal (en cuántas ventas aparece) en los últimos {@code dias}:
+     * acceso rápido en la caja para lo que no lleva código de barras (bolillo, granel...).
+     */
+    public List<Producto> masVendidos(int dias, int limite) {
+        String id = sucursalId;
+        if (id == null) {
+            return List.of();
+        }
+        String desde = com.cremerias.puntoventa.util.Tiempo.formatear(
+                com.cremerias.puntoventa.util.Tiempo.leer(com.cremerias.puntoventa.util.Tiempo.ahora())
+                        .minus(java.time.Duration.ofDays(dias)));
+        List<String> ids = database.con(c -> {
+            List<String> lista = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT d.presentacion_id FROM venta_detalle d JOIN ventas v ON v.id = d.venta_id
+                    WHERE v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND d.presentacion_id IS NOT NULL
+                    GROUP BY d.presentacion_id ORDER BY COUNT(DISTINCT d.venta_id) DESC, MAX(v.fecha) DESC
+                    LIMIT ?""")) {
+                ps.setString(1, id);
+                ps.setString(2, desde);
+                ps.setInt(3, limite * 2);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        lista.add(rs.getString(1));
+                    }
+                }
+            }
+            return lista;
+        });
+        // Cada artículo de la caja es una presentación. Solo lo que hoy está en el catálogo de la sucursal.
+        return ids.stream().map(porId::get).filter(java.util.Objects::nonNull).limit(limite).toList();
+    }
+
     public Optional<Producto> porId(String id) {
         return Optional.ofNullable(porId.get(id));
     }

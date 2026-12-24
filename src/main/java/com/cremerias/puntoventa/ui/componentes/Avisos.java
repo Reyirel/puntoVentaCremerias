@@ -37,6 +37,17 @@ public class Avisos {
         contenedor.setViewOrder(-100);
         StackPane.setAlignment(contenedor, Pos.BOTTOM_RIGHT);
         setMargenInferior(24);
+        contenedor.getProperties().put(Avisos.class, this);
+    }
+
+    /** Los avisos de la ventana donde está {@code nodo} (para componentes que no los reciben). */
+    public static java.util.Optional<Avisos> de(javafx.scene.Node nodo) {
+        if (nodo == null || nodo.getScene() == null) {
+            return java.util.Optional.empty();
+        }
+        javafx.scene.Node c = nodo.getScene().getRoot().lookup(".avisos");
+        return c == null ? java.util.Optional.empty()
+                : java.util.Optional.ofNullable((Avisos) c.getProperties().get(Avisos.class));
     }
 
     public VBox contenedor() {

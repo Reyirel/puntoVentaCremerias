@@ -3943,3 +3943,16 @@ HBox:con-pendientes .accion-texto {
 .ir-a-lista .list-cell:filled:selected .ir-a-grupo {
     -fx-text-fill: -color-fg-muted;
 }
+
+/* Diferencias del conteo físico */
+.texto-exito {
+    -fx-text-fill: -exito;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+.texto-aviso {
+    -fx-text-fill: -aviso;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}

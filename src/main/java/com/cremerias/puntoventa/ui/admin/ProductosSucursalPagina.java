@@ -331,8 +331,7 @@ public class ProductosSucursalPagina extends Pagina {
         tabla.setFiltro(f -> {
             ProductoCatalogo p = f.fila().producto();
             boolean deTemporada = p.temporada() != null;
-            return (t.isEmpty() || Texto.contiene(p.nombre(), t) || Texto.contiene(p.clave(), t)
-                    || Texto.contiene(p.codigoInventario(), t))
+            return (AlmacenPagina.coincide(p, t) || Texto.contiene(p.clave(), t) || Texto.contiene(p.codigoInventario(), t))
                     && (e.estado == null || f.estado() == e.estado)
                     && (TODAS_CAT.equals(cat) || cat.equals(p.categoria()))
                     && (TODAS_MARCAS.equals(mar) || mar.equals(p.marca()))
@@ -340,7 +339,7 @@ public class ProductosSucursalPagina extends Pagina {
                     && (!soloConExistencia.isSelected() || f.fila().existencia().signum() > 0);
         });
         long valor = tabla.visibles().stream().mapToLong(FilaDetallada::valorInventarioCentavos).sum();
-        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : tabla.mostrados() + " de ")
+        barra.exportar(tabla, "Productos por sucursal");        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : tabla.mostrados() + " de ")
                 + Texto.plural(tabla.total(), "producto", "productos") + " · Inventario " + Dinero.formatear(valor));
     }
 

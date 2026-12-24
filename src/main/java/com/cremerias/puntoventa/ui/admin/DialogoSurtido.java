@@ -13,6 +13,7 @@ import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoTicket;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
+import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.ui.componentes.TicketTexto;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
@@ -101,8 +102,53 @@ final class DialogoSurtido {
      */
     static void mostrar(AdminContexto a, Sucursal sucursalFija, ProductoCatalogo productoInicial, BigDecimal cantidadInicial,
                         String ordenId, Runnable alTerminar) {
-        boolean aprobando = ordenId != null;
-        Dialogo d = new Dialogo(aprobando ? "Aprobar orden de reabastecimiento" : "Nuevo surtido",
+        mostrar(a, sucursalFija, productoInicial == null ? List.of()
+                : List.of(java.util.Map.entry(productoInicial, cantidadInicial)),
+                ordenId == null || productoInicial == null ? Map.of() : Map.of(ordenId, productoInicial.id()), alTerminar);
+    }
+
+    /**
+     * Varias órdenes de la misma sucursal en un solo surtido. {@code ordenes}: id de la orden → producto
+     * que pide. Solo se aprueban las órdenes cuyo producto sigue en el surtido al surtir.
+     */
+    static void aprobarVarias(AdminContexto a, Sucursal sucursal,
+                              List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> productos,
+                              Map<String, String> ordenes, Runnable alTerminar) {
+        mostrar(a, sucursal, productos, ordenes, alTerminar);
+    }
+
+    /**
+     * Surtido nuevo con lo mismo que llevó uno anterior, a la misma sucursal. Todo se puede cambiar
+     * antes de surtir (la sucursal, las cantidades y los precios, que se recalculan con el costo de hoy).
+     */
+    static void repetir(AdminContexto a, SurtidoService.Resumen anterior, Runnable alTerminar) {
+        java.util.Map<String, ProductoCatalogo> activos = new java.util.HashMap<>();
+        a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).forEach(p -> activos.put(p.id(), p));
+        List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> iniciales = new ArrayList<>();
+        int fuera = 0;
+        for (SurtidoService.CantidadSurtida c : a.admin().surtidos().cantidades(anterior.id())) {
+            ProductoCatalogo p = activos.get(c.productoId());
+            if (p == null) {
+                fuera++;
+            } else {
+                iniciales.add(java.util.Map.entry(p, c.cantidad()));
+            }
+        }
+        Sucursal destino = a.admin().sucursales().activas().stream()
+                .filter(s -> s.id().equals(anterior.sucursalId())).findFirst().orElse(null);
+        mostrar(a, destino, iniciales, Map.of(), alTerminar);
+        if (fuera > 0) {
+            a.avisos().info(Texto.plural(fuera, "producto ya no está activo", "productos ya no están activos")
+                    + " y no se copió.");
+        }
+    }
+
+    private static void mostrar(AdminContexto a, Sucursal sucursalFija,
+                                List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> iniciales,
+                                Map<String, String> ordenes, Runnable alTerminar) {
+        boolean aprobando = !ordenes.isEmpty();
+        Dialogo d = new Dialogo(aprobando ? (ordenes.size() == 1 ? "Aprobar orden de reabastecimiento"
+                : "Aprobar " + ordenes.size() + " órdenes de reabastecimiento") : "Nuevo surtido",
                 "La mercancía sale de los lotes más antiguos del almacén y entra a la sucursal con los precios que fijes.",
                 "mdi2t-truck-delivery-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(1180);
@@ -117,7 +163,8 @@ final class DialogoSurtido {
         sucursal.setPromptText("Elige la sucursal");
         if (sucursalFija != null) {
             sucursal.getItems().stream().filter(s -> s.id().equals(sucursalFija.id())).findFirst().ifPresent(sucursal::setValue);
-            sucursal.setDisable(true);
+            // Las órdenes son de esa sucursal; al repetir un surtido se puede mandar a otra.
+            sucursal.setDisable(aprobando);
         }
         Formulario.Campo campoSucursal = Formulario.campo("Sucursal que recibe", sucursal);
         Segmentado<Pago> pago = new Segmentado<Pago>()
@@ -392,9 +439,17 @@ final class DialogoSurtido {
             if (texto == null || texto.isBlank()) {
                 return;
             }
+            if (texto.strip().startsWith("#")) {
+                // Título del QR de un pedido (folio y ruta): no es un producto, solo se informa.
+                escaner.clear();
+                ultimaLectura.setText("Pedido: " + texto.strip().substring(1).strip());
+                ultimaLectura.setVisible(true);
+                return;
+            }
             LecturaCodigo.Lectura lectura = LecturaCodigo.interpretar(texto, productos).orElse(null);
             if (lectura == null) {
-                errorCaptura.setText("No hay un producto activo con el código o clave «" + texto.strip() + "».");
+                errorCaptura.setText("No hay un producto activo con el código o clave «" + texto.strip() + "». "
+                        + "Si es mercancía nueva, búscalo por ese código en Productos y dalo de alta desde ahí.");
                 errorCaptura.setVisible(true);
                 escaner.selectAll();
                 return;
@@ -461,7 +516,49 @@ final class DialogoSurtido {
         TextField notas = new TextField();
         notas.setPromptText("Notas para el ticket (opcional)");
 
-        HBox cabecera = new HBox(16, campoSucursal, campoPago);
+        // Llena de un clic lo que la sucursal tiene en su mínimo, hasta su máximo (sin pasar de lo que hay en el almacén).
+        Button llenarMinimos = new Button("Lo que está en su mínimo", new FontIcon("mdi2a-arrow-collapse-up"));
+        llenarMinimos.getStyleClass().add("small");
+        llenarMinimos.setTooltip(new javafx.scene.control.Tooltip(
+                "Agrega los productos de esta sucursal que llegaron a su mínimo, con lo que les falta para su máximo"));
+        llenarMinimos.disableProperty().bind(sucursal.valueProperty().isNull());
+        llenarMinimos.setOnAction(e -> {
+            Sucursal destino = sucursal.getValue();
+            if (destino == null) {
+                return;
+            }
+            int agregados = 0;
+            List<String> sinAlmacen = new ArrayList<>();
+            escaneando[0] = true;
+            try {
+                for (var f : a.admin().limites().listar(destino.id())) {
+                    if (!f.enMinimo() || lineas.stream().anyMatch(l -> l.producto.id().equals(f.producto().id()))) {
+                        continue;
+                    }
+                    BigDecimal falta = f.maximo().subtract(f.existencia());
+                    BigDecimal hay = a.admin().almacen().existencia(f.producto().id(), a.admin().almacen().almacenId());
+                    BigDecimal enviar = falta.min(hay);
+                    if (enviar.signum() <= 0) {
+                        sinAlmacen.add(f.producto().nombre());
+                        continue;
+                    }
+                    agregarLinea.accept(f.producto(), enviar);
+                    agregados++;
+                }
+            } finally {
+                escaneando[0] = false;
+            }
+            if (agregados == 0 && sinAlmacen.isEmpty()) {
+                a.avisos().info(destino.nombre() + " no tiene productos en su mínimo (o ya están en el surtido).");
+            } else {
+                a.avisos().info(agregados == 0 ? "No se agregó nada." : "Se " + (agregados == 1 ? "agregó 1 producto" : "agregaron " + agregados + " productos")
+                        + " para llegar a su máximo; revisa las cantidades."
+                        + (sinAlmacen.isEmpty() ? "" : " Sin existencia en el almacén: " + String.join(", ", sinAlmacen) + "."));
+            }
+        });
+        VBox campoMinimos = new VBox(llenarMinimos);
+        campoMinimos.setAlignment(Pos.BOTTOM_LEFT);
+        HBox cabecera = new HBox(16, campoSucursal, campoPago, campoMinimos);
         HBox.setHgrow(campoSucursal, Priority.ALWAYS);
         campoSucursal.setMaxWidth(420);
         HBox captura = new HBox(8, selector, presentacionNueva, cantidadNueva, unidadNueva, agregar);
@@ -479,13 +576,19 @@ final class DialogoSurtido {
         if (aprobando) {
             contenido.add(Formulario.nota("mdi2i-information-outline", "Al aprobar, la mercancía se descuenta del almacén "
                     + "(primero los lotes más antiguos), entra a la sucursal con los precios que fijes, se genera el ticket "
-                    + "del surtido y la orden queda como aprobada. Puedes ajustar la cantidad que se envía.", null));
+                    + "del surtido y " + (ordenes.size() == 1 ? "la orden queda como aprobada" : "las órdenes quedan como aprobadas")
+                    + ". Puedes ajustar la cantidad que se envía; si quitas un producto, su orden sigue pendiente.", null));
         }
         contenido.add(new HBox(20, izquierda, resumen));
         d.setContenido(contenido.toArray(javafx.scene.Node[]::new));
 
-        if (productoInicial != null) {
-            agregarLinea.accept(productoInicial, cantidadInicial);
+        if (!iniciales.isEmpty()) {
+            escaneando[0] = true;
+            try {
+                iniciales.forEach(e -> agregarLinea.accept(e.getKey(), e.getValue()));
+            } finally {
+                escaneando[0] = false;
+            }
         } else {
             redibujar[0].run();
         }
@@ -505,16 +608,39 @@ final class DialogoSurtido {
             SurtidoService.FormaPago forma = pago.getValor() == Pago.CREDITO ? SurtidoService.FormaPago.CREDITO
                     : SurtidoService.FormaPago.EFECTIVO;
             String textoNotas = notas.getText();
-            d.enviar(() -> a.admin().surtidos().registrar(destino, forma, datos, textoNotas, a.usuario(), ordenId), detalle -> {
+            // Se aprueban solo las órdenes cuyo producto sigue en el surtido; las demás quedan pendientes.
+            java.util.Set<String> surtidos = new java.util.HashSet<>();
+            lineas.forEach(l -> surtidos.add(l.producto.id()));
+            List<String> ordenIds = new ArrayList<>(ordenes.entrySet().stream().filter(e -> surtidos.contains(e.getValue()))
+                    .map(Map.Entry::getKey).toList());
+            // Si la sucursal ya tenía órdenes pendientes de estos productos, este surtido las atiende:
+            // así no quedan abiertas y nadie vuelve a surtir lo mismo.
+            int atendidasExtra = 0;
+            for (var o : a.admin().ordenes().pendientes()) {
+                if (o.sucursalId().equals(destino.id()) && surtidos.contains(o.productoId()) && !ordenIds.contains(o.id())) {
+                    ordenIds.add(o.id());
+                    atendidasExtra++;
+                }
+            }
+            int extra = atendidasExtra;
+            d.enviar(() -> a.admin().surtidos().registrarConOrdenes(destino, forma, datos, textoNotas, a.usuario(), ordenIds), detalle -> {
                 d.cerrar();
-                a.avisos().exito((aprobando ? "Orden aprobada y surtida" : "Surtido registrado") + " · Folio "
-                        + detalle.resumen().folio() + " · " + Dinero.formatear(detalle.resumen().costoCentavos()));
+                a.avisos().exito((aprobando ? (ordenIds.size() > 1 ? ordenIds.size() + " órdenes aprobadas y surtidas"
+                        : "Orden aprobada y surtida") : "Surtido registrado") + " · Folio "
+                        + detalle.resumen().folio() + " · " + Dinero.formatear(detalle.resumen().costoCentavos())
+                        + (extra == 0 ? "" : extra == 1 ? " · También quedó atendida 1 orden pendiente de esa sucursal"
+                        : " · También quedaron atendidas " + extra + " órdenes pendientes de esa sucursal"));
                 a.refrescarContadores().run();
                 a.ctx().sincronizador().revisarAhora();
                 alTerminar.run();
+                // A una ruta: al cerrar el ticket sale el QR del pedido para que el chofer lo escanee.
+                Runnable mostrarQr = a.admin().sucursales().esRuta(destino.id())
+                        ? () -> com.cremerias.puntoventa.ui.componentes.DialogoQrPedido.mostrar(a.dialogos(),
+                                "Surtido " + detalle.resumen().folio() + " · " + detalle.resumen().sucursal(), datos, null)
+                        : null;
                 DialogoTicket.mostrar(a.dialogos(), a.avisos(), "Surtido " + detalle.resumen().folio(),
                         detalle.resumen().sucursal() + " · " + Dinero.formatear(detalle.resumen().costoCentavos()),
-                        TicketTexto.lineasSurtido(detalle), null);
+                        TicketTexto.lineasSurtido(detalle), mostrarQr);
             });
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");

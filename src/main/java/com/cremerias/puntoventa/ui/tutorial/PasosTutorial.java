@@ -47,7 +47,8 @@ public final class PasosTutorial {
 
     private static void pasosCaja(List<Paso> pasos, boolean resumido) {
         pasos.add(new Paso("Agrega productos escaneando",
-                "Escanea el código de barras o escribe el nombre o la clave del producto (F1 te lleva a la búsqueda). "
+                "Escanea el código de barras o escribe el nombre o la clave del producto (F1 te lleva a la búsqueda; "
+                        + "con la búsqueda vacía, F1 o la flecha ↓ muestran lo más vendido para elegirlo sin escribir). "
                         + "Lo que va por peso toma el kilo de la báscula. Para varias piezas iguales escribe, por ejemplo, "
                         + "3*código. El total se actualiza solo.",
                 Ilustraciones::escanear));

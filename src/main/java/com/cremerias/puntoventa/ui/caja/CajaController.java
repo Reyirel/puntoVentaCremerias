@@ -757,6 +757,8 @@ public class CajaController {
         String texto = campoBusqueda.getText();
         if (texto == null || texto.isBlank()) {
             enfocarBusqueda();
+            // Con la búsqueda vacía, F1 muestra lo más vendido: se elige con flechas y Enter.
+            mostrarMasVendidos();
             return;
         }
         procesarCaptura();
@@ -768,6 +770,11 @@ public class CajaController {
         }
         String texto = campoBusqueda.getText() == null ? "" : campoBusqueda.getText().strip();
         if (texto.isEmpty()) {
+            // Enter sobre la lista de lo más vendido.
+            Producto elegido = panelResultados.isVisible() ? listaResultados.getSelectionModel().getSelectedItem() : null;
+            if (elegido != null) {
+                agregar(elegido, multiplicadorPendiente);
+            }
             return;
         }
         BigDecimal cantidad = multiplicadorPendiente;
@@ -836,6 +843,19 @@ public class CajaController {
         }
     }
 
+    private void mostrarMasVendidos() {
+        if (turno == null && ctx.caja().turnoAbierto().isEmpty()) {
+            return;
+        }
+        List<Producto> frecuentes = ctx.catalogo().masVendidos(30, 8);
+        if (frecuentes.isEmpty()) {
+            avisos.infoUnico("mas-vendidos", "Aún no hay ventas para sugerir lo más vendido. Escribe el nombre del producto.");
+            return;
+        }
+        mostrarResultados("", frecuentes);
+        resultadosTitulo.setText("Lo más vendido aquí (últimos 30 días)");
+    }
+
     private void ocultarResultados() {
         esperaBusqueda.stop();
         panelResultados.setVisible(false);
@@ -847,6 +867,9 @@ public class CajaController {
                     listaResultados.getSelectionModel().getSelectedIndex() + delta));
             listaResultados.getSelectionModel().select(i);
             listaResultados.scrollTo(Math.max(0, i - 3));
+        } else if (carrito.vacio() && (campoBusqueda.getText() == null || campoBusqueda.getText().isBlank())) {
+            // Sin venta en curso, la flecha abre lo más vendido.
+            mostrarMasVendidos();
         } else if (!carrito.vacio()) {
             int actual = tablaCarrito.getSelectionModel().getSelectedIndex();
             int i = Math.max(0, Math.min(carrito.lineas().size() - 1, (actual < 0 ? carrito.lineas().size() : actual) + delta));

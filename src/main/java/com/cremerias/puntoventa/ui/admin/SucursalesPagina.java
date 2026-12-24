@@ -133,7 +133,7 @@ public class SucursalesPagina extends Pagina {
         tabla.setFiltro(s -> t.isEmpty() || Texto.contiene(s.nombre(), t) || Texto.contiene(s.codigo(), t)
                 || Texto.contiene(s.direccion(), t));
         long activas = tabla.datos().stream().filter(Sucursal::activo).count();
-        barra.setResultados(Texto.plural(tabla.total(), "sucursal", "sucursales") + " · " + activas
+        barra.exportar(tabla, "Sucursales");        barra.setResultados(Texto.plural(tabla.total(), "sucursal", "sucursales") + " · " + activas
                 + (activas == 1 ? " activa" : " activas"));
     }
 

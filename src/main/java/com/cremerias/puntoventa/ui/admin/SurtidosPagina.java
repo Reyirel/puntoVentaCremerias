@@ -165,6 +165,11 @@ public class SurtidosPagina extends Pagina {
                     maestro.abrir();
                 }),
                 Accion.<SurtidoService.Resumen>boton("mdi2p-printer-outline", "Ticket para imprimir", this::ticket),
+                Accion.<SurtidoService.Resumen>menu("mdi2q-qrcode", s -> "QR del pedido (para el chofer)", this::qrPedido)
+                        .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO && a.admin().sucursales().esRuta(s.sucursalId())),
+                Accion.<SurtidoService.Resumen>menu("mdi2r-repeat", s -> "Surtir lo mismo otra vez",
+                        s -> DialogoSurtido.repetir(a, s, this::cargar))
+                        .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2c-cancel", s -> "Cancelar surtido", this::cancelar)
                         .si(s -> estado(s) == RecepcionSurtidoService.Estado.ENVIADO).peligrosa());
         tabla.marcar("atenuada", s -> estado(s) == RecepcionSurtidoService.Estado.CANCELADO);
@@ -304,7 +309,7 @@ public class SurtidosPagina extends Pagina {
         metricaCredito.setValor(Dinero.formatear(credito.stream().mapToLong(SurtidoService.Resumen::internoCentavos).sum()))
                 .setContexto(Texto.plural(credito.size(), "surtido", "surtidos") + " a crédito, a precio interno");
         metricaVenta.setValor(Dinero.formatear(venta)).setContexto("A los precios fijados en cada sucursal");
-        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "surtido", "surtidos")
+        barra.exportar(tabla, "Surtidos");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "surtido", "surtidos")
                 : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "surtido", "surtidos"));
     }
 
@@ -605,6 +610,21 @@ public class SurtidosPagina extends Pagina {
         d.setFocoInicial(origen);
         d.vigilarCambios(origen, motivo, acreditar);
         a.dialogos().mostrar(d);
+    }
+
+    /** El QR del pedido de un surtido ya registrado (si el chofer llega después). */
+    private void qrPedido(SurtidoService.Resumen s) {
+        java.util.Map<String, com.cremerias.puntoventa.model.ProductoCatalogo> porId = new java.util.HashMap<>();
+        a.admin().productos().listar().forEach(p -> porId.put(p.id(), p));
+        java.util.List<SurtidoService.Linea> lineas = new java.util.ArrayList<>();
+        for (SurtidoService.CantidadSurtida c : a.admin().surtidos().cantidades(s.id())) {
+            var p = porId.get(c.productoId());
+            if (p != null) {
+                lineas.add(new SurtidoService.Linea(p, c.cantidad(), java.util.Map.of()));
+            }
+        }
+        com.cremerias.puntoventa.ui.componentes.DialogoQrPedido.mostrar(a.dialogos(),
+                "Surtido " + s.folio() + " · " + s.sucursal(), lineas, null);
     }
 
     private void ticket(SurtidoService.Resumen s) {

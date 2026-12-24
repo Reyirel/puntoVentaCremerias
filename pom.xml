@@ -91,6 +91,13 @@
             <version>${jackson.version}</version>
         </dependency>
 
+        <!-- QR del pedido que el chofer escanea al surtir una ruta -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <!-- Pruebas -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

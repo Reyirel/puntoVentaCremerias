@@ -8,7 +8,9 @@ import com.cremerias.puntoventa.ui.componentes.BarraCambios;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Campos;
+import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
+import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
@@ -175,6 +177,11 @@ public class LimitesPagina extends Pagina {
         barra.agregar(sucursal);
         sucursal.setPrefWidth(260);
         sucursal.valueProperty().addListener((o, antes, ahora) -> cambiarSucursal(antes, ahora));
+        javafx.scene.control.Button copiar = Ui.boton("Copiar de otra sucursal…", "mdi2c-content-copy", "small");
+        copiar.setTooltip(new javafx.scene.control.Tooltip(
+                "Llena estos mínimos y máximos con los de otra sucursal; revisas y guardas."));
+        copiar.setOnAction(e -> copiarDeOtra());
+        barra.agregar(copiar);
         barra.buscador("Buscar producto");
         filtro = barra.filtro("Mostrar", new ComboBox<>(FXCollections.observableArrayList(Filtro.values())), Filtro.TODOS,
                 f -> f.texto);
@@ -216,6 +223,10 @@ public class LimitesPagina extends Pagina {
         c.setMinWidth(150);
         c.setSortable(false);
         c.getProperties().put("ayuda", ayuda);
+        TablaDatos.exportarColumna(c, e -> {
+            String v = propiedad.apply(e).get();
+            return v == null || v.isBlank() ? "" : v + " " + Cantidades.unidadCaptura(e.unidad());
+        });
         c.setCellFactory(col -> new TableCell<>() {
             private final TextField campo = new TextField();
             private final Label unidad = new Label();
@@ -359,6 +370,70 @@ public class LimitesPagina extends Pagina {
         cargar();
     }
 
+    /**
+     * Sucursales parecidas suelen manejar los mismos límites: se copian los de otra a los productos
+     * que esta ya tiene. Quedan como cambios sin guardar para revisarlos antes.
+     */
+    private void copiarDeOtra() {
+        Sucursal destino = sucursalCargada;
+        if (destino == null || filas.isEmpty()) {
+            a.avisos().info("Elige primero una sucursal que ya tenga productos.");
+            return;
+        }
+        List<Sucursal> otras = sucursal.getItems().stream().filter(x -> !x.id().equals(destino.id())).toList();
+        if (otras.isEmpty()) {
+            a.avisos().info("No hay otra sucursal de la cual copiar.");
+            return;
+        }
+        Dialogo d = new Dialogo("Copiar mínimos y máximos", "A " + destino.nombre()
+                + ": solo a los productos que ya tiene. Puedes revisarlos antes de guardar.",
+                "mdi2c-content-copy", Dialogo.Tono.ACENTO);
+        d.setPrefWidth(480);
+        ComboBox<Sucursal> origen = new ComboBox<>(FXCollections.observableArrayList(otras));
+        origen.setConverter(Combos.sucursal());
+        origen.setMaxWidth(Double.MAX_VALUE);
+        origen.setValue(otras.getFirst());
+        d.setContenido(Formulario.campo("Copiar los de", origen));
+        Runnable copiar = () -> {
+            Sucursal de = origen.getValue();
+            if (de == null) {
+                return;
+            }
+            d.cerrar();
+            Cargador.ejecutar(() -> a.admin().limites().listar(de.id()), lista -> {
+                if (sucursalCargada == null || !sucursalCargada.id().equals(destino.id())) {
+                    return; // cambiaron de sucursal mientras cargaba
+                }
+                java.util.Map<String, LimitesService.Fila> porProducto = new java.util.HashMap<>();
+                lista.stream().filter(f -> f.maximo().signum() > 0).forEach(f -> porProducto.put(f.producto().id(), f));
+                int copiados = 0;
+                for (Editable e : filas) {
+                    LimitesService.Fila f = porProducto.get(e.fila.producto().id());
+                    if (f != null) {
+                        e.minimo.set(Cantidades.aCaptura(e.unidad(), f.minimo()));
+                        e.maximo.set(Cantidades.aCaptura(e.unidad(), f.maximo()));
+                        copiados++;
+                    }
+                }
+                tabla.redibujar();
+                filtrar();
+                actualizarCambios();
+                if (copiados == 0) {
+                    a.avisos().info(de.nombre() + " no tiene límites en los productos de " + destino.nombre() + ".");
+                } else {
+                    a.avisos().exito(Texto.plural(copiados, "producto", "productos") + " con los límites de "
+                            + de.nombre() + ". Revisa y guarda.");
+                }
+            }, e -> a.avisos().error(AdminContexto.mensaje(e)));
+        };
+        d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        d.agregarBoton("Copiar", "mdi2c-content-copy", copiar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(copiar);
+        d.setFocoInicial(origen);
+        a.dialogos().mostrar(d);
+    }
+
     private void cargar() {
         Sucursal s = sucursal.getValue();
         if (s == null) {
@@ -380,8 +455,7 @@ public class LimitesPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         Filtro f = filtro.getValue() == null ? Filtro.TODOS : filtro.getValue();
-        tabla.setFiltro(e -> (t.isEmpty() || Texto.contiene(e.fila.producto().nombre(), t)
-                || Texto.empieza(e.fila.producto().clave(), t))
+        tabla.setFiltro(e -> AlmacenPagina.coincide(e.fila.producto(), t)
                 && switch (f) {
                     case TODOS -> true;
                     case CON_CONTROL -> e.reposicion() != Reposicion.SIN_CONTROL;
@@ -390,7 +464,7 @@ public class LimitesPagina extends Pagina {
                     case MODIFICADOS -> e.modificado();
                 });
         long sinControl = filas.stream().filter(e -> e.reposicion() == Reposicion.SIN_CONTROL).count();
-        barra.setResultados(Texto.plural(tabla.total(), "producto", "productos") + " · " + sinControl + " sin control");
+        barra.exportar(tabla, "Minimos y maximos");        barra.setResultados(Texto.plural(tabla.total(), "producto", "productos") + " · " + sinControl + " sin control");
     }
 
     private void actualizarCambios() {

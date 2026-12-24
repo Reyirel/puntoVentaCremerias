@@ -32,6 +32,9 @@ public class CampoDinero extends CustomTextField {
     }
 
     public void setCentavos(long centavos) {
-        setText(Dinero.aPesos(centavos).stripTrailingZeros().toPlainString());
+        // Pesos enteros sin decimales ("470"); con centavos, siempre dos ("470.40", no "470.4").
+        java.math.BigDecimal pesos = Dinero.aPesos(centavos);
+        setText(centavos % 100 == 0 ? pesos.setScale(0, java.math.RoundingMode.UNNECESSARY).toPlainString()
+                : pesos.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
     }
 }

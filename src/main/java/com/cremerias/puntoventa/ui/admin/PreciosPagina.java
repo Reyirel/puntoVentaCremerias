@@ -304,7 +304,7 @@ public class PreciosPagina extends Pagina {
         reglas.setFiltro(r -> (f.canal == null || f.canal == r.canal()) && situacion(r).visible(m)
                 && (t.isEmpty() || Texto.contiene(alcance(r), t) || Texto.contiene(donde(r.sucursalId()), t)
                 || Texto.contiene(r.folio(), t) || Texto.contiene(r.notas(), t)));
-        barraReglas.setResultados(reglas.mostrados() == reglas.total() ? Texto.plural(reglas.total(), "regla", "reglas")
+        barraReglas.exportar(reglas, "Margenes");        barraReglas.setResultados(reglas.mostrados() == reglas.total() ? Texto.plural(reglas.total(), "regla", "reglas")
                 : reglas.mostrados() + " de " + Texto.plural(reglas.total(), "regla", "reglas"));
     }
 
@@ -616,7 +616,7 @@ public class PreciosPagina extends Pagina {
         escalas.setFiltro(e -> Situacion.de(e.activo(), e.vigenteDesde(), e.vigenteHasta()).visible(m)
                 && (t.isEmpty() || Texto.contiene(nombreProducto(e.productoId()), t)
                 || Texto.contiene(presentacionEscala(e), t) || Texto.contiene(donde(e.sucursalId()), t)));
-        barraEscalas.setResultados(escalas.mostrados() == escalas.total()
+        barraEscalas.exportar(escalas, "Mayoreo");        barraEscalas.setResultados(escalas.mostrados() == escalas.total()
                 ? Texto.plural(escalas.total(), "escala", "escalas")
                 : escalas.mostrados() + " de " + Texto.plural(escalas.total(), "escala", "escalas"));
     }
@@ -878,7 +878,7 @@ public class PreciosPagina extends Pagina {
     private void filtrarLista() {
         String t = barraLista.busqueda();
         lista.setFiltro(f -> AlmacenPagina.coincide(f.producto(), t) || Texto.contiene(f.producto().categoria(), t));
-        barraLista.setResultados(lista.mostrados() == lista.total() ? Texto.plural(lista.total(), "producto", "productos")
+        barraLista.exportar(lista, "Lista de precios");        barraLista.setResultados(lista.mostrados() == lista.total() ? Texto.plural(lista.total(), "producto", "productos")
                 : lista.mostrados() + " de " + Texto.plural(lista.total(), "producto", "productos"));
     }
 

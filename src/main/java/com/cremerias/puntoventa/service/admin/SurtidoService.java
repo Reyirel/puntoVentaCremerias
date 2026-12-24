@@ -251,6 +251,12 @@ public class SurtidoService {
     /** Registra el surtido. Si viene de una orden de reabastecimiento, la marca como aprobada. */
     public Detalle registrar(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas, Usuario quien,
                              String ordenId) {
+        return registrarConOrdenes(sucursal, formaPago, lineas, notas, quien, ordenId == null ? List.of() : List.of(ordenId));
+    }
+
+    /** Registra el surtido y aprueba, ligadas a él, las órdenes de reabastecimiento que atiende. */
+    public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
+                                       Usuario quien, List<String> ordenIds) {
         if (sucursal == null || sucursal.esAlmacen()) {
             throw new IllegalArgumentException("Elige la sucursal a surtir.");
         }
@@ -347,11 +353,13 @@ public class SurtidoService {
                 CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, sucursal.id(), "CARGO", "SURTIDO", internoTotal,
                         surtidoId, surtidoId, null, quien.id());
             }
-            String orden = "";
-            if (ordenId != null) {
+            List<String> folios = new ArrayList<>();
+            for (String ordenId : ordenIds) {
                 ordenes.resolver(c, ordenId, "APROBADA", quien.id(), null, surtidoId);
-                orden = " · aprueba orden " + ordenes.porId(c, ordenId).map(OrdenRepository.Orden::folio).orElse("");
+                ordenes.porId(c, ordenId).map(OrdenRepository.Orden::folio).ifPresent(folios::add);
             }
+            String orden = folios.isEmpty() ? ""
+                    : (folios.size() == 1 ? " · aprueba orden " : " · aprueba órdenes ") + String.join(", ", folios);
             bitacora.registrar(c, AccionBitacora.SURTIDO, quien, dispositivoId, "surtidos", surtidoId,
                     "A " + sucursal.nombre() + " (" + formaPago.nombre().toLowerCase() + "): " + lineas.size()
                             + " producto(s), costo " + Dinero.formatear(costoTotal)
@@ -380,6 +388,29 @@ public class SurtidoService {
                     return lista;
                 }
             }
+        });
+    }
+
+    /** Producto y cantidad (en su unidad base) de un surtido, en el orden en que se capturó. */
+    public record CantidadSurtida(String productoId, BigDecimal cantidad) {
+    }
+
+    /** Lo que llevó un surtido, para repetirlo (las sucursales suelen pedir casi lo mismo cada vez). */
+    public List<CantidadSurtida> cantidades(String surtidoId) {
+        return database.con(c -> {
+            List<CantidadSurtida> lista = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT producto_id, SUM(cantidad) FROM surtido_detalle WHERE surtido_id = ?
+                    GROUP BY producto_id ORDER BY MIN(renglon)""")) {
+                ps.setString(1, surtidoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        lista.add(new CantidadSurtida(rs.getString(1),
+                                BigDecimal.valueOf(rs.getDouble(2)).setScale(3, RoundingMode.HALF_UP).stripTrailingZeros()));
+                    }
+                }
+            }
+            return lista;
         });
     }
 

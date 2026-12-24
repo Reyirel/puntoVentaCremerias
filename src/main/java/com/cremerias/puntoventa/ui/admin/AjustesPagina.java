@@ -117,9 +117,14 @@ public class AjustesPagina extends Pagina {
             }
         });
         principal.managedProperty().bind(principal.visibleProperty());
+        // Conteo físico con el lector: suma lo escaneado y ajusta solo las diferencias de lo contado.
+        javafx.scene.control.Button conteo = Ui.boton("Conteo con escáner", "mdi2b-barcode-scan");
+        conteo.setOnAction(e -> DialogoConteo.mostrar(a, ubicaciones, productos, fija, this::cargar));
+        conteo.visibleProperty().bind(principal.visibleProperty());
+        conteo.managedProperty().bind(conteo.visibleProperty());
         VBox pagina = Ui.pagina(fija == null ? "Ajustes de inventario" : "Ajustes de " + fija.nombre(), fija == null
                 ? "Correcciones con motivo y documento, transformaciones entre productos y existencias negativas."
-                : "Correcciones de existencia con su motivo y transformaciones de productos en tu sucursal.", principal);
+                : "Correcciones de existencia con su motivo y transformaciones de productos en tu sucursal.", conteo, principal);
         Pestanas pestanas = new Pestanas();
         pestanaAjustes = pestanas.agregar("Ajustes");
         pestanaTransformaciones = pestanas.agregar("Transformaciones");
@@ -225,7 +230,7 @@ public class AjustesPagina extends Pagina {
                 .setTono(perdida > 0 ? Etiqueta.Tono.PELIGRO : null);
         metricaSobrante.setValor(Dinero.formatear(sobrante)).setContexto("Sobrantes y otras entradas");
         metricaAjustes.setValor(String.valueOf(visibles.size())).setContexto(periodoTexto());
-        barraAjustes.setResultados(ajustes.mostrados() == ajustes.total() ? Texto.plural(ajustes.total(), "ajuste", "ajustes")
+        barraAjustes.exportar(ajustes, "Ajustes de inventario");        barraAjustes.setResultados(ajustes.mostrados() == ajustes.total() ? Texto.plural(ajustes.total(), "ajuste", "ajustes")
                 : ajustes.mostrados() + " de " + Texto.plural(ajustes.total(), "ajuste", "ajustes"));
     }
 
@@ -437,7 +442,7 @@ public class AjustesPagina extends Pagina {
         String t = barraTransformaciones.busqueda();
         transformaciones.setFiltro(x -> t.isEmpty() || Texto.contiene(x.folio(), t) || Texto.contiene(x.origen(), t)
                 || Texto.contiene(x.destino(), t));
-        barraTransformaciones.setResultados(Texto.plural(transformaciones.mostrados(), "transformación", "transformaciones"));
+        barraTransformaciones.exportar(transformaciones, "Transformaciones");        barraTransformaciones.setResultados(Texto.plural(transformaciones.mostrados(), "transformación", "transformaciones"));
     }
 
     private void transformar() {

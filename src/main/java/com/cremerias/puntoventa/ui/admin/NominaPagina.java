@@ -149,7 +149,7 @@ public class NominaPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         tabla.setFiltro(n -> t.isEmpty() || Texto.contiene(n.usuario(), t));
-        barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros") + " · "
+        barra.exportar(tabla, "Nomina");        barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros") + " · "
                 + Dinero.formatear(tabla.visibles().stream().mapToLong(Nomina::total).sum()));
     }
 

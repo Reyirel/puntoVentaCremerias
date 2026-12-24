@@ -165,7 +165,7 @@ public class ComisionesPagina extends Pagina {
         reglas.setFiltro(r -> t.isEmpty() || Texto.contiene(r.nombre(), t) || Texto.contiene(r.producto(), t)
                 || Texto.contiene(r.usuario(), t) || Texto.contiene(r.sucursal(), t));
         long activas = reglas.datos().stream().filter(ComisionService.Regla::activo).count();
-        barraReglas.setResultados(Texto.plural(reglas.total(), "regla", "reglas") + " · " + activas
+        barraReglas.exportar(reglas, "Comisiones");        barraReglas.setResultados(Texto.plural(reglas.total(), "regla", "reglas") + " · " + activas
                 + (activas == 1 ? " activa" : " activas"));
     }
 
