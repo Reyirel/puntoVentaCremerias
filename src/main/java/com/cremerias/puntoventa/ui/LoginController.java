@@ -141,7 +141,7 @@ public class LoginController {
                         // si el usuario también existe en la nube, la conecta ahora. Si no se puede
                         // (sin internet, usuario solo local), entra normal y se queda en local.
                         updateMessage("Conectando con la nube…");
-                        Ingreso conNube = conectarSiSePuede(contexto, usuario, paraLaNube);
+                        Ingreso conNube = conectarSiSePuede(contexto, usuario, paraLaNube, local);
                         if (conNube != null) {
                             return conNube;
                         }
@@ -182,7 +182,10 @@ public class LoginController {
             nuevo = contexto.conectarALaNube(usuario, password);
         } catch (ErrorNube e) {
             // Si tampoco sirven en la nube, el aviso de la caja es el que aplica.
-            return new Ingreso(contexto, local, e.estado() == 401 ? null : e.getMessage());
+            return new Ingreso(contexto, local, e.estado() == 401
+                    ? "Ese usuario no está en esta computadora ni en la nube, o la contraseña no coincide. Si se"
+                            + " creó en otra computadora, esa tiene que estar conectada a la nube para que suba."
+                    : e.getMessage());
         } catch (IOException e) {
             log.warn("No se pudo conectar la caja a la nube", e);
             return new Ingreso(contexto, local, "Esta computadora todavía no está conectada a la nube y no se pudo"
@@ -200,13 +203,18 @@ public class LoginController {
      * usuario. Devuelve el ingreso con la caja ya conectada, o {@code null} si no se pudo y debe
      * seguir con el ingreso local (sin avisar: la caja trabaja igual sin nube).
      */
-    private static Ingreso conectarSiSePuede(AppContext contexto, String usuario, char[] password) {
+    private static Ingreso conectarSiSePuede(AppContext contexto, String usuario, char[] password, ResultadoLogin local) {
         AppContext nuevo;
         try {
             nuevo = contexto.conectarALaNube(usuario, password);
         } catch (ErrorNube e) {
+            // Entra con los datos de esta computadora, pero se avisa por qué no quedó conectada.
             log.info("La caja sigue sin conectar a la nube: {}", e.getMessage());
-            return null;
+            String motivo = e.estado() == 401
+                    ? "en la nube ese usuario no existe o su contraseña es distinta. Entra con un usuario y"
+                            + " contraseña de la nube para conectarla."
+                    : e.getMessage();
+            return new Ingreso(contexto, local, "Entraste, pero esta computadora no se pudo conectar a la nube: " + motivo);
         } catch (IOException e) {
             log.info("La caja sigue sin conectar a la nube: no se pudo llegar a Supabase ({})", e.getMessage());
             return null;
@@ -233,6 +241,9 @@ public class LoginController {
             case ResultadoLogin.Exitoso exitoso -> {
                 navegador.contexto().preferencias().recordarUsuario(recordarUsuario.isSelected() ? usuario.strip() : null);
                 navegador.mostrarInicio(exitoso.sesion());
+                if (ingreso.aviso() != null) {
+                    navegador.avisos().info(ingreso.aviso());
+                }
                 if (recienConectada) {
                     navegador.avisos().info("Esta computadora quedó conectada a la nube. Si sus datos se cambiaron"
                             + " por los de la nube, los que tenía quedaron en una copia en la carpeta «reserva».");

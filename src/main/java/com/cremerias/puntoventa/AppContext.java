@@ -208,9 +208,10 @@ public final class AppContext implements AutoCloseable {
 
     /**
      * Conecta esta computadora a la nube con un usuario de la nube: Supabase crea y registra la cuenta
-     * de la caja y se guarda {@code supabase.properties}. Si la nube no conocía la caja, los datos
-     * locales se cambian por los de la nube (los que hubiera quedan antes en una copia en
-     * {@link AppPaths#reserva()}); si ya la conocía, los conserva y sube lo pendiente.
+     * de la caja y se guarda {@code supabase.properties}. Una computadora que nunca se conectó cambia
+     * sus datos por los de la nube (los que hubiera quedan antes en una copia en
+     * {@link AppPaths#reserva()}); una que ya sincronizaba y perdió su cuenta los conserva y sube
+     * lo pendiente.
      *
      * <p>Si el usuario o la contraseña no sirven, no cambia nada. Si funciona, cierra este contexto
      * y devuelve el nuevo.
@@ -229,12 +230,13 @@ public final class AppContext implements AutoCloseable {
                 }
             }
         });
-        // Una caja que ya sincronizaba y solo perdió su cuenta (la nube todavía la conoce) conserva sus
-        // datos: lo que no ha subido se sube con la cuenta nueva. Si la nube no la conoce (caja nueva o
-        // base de la nube limpiada), sus datos se cambian por los de la nube, con una copia antes.
+        // Una caja que ya sincronizaba y perdió su cuenta (se borró, o se limpió la base de la nube)
+        // conserva sus datos: lo que no ha subido (ventas, usuarios nuevos…) se sube con la cuenta
+        // nueva. Solo una computadora que nunca se conectó cambia sus datos por los de la nube, con
+        // una copia antes.
         boolean reconexion = porConectar == null;
         ConexionCaja.Conexion conexion = ConexionCaja.conectarCaja(proyecto, usuario, contrasena, cajaId, nombre);
-        boolean conservar = reconexion && conexion.yaRegistrada();
+        boolean conservar = reconexion && (conexion.yaRegistrada() || CajaNueva.recibioDatosDeLaNube(database));
         ConfigNube config = conexion.config();
         if (!conservar) {
             CajaNueva.guardarCopiaSiTieneDatos(database, AppPaths.reserva());
