@@ -90,6 +90,10 @@ public class EstadoCajasPagina extends Pagina {
         ver = barra.filtro("Estado", new ComboBox<>(FXCollections.observableArrayList(Ver.values())), Ver.TODAS, v -> v.texto);
         sucursal = barra.filtro("Sucursal", new ComboBox<>(FXCollections.observableArrayList(TODAS)), TODAS, s -> s);
         ver.setValue(Ver.TODAS);
+        metricaEnLinea.alPulsar("Ver todas las cajas", () -> ver.setValue(Ver.TODAS));
+        metricaDesconectadas.alPulsar("Ver solo las cajas desconectadas", () -> ver.setValue(Ver.DESCONECTADAS));
+        metricaPendientes.alPulsar("Ver solo las cajas con cambios por subir", () -> ver.setValue(Ver.PENDIENTES));
+        metricaVersion.alPulsar("Ver solo las cajas sin actualizar", () -> ver.setValue(Ver.DESACTUALIZADAS));
         sucursal.setValue(TODAS);
         barra.setAlCambiar(this::filtrar);
 

@@ -116,6 +116,8 @@ public class AlmacenPagina extends Pagina {
         estado = barra.filtro("Estado", new ComboBox<>(FXCollections.observableArrayList(Estado.values())),
                 Estado.TODOS, e -> e.texto);
         estado.setValue(Estado.TODOS);
+        metricaConExistencia.alPulsar("Ver solo los productos con existencia", () -> estado.setValue(Estado.CON_EXISTENCIA));
+        metricaAgotados.alPulsar("Ver solo los productos agotados", () -> estado.setValue(Estado.AGOTADOS));
         categoria = barra.filtro("Categoría", new ComboBox<>(FXCollections.observableArrayList(TODAS)), TODAS, c -> c);
         categoria.setValue(TODAS);
         com.cremerias.puntoventa.ui.componentes.IconoCategoria.enLista(categoria, TODAS);

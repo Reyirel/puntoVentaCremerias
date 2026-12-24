@@ -138,6 +138,8 @@ public class SurtidosPagina extends Pagina {
         sucursal.valueProperty().addListener((o, x, y) -> cargar());
         pago = barra.filtro("Pago", new ComboBox<>(FXCollections.observableArrayList(Pago.values())), Pago.TODOS, p -> p.texto);
         pago.setValue(Pago.TODOS);
+        metricaSurtidos.alPulsar("Ver todos los surtidos", () -> pago.setValue(Pago.TODOS));
+        metricaCredito.alPulsar("Ver solo los surtidos a crédito", () -> pago.setValue(Pago.CREDITO));
         barra.setAlCambiar(this::filtrar);
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
