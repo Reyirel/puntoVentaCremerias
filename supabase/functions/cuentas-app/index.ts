@@ -168,8 +168,9 @@ async function guardarCuenta(admin: { id: string; usuario: string }, persona: Pe
         if (error) throw new Error(error.message);
         cuentaId = data.user.id;
     }
-    // Si tenía otra cuenta ligada, se reemplaza (la anterior deja de entrar como esta persona).
-    const { error: errorLiga } = await db.from('usuarios').update({ auth_user_id: cuentaId }).eq('id', persona.id);
+    // Si tenía otra cuenta ligada, se reemplaza (la anterior deja de entrar como esta persona). Se liga
+    // con vincular_usuario (security definer): los disparadores de usuarios viven en el esquema privado.
+    const { error: errorLiga } = await db.rpc('vincular_usuario', { p_usuario_id: persona.id, p_correo: correo });
     if (errorLiga) throw new Error(errorLiga.message);
     const ruta = await esRuta(persona.sucursal_id);
     await registrarAcceso(admin.usuario, admin.id, true,
