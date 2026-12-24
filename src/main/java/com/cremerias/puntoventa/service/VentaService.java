@@ -154,6 +154,39 @@ public class VentaService {
         return faltan;
     }
 
+    /**
+     * Cantidades que sí alcanzan con la existencia, en el mismo orden de los renglones: cada renglón
+     * se baja a lo que queda del producto (0 = se quita). Lo de granel se ajusta al gramo.
+     */
+    public static List<BigDecimal> ajustarAExistencia(List<Renglon> renglones,
+                                                      Function<Producto, BigDecimal> existenciaDe) {
+        Map<String, BigDecimal> queda = new HashMap<>();
+        List<BigDecimal> cantidades = new ArrayList<>();
+        for (Renglon r : renglones) {
+            Producto p = r.producto();
+            BigDecimal hay = queda.computeIfAbsent(p.productoId(), k -> existenciaDe.apply(p).max(BigDecimal.ZERO));
+            BigDecimal cantidad = r.cantidad();
+            if (consumo(p, cantidad).compareTo(hay) > 0) {
+                int decimales = p.unidad() == Unidad.KG ? 3 : 0;
+                BigDecimal paso = BigDecimal.ONE.movePointLeft(decimales);
+                BigDecimal porUnidad = consumo(p, BigDecimal.ONE);
+                cantidad = porUnidad.signum() <= 0 ? BigDecimal.ZERO
+                        : hay.divide(porUnidad, decimales, RoundingMode.FLOOR);
+                while (cantidad.signum() > 0 && consumo(p, cantidad).compareTo(hay) > 0) {
+                    cantidad = cantidad.subtract(paso);
+                }
+                cantidad = cantidad.max(BigDecimal.ZERO);
+            }
+            queda.put(p.productoId(), hay.subtract(consumo(p, cantidad)));
+            cantidades.add(cantidad);
+        }
+        return cantidades;
+    }
+
+    private static BigDecimal consumo(Producto p, BigDecimal cantidad) {
+        return p.base(cantidad).add(p.mermaBase(cantidad));
+    }
+
     public Ticket registrar(List<Renglon> renglones, List<Pago> pagos, Sesion sesion, Turno turno) {
         if (renglones.isEmpty()) {
             throw new IllegalArgumentException("La venta no tiene productos.");

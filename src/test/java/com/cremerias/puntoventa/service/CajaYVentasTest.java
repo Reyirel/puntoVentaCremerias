@@ -68,6 +68,27 @@ class CajaYVentasTest {
     }
 
     @Test
+    void ajustarAExistenciaBajaLasCantidadesALoQueHay() {
+        Producto leche = producto("leche entera");
+        Producto oaxaca = producto("queso oaxaca");
+        java.util.Map<String, BigDecimal> hay = java.util.Map.of(
+                leche.productoId(), new BigDecimal("5"), oaxaca.productoId(), BigDecimal.ZERO);
+        List<BigDecimal> ajustadas = VentaService.ajustarAExistencia(List.of(
+                        new VentaService.Renglon(leche, new BigDecimal("3")),
+                        new VentaService.Renglon(leche, new BigDecimal("4")),
+                        new VentaService.Renglon(oaxaca, new BigDecimal("0.500"))),
+                p -> hay.get(p.productoId()));
+        // 3 + 4 piezas con 5 disponibles: el primer renglón queda igual y el segundo baja a 2.
+        assertEquals(0, ajustadas.get(0).compareTo(new BigDecimal("3")));
+        assertEquals(0, ajustadas.get(1).compareTo(new BigDecimal("2")));
+        // Sin existencia: se quita.
+        assertEquals(0, ajustadas.get(2).signum());
+        assertTrue(VentaService.faltantes(List.of(
+                new VentaService.Renglon(leche, ajustadas.get(0)),
+                new VentaService.Renglon(leche, ajustadas.get(1))), p -> hay.get(p.productoId())).isEmpty());
+    }
+
+    @Test
     void unCodigoDeOtroCatalogoSeExplicaEnLugarDeDecirQueNoExiste() {
         Producto leche = producto("leche entera");
         // Una sucursal sin precios no puede vender la leche, pero el código sí es de un producto real.

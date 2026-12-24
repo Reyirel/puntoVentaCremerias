@@ -1127,12 +1127,33 @@ public class CajaController {
         ocultarResultados();
         List<VentaService.Faltante> faltan = VentaService.faltantes(renglonesCarrito(), this::existenciaActual);
         if (!faltan.isEmpty()) {
-            DialogoConfirmacion.aviso(dialogos, "No hay existencia suficiente",
+            DialogoConfirmacion.mostrar(dialogos, "No hay existencia suficiente",
                     String.join("\n", faltan.stream().map(f -> "• " + f.mensaje() + ".").toList())
-                            + "\n\nQuita esos productos o baja la cantidad para poder cobrar.", true);
+                            + "\n\n«Ajustar a lo que hay» baja esas cantidades a lo disponible (y quita lo que "
+                            + "ya no hay) para que puedas cobrar.",
+                    "Ajustar a lo que hay", false, this::ajustarCarritoAExistencia);
             return;
         }
         DialogoCobro.mostrar(dialogos, carrito.total(), this::registrarVenta);
+    }
+
+    private void ajustarCarritoAExistencia() {
+        List<LineaVenta> lineas = List.copyOf(carrito.lineas());
+        List<BigDecimal> cantidades = VentaService.ajustarAExistencia(renglonesCarrito(), this::existenciaActual);
+        int quitados = 0;
+        for (int i = 0; i < lineas.size(); i++) {
+            BigDecimal nueva = cantidades.get(i);
+            if (nueva.signum() <= 0) {
+                carrito.quitar(lineas.get(i));
+                quitados++;
+            } else if (nueva.compareTo(lineas.get(i).getCantidad()) != 0) {
+                carrito.cambiarCantidad(lineas.get(i), nueva);
+            }
+        }
+        avisos.info(carrito.vacio() ? "Ninguno de esos productos tiene existencia; la venta quedó vacía."
+                : "Cantidades ajustadas a lo que hay" + (quitados > 0 ? " · se quitaron " + quitados : "")
+                        + ". Revisa el total y cobra.");
+        enfocarBusqueda();
     }
 
     private List<VentaService.Renglon> renglonesCarrito() {
