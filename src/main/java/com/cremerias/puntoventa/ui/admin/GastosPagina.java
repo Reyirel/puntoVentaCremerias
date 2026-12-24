@@ -101,7 +101,7 @@ public class GastosPagina extends Pagina {
         tabla.setClave(Gasto::id);
         tabla.fecha("Fecha", Gasto::fecha, Formatos.FECHA).ancho(116);
         tabla.dosLineas("Concepto", Gasto::concepto, Gasto::nota).flexible(220);
-        tabla.texto("Categoría", g -> g.categoria().nombre()).ancho(190);
+        tabla.textoConIcono("Categoría", g -> g.categoria().nombre(), g -> icono(g.categoria())).ancho(200);
         tabla.etiqueta("Tipo", Gasto::tipo, TipoGasto::nombre,
                 t -> t == TipoGasto.FIJO ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.INFO).ancho(116);
         tabla.dinero("Monto", Gasto::montoCentavos).ancho(130).clase("columna-fuerte");
@@ -198,6 +198,18 @@ public class GastosPagina extends Pagina {
                 : g.fecha().atZone(ZoneId.systemDefault()).toLocalDate());
         fecha.setEditable(false);
         ComboBox<CategoriaGasto> categoria = new ComboBox<>(FXCollections.observableArrayList(CategoriaGasto.values()));
+        javafx.util.Callback<javafx.scene.control.ListView<CategoriaGasto>, javafx.scene.control.ListCell<CategoriaGasto>> celdas =
+                l -> new javafx.scene.control.ListCell<>() {
+                    @Override
+                    protected void updateItem(CategoriaGasto c, boolean vacio) {
+                        super.updateItem(c, vacio);
+                        setText(vacio || c == null ? null : c.nombre());
+                        setGraphic(vacio || c == null ? null : new org.kordamp.ikonli.javafx.FontIcon(icono(c)));
+                        setGraphicTextGap(8);
+                    }
+                };
+        categoria.setCellFactory(celdas);
+        categoria.setButtonCell(celdas.call(null));
         categoria.setValue(nuevoGasto ? (ultimaCategoria != null ? ultimaCategoria : CategoriaGasto.RENTA) : g.categoria());
         Segmentado<TipoGasto> tipoGasto = new Segmentado<TipoGasto>()
                 .opcion(TipoGasto.FIJO, "Fijo").opcion(TipoGasto.VARIABLE, "Variable");
@@ -260,5 +272,20 @@ public class GastosPagina extends Pagina {
         d.setFocoInicial(concepto);
         d.vigilarCambios(fecha, categoria, tipoGasto, concepto, monto, nota);
         a.dialogos().mostrar(d);
+    }
+
+    /** Ícono de cada categoría de gasto, para reconocerla sin leer. */
+    static String icono(CategoriaGasto c) {
+        return switch (c) {
+            case RENTA -> "mdi2h-home-city-outline";
+            case ELECTRICIDAD -> "mdi2f-flash-outline";
+            case INTERNET -> "mdi2w-wifi";
+            case SEGURO_LOCAL -> "mdi2s-shield-check-outline";
+            case IMSS_INFONAVIT -> "mdi2h-hospital-box-outline";
+            case IMPUESTO_NOMINA -> "mdi2b-bank-outline";
+            case TRANSPORTE -> "mdi2t-truck-outline";
+            case PUBLICIDAD -> "mdi2b-bullhorn-outline";
+            case INDIRECTOS -> "mdi2d-dots-horizontal-circle-outline";
+        };
     }
 }

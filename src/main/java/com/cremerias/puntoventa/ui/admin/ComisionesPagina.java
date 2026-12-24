@@ -124,7 +124,7 @@ public class ComisionesPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         al.getStyleClass().add("etiqueta-filtro");
         BarraHerramientas barraGanadas = new BarraHerramientas();
-        HBox periodo = new HBox(8, del, desde, al, hasta, calcular);
+        HBox periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta), calcular);
         periodo.setAlignment(Pos.CENTER_LEFT);
         barraGanadas.agregar(periodo);
         ganadas = new TablaDatos<>(Diseno.Densidad.NORMAL);

@@ -103,6 +103,7 @@ public class ProductosPagina extends Pagina {
         categoria = barra.filtroAdicional("Categoría", new ComboBox<>(FXCollections.observableArrayList(TODAS_CATEGORIAS)),
                 TODAS_CATEGORIAS, c -> c);
         categoria.setValue(TODAS_CATEGORIAS);
+        com.cremerias.puntoventa.ui.componentes.IconoCategoria.enLista(categoria, TODAS_CATEGORIAS);
         marca = barra.filtroAdicional("Marca", new ComboBox<>(FXCollections.observableArrayList(TODAS_MARCAS)),
                 TODAS_MARCAS, m -> m);
         marca.setValue(TODAS_MARCAS);
@@ -116,7 +117,7 @@ public class ProductosPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         tabla.setClave(ProductoCatalogo::id);
-        tabla.dosLineas("Producto", ProductoCatalogo::nombre, ProductosPagina::marcaCategoria).flexible(200);
+        tabla.producto("Producto", ProductoCatalogo::nombre, ProductosPagina::marcaCategoria, ProductoCatalogo::categoria).flexible(200);
         tabla.dosLineas("Código", p -> p.clave() == null || p.clave().isBlank() ? "—" : p.clave(),
                 p -> p.codigoInventario() == null || p.codigoInventario().isBlank() ? null : "Inv. " + p.codigoInventario())
                 .ancho(120).ayuda("Clave o PLU de báscula; debajo, el código de inventario del almacén.");

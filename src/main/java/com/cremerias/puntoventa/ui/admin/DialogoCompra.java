@@ -243,7 +243,7 @@ final class DialogoCompra {
                 l.importe.getStyleClass().setAll("celda-principal");
                 l.entra.getStyleClass().setAll("celda-secundaria");
                 l.entra.setWrapText(true);
-                grid.addRow(r++, new VBox(1, nombre, presentacion, l.entra), conUnidad(l.pagada, l.unidad()),
+                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(l.producto.categoria(), l.producto.nombre(), new VBox(1, nombre, presentacion, l.entra)), conUnidad(l.pagada, l.unidad()),
                         conUnidad(l.bonificada, l.unidad()), l.costo, l.importe, quitar);
             }
             vacio.setVisible(lineas.isEmpty());

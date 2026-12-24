@@ -141,7 +141,7 @@ public class AjustesPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
-        periodo = new HBox(8, del, desde, al, hasta);
+        periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         VBox vistaAjustes = construirAjustes();
@@ -269,6 +269,18 @@ public class AjustesPagina extends Pagina {
         Formulario.Campo campoProducto = Formulario.campo("Producto", producto);
         ComboBox<AjusteService.Motivo> motivo = new ComboBox<>(FXCollections.observableArrayList(AjusteService.Motivo.values()));
         motivo.setMaxWidth(Double.MAX_VALUE);
+        javafx.util.Callback<javafx.scene.control.ListView<AjusteService.Motivo>, javafx.scene.control.ListCell<AjusteService.Motivo>> celdasMotivo =
+                l -> new javafx.scene.control.ListCell<>() {
+                    @Override
+                    protected void updateItem(AjusteService.Motivo m, boolean vacio) {
+                        super.updateItem(m, vacio);
+                        setText(vacio || m == null ? null : m.nombre());
+                        setGraphic(vacio || m == null ? null : new org.kordamp.ikonli.javafx.FontIcon(iconoMotivo(m)));
+                        setGraphicTextGap(8);
+                    }
+                };
+        motivo.setCellFactory(celdasMotivo);
+        motivo.setButtonCell(celdasMotivo.call(null));
         motivo.setValue(motivoInicial != null ? motivoInicial : AjusteService.Motivo.FALTANTE);
         Segmentado<Direccion> direccion = new Segmentado<Direccion>().opcion(Direccion.ENTRA, "Entra", "mdi2p-plus")
                 .opcion(Direccion.SALE, "Sale", "mdi2m-minus");
@@ -719,5 +731,19 @@ public class AjustesPagina extends Pagina {
                         "Reintentar", this::cargar);
             }
         });
+    }
+
+    /** Ícono de cada motivo de ajuste: entra (+), sale (−), caducó, se dañó… */
+    static String iconoMotivo(AjusteService.Motivo m) {
+        return switch (m) {
+            case SOBRANTE -> "mdi2p-plus-circle-outline";
+            case FALTANTE -> "mdi2m-minus-circle-outline";
+            case CADUCIDAD -> "mdi2c-calendar-remove-outline";
+            case DANO -> "mdi2a-alert-octagon-outline";
+            case CORRECCION -> "mdi2p-pencil-outline";
+            case CORTESIA -> "mdi2g-gift-outline";
+            case DEVOLUCION -> "mdi2k-keyboard-return";
+            case OTRO -> "mdi2d-dots-horizontal-circle-outline";
+        };
     }
 }

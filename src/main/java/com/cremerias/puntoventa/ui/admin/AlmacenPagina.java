@@ -118,11 +118,12 @@ public class AlmacenPagina extends Pagina {
         estado.setValue(Estado.TODOS);
         categoria = barra.filtro("Categoría", new ComboBox<>(FXCollections.observableArrayList(TODAS)), TODAS, c -> c);
         categoria.setValue(TODAS);
+        com.cremerias.puntoventa.ui.componentes.IconoCategoria.enLista(categoria, TODAS);
         barra.setAlCambiar(this::filtrar);
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(e -> e.producto().id());
-        tabla.dosLineas("Producto", e -> e.producto().nombre(), e -> Formatos.codigos(e.producto(), true)).flexible(220);
+        tabla.producto("Producto", e -> e.producto().nombre(), e -> Formatos.codigos(e.producto(), true), e -> e.producto().categoria()).flexible(220);
         tabla.cantidad("Existencia", AlmacenService.Existencia::existencia, e -> e.producto().unidad()).ancho(120);
         tabla.numero("Lotes", AlmacenService.Existencia::lotesConExistencia, String::valueOf).ancho(76)
                 .ayuda("Lotes con existencia");

@@ -116,7 +116,9 @@ public class BarraHerramientas extends VBox {
             }
         });
         buscador.textProperty().addListener((o, a, b) -> cambio());
-        buscador.setPrefWidth(300);
+        // Lo bastante ancho para que se lea completo qué se puede buscar (hasta 380 px).
+        int largo = ayuda == null ? 0 : ayuda.length();
+        buscador.setPrefWidth(Math.max(300, Math.min(380, 96 + largo * 7.4)));
         buscador.setMinWidth(220);
         izquierda.getChildren().addFirst(buscador);
         filtros.add(new Filtro("Búsqueda", () -> !buscador.getText().isBlank(), () -> buscador.getText().strip(),

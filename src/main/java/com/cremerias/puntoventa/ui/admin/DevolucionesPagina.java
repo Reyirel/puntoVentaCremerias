@@ -115,7 +115,7 @@ public class DevolucionesPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
-        periodo = new HBox(8, del, desde, al, hasta);
+        periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barraClientes = new BarraHerramientas();

@@ -425,6 +425,104 @@ public final class Ilustraciones {
         return new Escena(p, t);
     }
 
+    /** El QR del pedido: el almacén lo muestra al surtir y el chofer lo escanea con su teléfono. */
+    public static Escena qrPedido() {
+        Pane p = lienzo();
+        StackPane almacen = ficha("mdi2w-warehouse", 80, "tut-acento");
+        ubicar(almacen, 30, 64);
+        Label etiquetaAlmacen = texto("Almacén", "tut-nota");
+        ubicarCentro(etiquetaAlmacen, 70, 150, 120);
+
+        VBox ticket = new VBox(6, texto("Surtido SUR-0001", "tut-fila-texto"),
+                icono("mdi2q-qrcode", 76, "tut-icono-acento"), texto("Centro · 3 productos", "tut-nota"));
+        ticket.setAlignment(Pos.CENTER);
+        ticket.getStyleClass().add("tut-ticket");
+        ticket.setPrefWidth(160);
+        ubicar(ticket, 196, 22);
+
+        StackPane telefono = ficha("mdi2c-cellphone", 80, "tut-suave");
+        ubicar(telefono, 446, 40);
+        Rectangle laser = new Rectangle(70, 3);
+        laser.getStyleClass().add("tut-laser");
+        laser.setX(201 + 45);
+        laser.setY(64);
+        HBox listo = new HBox(6, icono("mdi2c-check-circle-outline", 18, "tut-icono-exito"), texto("3 productos", "tut-exito"));
+        listo.setAlignment(Pos.CENTER);
+        listo.setPrefWidth(140);
+        ubicar(listo, 416, 132);
+        Label etiquetaChofer = texto("Teléfono del chofer", "tut-nota");
+        ubicarCentro(etiquetaChofer, 486, 164, 160);
+        p.getChildren().addAll(linea(112, 104, 196, 104), linea(356, 80, 446, 80), almacen, etiquetaAlmacen,
+                ticket, telefono, laser, listo, etiquetaChofer);
+
+        Timeline t = new Timeline();
+        aparecer(t, ticket, 0.3, -24, 0);
+        t.getKeyFrames().addAll(
+                new KeyFrame(Duration.ZERO, new KeyValue(laser.opacityProperty(), 0), new KeyValue(laser.translateYProperty(), 0)),
+                new KeyFrame(Duration.seconds(1.2), new KeyValue(laser.opacityProperty(), 0), new KeyValue(laser.translateYProperty(), 0)),
+                new KeyFrame(Duration.seconds(1.3), new KeyValue(laser.opacityProperty(), 1)),
+                new KeyFrame(Duration.seconds(2.4), new KeyValue(laser.translateYProperty(), 76, Interpolator.EASE_BOTH),
+                        new KeyValue(laser.opacityProperty(), 1)),
+                new KeyFrame(Duration.seconds(2.5), new KeyValue(laser.opacityProperty(), 0)));
+        aparecer(t, listo, 2.6, 0, 10);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(5)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Recepción con escáner: se compara con lo enviado y lo dañado se avisa a la central. */
+    public static Escena recepcionEscaner() {
+        Pane p = lienzo();
+        StackPane lector = ficha("mdi2b-barcode-scan", 84, "tut-acento");
+        ubicar(lector, 30, 56);
+        p.getChildren().add(lector);
+
+        String[][] filas = {{"Leche 1 L", "12"}, {"Crema 1 L", "10"}, {"Queso Oaxaca", "4"}};
+        int[] llegaron = {12, 10, 3};
+        VBox panel = panel(330);
+        HBox encabezado = new HBox(texto("Producto", "tut-nota"), espacio(), texto("Llegó / Enviado", "tut-nota"));
+        panel.getChildren().add(encabezado);
+        List<Label> cuentas = new ArrayList<>();
+        List<Node> marcas = new ArrayList<>();
+        for (int i = 0; i < filas.length; i++) {
+            Label cuenta = texto(llegaron[i] + " / " + filas[i][1], "tut-fila-valor");
+            boolean danado = llegaron[i] < Integer.parseInt(filas[i][1]);
+            FontIcon marca = icono(danado ? "mdi2a-alert-octagon-outline" : "mdi2c-check-circle-outline", 18,
+                    danado ? "tut-icono-peligro" : "tut-icono-exito");
+            HBox f = new HBox(8, texto(filas[i][0], "tut-fila-texto"), espacio(), cuenta, marca);
+            f.setAlignment(Pos.CENTER_LEFT);
+            panel.getChildren().add(f);
+            cuentas.add(cuenta);
+            marcas.add(marca);
+        }
+        HBox aviso = new HBox(6, icono("mdi2b-bell-ring-outline", 16, "tut-icono-aviso"),
+                texto("1 llegó dañado · se avisa a la central", "tut-nota"));
+        aviso.setAlignment(Pos.CENTER_LEFT);
+        aviso.getStyleClass().add("tut-pie-panel");
+        panel.getChildren().add(aviso);
+        ubicar(panel, 190, 18);
+        p.getChildren().add(panel);
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> {
+            for (int i = 0; i < cuentas.size(); i++) {
+                cuentas.get(i).setText("0 / " + filas[i][1]);
+            }
+        }));
+        for (int i = 0; i < filas.length; i++) {
+            int fila = i;
+            double s = 0.5 + i * 1.2;
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s),
+                    e -> cuentas.get(fila).setText(llegaron[fila] / 2 + " / " + filas[fila][1])));
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s + 0.5),
+                    e -> cuentas.get(fila).setText(llegaron[fila] + " / " + filas[fila][1])));
+            aparecer(t, marcas.get(i), s + 0.6, 0, 0);
+        }
+        aparecer(t, aviso, 4.2, 0, 8);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(6.5)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
     /** Lotes: lo que entró primero es lo primero que sale (PEPS). */
     public static Escena peps() {
         Pane p = lienzo();

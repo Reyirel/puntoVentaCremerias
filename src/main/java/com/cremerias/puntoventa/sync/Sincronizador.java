@@ -41,6 +41,7 @@ public class Sincronizador implements AutoCloseable {
     private final Database database;
     /** Nulo si la caja no tiene conexión con la nube configurada. */
     private final ClienteSupabase nube;
+    private final String dispositivoId;
     private final SyncOutboxRepository outbox = new SyncOutboxRepository();
     private final RegistroCaja registro;
     private final Subida subida;
@@ -63,6 +64,7 @@ public class Sincronizador implements AutoCloseable {
     public Sincronizador(Database database, String dispositivoId, ClienteSupabase nube, boolean porConectar) {
         this.database = database;
         this.nube = nube;
+        this.dispositivoId = dispositivoId;
         this.registro = new RegistroCaja(database, dispositivoId);
         this.subida = new Subida(database);
         this.bajada = new Bajada(database);
@@ -112,6 +114,14 @@ public class Sincronizador implements AutoCloseable {
             }
         }
         ejecutor.scheduleWithFixedDelay(this::revisar, 0, INTERVALO_SEGUNDOS, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Aparta en la nube un documento que solo una computadora puede registrar (llamada directa, no
+     * por la cola: hay que saberlo antes de guardar). No usar desde el hilo de la interfaz.
+     */
+    public Apartados.Apartado apartar(String tipo, String clave) {
+        return Apartados.apartar(nube, dispositivoId, tipo, clave);
     }
 
     /** Fuerza una revisión inmediata (ej. después de guardar algo). */

@@ -23,6 +23,7 @@ public class Dialogos {
 
     private final StackPane raiz;
     private final List<Abierto> abiertos = new ArrayList<>();
+    private java.util.function.Consumer<Boolean> alCambiarAbiertos = x -> { };
 
     public Dialogos(StackPane raiz) {
         this.raiz = raiz;
@@ -43,6 +44,7 @@ public class Dialogos {
         modal.applyCss();
         Abierto abierto = new Abierto(modal, dialogo);
         abiertos.add(abierto);
+        alCambiarAbiertos.accept(true);
         dialogo.setCerrador(() -> cerrar(abierto));
         dialogo.setDialogos(this);
         modal.show(dialogo);
@@ -53,6 +55,7 @@ public class Dialogos {
         if (!abiertos.remove(abierto)) {
             return;
         }
+        alCambiarAbiertos.accept(!abiertos.isEmpty());
         abierto.modal().hide(true);
         PauseTransition espera = new PauseTransition(Duration.millis(Diseno.movimientoReducido() ? 0 : 250));
         espera.setOnFinished(e -> raiz.getChildren().remove(abierto.modal()));
@@ -87,5 +90,11 @@ public class Dialogos {
     /** Olvida los diálogos abiertos (al cambiar de pantalla se retiran de la vista). */
     public void limpiar() {
         abiertos.clear();
+        alCambiarAbiertos.accept(false);
+    }
+
+    /** Avisa cuando se abre el primer diálogo o se cierra el último (true: hay alguno abierto). */
+    public void setAlCambiarAbiertos(java.util.function.Consumer<Boolean> accion) {
+        this.alCambiarAbiertos = accion == null ? x -> { } : accion;
     }
 }

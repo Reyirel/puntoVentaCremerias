@@ -34,6 +34,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+import javafx.scene.control.Tooltip;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -190,7 +191,7 @@ public class LimitesPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(e -> e.fila.producto().id());
-        tabla.dosLineas("Producto", e -> e.fila.producto().nombre(), e -> Formatos.codigos(e.fila.producto(), true))
+        tabla.producto("Producto", e -> e.fila.producto().nombre(), e -> Formatos.codigos(e.fila.producto(), true), e -> e.fila.producto().categoria())
                 .flexible(240);
         tabla.cantidad("Existencia", e -> e.fila.existencia(), Editable::unidad).ancho(130);
         editable("Mínimo", e -> e.minimo, "Al llegar aquí se pide reabastecimiento.");
@@ -288,7 +289,12 @@ public class LimitesPagina extends Pagina {
     private final class CeldaReposicion extends TableCell<Editable, Editable> {
         private final Label etiqueta = Etiqueta.de("", Etiqueta.Tono.NEUTRO);
         private final Label nota = new Label();
-        private final VBox caja = new VBox(2, etiqueta, nota);
+        // Barra de nivel: cuánto hay contra el máximo, con una marca donde está el mínimo.
+        private final javafx.scene.layout.Region relleno = new javafx.scene.layout.Region();
+        private final javafx.scene.layout.Region marcaMinimo = new javafx.scene.layout.Region();
+        private final javafx.scene.layout.Pane barra = new javafx.scene.layout.Pane(relleno, marcaMinimo);
+        private final HBox arriba = new HBox(8, etiqueta, barra);
+        private final VBox caja = new VBox(2, arriba, nota);
         private final ChangeListener<String> alCambiar = (o, x, y) -> pintar();
         private Editable actual;
 
@@ -296,6 +302,18 @@ public class LimitesPagina extends Pagina {
             nota.getStyleClass().add("celda-secundaria");
             nota.managedProperty().bind(nota.visibleProperty());
             caja.setAlignment(Pos.CENTER_LEFT);
+            arriba.setAlignment(Pos.CENTER_LEFT);
+            // Sin que el contenedor los reacomode: se colocan a mano según el nivel.
+            relleno.setManaged(false);
+            marcaMinimo.setManaged(false);
+            barra.getStyleClass().add("barra-nivel");
+            relleno.getStyleClass().add("barra-nivel-relleno");
+            marcaMinimo.getStyleClass().add("barra-nivel-minimo");
+            barra.setMinSize(ANCHO_BARRA, 6);
+            barra.setPrefSize(ANCHO_BARRA, 6);
+            barra.setMaxSize(ANCHO_BARRA, 6);
+            barra.managedProperty().bind(barra.visibleProperty());
+            barra.setFocusTraversable(false);
         }
 
         @Override
@@ -328,8 +346,30 @@ public class LimitesPagina extends Pagina {
             };
             nota.setText(texto == null ? "" : texto);
             nota.setVisible(texto != null);
+            pintarBarra(r);
+        }
+
+        private void pintarBarra(Reposicion r) {
+            BigDecimal maximo = actual.valor(actual.maximo);
+            if (r == Reposicion.SIN_CONTROL || r == Reposicion.REVISAR || maximo.signum() <= 0) {
+                barra.setVisible(false);
+                return;
+            }
+            BigDecimal existencia = actual.fila.existencia().max(BigDecimal.ZERO);
+            double nivel = Math.min(1, existencia.doubleValue() / maximo.doubleValue());
+            double minimo = Math.min(1, actual.valor(actual.minimo).doubleValue() / maximo.doubleValue());
+            relleno.resizeRelocate(0, 0, Math.max(nivel > 0 ? 3 : 0, ANCHO_BARRA * nivel), 6);
+            marcaMinimo.resizeRelocate(Math.min(ANCHO_BARRA - 2, ANCHO_BARRA * minimo), -2, 2, 10);
+            relleno.pseudoClassStateChanged(BAJO, r == Reposicion.EN_MINIMO);
+            int porcentaje = (int) Math.round(nivel * 100);
+            barra.setAccessibleText("Tiene el " + porcentaje + " % de su máximo");
+            Tooltip.install(barra, new Tooltip("Tiene el " + porcentaje + " % de su máximo; la marca es el mínimo"));
+            barra.setVisible(true);
         }
     }
+
+    private static final double ANCHO_BARRA = 80;
+    private static final javafx.css.PseudoClass BAJO = javafx.css.PseudoClass.getPseudoClass("bajo");
 
     @Override
     public void alMostrar() {

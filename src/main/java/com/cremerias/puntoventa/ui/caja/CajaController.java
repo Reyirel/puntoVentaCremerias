@@ -29,6 +29,7 @@ import com.cremerias.puntoventa.ui.Navegador;
 import com.cremerias.puntoventa.ui.componentes.Avisos;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
+import com.cremerias.puntoventa.ui.componentes.IconoCategoria;
 import com.cremerias.puntoventa.ui.componentes.DialogoTexto;
 import com.cremerias.puntoventa.ui.componentes.DialogoTicket;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
@@ -274,7 +275,11 @@ public class CajaController {
                 nombre.getStyleClass().add("celda-producto-nombre");
                 Label detalle = new Label(descripcionCorta(p));
                 detalle.getStyleClass().add("celda-producto-detalle");
-                setGraphic(new VBox(2, nombre, detalle));
+                VBox textos = new VBox(2, nombre, detalle);
+                textos.setMinWidth(0);
+                HBox fila = new HBox(10, IconoCategoria.crear(p.categoria(), p.nombre(), 32), textos);
+                fila.setAlignment(Pos.CENTER_LEFT);
+                setGraphic(fila);
             }
         });
 
@@ -534,9 +539,7 @@ public class CajaController {
                 setGraphic(null);
                 return;
             }
-            StackPane icono = new StackPane(new FontIcon(p.unidad() == Unidad.KG ? "mdi2s-scale-balance"
-                    : "mdi2p-package-variant-closed"));
-            icono.getStyleClass().addAll("resultado-icono", p.unidad() == Unidad.KG ? "granel" : "pieza");
+            StackPane icono = IconoCategoria.crear(p.categoria(), p.nombre(), 40);
             Label nombre = new Label(p.nombre());
             nombre.getStyleClass().add("resultado-nombre");
             Label detalle = new Label(descripcionCorta(p));

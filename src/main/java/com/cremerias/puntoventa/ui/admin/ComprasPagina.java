@@ -153,7 +153,7 @@ public class ComprasPagina extends Pagina {
             del.getStyleClass().add("etiqueta-filtro");
             Label al = new Label("al");
             al.getStyleClass().add("etiqueta-filtro");
-            periodoActual = new HBox(8, del, desde, al, hasta);
+            periodoActual = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
             periodoActual.setAlignment(Pos.CENTER_LEFT);
         }
         if (periodoActual.getParent() instanceof javafx.scene.layout.Pane padre) {

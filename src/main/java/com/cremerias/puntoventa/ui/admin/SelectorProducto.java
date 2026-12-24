@@ -38,6 +38,41 @@ final class SelectorProducto {
                 return productos.stream().filter(p -> p.nombre().equals(texto)).findFirst().orElse(null);
             }
         });
+        // Cada opción con el ícono de su categoría y, debajo, la categoría y la clave: se distinguen
+        // de un vistazo «Queso Oaxaca 1 kg» y «Queso Oaxaca a granel».
+        combo.setCellFactory(l -> new javafx.scene.control.ListCell<>() {
+            private final javafx.scene.control.Label nombre = new javafx.scene.control.Label();
+            private final javafx.scene.control.Label detalle = new javafx.scene.control.Label();
+            private final javafx.scene.layout.VBox textos = new javafx.scene.layout.VBox(1, nombre, detalle);
+
+            {
+                nombre.getStyleClass().add("celda-principal");
+                detalle.getStyleClass().add("celda-secundaria");
+            }
+
+            @Override
+            protected void updateItem(ProductoCatalogo p, boolean vacio) {
+                super.updateItem(p, vacio);
+                setText(null);
+                if (vacio || p == null) {
+                    setGraphic(null);
+                    return;
+                }
+                nombre.setText(p.nombre());
+                String d = java.util.stream.Stream.of(p.categoria(),
+                                p.clave() == null ? null : "Clave " + p.clave(),
+                                p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "a granel" : null)
+                        .filter(v -> v != null && !v.isBlank())
+                        .collect(java.util.stream.Collectors.joining(" · "));
+                detalle.setText(d);
+                detalle.setVisible(!d.isEmpty());
+                detalle.setManaged(!d.isEmpty());
+                javafx.scene.layout.HBox fila = new javafx.scene.layout.HBox(10,
+                        com.cremerias.puntoventa.ui.componentes.IconoCategoria.crear(p.categoria(), p.nombre(), 28), textos);
+                fila.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                setGraphic(fila);
+            }
+        });
         combo.getEditor().textProperty().addListener((o, antes, texto) -> {
             ProductoCatalogo elegido = combo.getSelectionModel().getSelectedItem();
             if (elegido != null && elegido.nombre().equals(texto)) {

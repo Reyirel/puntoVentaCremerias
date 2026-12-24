@@ -137,7 +137,7 @@ final class DialogoConteo {
                         escaner.requestFocus();
                     });
                 });
-                grid.addRow(r++, nombre, sistema, contado, x.diferencia, quitar);
+                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(x.producto.categoria(), x.producto.nombre(), nombre), sistema, contado, x.diferencia, quitar);
             }
             vacio.setVisible(renglones.isEmpty());
             vacio.setManaged(renglones.isEmpty());

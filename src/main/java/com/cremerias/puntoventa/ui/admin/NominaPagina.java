@@ -42,6 +42,7 @@ public class NominaPagina extends Pagina {
     private ComboBox<Sucursal> sucursal;
     private ComboBox<YearMonth> mes;
     private Button capturar;
+    private Button semanaCompleta;
     private TablaDatos<Nomina> tabla;
     private ResumenMetricas.Metrica metricaTotal;
     private ResumenMetricas.Metrica metricaSalario;
@@ -66,7 +67,13 @@ public class NominaPagina extends Pagina {
         capturar = Ui.principal("Capturar nómina", "mdi2p-plus");
         capturar.setOnAction(e -> formulario(null));
         capturar.setDisable(true);
-        VBox pagina = Ui.pagina("Nómina", "Salario y comida de cada empleado por semana (de lunes a domingo).", capturar);
+        semanaCompleta = Ui.boton("Capturar la semana", "mdi2t-table-edit");
+        semanaCompleta.setTooltip(new javafx.scene.control.Tooltip(
+                "Todos los empleados de la sucursal en una sola pantalla, con lo de su semana anterior ya escrito"));
+        semanaCompleta.setOnAction(e -> semanaCompleta());
+        semanaCompleta.setDisable(true);
+        VBox pagina = Ui.pagina("Nómina", "Salario y comida de cada empleado por semana (de lunes a domingo).",
+                semanaCompleta, capturar);
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total del mes").principal();
@@ -127,6 +134,7 @@ public class NominaPagina extends Pagina {
 
     private void cargar() {
         capturar.setDisable(sucursal.getValue() == null);
+        semanaCompleta.setDisable(sucursal.getValue() == null);
         Sucursal s = sucursal.getValue();
         YearMonth m = mes.getValue();
         if (s == null || m == null) {
@@ -247,6 +255,125 @@ public class NominaPagina extends Pagina {
         d.setAlConfirmar(guardar);
         d.setFocoInicial(salario);
         d.vigilarCambios(empleado, semana, salario, comida);
+        a.dialogos().mostrar(d);
+    }
+
+    /**
+     * La semana de todos los empleados de la sucursal en una sola pantalla. Cada renglón viene con lo
+     * ya capturado esa semana o, si no hay, con lo de su semana anterior: casi siempre solo se revisa
+     * y se guarda. Los renglones en 0 no se guardan.
+     */
+    private void semanaCompleta() {
+        Sucursal s = sucursal.getValue();
+        if (s == null) {
+            return;
+        }
+        List<Usuario> empleados = empleadosDeSucursal(s.id()).stream().filter(Usuario::activo).toList();
+        List<LocalDate> semanas = NominaService.semanasDelMes(mes.getValue());
+        Dialogo d = new Dialogo("Capturar la semana", Formatos.sucursal(s), "mdi2t-table-edit", Dialogo.Tono.ACENTO);
+        d.setPrefWidth(680);
+        if (empleados.isEmpty() || semanas.isEmpty()) {
+            d.setContenido(Ui.texto("Esta sucursal no tiene empleados activos: dalos de alta en Usuarios y horarios.", "campo-ayuda"));
+            d.agregarBoton("Cerrar", null, d::cerrar, "accent");
+            d.setAlCancelar(d::cerrar);
+            a.dialogos().mostrar(d);
+            return;
+        }
+        ComboBox<LocalDate> semana = new ComboBox<>(FXCollections.observableArrayList(semanas));
+        semana.setConverter(Combos.de(f -> "Semana del " + SEMANA.format(f)));
+        LocalDate hoy = LocalDate.now();
+        semana.setValue(semanas.stream().filter(f -> !f.isAfter(hoy)).reduce((x, y) -> y).orElse(semanas.getFirst()));
+
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane(12, 8);
+        for (double ancho : new double[]{200, 150, 150, 100}) {
+            javafx.scene.layout.ColumnConstraints col = new javafx.scene.layout.ColumnConstraints();
+            col.setPrefWidth(ancho);
+            col.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            grid.getColumnConstraints().add(col);
+        }
+        grid.getColumnConstraints().getFirst().setMinWidth(150);
+        grid.getColumnConstraints().getFirst().setHgrow(javafx.scene.layout.Priority.ALWAYS);
+        String[] titulos = {"Empleado", "Salario", "Comida", "Total"};
+        for (int i = 0; i < titulos.length; i++) {
+            grid.add(Ui.texto(titulos[i], "grid-surtido-encabezado"), i, 0);
+        }
+        java.util.Map<Usuario, CampoDinero[]> campos = new java.util.LinkedHashMap<>();
+        Label totalSemana = new Label("$0.00");
+        Runnable sumarTodo = () -> totalSemana.setText(Dinero.formatear(campos.values().stream()
+                .mapToLong(c -> c[0].centavosOCero() + c[1].centavosOCero()).sum()));
+        int r = 1;
+        for (Usuario u : empleados) {
+            CampoDinero sal = new CampoDinero().normal();
+            CampoDinero com = new CampoDinero().normal();
+            sal.setAccessibleText("Salario de " + u.nombreCompleto());
+            com.setAccessibleText("Comida de " + u.nombreCompleto());
+            Label total = new Label();
+            Runnable sumar = () -> {
+                total.setText(Dinero.formatear(sal.centavosOCero() + com.centavosOCero()));
+                sumarTodo.run();
+            };
+            sal.textProperty().addListener((o, x, y) -> sumar.run());
+            com.textProperty().addListener((o, x, y) -> sumar.run());
+            Label nombre = Ui.texto(u.nombreCompleto(), "celda-principal");
+            Label rol = Ui.texto(u.rol() == Rol.SUPERVISOR ? "Supervisor" : "Cajero", "celda-secundaria");
+            grid.addRow(r++, new VBox(1, nombre, rol), sal, com, total);
+            campos.put(u, new CampoDinero[]{sal, com});
+        }
+        Label origen = Ui.texto("", "campo-ayuda");
+        origen.setWrapText(true);
+        Runnable precargar = () -> {
+            LocalDate sem = semana.getValue();
+            if (sem == null) {
+                return;
+            }
+            int yaCapturados = 0;
+            int copiados = 0;
+            for (var e : campos.entrySet()) {
+                Optional<Nomina> ya = a.admin().nomina().capturada(a.usuario(), s.id(), e.getKey().id(), sem);
+                Optional<Nomina> base = ya.isPresent() ? ya
+                        : a.admin().nomina().capturada(a.usuario(), s.id(), e.getKey().id(), sem.minusWeeks(1));
+                if (ya.isPresent()) {
+                    yaCapturados++;
+                } else if (base.isPresent()) {
+                    copiados++;
+                }
+                e.getValue()[0].setCentavos(base.map(Nomina::salarioCentavos).orElse(0L));
+                e.getValue()[1].setCentavos(base.map(Nomina::comidaCentavos).orElse(0L));
+            }
+            String texto = (yaCapturados > 0 ? Texto.plural(yaCapturados, "empleado ya estaba capturado", "empleados ya estaban capturados")
+                    + " (al guardar se reemplaza). " : "")
+                    + (copiados > 0 ? Texto.plural(copiados, "renglón viene", "renglones vienen")
+                    + " con lo de la semana anterior: corrige lo que cambió. " : "")
+                    + "Los renglones en 0 no se guardan.";
+            origen.setText(texto);
+        };
+        semana.valueProperty().addListener((o, x, y) -> precargar.run());
+        precargar.run();
+        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(grid);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportHeight(Math.min(360, 48.0 * empleados.size() + 40));
+        d.setContenido(Formulario.campo("Semana", semana), origen, scroll, Formulario.resumen("Total de la semana", totalSemana));
+
+        Runnable guardar = () -> {
+            LocalDate sem = semana.getValue();
+            var aGuardar = campos.entrySet().stream()
+                    .filter(e -> e.getValue()[0].centavosOCero() + e.getValue()[1].centavosOCero() > 0).toList();
+            if (aGuardar.isEmpty()) {
+                d.mostrarError("Escribe el salario o la comida de al menos un empleado.");
+                return;
+            }
+            a.guardar(d, "Nómina de la semana guardada: " + Texto.plural(aGuardar.size(), "empleado", "empleados"), () -> {
+                for (var e : aGuardar) {
+                    a.admin().nomina().guardar(a.usuario(), s.id(), e.getKey().id(), sem,
+                            e.getValue()[0].centavosOCero(), e.getValue()[1].centavosOCero());
+                }
+                return null;
+            }, this::cargar);
+        };
+        d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        d.agregarBoton("Guardar la semana", "mdi2c-check", guardar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setFocoInicial(campos.values().iterator().next()[0]);
         a.dialogos().mostrar(d);
     }
 }

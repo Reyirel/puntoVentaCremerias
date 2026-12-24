@@ -3956,3 +3956,32 @@ HBox:con-pendientes .accion-texto {
     -fx-font-size: 13px;
     -fx-font-weight: 600;
 }
+
+/* ---------- Íconos de categoría ---------- */
+.icono-categoria { -fx-background-radius: 8; }
+.icono-categoria.tono-0 { -fx-background-color: -cat-0-fondo; }
+.icono-categoria.tono-0 .ikonli-font-icon { -fx-icon-color: -cat-0-icono; }
+.icono-categoria.tono-1 { -fx-background-color: -cat-1-fondo; }
+.icono-categoria.tono-1 .ikonli-font-icon { -fx-icon-color: -cat-1-icono; }
+.icono-categoria.tono-2 { -fx-background-color: -cat-2-fondo; }
+.icono-categoria.tono-2 .ikonli-font-icon { -fx-icon-color: -cat-2-icono; }
+.icono-categoria.tono-3 { -fx-background-color: -cat-3-fondo; }
+.icono-categoria.tono-3 .ikonli-font-icon { -fx-icon-color: -cat-3-icono; }
+.icono-categoria.tono-4 { -fx-background-color: -cat-4-fondo; }
+.icono-categoria.tono-4 .ikonli-font-icon { -fx-icon-color: -cat-4-icono; }
+.icono-categoria.tono-5 { -fx-background-color: -cat-5-fondo; }
+.icono-categoria.tono-5 .ikonli-font-icon { -fx-icon-color: -cat-5-icono; }
+.icono-categoria.tono-6 { -fx-background-color: -cat-6-fondo; }
+.icono-categoria.tono-6 .ikonli-font-icon { -fx-icon-color: -cat-6-icono; }
+.icono-categoria.tono-7 { -fx-background-color: -cat-7-fondo; }
+.icono-categoria.tono-7 .ikonli-font-icon { -fx-icon-color: -cat-7-icono; }
+.celda-con-icono { -fx-spacing: 10; -fx-alignment: center-left; }
+
+/* ---------- Barra de nivel (Mínimos y máximos) ---------- */
+.barra-nivel { -fx-background-color: -neutro-suave; -fx-background-radius: 3; }
+.barra-nivel-relleno { -fx-background-color: -exito; -fx-background-radius: 3; }
+.barra-nivel-relleno:bajo { -fx-background-color: -peligro; }
+.barra-nivel-minimo { -fx-background-color: -texto-secundario; }
+
+.icono-celda { -fx-icon-size: 16px; -fx-icon-color: -texto-secundario; }
+.boton-periodo { -fx-min-height: 34; }

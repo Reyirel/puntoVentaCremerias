@@ -99,6 +99,7 @@ public class TablaDatos<T> {
     private final ObservableList<T> fuente = FXCollections.observableArrayList();
     /** Clave en las propiedades de cada columna con el texto que se exporta a Excel. */
     private static final String EXPORTAR = "tabla-datos.exportar";
+    private static final String SIN_ENCOGER = "tabla-datos.sin-encoger";
     private static final DateTimeFormatter FECHA_EXPORTAR = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final FilteredList<T> filtrados = new FilteredList<>(fuente, x -> true);
     private final SortedList<T> ordenados = new SortedList<>(filtrados);
@@ -420,7 +421,11 @@ public class TablaDatos<T> {
     /** Lo más que se encoge una columna; las de ancho fijo (acciones) no se encogen. */
     private static double limiteEncogido(TableColumn<?, ?> c) {
         double base = anchoBase(c);
-        return c.isResizable() ? Math.min(base, Math.max(c.getMinWidth(), base * ENCOGIMIENTO_MAXIMO)) : base;
+        // Las etiquetas de estado no se encogen: recortadas («Recibido con dif…») ya no se entienden.
+        if (!c.isResizable() || Boolean.TRUE.equals(c.getProperties().get(SIN_ENCOGER))) {
+            return base;
+        }
+        return Math.min(base, Math.max(c.getMinWidth(), base * ENCOGIMIENTO_MAXIMO));
     }
 
     /**
@@ -595,6 +600,45 @@ public class TablaDatos<T> {
         });
     }
 
+    /**
+     * Producto con el ícono de su categoría a la izquierda: nombre arriba y detalle abajo.
+     * El ícono ayuda a ubicar el producto de un vistazo; el texto exportado no cambia.
+     */
+    public Columna<String> producto(String titulo, Function<T, String> principal, Function<T, String> secundaria,
+                                    Function<T, String> categoria) {
+        Columna<String> col = dosLineas(titulo, principal, secundaria);
+        col.columna().setCellFactory(c -> new CeldaTexto<>(Function.identity(), secundaria, true, categoria));
+        return col;
+    }
+
+    /** Texto con un ícono a la izquierda (categorías de gasto, tipos…): se reconoce de un vistazo. */
+    public Columna<String> textoConIcono(String titulo, Function<T, String> valor, Function<T, String> icono) {
+        TableColumn<T, String> c = new TableColumn<>(titulo);
+        c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(valor.apply(f.getValue())));
+        c.setComparator(Texto.ORDEN);
+        c.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String v, boolean vacio) {
+                super.updateItem(v, vacio);
+                T fila = vacio ? null : fila(this);
+                if (vacio || v == null || fila == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                setText(v);
+                String nombre = icono.apply(fila);
+                FontIcon i = nombre == null ? null : new FontIcon(nombre);
+                if (i != null) {
+                    i.getStyleClass().add("icono-celda");
+                }
+                setGraphic(i);
+                setGraphicTextGap(8);
+            }
+        });
+        return new Columna<>(c).exportar(valor);
+    }
+
     /** Texto largo que puede recortarse: el completo aparece en la ayuda. */
     public Columna<String> textoLargo(String titulo, Function<T, String> valor) {
         TableColumn<T, String> c = new TableColumn<>(titulo);
@@ -609,7 +653,8 @@ public class TablaDatos<T> {
         TableColumn<T, Long> c = new TableColumn<>(titulo);
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(centavos.apply(f.getValue())));
         c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : Dinero.formatear(v)));
-        return new Columna<>(c).numero().ancho(120).exportar(f -> {
+        // Un importe recortado («$277.…») engaña: no se encoge de más.
+        return new Columna<>(c).numero().ancho(120).minimo(96).exportar(f -> {
             Long v = centavos.apply(f);
             return v == null ? "" : BigDecimal.valueOf(v, 2).toPlainString();
         });
@@ -730,6 +775,7 @@ public class TablaDatos<T> {
                 setGraphic(etiqueta);
             }
         });
+        c.getProperties().put(SIN_ENCOGER, Boolean.TRUE);
         return new Columna<>(c).ancho(140).exportar(f -> {
             V v = valor.apply(f);
             return v == null || texto.apply(v) == null ? "" : texto.apply(v);
@@ -788,8 +834,19 @@ public class TablaDatos<T> {
         private final Label segunda = new Label();
         private final VBox caja = new VBox(1, principal, segunda);
         private final Tooltip tooltip = new Tooltip();
+        private final Function<T, String> categoria;
+        private final HBox conIcono = new HBox();
 
         CeldaTexto(Function<V, String> texto, Function<T, String> secundaria, boolean ayuda) {
+            this(texto, secundaria, ayuda, null);
+        }
+
+        CeldaTexto(Function<V, String> texto, Function<T, String> secundaria, boolean ayuda,
+                   Function<T, String> categoria) {
+            this.categoria = categoria;
+            conIcono.getStyleClass().add("celda-con-icono");
+            conIcono.setMinWidth(0);
+            HBox.setHgrow(caja, javafx.scene.layout.Priority.ALWAYS);
             this.texto = texto;
             this.secundaria = secundaria;
             this.ayuda = ayuda;
@@ -825,7 +882,13 @@ public class TablaDatos<T> {
                 segunda.setVisible(s != null && !s.isBlank());
                 caja.setAlignment(getStyleClass().contains("columna-numero") ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
                 setText(null);
-                setGraphic(caja);
+                if (categoria == null) {
+                    setGraphic(caja);
+                } else {
+                    conIcono.getChildren().setAll(IconoCategoria.crear(fila == null ? null : categoria.apply(fila), t, 30),
+                            caja);
+                    setGraphic(conIcono);
+                }
                 t = s == null || s.isBlank() ? t : t + "\n" + s;
             }
             if (ayuda && t != null && !t.isBlank()) {

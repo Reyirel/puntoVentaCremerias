@@ -47,6 +47,10 @@ public class Navegador {
     private int tamano = 100;
     private final Dialogos dialogos = new Dialogos(raiz);
     private final Avisos avisos = new Avisos();
+
+    {
+        dialogos.setAlCambiarAbiertos(avisos::setSobreDialogo);
+    }
     private boolean temaOscuro;
 
     public Navegador(Stage stage, AppContext contexto) {

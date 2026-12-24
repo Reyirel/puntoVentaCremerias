@@ -1,6 +1,6 @@
 # QR del pedido en la caja del almacén
 
-Al surtir una ruta, la caja muestra un **código QR con el pedido**. Con ese mismo QR se hacen dos cosas:
+Al surtir una sucursal o una ruta, la caja muestra un **código QR con el pedido**. Con ese mismo QR se hacen dos cosas:
 
 1. **El chofer lo escanea con su teléfono** (app de los camiones: *Empezar el día → Escanear el QR de mi pedido*, o *Más → Ver pedido de la central*) y ve qué le van a cargar, para revisarlo al recibir.
 2. **Se puede meter el pedido en otra caja** escaneándolo con un lector 2D en *Nuevo surtido* (por ejemplo, si el pedido se armó en una computadora y se surte en otra). No hay que cambiar nada para eso: la caja ya entiende cada renglón.
@@ -146,25 +146,25 @@ Revisar al compilar: los nombres de `Dialogo`, `setContenido`, `agregarBoton` y 
 
 ### 3. En `DialogoSurtido.java`, al terminar de surtir
 
-Hoy, al registrar el surtido, se muestra el ticket con `alCerrar = null`. Cambiarlo para que, al cerrar el ticket, aparezca el QR **cuando el destino es una ruta**:
+Hoy, al registrar el surtido, se muestra el ticket con `alCerrar = null`. Cambiarlo para que, al cerrar el ticket, aparezca el QR **en todos los surtidos**: a una ruta (es la carga para vender) y a una sucursal (es un pedido que lleva el camión; el chofer escanea este QR y el pedido queda a su nombre en la app).
+
+**La primera línea del QR debe traer el folio tal cual** (`#Surtido <folio> · <destino>`): con ese folio la app encuentra el pedido.
 
 ```java
-Runnable mostrarQr = esRuta(destino)
-        ? () -> DialogoQrPedido.mostrar(a.dialogos(),
-                "Surtido " + detalle.resumen().folio() + " · " + detalle.resumen().sucursal(), datos, null)
-        : null;
+Runnable mostrarQr = () -> DialogoQrPedido.mostrar(a.dialogos(),
+        "Surtido " + detalle.resumen().folio() + " · " + detalle.resumen().sucursal(), datos, null);
 DialogoTicket.mostrar(a.dialogos(), a.avisos(), "Surtido " + detalle.resumen().folio(),
         detalle.resumen().sucursal() + " · " + Dinero.formatear(detalle.resumen().costoCentavos()),
         TicketTexto.lineasSurtido(detalle), mostrarQr);
 ```
 
-`esRuta(destino)`: la sucursal es de tipo ruta (en la nube, `sucursales.tipo = 'RUTA'`). Si la caja todavía no tiene ese dato, se puede mostrar el QR para cualquier surtido.
-
-Opcional: un botón **"QR del pedido"** en el detalle de un surtido ya registrado (*Surtidos*), por si el chofer llega después.
+Recomendado: un botón **"QR del pedido"** en el detalle de un surtido ya registrado (*Surtidos*). Los pedidos a sucursales se preparan antes de que llegue el chofer, y así se le puede volver a enseñar el QR.
 
 ## Cómo probarlo
 
 1. Surtir una ruta con 3 productos (uno por pieza, uno en caja y uno a granel).
 2. Al cerrar el ticket debe salir el QR.
 3. En el teléfono, con la app de los camiones: *Más → Ver pedido de la central* → escanear. Deben salir los 3 productos con su cantidad y el folio arriba.
-4. En otra caja, *Nuevo surtido* → escanear el QR con un lector 2D. Deben entrar los 3 productos (el de granel pide el peso). El lector tiene que mandar Enter en cada salto de línea.
+4. Surtir una **sucursal** (con recepción). En el teléfono, *Empezar el día → Tu carga → Escanear pedidos* → escanear su QR: debe decir «Recibiste el pedido de …» y salir en la pestaña *Entregas*.
+5. En la caja de esa sucursal, *Recibir surtido → Verificar con escáner*, y escanear los códigos que enseña el teléfono en *Entregas → Entregar*. Debe quedar todo completo.
+6. En otra caja, *Nuevo surtido* → escanear el QR con un lector 2D. Deben entrar los 3 productos (el de granel pide el peso). El lector tiene que mandar Enter en cada salto de línea.

@@ -801,7 +801,7 @@ public class PreciosPagina extends Pagina {
 
         lista = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         lista.setClave(f -> f.producto().id());
-        lista.dosLineas("Producto", f -> f.producto().nombre(), f -> Formatos.codigos(f.producto(), true)).flexible(220);
+        lista.producto("Producto", f -> f.producto().nombre(), f -> Formatos.codigos(f.producto(), true), f -> f.producto().categoria()).flexible(220);
         lista.formato("Costo", PreciosService.FilaLista::costoBaseCentavos,
                         (f, v) -> v == 0 ? "Sin costo" : Dinero.formatear(v) + Formatos.porUnidad(f.producto().unidad()))
                 .numero().ancho(140)

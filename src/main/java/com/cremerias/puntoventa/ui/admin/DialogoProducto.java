@@ -99,6 +99,7 @@ final class DialogoProducto {
                 a.admin().productos().categorias().stream().map(ProductoRepository.Categoria::nombre).toList()));
         categoria.setEditable(true);
         categoria.setPromptText("Elige o escribe una nueva");
+        com.cremerias.puntoventa.ui.componentes.IconoCategoria.enLista(categoria, null);
         if (conBase && base.categoria() != null) {
             categoria.setValue(base.categoria());
         } else if (nuevo && categoriaInicial != null && !categoriaInicial.isBlank()) {

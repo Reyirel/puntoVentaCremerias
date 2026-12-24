@@ -226,12 +226,15 @@ final class DialogoSurtido {
         List<Linea> lineas = new ArrayList<>();
         GridPane grid = new GridPane(12, 8);
         grid.getStyleClass().add("grid-surtido");
-        for (double ancho : new double[]{230, 120, 190, 210, 110, 36}) {
+        // Caben sin barra horizontal a 1366 px: el producto (con su ícono) se encoge hasta 150 y
+        // recorta el nombre; la cantidad deja lugar a su unidad («pzas», «kg»).
+        for (double ancho : new double[]{190, 138, 160, 186, 96, 36}) {
             ColumnConstraints col = new ColumnConstraints();
             col.setPrefWidth(ancho);
             col.setMinWidth(Region.USE_PREF_SIZE);
             grid.getColumnConstraints().add(col);
         }
+        grid.getColumnConstraints().getFirst().setMinWidth(150);
         grid.getColumnConstraints().getFirst().setHgrow(Priority.ALWAYS);
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
@@ -329,7 +332,7 @@ final class DialogoSurtido {
 
         redibujar[0] = () -> {
             grid.getChildren().clear();
-            String[] titulos = {"Producto", "Cantidad", "Costo (por lotes)", "Precios de venta en la sucursal",
+            String[] titulos = {"Producto", "Cantidad", "Costo (por lotes)", "Precios en la sucursal",
                     "Valor de venta", ""};
             for (int i = 0; i < titulos.length; i++) {
                 Label t = new Label(titulos[i]);
@@ -358,7 +361,7 @@ final class DialogoSurtido {
                 l.detalleCosto.getStyleClass().setAll("celda-secundaria");
                 l.detalleCosto.setWrapText(true);
                 l.venta.getStyleClass().setAll("celda-principal");
-                grid.addRow(r++, producto, cantidad, costo, l.botonPrecios, l.venta, quitar);
+                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(l.producto.categoria(), l.producto.nombre(), producto), cantidad, costo, l.botonPrecios, l.venta, quitar);
             }
             vacio.setVisible(lineas.isEmpty());
             vacio.setManaged(lineas.isEmpty());
@@ -383,7 +386,7 @@ final class DialogoSurtido {
             Linea l = new Linea(p);
             l.cantidad.setText(Cantidades.aCaptura(p.unidad(), cantidad));
             Campos.soloNumeros(l.cantidad, 0);
-            l.cantidad.setPrefColumnCount(6);
+            l.cantidad.setPrefColumnCount(5);
             l.cantidad.setAlignment(Pos.CENTER_RIGHT);
             l.cantidad.getStyleClass().add("campo-cantidad-surtido");
             l.cantidad.setAccessibleText("Cantidad de " + p.nombre());
@@ -519,6 +522,7 @@ final class DialogoSurtido {
         // Llena de un clic lo que la sucursal tiene en su mínimo, hasta su máximo (sin pasar de lo que hay en el almacén).
         Button llenarMinimos = new Button("Lo que está en su mínimo", new FontIcon("mdi2a-arrow-collapse-up"));
         llenarMinimos.getStyleClass().add("small");
+        llenarMinimos.setMinWidth(Region.USE_PREF_SIZE);
         llenarMinimos.setTooltip(new javafx.scene.control.Tooltip(
                 "Agrega los productos de esta sucursal que llegaron a su mínimo, con lo que les falta para su máximo"));
         llenarMinimos.disableProperty().bind(sucursal.valueProperty().isNull());
@@ -633,11 +637,9 @@ final class DialogoSurtido {
                 a.refrescarContadores().run();
                 a.ctx().sincronizador().revisarAhora();
                 alTerminar.run();
-                // A una ruta: al cerrar el ticket sale el QR del pedido para que el chofer lo escanee.
-                Runnable mostrarQr = a.admin().sucursales().esRuta(destino.id())
-                        ? () -> com.cremerias.puntoventa.ui.componentes.DialogoQrPedido.mostrar(a.dialogos(),
-                                "Surtido " + detalle.resumen().folio() + " · " + detalle.resumen().sucursal(), datos, null)
-                        : null;
+                // Al cerrar el ticket sale el QR del pedido para que el chofer lo escanee (sucursal o ruta).
+                Runnable mostrarQr = () -> com.cremerias.puntoventa.ui.componentes.DialogoQrPedido.mostrar(a.dialogos(),
+                        "Surtido " + detalle.resumen().folio() + " · " + detalle.resumen().sucursal(), datos, null);
                 DialogoTicket.mostrar(a.dialogos(), a.avisos(), "Surtido " + detalle.resumen().folio(),
                         detalle.resumen().sucursal() + " · " + Dinero.formatear(detalle.resumen().costoCentavos()),
                         TicketTexto.lineasSurtido(detalle), mostrarQr);

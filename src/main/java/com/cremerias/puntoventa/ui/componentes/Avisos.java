@@ -28,6 +28,8 @@ public class Avisos {
     private static final int MAXIMO = 4;
 
     private final VBox contenedor = new VBox(10);
+    private double margenInferior = 24;
+    private boolean sobreDialogo;
 
     public Avisos() {
         contenedor.getStyleClass().add("avisos");
@@ -56,7 +58,26 @@ public class Avisos {
 
     /** En la caja los avisos suben por encima del botón «Cobrar». */
     public void setMargenInferior(double margen) {
-        StackPane.setMargin(contenedor, new Insets(0, 24, margen, 0));
+        margenInferior = margen;
+        colocar();
+    }
+
+    /**
+     * Con un diálogo abierto los avisos pasan a la esquina de arriba: abajo taparían sus botones
+     * («Surtir», «Cobrar»…) justo cuando hay que presionarlos.
+     */
+    public void setSobreDialogo(boolean sobreDialogo) {
+        if (this.sobreDialogo != sobreDialogo) {
+            this.sobreDialogo = sobreDialogo;
+            colocar();
+        }
+    }
+
+    private void colocar() {
+        Pos pos = sobreDialogo ? Pos.TOP_RIGHT : Pos.BOTTOM_RIGHT;
+        contenedor.setAlignment(pos);
+        StackPane.setAlignment(contenedor, pos);
+        StackPane.setMargin(contenedor, sobreDialogo ? new Insets(16, 24, 0, 0) : new Insets(0, 24, margenInferior, 0));
     }
 
     public void exito(String mensaje) {

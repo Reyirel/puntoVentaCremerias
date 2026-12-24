@@ -147,6 +147,7 @@ public class ProductosSucursalPagina extends Pagina {
         categoria = barra.filtroAdicional("Categoría", new ComboBox<>(FXCollections.observableArrayList(TODAS_CAT)),
                 TODAS_CAT, c -> c);
         categoria.setValue(TODAS_CAT);
+        com.cremerias.puntoventa.ui.componentes.IconoCategoria.enLista(categoria, TODAS_CAT);
         marca = barra.filtroAdicional("Marca", new ComboBox<>(FXCollections.observableArrayList(TODAS_MARCAS)),
                 TODAS_MARCAS, m -> m);
         marca.setValue(TODAS_MARCAS);
@@ -162,7 +163,7 @@ public class ProductosSucursalPagina extends Pagina {
         tabla.setClave(f -> f.sucursal().id() + "/" + f.fila().producto().id());
         columnaSucursal = tabla.dosLineas("Sucursal", f -> f.sucursal().nombre(), f -> f.sucursal().codigo())
                 .ancho(150).columna();
-        tabla.dosLineas("Producto", f -> f.fila().producto().nombre(), f -> detalleProducto(f.fila().producto()))
+        tabla.producto("Producto", f -> f.fila().producto().nombre(), f -> detalleProducto(f.fila().producto()), f -> f.fila().producto().categoria())
                 .flexible(220);
 
         // Inventario

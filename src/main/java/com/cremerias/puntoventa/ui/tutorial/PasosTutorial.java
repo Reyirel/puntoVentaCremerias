@@ -80,11 +80,14 @@ public final class PasosTutorial {
                 Ilustraciones::menuSupervisor));
         pasosCaja(pasos, true);
         pasos.add(new Paso("Recibe lo que manda el almacén",
-                "Cuando el almacén surte tu sucursal, el envío aparece en Recepción. Revisa lo que llegó y confírmalo; "
-                        + "si llegó menos de lo enviado, regístralo para que el administrador lo aclare.",
-                Ilustraciones::surtido));
+                "Cuando el almacén surte tu sucursal, el envío aparece en Recepción. Con «Verificar con escáner» "
+                        + "escaneas lo que llegó (o los códigos que te enseña el chofer en su teléfono) y el sistema lo "
+                        + "compara con lo enviado. Si algo no llegó o llegó dañado, márcalo: solo entra lo que llegó bien "
+                        + "y la central recibe el aviso para aclararlo.",
+                Ilustraciones::recepcionEscaner));
         pasos.add(new Paso("Ajustes de inventario y devoluciones",
-                "Si al contar no cuadra una existencia, o algo se dañó o caducó, regístralo en Ajustes con su motivo. "
+                "Si algo se dañó o caducó, regístralo en Ajustes con su motivo. Para contar el inventario usa «Conteo "
+                        + "con escáner»: escaneas lo que hay y el sistema ajusta solo las diferencias. "
                         + "Las devoluciones de tus clientes se hacen sobre el ticket y se registran con su motivo.",
                 Ilustraciones::peps));
         pasos.add(new Paso("Mira cómo va tu sucursal",
@@ -96,7 +99,8 @@ public final class PasosTutorial {
     private static void pasosAdministrador(List<Paso> pasos) {
         pasos.add(new Paso("Todo está en el menú de la izquierda",
                 "El menú se agrupa por áreas: Almacén, Sucursales, Finanzas, Personal y Análisis. Arriba de todo está "
-                        + "Avisos. Con Ctrl+K saltas a cualquier sección escribiendo su nombre (ej. «surt» → Surtidos).",
+                        + "Avisos. Con Ctrl+K saltas a cualquier sección escribiendo su nombre (ej. «surt» → Surtidos). "
+                        + "Cada producto lleva el ícono y color de su categoría, y cada lista tiene «Periodo» y «Excel».",
                 Ilustraciones::menu));
         pasos.add(new Paso("Avisos: lo que necesita tu atención",
                 "En Avisos se juntan las existencias bajas, las órdenes de reabasto, los surtidos con diferencia y los "
@@ -107,9 +111,14 @@ public final class PasosTutorial {
                         + "entrar, primero en salir). Así el costo y la utilidad son reales y lo viejo no se queda en bodega.",
                 Ilustraciones::peps));
         pasos.add(new Paso("Surte a las sucursales y a las rutas",
-                "Desde Surtidos mandas mercancía del almacén a cada sucursal o ruta. Puedes escanear cada producto: una "
-                        + "caja suma todas sus piezas. Las rutas de los camiones son como sucursales: se surten igual.",
+                "Desde Surtidos mandas mercancía del almacén a cada sucursal o ruta. Escanea cada producto (una caja suma "
+                        + "todas sus piezas) o usa «Lo que está en su mínimo» para llenarlo de un clic. «Surtir lo mismo otra "
+                        + "vez» repite un surtido anterior. Si algo llega dañado o no llega, lo verás en Diferencias.",
                 Ilustraciones::surtido));
+        pasos.add(new Paso("El QR del pedido para el chofer",
+                "Al surtir aparece un código QR con el pedido. El chofer lo escanea con la app del camión y la sucursal "
+                        + "lo usa para verificar lo que llegó. Si lo necesitas después, está en el menú de cada surtido.",
+                Ilustraciones::qrPedido));
         pasos.add(new Paso("Rutas y camiones",
                 "Los choferes venden con la app del camión. Antes de salir revisan el vehículo (llantas, frenos, luces…). "
                         + "Los vehículos, el chequeo y las jornadas de cada ruta se consultan en el panel web.",
@@ -120,7 +129,8 @@ public final class PasosTutorial {
                 () -> Ilustraciones.autorizacion("¿Puedo hacer un retiro?")));
         pasos.add(new Paso("Dinero: crédito, gastos y cortes",
                 "En Finanzas ves lo que cada sucursal le debe al almacén por sus surtidos, registras gastos y revisas "
-                        + "los cortes de caja de todas las sucursales.",
+                        + "los cortes de caja de todas las sucursales. En Nómina, «Capturar la semana» llena a todos los "
+                        + "empleados de una sucursal con lo de la semana anterior.",
                 Ilustraciones::corte));
         pasos.add(new Paso("Indicadores del negocio",
                 "En Análisis ves las ventas por día, por sucursal y contra la meta, la utilidad y el historial de todo "

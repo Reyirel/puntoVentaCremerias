@@ -51,6 +51,16 @@
     -info-borde: #2D4D73;
     -neutro: #B4BCC6;
     -neutro-suave: #262B33;
+
+    /* Categorías de producto (tema oscuro). */
+    -cat-0-fondo: #3A2F12; -cat-0-icono: #F5C95A;
+    -cat-1-fondo: #3B1E2C; -cat-1-icono: #F4A7C8;
+    -cat-2-fondo: #17331F; -cat-2-icono: #8FD9A8;
+    -cat-3-fondo: #3B2617; -cat-3-icono: #F8B27C;
+    -cat-4-fondo: #3B1C1C; -cat-4-icono: #F5A3A3;
+    -cat-5-fondo: #172A40; -cat-5-icono: #9CC4F2;
+    -cat-6-fondo: #262B33; -cat-6-icono: #C5CCD4;
+    -cat-7-fondo: #29213F; -cat-7-icono: #C4B2F7;
     -neutro-borde: #3A424C;
 
     -foco: #F0A262;

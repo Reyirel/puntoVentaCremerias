@@ -85,13 +85,40 @@ public class RecepcionSurtidoService {
                              String formaPago, List<LineaEnviada> lineas) {
     }
 
-    /** Lo que la sucursal dice que recibió de un renglón. */
-    public record LineaRecibida(String surtidoDetalleId, BigDecimal recibida) {
+    /** Por qué un renglón llegó incompleto. */
+    public enum Motivo {
+        NO_LLEGO("No llegó"), DANADO("Llegó dañado");
+
+        private final String nombre;
+
+        Motivo(String nombre) {
+            this.nombre = nombre;
+        }
+
+        public String nombre() {
+            return nombre;
+        }
+
+        @Override
+        public String toString() {
+            return nombre;
+        }
+    }
+
+    /**
+     * Lo que la sucursal dice que recibió de un renglón y, si falta algo, por qué (sin motivo se toma
+     * como «no llegó»). Lo dañado tampoco entra a la existencia: no se puede vender.
+     */
+    public record LineaRecibida(String surtidoDetalleId, BigDecimal recibida, Motivo motivo) {
+        public LineaRecibida(String surtidoDetalleId, BigDecimal recibida) {
+            this(surtidoDetalleId, recibida, null);
+        }
     }
 
     public record Diferencia(String recepcionDetalleId, String surtidoId, String surtidoFolio, String sucursalId,
                              String sucursal, String producto, Unidad unidad, BigDecimal cantidad, long costoCentavos,
-                             long internoCentavos, boolean credito, Decision decision, String aclaracionFolio) {
+                             long internoCentavos, boolean credito, Decision decision, String aclaracionFolio,
+                             Motivo motivo) {
 
         public boolean aclarada() {
             return decision != null;
@@ -247,8 +274,12 @@ public class RecepcionSurtidoService {
                 throw new IllegalStateException("La recepción del surtido " + surtido.folio() + " ya se registró.");
             }
             Map<String, BigDecimal> recibido = new HashMap<>();
+            Map<String, Motivo> motivos = new HashMap<>();
             for (LineaRecibida l : lineas) {
                 recibido.put(l.surtidoDetalleId(), l.recibida());
+                if (l.motivo() != null) {
+                    motivos.put(l.surtidoDetalleId(), l.motivo());
+                }
             }
             String folio = bitacora.siguienteFolio(c, AccionBitacora.RECEPCION_SURTIDO.prefijo(), dispositivoId);
             List<String> diferencias = new ArrayList<>();
@@ -267,16 +298,19 @@ public class RecepcionSurtidoService {
                             + Cantidades.formatear(e.unidad(), e.enviada()) + ": si llegó de más, regístralo como ajuste.");
                 }
                 BigDecimal diferencia = e.enviada().subtract(llego);
+                Motivo motivo = diferencia.signum() > 0 ? motivos.getOrDefault(e.surtidoDetalleId(), Motivo.NO_LLEGO) : null;
                 if (diferencia.signum() > 0) {
                     if (diferencia.compareTo(e.existenciaLote()) > 0) {
                         throw new IllegalStateException("De " + e.producto() + " ya se vendió parte de lo surtido: no pueden"
                                 + " faltar " + Cantidades.formatear(e.unidad(), diferencia) + ".");
                     }
                     inventario.registrar(c, e.productoId(), surtido.sucursalId(), e.loteId(), "DIFERENCIA_SURTIDO",
-                            diferencia.negate(), recepcionId, quien.id(), "No llegó en el surtido " + surtido.folio());
-                    diferencias.add(e.producto() + " faltan " + Cantidades.formatear(e.unidad(), diferencia));
+                            diferencia.negate(), recepcionId, quien.id(), (motivo == Motivo.DANADO ? "Llegó dañado en el surtido "
+                                    : "No llegó en el surtido ") + surtido.folio());
+                    diferencias.add(e.producto() + (motivo == Motivo.DANADO ? " llegaron dañados " : " faltan ")
+                            + Cantidades.formatear(e.unidad(), diferencia));
                 }
-                detalle.add(new Object[]{e, llego, diferencia});
+                detalle.add(new Object[]{e, llego, diferencia, motivo});
             }
             try (PreparedStatement ps = c.prepareStatement("""
                     INSERT INTO recepciones_surtido (id, folio, surtido_id, sucursal_id, con_diferencia, notas, usuario_id,
@@ -296,8 +330,8 @@ public class RecepcionSurtidoService {
                 LineaEnviada e = (LineaEnviada) x[0];
                 try (PreparedStatement ps = c.prepareStatement("""
                         INSERT INTO recepcion_surtido_detalle (id, recepcion_id, surtido_detalle_id, producto_id, lote_id,
-                                                               cantidad_enviada, cantidad_recibida, diferencia)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                                                               cantidad_enviada, cantidad_recibida, diferencia, motivo)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
                     ps.setString(1, Ids.nuevo());
                     ps.setString(2, recepcionId);
                     ps.setString(3, e.surtidoDetalleId());
@@ -306,6 +340,7 @@ public class RecepcionSurtidoService {
                     ps.setBigDecimal(6, e.enviada());
                     ps.setBigDecimal(7, (BigDecimal) x[1]);
                     ps.setBigDecimal(8, (BigDecimal) x[2]);
+                    ps.setString(9, x[3] == null ? null : ((Motivo) x[3]).name());
                     ps.executeUpdate();
                 }
             }
@@ -326,7 +361,7 @@ public class RecepcionSurtidoService {
                     SELECT d.id, t.id, t.folio, t.sucursal_id, s.nombre, p.nombre, p.unidad, d.diferencia,
                            l.costo_unitario_centavos,
                            COALESCE(sd.importe_interno_centavos, sd.costo_total_centavos) AS interno, sd.cantidad,
-                           t.forma_pago, a.decision, a.folio
+                           t.forma_pago, a.decision, a.folio, d.motivo
                     FROM recepcion_surtido_detalle d
                     JOIN recepciones_surtido r ON r.id = d.recepcion_id
                     JOIN surtidos t ON t.id = r.surtido_id
@@ -349,7 +384,7 @@ public class RecepcionSurtidoService {
                         lista.add(new Diferencia(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                                 rs.getString(5), rs.getString(6), unidad, cantidad, costo, interno,
                                 "CREDITO".equals(rs.getString(12)), decision == null ? null : Decision.valueOf(decision),
-                                rs.getString(14)));
+                                rs.getString(14), "DANADO".equals(rs.getString(15)) ? Motivo.DANADO : Motivo.NO_LLEGO));
                     }
                     return lista;
                 }
