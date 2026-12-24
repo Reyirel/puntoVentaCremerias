@@ -127,7 +127,7 @@ public class SurtidosPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
-        HBox periodo = new HBox(8, del, desde, al, hasta);
+        HBox periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
@@ -142,21 +142,22 @@ public class SurtidosPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(SurtidoService.Resumen::id);
-        tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA).ancho(142);
+        tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
         tabla.dosLineas("Folio", SurtidoService.Resumen::folio,
-                s -> s.ordenFolio() == null ? null : "Por orden " + s.ordenFolio()).ancho(172);
-        tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> codigo(s.sucursalId())).flexible(170);
+                s -> s.ordenFolio() == null ? null : "Por orden " + s.ordenFolio()).ancho(172).minimo(170);
+        tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> codigo(s.sucursalId())).flexible(120);
         var columnaPago = tabla.etiqueta("Pago", SurtidoService.Resumen::formaPago, f -> f.nombre(),
-                f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO).ancho(120);
+                f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO).ancho(100);
         var columnaEstado = tabla.etiqueta("Recepción", this::estado, RecepcionSurtidoService.Estado::nombre,
-                SurtidosPagina::tono).ancho(190);
-        var columnaProductos = tabla.numero("Productos", SurtidoService.Resumen::productos, String::valueOf).ancho(98);
-        tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(120)
+                SurtidosPagina::tono).ancho(172);
+        var columnaProductos = tabla.numero("Prod.", SurtidoService.Resumen::productos, String::valueOf).ancho(60)
+                .ayuda("Cuántos productos distintos lleva el surtido.");
+        tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(104)
                 .ayuda("Lo que sale del almacén, al costo de sus lotes.");
-        var columnaInterno = tabla.dinero("Cargo a la sucursal", SurtidoService.Resumen::internoCentavos).ancho(150)
-                .ayuda("Precio interno: lo que la sucursal le debe a la bodega (costo más el margen del canal).");
+        var columnaInterno = tabla.dinero("Cargo", SurtidoService.Resumen::internoCentavos).ancho(104).oculta()
+                .ayuda("Cargo a la sucursal (precio interno): lo que la sucursal le debe a la bodega (costo más el margen del canal).");
         var columnaVenta = tabla.dinero("Valor de venta", SurtidoService.Resumen::ventaCentavos).ancho(132)
-                .ayuda("Lo que vale a los precios que se fijaron en la sucursal.");
+                .ayuda("Lo que vale a los precios que se fijaron en la sucursal.").oculta();
         var columnaUsuario = tabla.texto("Surtió", SurtidoService.Resumen::usuario).ancho(170).oculta();
         var columnaAcciones = tabla.acciones(
                 Accion.<SurtidoService.Resumen>boton("mdi2e-eye-outline", "Ver detalle", s -> {
@@ -165,6 +166,11 @@ public class SurtidosPagina extends Pagina {
                     maestro.abrir();
                 }),
                 Accion.<SurtidoService.Resumen>boton("mdi2p-printer-outline", "Ticket para imprimir", this::ticket),
+                Accion.<SurtidoService.Resumen>menu("mdi2q-qrcode", s -> "QR del pedido (para el chofer)", this::qrPedido)
+                        .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
+                Accion.<SurtidoService.Resumen>menu("mdi2r-repeat", s -> "Surtir lo mismo otra vez",
+                        s -> DialogoSurtido.repetir(a, s, this::cargar))
+                        .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2c-cancel", s -> "Cancelar surtido", this::cancelar)
                         .si(s -> estado(s) == RecepcionSurtidoService.Estado.ENVIADO).peligrosa());
         tabla.marcar("atenuada", s -> estado(s) == RecepcionSurtidoService.Estado.CANCELADO);
@@ -194,10 +200,11 @@ public class SurtidosPagina extends Pagina {
         maestro.tablaReducidaProperty().addListener((o, x, reducida) -> {
             columnaPago.columna().setVisible(!reducida);
             columnaEstado.columna().setVisible(!reducida);
-            columnaInterno.columna().setVisible(!reducida);
             columnaProductos.columna().setVisible(!reducida);
-            columnaVenta.columna().setVisible(!reducida);
             if (reducida) {
+                columnaInterno.columna().setVisible(false);
+                // Las que están ocultas de inicio solo se esconden; al volver, quedan como el usuario las dejó.
+                columnaVenta.columna().setVisible(false);
                 columnaUsuario.columna().setVisible(false);
             }
             columnaAcciones.columna().setVisible(!reducida);
@@ -304,7 +311,7 @@ public class SurtidosPagina extends Pagina {
         metricaCredito.setValor(Dinero.formatear(credito.stream().mapToLong(SurtidoService.Resumen::internoCentavos).sum()))
                 .setContexto(Texto.plural(credito.size(), "surtido", "surtidos") + " a crédito, a precio interno");
         metricaVenta.setValor(Dinero.formatear(venta)).setContexto("A los precios fijados en cada sucursal");
-        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "surtido", "surtidos")
+        barra.exportar(tabla, "Surtidos");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "surtido", "surtidos")
                 : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "surtido", "surtidos"));
     }
 
@@ -404,21 +411,23 @@ public class SurtidosPagina extends Pagina {
 
     /** Diferencias que reportaron las sucursales al recibir; el administrador decide qué pasó. */
     private void diferencias() {
-        Dialogo d = new Dialogo("Diferencias de entrega", "Lo que la sucursal dijo que no llegó, al recibir el surtido.",
+        Dialogo d = new Dialogo("Diferencias de entrega", "Lo que la sucursal dijo que no llegó o llegó dañado, al recibir el surtido.",
                 "mdi2a-alert-circle-outline", Dialogo.Tono.ADVERTENCIA);
-        d.setPrefWidth(980);
+        d.setPrefWidth(1060);
         TablaDatos<RecepcionSurtidoService.Diferencia> lista = new TablaDatos<>(Diseno.Densidad.NORMAL);
         lista.setClave(RecepcionSurtidoService.Diferencia::recepcionDetalleId);
         lista.dosLineas("Surtido", RecepcionSurtidoService.Diferencia::surtidoFolio, RecepcionSurtidoService.Diferencia::sucursal)
-                .ancho(200);
-        lista.texto("Producto", RecepcionSurtidoService.Diferencia::producto).flexible(180);
-        lista.cantidad("No llegó", RecepcionSurtidoService.Diferencia::cantidad, RecepcionSurtidoService.Diferencia::unidad)
-                .ancho(110);
-        lista.dinero("Al costo", RecepcionSurtidoService.Diferencia::costoCentavos).ancho(110);
-        lista.dinero("Cargo", RecepcionSurtidoService.Diferencia::internoCentavos).ancho(110)
+                .ancho(186);
+        lista.texto("Producto", RecepcionSurtidoService.Diferencia::producto).flexible(140);
+        lista.cantidad("Cantidad", RecepcionSurtidoService.Diferencia::cantidad, RecepcionSurtidoService.Diferencia::unidad)
+                .ancho(96);
+        lista.etiqueta("Motivo", RecepcionSurtidoService.Diferencia::motivo, RecepcionSurtidoService.Motivo::nombre,
+                m -> m == RecepcionSurtidoService.Motivo.DANADO ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(140);
+        lista.dinero("Al costo", RecepcionSurtidoService.Diferencia::costoCentavos).ancho(96);
+        lista.dinero("Cargo", RecepcionSurtidoService.Diferencia::internoCentavos).ancho(96)
                 .ayuda("Lo que se le cargó a la sucursal por esa cantidad (precio interno).");
         lista.etiqueta("Estado", x -> x.aclarada() ? 1 : 0, v -> v == 0 ? "Por aclarar" : "Aclarada",
-                v -> v == 0 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(120);
+                v -> v == 0 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(128);
         lista.nodo("", x -> {
             if (x.aclarada()) {
                 return Ui.texto(x.decision() == null ? "" : x.decision().nombre(), "texto-secundario");
@@ -431,7 +440,7 @@ public class SurtidosPagina extends Pagina {
             HBox h = new HBox(aclarar);
             h.setAlignment(Pos.CENTER_RIGHT);
             return h;
-        }).ancho(170).minimo(170);
+        }).ancho(150).minimo(150);
         lista.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay diferencias de entrega.",
                 "Cuando una sucursal reciba menos de lo enviado, aparecerá aquí.").compacto());
         lista.tabla().setPrefHeight(320);
@@ -449,8 +458,10 @@ public class SurtidosPagina extends Pagina {
     }
 
     private void aclarar(RecepcionSurtidoService.Diferencia dif, Runnable despues) {
-        Dialogo d = new Dialogo("Aclarar diferencia", dif.surtidoFolio() + " · " + dif.producto() + " · no llegaron "
-                + Cantidades.formatear(dif.unidad(), dif.cantidad()), "mdi2c-check-decagram-outline", Dialogo.Tono.ACENTO);
+        boolean danado = dif.motivo() == RecepcionSurtidoService.Motivo.DANADO;
+        Dialogo d = new Dialogo("Aclarar diferencia", dif.surtidoFolio() + " · " + dif.producto() + " · "
+                + (danado ? "llegaron dañados " : "no llegaron ") + Cantidades.formatear(dif.unidad(), dif.cantidad()),
+                "mdi2c-check-decagram-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
         Segmentado<RecepcionSurtidoService.Decision> decision = new Segmentado<>();
         for (RecepcionSurtidoService.Decision x : RecepcionSurtidoService.Decision.values()) {
@@ -461,13 +472,17 @@ public class SurtidosPagina extends Pagina {
                 ? "La mercancía vuelve a la existencia del almacén (al costo con que salió)."
                 : "La mercancía se perdió: no regresa a ningún inventario y queda como pérdida al costo."));
         ayuda.setText("La mercancía vuelve a la existencia del almacén (al costo con que salió).");
+        if (danado) {
+            // Lo dañado en el traslado normalmente no se puede volver a vender.
+            decision.setValor(RecepcionSurtidoService.Decision.PERDIDA);
+        }
         ToggleSwitch acreditar = new ToggleSwitch("Acreditar a la sucursal " + Dinero.formatear(dif.internoCentavos()));
         acreditar.setSelected(dif.credito());
         acreditar.setDisable(!dif.credito());
         Label ayudaCredito = Ui.texto(dif.credito() ? "Se registra una nota de crédito: la sucursal deja de deber lo que no recibió."
                 : "El surtido fue de contado: no hay saldo que acreditar.", "campo-ayuda");
         TextField nota = new TextField();
-        nota.setPromptText("Ej. Se quedó en la camioneta");
+        nota.setPromptText(danado ? "Ej. Se rompió la caja en el camino" : "Ej. Se quedó en la camioneta");
         d.setContenido(Formulario.campo("¿Qué pasó?", new VBox(6, decision, ayuda)), new VBox(6, acreditar, ayudaCredito),
                 Formulario.opcional("Nota", nota));
         String aclaracionId = Ids.nuevo();
@@ -605,6 +620,21 @@ public class SurtidosPagina extends Pagina {
         d.setFocoInicial(origen);
         d.vigilarCambios(origen, motivo, acreditar);
         a.dialogos().mostrar(d);
+    }
+
+    /** El QR del pedido de un surtido ya registrado (si el chofer llega después). */
+    private void qrPedido(SurtidoService.Resumen s) {
+        java.util.Map<String, com.cremerias.puntoventa.model.ProductoCatalogo> porId = new java.util.HashMap<>();
+        a.admin().productos().listar().forEach(p -> porId.put(p.id(), p));
+        java.util.List<SurtidoService.Linea> lineas = new java.util.ArrayList<>();
+        for (SurtidoService.CantidadSurtida c : a.admin().surtidos().cantidades(s.id())) {
+            var p = porId.get(c.productoId());
+            if (p != null) {
+                lineas.add(new SurtidoService.Linea(p, c.cantidad(), java.util.Map.of()));
+            }
+        }
+        com.cremerias.puntoventa.ui.componentes.DialogoQrPedido.mostrar(a.dialogos(),
+                "Surtido " + s.folio() + " · " + s.sucursal(), lineas, null);
     }
 
     private void ticket(SurtidoService.Resumen s) {

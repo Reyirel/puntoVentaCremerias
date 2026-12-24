@@ -124,6 +124,11 @@ class AdministracionTest {
                 List.of(new SurtidoService.Linea(queso, new BigDecimal("55"), Map.of(queso.principal().id(), 21000L))),
                 null, administrador, null);
         assertTrue(detalle.resumen().folio().startsWith("SUR-"));
+        // Para "surtir lo mismo otra vez": el producto y la cantidad que llevó.
+        var cantidades = admin.surtidos().cantidades(detalle.resumen().id());
+        assertEquals(1, cantidades.size());
+        assertEquals(queso.id(), cantidades.getFirst().productoId());
+        assertEquals(0, new BigDecimal("55").compareTo(cantidades.getFirst().cantidad()));
         assertEquals(740000, detalle.resumen().costoCentavos());
         assertEquals(55 * 21000, detalle.resumen().ventaCentavos());
         assertEquals(740000, detalle.saldoCredito());
@@ -240,6 +245,79 @@ class AdministracionTest {
                 List.of(new SurtidoService.Linea(leche, orden.cantidadSugerida(), precios)), null, administrador, orden.id());
         assertEquals(0, admin.ordenes().contarPendientes());
         assertEquals("APROBADA", admin.ordenes().atendidas().getFirst().estado());
+    }
+
+    @Test
+    void catorceLechesSueltasSeCobranUnaCajaMasDosPiezasEnPantallaYAlGuardar() {
+        // Pieza $28.00 y Caja 12 a $320.00 (12 sueltas costarían $336.00).
+        Producto pieza = articulo("leche entera 1 l");
+        assertEquals("Leche entera 1 L", pieza.nombre());
+        com.cremerias.puntoventa.model.Carrito carrito = new com.cremerias.puntoventa.model.Carrito();
+        carrito.agregar(pieza, new BigDecimal("14"));
+        assertEquals(32000 + 2 * 2800, carrito.total());
+        assertEquals("12 pzas a precio de Caja 12 pzas", carrito.lineas().getFirst().getPrecioCaja());
+
+        Sesion cajero = entrar("cajero", "cajero123");
+        Turno turno = caja.abrir(cajero, 0);
+        com.cremerias.puntoventa.model.Ticket ticket = ventas.registrar(List.of(new VentaService.Renglon(pieza, new BigDecimal("14"))),
+                List.of(new Pago(MetodoPago.EFECTIVO, 50000, null)), cajero, turno);
+        assertEquals(carrito.total(), ticket.totalCentavos()); // lo cobrado = lo que se vio
+        assertTrue(ventas.ticket(ticket.ventaId()).renglones().getFirst().precioCaja()); // el ticket lo dice
+    }
+
+    @Test
+    void unFaltanteDeInventarioQueDejaElProductoEnSuMinimoTambienGeneraLaOrden() {
+        ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
+        admin.limites().guardar(matriz,
+                List.of(new LimitesService.Cambio(leche, new BigDecimal("45"), new BigDecimal("60"))), administrador);
+        assertEquals(0, admin.ordenes().contarPendientes()); // hay 48
+
+        // Sin vender nada: un conteo encuentra 4 piezas menos (48 → 44) y queda bajo su mínimo.
+        new AjusteService(db, dispositivo).registrar(java.util.UUID.randomUUID().toString(), matriz, leche,
+                AjusteService.Motivo.FALTANTE, new BigDecimal("-4"), null, null, null, administrador);
+        List<OrdenRepository.Orden> pendientes = admin.ordenes().pendientes();
+        assertEquals(1, pendientes.size());
+        assertEquals(0, new BigDecimal("16").compareTo(pendientes.getFirst().cantidadSugerida())); // 60 − 44
+    }
+
+    @Test
+    void variasOrdenesDeUnaSucursalSeApruebanConUnSoloSurtido() {
+        ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        // Mínimos por encima de lo que hay: se generan las dos órdenes al guardar.
+        LimitesService.Guardado guardado = admin.limites().guardar(matriz, List.of(
+                new LimitesService.Cambio(leche, new BigDecimal("50"), new BigDecimal("60")),
+                new LimitesService.Cambio(queso, new BigDecimal("500"), new BigDecimal("501"))), administrador);
+        assertEquals(2, guardado.ordenesGeneradas());
+        List<OrdenRepository.Orden> pendientes = admin.ordenes().pendientes();
+        OrdenRepository.Orden deLeche = pendientes.stream().filter(o -> o.productoId().equals(leche.id())).findFirst()
+                .orElseThrow();
+        OrdenRepository.Orden deQueso = pendientes.stream().filter(o -> o.productoId().equals(queso.id())).findFirst()
+                .orElseThrow();
+
+        var detalle = admin.surtidos().registrarConOrdenes(matriz, SurtidoService.FormaPago.EFECTIVO, List.of(
+                        new SurtidoService.Linea(leche, deLeche.cantidadSugerida(),
+                                admin.surtidos().preciosSugeridos(matriz.id(), leche.id())),
+                        new SurtidoService.Linea(queso, BigDecimal.ONE,
+                                admin.surtidos().preciosSugeridos(matriz.id(), queso.id()))),
+                null, administrador, List.of(deLeche.id(), deQueso.id()));
+        assertEquals(0, admin.ordenes().contarPendientes());
+        assertTrue(admin.ordenes().atendidas().stream().allMatch(o -> "APROBADA".equals(o.estado())));
+        assertEquals(2, admin.ordenes().atendidas().size());
+        assertTrue(detalle.resumen().folio().startsWith("SUR-"));
+    }
+
+    @Test
+    void laCajaSugiereLoMasVendidoDeSuSucursal() {
+        Sesion cajero = entrar("cajero", "cajero123");
+        Turno turno = caja.abrir(cajero, 0);
+        vender(cajero, turno, "bolillo", "5");
+        vender(cajero, turno, "bolillo", "2");
+        vender(cajero, turno, "leche entera 1 l", "1");
+        catalogo.recargar();
+        List<String> nombres = catalogo.masVendidos(30, 8).stream().map(p -> p.nombre()).toList();
+        assertEquals("Bolillo", nombres.getFirst()); // en más ventas
+        assertTrue(nombres.contains("Leche entera 1 L"));
     }
 
     @Test

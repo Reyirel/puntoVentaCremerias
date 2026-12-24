@@ -93,7 +93,8 @@ public class CreditoPagina extends Pagina {
                     : Etiqueta.de("Al corriente", Etiqueta.Tono.EXITO));
             v.setAlignment(Pos.CENTER_RIGHT);
             return v;
-        }).ancho(130).numero().orden(Comparator.comparingLong(CreditoService.Saldo::saldo));
+        }).ancho(130).numero().orden(Comparator.comparingLong(CreditoService.Saldo::saldo))
+                .exportar(s -> java.math.BigDecimal.valueOf(s.saldo(), 2).toPlainString());
         saldos.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales.", null).compacto());
         saldos.seleccionadoProperty().addListener((o, x, s) -> mostrar(s));
         VBox panelSaldos = Ui.panelTabla(null, saldos);
@@ -272,7 +273,33 @@ public class CreditoPagina extends Pagina {
                 campoMonto.setError("Es mayor que el saldo pendiente (" + Dinero.formatear(s.saldo()) + ").");
             }
         });
-        d.setContenido(campoMonto, Formulario.opcional("Nota", nota), resumen);
+        // Lo más común: liquidar todo, o la mitad. Un clic en vez de teclear el monto.
+        javafx.scene.control.Button todo = Ui.boton("Liquidar todo · " + Dinero.formatear(s.saldo()), "mdi2c-check-all", "small");
+        todo.setOnAction(e -> {
+            monto.setCentavos(s.saldo());
+            monto.requestFocus();
+        });
+        javafx.scene.control.Button mitad = Ui.boton("La mitad · " + Dinero.formatear(s.saldo() / 2), null, "small", "flat");
+        mitad.setOnAction(e -> {
+            monto.setCentavos(s.saldo() / 2);
+            monto.requestFocus();
+        });
+        mitad.setVisible(s.saldo() >= 2);
+        mitad.setManaged(mitad.isVisible());
+        javafx.scene.layout.HBox rapidos = new javafx.scene.layout.HBox(8, todo, mitad);
+        // Cómo pagó: un clic llena la nota (se puede completar, ej. el número de transferencia).
+        javafx.scene.layout.FlowPane formas = new javafx.scene.layout.FlowPane(6, 6);
+        for (String forma : java.util.List.of("Efectivo", "Transferencia", "Depósito", "Cheque")) {
+            javafx.scene.control.Button chip = Ui.boton(forma, null, "small");
+            chip.setAccessibleText("Nota: " + forma);
+            chip.setOnAction(e -> {
+                nota.setText(forma + " ");
+                nota.requestFocus();
+                nota.end();
+            });
+            formas.getChildren().add(chip);
+        }
+        d.setContenido(campoMonto, rapidos, Formulario.opcional("Nota", nota), formas, resumen);
         Runnable guardar = () -> {
             long centavos = monto.centavosOCero();
             if (centavos <= 0) {

@@ -115,7 +115,7 @@ public class DevolucionesPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
-        periodo = new HBox(8, del, desde, al, hasta);
+        periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barraClientes = new BarraHerramientas();
@@ -242,8 +242,8 @@ public class DevolucionesPagina extends Pagina {
         metricaSucursales.setValor(Dinero.formatear(sucursales.visibles().stream()
                         .mapToLong(DevolucionSucursalService.Resumen::costoCentavos).sum()))
                 .setContexto(Texto.plural(sucursales.visibles().size(), "devolución", "devoluciones") + " al costo");
-        barraClientes.setResultados(Texto.plural(clientes.mostrados(), "devolución", "devoluciones"));
-        barraSucursales.setResultados(Texto.plural(sucursales.mostrados(), "devolución", "devoluciones"));
+        barraClientes.exportar(clientes, "Devoluciones de clientes");        barraClientes.setResultados(Texto.plural(clientes.mostrados(), "devolución", "devoluciones"));
+        barraSucursales.exportar(sucursales, "Devoluciones de sucursales");        barraSucursales.setResultados(Texto.plural(sucursales.mostrados(), "devolución", "devoluciones"));
     }
 
     private void comprobante(DevolucionService.Resumen d) {

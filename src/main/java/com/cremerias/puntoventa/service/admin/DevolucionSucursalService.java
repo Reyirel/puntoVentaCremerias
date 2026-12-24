@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.service.admin;
 
+import com.cremerias.puntoventa.service.ReabastecimientoAutomatico;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
@@ -51,6 +52,8 @@ public class DevolucionSucursalService {
     private final LoteRepository lotes = new LoteRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    /** Si lo que salió deja al producto en su mínimo, se pide solo al almacén. */
+    private final ReabastecimientoAutomatico reabastecimiento = new ReabastecimientoAutomatico();
 
     public DevolucionSucursalService(Database database, String dispositivoId, String almacenId) {
         this.database = database;
@@ -95,6 +98,7 @@ public class DevolucionSucursalService {
                     costo += s.costoCentavos();
                     internoTotal += interno(c, s);
                 }
+                reabastecimiento.revisar(c, sucursal.id(), l.producto().id(), quien, dispositivoId);
                 String loteDestino = null;
                 if (l.estado() == EstadoProducto.VENDIBLE) {
                     long costoUnitario = BigDecimal.valueOf(costo).divide(cantidad, 0, RoundingMode.HALF_UP).longValueExact();

@@ -425,6 +425,308 @@ public final class Ilustraciones {
         return new Escena(p, t);
     }
 
+    /** El QR del pedido: el almacén lo muestra al surtir y el chofer lo escanea con su teléfono. */
+    public static Escena qrPedido() {
+        Pane p = lienzo();
+        StackPane almacen = ficha("mdi2w-warehouse", 80, "tut-acento");
+        ubicar(almacen, 30, 64);
+        Label etiquetaAlmacen = texto("Almacén", "tut-nota");
+        ubicarCentro(etiquetaAlmacen, 70, 150, 120);
+
+        VBox ticket = new VBox(6, texto("Surtido SUR-0001", "tut-fila-texto"),
+                icono("mdi2q-qrcode", 76, "tut-icono-acento"), texto("Centro · 3 productos", "tut-nota"));
+        ticket.setAlignment(Pos.CENTER);
+        ticket.getStyleClass().add("tut-ticket");
+        ticket.setPrefWidth(160);
+        ubicar(ticket, 196, 22);
+
+        StackPane telefono = ficha("mdi2c-cellphone", 80, "tut-suave");
+        ubicar(telefono, 446, 40);
+        Rectangle laser = new Rectangle(70, 3);
+        laser.getStyleClass().add("tut-laser");
+        laser.setX(201 + 45);
+        laser.setY(64);
+        HBox listo = new HBox(6, icono("mdi2c-check-circle-outline", 18, "tut-icono-exito"), texto("3 productos", "tut-exito"));
+        listo.setAlignment(Pos.CENTER);
+        listo.setPrefWidth(140);
+        ubicar(listo, 416, 132);
+        Label etiquetaChofer = texto("Teléfono del chofer", "tut-nota");
+        ubicarCentro(etiquetaChofer, 486, 164, 160);
+        p.getChildren().addAll(linea(112, 104, 196, 104), linea(356, 80, 446, 80), almacen, etiquetaAlmacen,
+                ticket, telefono, laser, listo, etiquetaChofer);
+
+        Timeline t = new Timeline();
+        aparecer(t, ticket, 0.3, -24, 0);
+        t.getKeyFrames().addAll(
+                new KeyFrame(Duration.ZERO, new KeyValue(laser.opacityProperty(), 0), new KeyValue(laser.translateYProperty(), 0)),
+                new KeyFrame(Duration.seconds(1.2), new KeyValue(laser.opacityProperty(), 0), new KeyValue(laser.translateYProperty(), 0)),
+                new KeyFrame(Duration.seconds(1.3), new KeyValue(laser.opacityProperty(), 1)),
+                new KeyFrame(Duration.seconds(2.4), new KeyValue(laser.translateYProperty(), 76, Interpolator.EASE_BOTH),
+                        new KeyValue(laser.opacityProperty(), 1)),
+                new KeyFrame(Duration.seconds(2.5), new KeyValue(laser.opacityProperty(), 0)));
+        aparecer(t, listo, 2.6, 0, 10);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(5)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Recepción con escáner: se compara con lo enviado y lo dañado se avisa a la central. */
+    public static Escena recepcionEscaner() {
+        Pane p = lienzo();
+        StackPane lector = ficha("mdi2b-barcode-scan", 84, "tut-acento");
+        ubicar(lector, 30, 56);
+        p.getChildren().add(lector);
+
+        String[][] filas = {{"Leche 1 L", "12"}, {"Crema 1 L", "10"}, {"Queso Oaxaca", "4"}};
+        int[] llegaron = {12, 10, 3};
+        VBox panel = panel(330);
+        HBox encabezado = new HBox(texto("Producto", "tut-nota"), espacio(), texto("Llegó / Enviado", "tut-nota"));
+        panel.getChildren().add(encabezado);
+        List<Label> cuentas = new ArrayList<>();
+        List<Node> marcas = new ArrayList<>();
+        for (int i = 0; i < filas.length; i++) {
+            Label cuenta = texto(llegaron[i] + " / " + filas[i][1], "tut-fila-valor");
+            boolean danado = llegaron[i] < Integer.parseInt(filas[i][1]);
+            FontIcon marca = icono(danado ? "mdi2a-alert-octagon-outline" : "mdi2c-check-circle-outline", 18,
+                    danado ? "tut-icono-peligro" : "tut-icono-exito");
+            HBox f = new HBox(8, texto(filas[i][0], "tut-fila-texto"), espacio(), cuenta, marca);
+            f.setAlignment(Pos.CENTER_LEFT);
+            panel.getChildren().add(f);
+            cuentas.add(cuenta);
+            marcas.add(marca);
+        }
+        HBox aviso = new HBox(6, icono("mdi2b-bell-ring-outline", 16, "tut-icono-aviso"),
+                texto("1 llegó dañado · se avisa a la central", "tut-nota"));
+        aviso.setAlignment(Pos.CENTER_LEFT);
+        aviso.getStyleClass().add("tut-pie-panel");
+        panel.getChildren().add(aviso);
+        ubicar(panel, 190, 18);
+        p.getChildren().add(panel);
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> {
+            for (int i = 0; i < cuentas.size(); i++) {
+                cuentas.get(i).setText("0 / " + filas[i][1]);
+            }
+        }));
+        for (int i = 0; i < filas.length; i++) {
+            int fila = i;
+            double s = 0.5 + i * 1.2;
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s),
+                    e -> cuentas.get(fila).setText(llegaron[fila] / 2 + " / " + filas[fila][1])));
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s + 0.5),
+                    e -> cuentas.get(fila).setText(llegaron[fila] + " / " + filas[fila][1])));
+            aparecer(t, marcas.get(i), s + 0.6, 0, 0);
+        }
+        aparecer(t, aviso, 4.2, 0, 8);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(6.5)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /**
+     * Precio de caja automático: se escanean leches sueltas una por una; al llegar a 12 se juntan en
+     * una caja y el total baja al precio de caja.
+     */
+    public static Escena precioCaja() {
+        Pane p = lienzo();
+        // 12 botellas en 3 filas de 4, dentro de un marco que al final se vuelve «caja».
+        Region marco = new Region();
+        marco.getStyleClass().add("tut-caja-marco");
+        marco.setPrefSize(196, 150);
+        ubicar(marco, 24, 30);
+        p.getChildren().add(marco);
+        List<Node> botellas = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            FontIcon b = icono("mdi2b-bottle-tonic-outline", 30, "tut-icono-acento");
+            StackPane celda = new StackPane(b);
+            celda.setPrefSize(40, 40);
+            ubicar(celda, 36 + (i % 4) * 44, 42 + (i / 4) * 44);
+            botellas.add(celda);
+            p.getChildren().add(celda);
+        }
+        Label etiquetaCaja = texto("= 1 Caja 12", "tut-leyenda");
+        ubicarCentro(etiquetaCaja, 122, 184, 196);
+        p.getChildren().add(etiquetaCaja);
+
+        VBox panel = panel(290);
+        Label piezas = texto("12 pzas", "tut-fila-valor");
+        HBox renglon = new HBox(8, texto("Leche 1 L", "tut-fila-texto"), espacio(), piezas);
+        renglon.setAlignment(Pos.CENTER_LEFT);
+        Label porPieza = texto("12 × $28.00 = $336.00", "tut-nota");
+        HBox chip = new HBox(6, icono("mdi2t-tag-outline", 15, "tut-icono-exito"), texto("Precio de caja", "tut-exito"));
+        chip.setAlignment(Pos.CENTER_LEFT);
+        Label total = texto("Total  $320.00", "tut-total");
+        HBox pie = new HBox(espacio(), total);
+        pie.getStyleClass().add("tut-pie-panel");
+        Label ahorro = texto("Se ahorra $16.00 sin cambiar de código", "tut-nota");
+        panel.getChildren().addAll(renglon, porPieza, chip, pie, ahorro);
+        ubicar(panel, 252, 26);
+        p.getChildren().add(panel);
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> {
+            piezas.setText("0 pzas");
+            total.setText("Total  $0.00");
+        }));
+        for (int i = 0; i < 12; i++) {
+            int n = i + 1;
+            double s = 0.3 + i * 0.28;
+            aparecer(t, botellas.get(i), s, 0, -10);
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s + 0.1), e -> {
+                piezas.setText(n + (n == 1 ? " pza" : " pzas"));
+                total.setText("Total  $" + (n * 28) + ".00");
+            }));
+        }
+        double junta = 0.3 + 12 * 0.28 + 0.4;
+        aparecer(t, marco, junta, 0, 0);
+        aparecer(t, etiquetaCaja, junta + 0.2, 0, 8);
+        aparecer(t, porPieza, junta + 0.3, 0, 0);
+        aparecer(t, chip, junta + 0.6, 0, 6);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(junta + 0.7), e -> total.setText("Total  $320.00")));
+        aparecer(t, ahorro, junta + 1.0, 0, 6);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(junta + 3.6)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /**
+     * Verificar la carga: el pedido de la sucursal llega lleno y se escanea lo que sube al camión;
+     * cada renglón pasa de «faltan» a «completo» y lo que no cuadra se ve antes de surtir.
+     */
+    public static Escena verificarCarga() {
+        Pane p = lienzo();
+        StackPane lector = ficha("mdi2b-barcode-scan", 72, "tut-acento");
+        ubicar(lector, 30, 34);
+        StackPane camion = ficha("mdi2t-truck-check-outline", 60, "tut-suave");
+        ubicar(camion, 36, 124);
+        p.getChildren().addAll(lector, camion);
+
+        String[] nombres = {"Leche 1 L", "Crema 1 L", "Queso Oaxaca"};
+        int[] pedido = {12, 6, 4};
+        int[] cargado = {12, 6, 3};
+        VBox panel = panel(360);
+        panel.getChildren().add(new HBox(texto("Pedido de Sucursal Centro", "tut-nota"), espacio(),
+                texto("Cargado", "tut-nota")));
+        List<Label> estados = new ArrayList<>();
+        List<FontIcon> marcas = new ArrayList<>();
+        for (int i = 0; i < nombres.length; i++) {
+            boolean completo = cargado[i] == pedido[i];
+            Label estado = texto(completo ? "✓ Completo" : "Faltan " + (pedido[i] - cargado[i]),
+                    completo ? "tut-exito" : "tut-peligro");
+            FontIcon marca = icono(completo ? "mdi2c-check-circle-outline" : "mdi2a-alert-circle-outline", 17,
+                    completo ? "tut-icono-exito" : "tut-icono-peligro");
+            HBox f = new HBox(8, texto(nombres[i], "tut-fila-texto"), espacio(), estado, marca);
+            f.setAlignment(Pos.CENTER_LEFT);
+            panel.getChildren().add(f);
+            estados.add(estado);
+            marcas.add(marca);
+        }
+        HBox aviso = new HBox(6, icono("mdi2c-clipboard-check-outline", 16, "tut-icono-aviso"),
+                texto("2 de 3 completos · revisa antes de surtir", "tut-nota"));
+        aviso.setAlignment(Pos.CENTER_LEFT);
+        aviso.getStyleClass().add("tut-pie-panel");
+        panel.getChildren().add(aviso);
+        ubicar(panel, 168, 22);
+        p.getChildren().add(panel);
+
+        Timeline t = new Timeline(new KeyFrame(Duration.ZERO, e -> {
+            for (int i = 0; i < estados.size(); i++) {
+                estados.get(i).setText("Faltan " + pedido[i]);
+                reemplazarClase(estados.get(i), "tut-exito", "tut-peligro");
+            }
+        }));
+        for (int i = 0; i < nombres.length; i++) {
+            int fila = i;
+            double s = 0.6 + i * 1.3;
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s),
+                    e -> estados.get(fila).setText("Faltan " + (pedido[fila] - cargado[fila] / 2))));
+            t.getKeyFrames().add(new KeyFrame(Duration.seconds(s + 0.6), e -> {
+                boolean completo = cargado[fila] == pedido[fila];
+                estados.get(fila).setText(completo ? "✓ Completo" : "Faltan " + (pedido[fila] - cargado[fila]));
+                if (completo) {
+                    reemplazarClase(estados.get(fila), "tut-peligro", "tut-exito");
+                }
+            }));
+            aparecer(t, marcas.get(i), s + 0.6, 0, 0);
+        }
+        aparecer(t, aviso, 4.8, 0, 8);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(7.2)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /**
+     * Estado de las cajas: cada computadora avisa a la nube, cada una recibe su estado y la que hay
+     * que revisar sube al principio de la lista.
+     */
+    public static Escena estadoCajas() {
+        Pane p = lienzo();
+        StackPane nube = ficha("mdi2c-cloud-outline", 84, "tut-acento");
+        ubicar(nube, 30, 50);
+        Label etiquetaNube = texto("La nube", "tut-nota");
+        ubicarCentro(etiquetaNube, 72, 140, 120);
+        p.getChildren().addAll(nube, etiquetaNube);
+
+        // {nombre, estado, ícono, clase del ícono}; en el orden final (lo que hay que revisar primero).
+        String[][] cajas = {
+                {"Mercado · Caja 1", "Desconectada", "mdi2a-alert-octagon-outline", "tut-icono-peligro"},
+                {"Norte · Caja 1", "Sin actualizar", "mdi2a-alert-outline", "tut-icono-aviso"},
+                {"Centro · Caja 1", "En línea", "mdi2c-check-circle-outline", "tut-icono-exito"},
+                {"Centro · Caja 2", "En línea", "mdi2c-check-circle-outline", "tut-icono-exito"}};
+        // Lugar de cada caja antes de ordenar (así llegan los avisos).
+        int[] lugarInicial = {2, 3, 0, 1};
+        double alto = 27;
+        double ancho = 330;
+        VBox panel = panel(ancho);
+        panel.setSpacing(4);
+        panel.getChildren().add(new HBox(texto("Caja", "tut-nota"), espacio(), texto("Conexión", "tut-nota")));
+        Pane lista = new Pane();
+        lista.setPrefSize(ancho - 32, alto * cajas.length);
+        lista.setMinSize(ancho - 32, alto * cajas.length);
+        panel.getChildren().add(lista);
+        ubicar(panel, 190, 10);
+        p.getChildren().add(panel);
+
+        Timeline t = new Timeline();
+        double avisos = 0.4;
+        for (int i = 0; i < cajas.length; i++) {
+            Label estado = texto(cajas[i][1], "tut-fila-valor");
+            FontIcon marca = icono(cajas[i][2], 18, cajas[i][3]);
+            HBox fila = new HBox(8, icono("mdi2m-monitor", 16, "tut-icono-suave"), texto(cajas[i][0], "tut-fila-texto"),
+                    espacio(), estado, marca);
+            fila.setAlignment(Pos.CENTER_LEFT);
+            fila.setPrefWidth(ancho - 32);
+            fila.relocate(0, i * alto);
+            lista.getChildren().add(fila);
+            double desde = (lugarInicial[i] - i) * alto;
+            double s = avisos + lugarInicial[i] * 0.55;
+            aparecer(t, estado, s, 0, 0);
+            aparecer(t, marca, s, 0, 0);
+            t.getKeyFrames().addAll(
+                    new KeyFrame(Duration.ZERO, new KeyValue(fila.translateYProperty(), desde)),
+                    new KeyFrame(Duration.seconds(3.2), new KeyValue(fila.translateYProperty(), desde)),
+                    new KeyFrame(Duration.seconds(3.9), new KeyValue(fila.translateYProperty(), 0, Interpolator.EASE_BOTH)));
+            // La nube "recibe" el aviso de las cajas que sí se conectan.
+            if (i != 0) {
+                t.getKeyFrames().addAll(
+                        new KeyFrame(Duration.seconds(s - 0.15), new KeyValue(nube.scaleXProperty(), 1),
+                                new KeyValue(nube.scaleYProperty(), 1)),
+                        new KeyFrame(Duration.seconds(s), new KeyValue(nube.scaleXProperty(), 1.1),
+                                new KeyValue(nube.scaleYProperty(), 1.1)),
+                        new KeyFrame(Duration.seconds(s + 0.2), new KeyValue(nube.scaleXProperty(), 1),
+                                new KeyValue(nube.scaleYProperty(), 1)));
+            }
+        }
+        HBox pie = new HBox(6, icono("mdi2s-sort-variant", 16, "tut-icono-acento"),
+                texto("Lo que hay que revisar sale primero", "tut-nota"));
+        pie.setAlignment(Pos.CENTER_LEFT);
+        pie.getStyleClass().add("tut-pie-panel");
+        panel.getChildren().add(pie);
+        aparecer(t, pie, 4.0, 0, 8);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(6.5)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
     /** Lotes: lo que entró primero es lo primero que sale (PEPS). */
     public static Escena peps() {
         Pane p = lienzo();

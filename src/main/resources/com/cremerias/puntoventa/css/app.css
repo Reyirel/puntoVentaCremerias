@@ -3735,6 +3735,15 @@ HBox:con-pendientes .accion-texto {
 .tut-fila-valor { -fx-font-family: "Inter SemiBold"; -fx-font-size: 13px; -fx-text-fill: -texto; }
 .tut-total { -fx-font-family: "Inter SemiBold"; -fx-font-size: 16px; -fx-text-fill: -acento-texto; }
 .tut-exito { -fx-font-family: "Inter SemiBold"; -fx-font-size: 14px; -fx-text-fill: -exito; }
+.tut-peligro { -fx-font-family: "Inter SemiBold"; -fx-font-size: 14px; -fx-text-fill: -peligro; }
+.tut-caja-marco {
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 12;
+    -fx-border-color: -acento-borde;
+    -fx-border-width: 2;
+    -fx-border-style: segments(6, 4);
+    -fx-border-radius: 12;
+}
 .tut-nota { -fx-font-size: 12px; -fx-text-fill: -texto-secundario; }
 .tut-leyenda { -fx-font-family: "Inter SemiBold"; -fx-font-size: 16px; -fx-text-fill: -texto; }
 .tut-leyenda-chica { -fx-font-size: 12px; -fx-text-fill: -texto-secundario; }
@@ -3942,4 +3951,86 @@ HBox:con-pendientes .accion-texto {
 
 .ir-a-lista .list-cell:filled:selected .ir-a-grupo {
     -fx-text-fill: -color-fg-muted;
+}
+
+/* Diferencias del conteo físico */
+.texto-exito {
+    -fx-text-fill: -exito;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+.texto-aviso {
+    -fx-text-fill: -aviso;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+/* ---------- Íconos de categoría ---------- */
+.icono-categoria { -fx-background-radius: 8; }
+.icono-categoria.tono-0 { -fx-background-color: -cat-0-fondo; }
+.icono-categoria.tono-0 .ikonli-font-icon { -fx-icon-color: -cat-0-icono; }
+.icono-categoria.tono-1 { -fx-background-color: -cat-1-fondo; }
+.icono-categoria.tono-1 .ikonli-font-icon { -fx-icon-color: -cat-1-icono; }
+.icono-categoria.tono-2 { -fx-background-color: -cat-2-fondo; }
+.icono-categoria.tono-2 .ikonli-font-icon { -fx-icon-color: -cat-2-icono; }
+.icono-categoria.tono-3 { -fx-background-color: -cat-3-fondo; }
+.icono-categoria.tono-3 .ikonli-font-icon { -fx-icon-color: -cat-3-icono; }
+.icono-categoria.tono-4 { -fx-background-color: -cat-4-fondo; }
+.icono-categoria.tono-4 .ikonli-font-icon { -fx-icon-color: -cat-4-icono; }
+.icono-categoria.tono-5 { -fx-background-color: -cat-5-fondo; }
+.icono-categoria.tono-5 .ikonli-font-icon { -fx-icon-color: -cat-5-icono; }
+.icono-categoria.tono-6 { -fx-background-color: -cat-6-fondo; }
+.icono-categoria.tono-6 .ikonli-font-icon { -fx-icon-color: -cat-6-icono; }
+.icono-categoria.tono-7 { -fx-background-color: -cat-7-fondo; }
+.icono-categoria.tono-7 .ikonli-font-icon { -fx-icon-color: -cat-7-icono; }
+.celda-con-icono { -fx-spacing: 10; -fx-alignment: center-left; }
+
+/* ---------- Barra de nivel (Mínimos y máximos) ---------- */
+.barra-nivel { -fx-background-color: -neutro-suave; -fx-background-radius: 3; }
+.barra-nivel-relleno { -fx-background-color: -exito; -fx-background-radius: 3; }
+.barra-nivel-relleno:bajo { -fx-background-color: -peligro; }
+.barra-nivel-minimo { -fx-background-color: -texto-secundario; }
+
+.icono-celda { -fx-icon-size: 16px; -fx-icon-color: -texto-secundario; }
+.boton-periodo { -fx-min-height: 34; }
+
+/* ===================================================================
+   Splash de entrada (mientras la caja prepara su base)
+   =================================================================== */
+.splash {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 18;
+    -fx-border-color: -borde-sutil;
+    -fx-border-radius: 18;
+    -fx-padding: 34 40 30 40;
+    -fx-effect: dropshadow(gaussian, rgba(17, 24, 39, 0.22), 28, 0.15, 0, 8);
+}
+.splash-raiz { -fx-padding: 30; }
+.splash-logo {
+    -fx-background-color: -acento;
+    -fx-background-radius: 20;
+    -fx-min-width: 84; -fx-min-height: 84; -fx-max-width: 84; -fx-max-height: 84;
+    -fx-alignment: center;
+}
+.splash-logo-icono { -fx-icon-color: #FFFFFF; }
+.splash-nombre { -fx-font-family: "Inter SemiBold"; -fx-font-size: 28px; -fx-text-fill: -texto; }
+.splash-lema { -fx-font-size: 14px; -fx-text-fill: -texto-secundario; }
+.splash-categoria {
+    -fx-background-color: -superficie-sutil;
+    -fx-background-radius: 10;
+    -fx-min-width: 36; -fx-min-height: 36; -fx-max-width: 36; -fx-max-height: 36;
+    -fx-alignment: center;
+}
+.splash-categoria-icono { -fx-icon-color: -texto-tenue; }
+.splash-categoria:activa { -fx-background-color: -acento-suave; }
+.splash-categoria:activa .splash-categoria-icono { -fx-icon-color: -acento; }
+.splash-barra { -fx-background-color: -superficie-sutil; -fx-background-radius: 3; }
+.splash-barra-relleno { -fx-background-color: -acento; -fx-background-radius: 3; }
+.splash-estado { -fx-font-size: 12.5px; -fx-text-fill: -texto-secundario; }
+
+.texto-peligro {
+    -fx-text-fill: -peligro;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
 }

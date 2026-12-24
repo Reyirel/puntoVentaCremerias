@@ -16,12 +16,15 @@ sincroniza con un proyecto de Supabase compartido entre todas las sucursales.
 
 ## Módulos principales
 
-- **Caja / Venta**: cobro con báscula (PLU), código de barras, pago mixto, ventas en espera, notas sin venta.
-- **Catálogo**: productos, presentaciones (kilo, pieza, caja), categorías, precios por canal (mostrador/mayoreo), temporadas.
-- **Inventario**: existencias por sucursal y almacén, lotes con PEPS (primero en entrar, primero en salir), ajustes, transformaciones, recepción de surtidos, reabastecimiento automático.
+- **Caja / Venta**: cobro con báscula (PLU), código de barras, pago mixto, ventas en espera, notas sin venta, «lo más vendido» con F1 y **precio de caja automático** (las piezas sueltas que juntan una caja se cobran a precio de caja si sale más barato).
+- **Catálogo**: productos con ícono por categoría, presentaciones (kilo, pieza, caja), precios por canal (mostrador/mayoreo), temporadas, duplicar producto.
+- **Inventario**: existencias por sucursal y almacén, lotes con PEPS (primero en entrar, primero en salir), ajustes y conteo con escáner, transformaciones, reabastecimiento automático (la sucursal pide sola al llegar a su mínimo por ventas, ajustes, devoluciones o recepciones incompletas; la central decide qué surtir).
+- **Surtidos**: escáner con cajas y `3*código`, «lo que está en su mínimo», **verificar la carga con escáner** antes de surtir, QR del pedido para el chofer, recepción con escáner y motivo por diferencia («Llegó dañado» / «No llegó»).
 - **Compras y devoluciones**: compras a proveedor, devoluciones de cliente y a proveedor.
 - **Administración**: usuarios y roles, permisos, reglas de horario de caja, gastos, nómina, crédito a clientes.
 - **Indicadores**: ventas por día, evolución, reconciliación de caja (arqueo).
+- **Estado de las cajas**: cada computadora avisa a la nube cada minuto; el administrador ve cuál está desconectada, con cambios por subir o sin actualizar. Varias computadoras por sucursal sin recibir dos veces el mismo surtido ni duplicar órdenes.
+- **Ayuda en la app**: splash de entrada, tutorial animado por rol (se repite desde el menú de la cuenta → «Ver tutorial»), tamaño de pantalla de 100 a 150 %, «Ir a…» con Ctrl+K y exportar a Excel en todas las listas.
 - **Sincronización con la nube**: una caja nueva se conecta sola la primera vez que entra un administrador de Supabase; después sincroniza en segundo plano. Ver [`supabase/README.md`](supabase/README.md) para el detalle del backend.
 
 ## Roles
@@ -43,8 +46,14 @@ src/main/java/com/cremerias/puntoventa/
 
 supabase/          esquema, políticas y Edge Functions del backend en la nube
 packaging/         scripts para generar el ejecutable/instalador
-docs/              auditoría, plan y bitácora de cambios del proyecto
+docs/              guía del administrador (PDF), auditoría, plan y bitácora de cambios del proyecto
 ```
+
+## Documentación
+
+- [`docs/Guia_Administrador_Cremeria.pdf`](docs/Guia_Administrador_Cremeria.pdf): guía para el personal administrador, con capturas. La sección «Novedades de diciembre 2026» (justo después de la portada) explica lo nuevo: pedidos automáticos y verificación de la carga, QR del pedido, recepción con motivo, precio de caja automático, Estado de las cajas y atajos.
+- [`docs/QR-PEDIDO-CAJA.md`](docs/QR-PEDIDO-CAJA.md): formato del QR del pedido que lee la app del chofer.
+- [`supabase/README.md`](supabase/README.md) y [`supabase/RUTA.md`](supabase/RUTA.md): backend en la nube y lo que necesita la app del camión.
 
 ## Requisitos para desarrollar
 

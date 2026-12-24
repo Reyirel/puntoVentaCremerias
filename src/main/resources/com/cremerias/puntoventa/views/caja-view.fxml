@@ -37,9 +37,9 @@
                     </right>
                 </CustomTextField>
                 <Button fx:id="botonBuscar" onAction="#onBuscar" styleClass="boton-buscar" focusTraversable="false"
-                        accessibleText="Buscar producto (F1)">
+                        accessibleText="Buscar producto (F1). Con la búsqueda vacía muestra lo más vendido">
                     <tooltip>
-                        <Tooltip text="Buscar producto (F1)"/>
+                        <Tooltip text="Buscar producto (F1) · con la búsqueda vacía muestra lo más vendido"/>
                     </tooltip>
                     <graphic>
                         <FontIcon iconLiteral="mdi2m-magnify"/>

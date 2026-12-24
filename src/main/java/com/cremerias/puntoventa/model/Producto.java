@@ -21,6 +21,7 @@ import java.util.Map;
  * @param tramoExtra      lote y precio para cotizar lo que exceda la existencia (no se deja vender)
  * @param escalas         escalas de mayoreo que cubren esta presentación en la sucursal
  * @param mermaPct        merma del derivado: al venderlo se descuenta además este % del original
+ * @param cajas           presentaciones mayores del producto (caja, paquete) para el precio de caja automático
  */
 public record Producto(
         String id,
@@ -39,7 +40,8 @@ public record Producto(
         List<Tarifa.Tramo> tramos,
         Tarifa.Tramo tramoExtra,
         List<Escala> escalas,
-        BigDecimal mermaPct
+        BigDecimal mermaPct,
+        List<PrecioCaja.Caja> cajas
 ) {
 
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
@@ -47,6 +49,22 @@ public record Producto(
     public Producto {
         escalas = escalas == null ? List.of() : List.copyOf(escalas);
         mermaPct = mermaPct == null ? BigDecimal.ZERO : mermaPct;
+        cajas = cajas == null ? List.of() : List.copyOf(cajas);
+    }
+
+    /** Artículo sin precio de caja automático. */
+    public Producto(String id, String productoId, String codigoBarras, String clave, String codigoInventario,
+                    String nombre, String categoria, Unidad unidad, Unidad unidadBase, BigDecimal factor,
+                    long precioCentavos, BigDecimal existencia, BigDecimal inventarioMinimo,
+                    List<Tarifa.Tramo> tramos, Tarifa.Tramo tramoExtra, List<Escala> escalas, BigDecimal mermaPct) {
+        this(id, productoId, codigoBarras, clave, codigoInventario, nombre, categoria, unidad, unidadBase, factor,
+                precioCentavos, existencia, inventarioMinimo, tramos, tramoExtra, escalas, mermaPct, List.of());
+    }
+
+    /** El mismo artículo con sus presentaciones mayores para el precio de caja. */
+    public Producto conCajas(List<PrecioCaja.Caja> nuevas) {
+        return new Producto(id, productoId, codigoBarras, clave, codigoInventario, nombre, categoria, unidad, unidadBase,
+                factor, precioCentavos, existencia, inventarioMinimo, tramos, tramoExtra, escalas, mermaPct, nuevas);
     }
 
     /** Artículo sin escalas de mayoreo ni merma. */
@@ -55,7 +73,7 @@ public record Producto(
                     long precioCentavos, BigDecimal existencia, BigDecimal inventarioMinimo,
                     List<Tarifa.Tramo> tramos, Tarifa.Tramo tramoExtra) {
         this(id, productoId, codigoBarras, clave, codigoInventario, nombre, categoria, unidad, unidadBase, factor,
-                precioCentavos, existencia, inventarioMinimo, tramos, tramoExtra, List.of(), BigDecimal.ZERO);
+                precioCentavos, existencia, inventarioMinimo, tramos, tramoExtra, List.of(), BigDecimal.ZERO, List.of());
     }
 
     public boolean sinExistencia() {

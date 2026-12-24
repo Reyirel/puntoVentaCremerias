@@ -97,6 +97,27 @@ class SurtidosRecepcionTest extends EscenarioBase {
     }
 
     @Test
+    void loQueLlegoDanadoNoEntraALaSucursalYLaCentralVeElMotivo() {
+        BigDecimal enSucursal = existencia(queso.id(), matriz.id());
+        var surtido = surtir(matriz, "10", SurtidoService.FormaPago.EFECTIVO);
+        var porRecibir = recepciones.porRecibir(surtido.resumen().id());
+        recepciones.recibir(Ids.nuevo(), surtido.resumen().id(), List.of(new RecepcionSurtidoService.LineaRecibida(
+                porRecibir.lineas().getFirst().surtidoDetalleId(), new BigDecimal("8"), RecepcionSurtidoService.Motivo.DANADO)),
+                null, supervisor);
+
+        // Solo entra lo que llegó bien.
+        mismo(enSucursal.add(new BigDecimal("8")).toPlainString(), existencia(queso.id(), matriz.id()));
+        var dif = recepciones.diferencias(true, administrador).getFirst();
+        mismo("2", dif.cantidad());
+        assertEquals(RecepcionSurtidoService.Motivo.DANADO, dif.motivo());
+        // Sin motivo (cajas anteriores) se toma como «no llegó».
+        var otro = surtir(matriz, "3", SurtidoService.FormaPago.EFECTIVO);
+        recibir(otro, "2", supervisor);
+        assertTrue(recepciones.diferencias(true, administrador).stream()
+                .anyMatch(x -> x.surtidoId().equals(otro.resumen().id()) && x.motivo() == RecepcionSurtidoService.Motivo.NO_LLEGO));
+    }
+
+    @Test
     void unaPerdidaEnElTrasladoNoRegresaAlAlmacenNiSeAcreditaSiNoSePide() {
         BigDecimal enAlmacen = existencia(queso.id(), almacen.id());
         var surtido = surtir(matriz, "5", SurtidoService.FormaPago.CREDITO);

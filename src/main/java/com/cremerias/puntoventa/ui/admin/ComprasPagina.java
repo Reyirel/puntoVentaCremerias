@@ -153,7 +153,7 @@ public class ComprasPagina extends Pagina {
             del.getStyleClass().add("etiqueta-filtro");
             Label al = new Label("al");
             al.getStyleClass().add("etiqueta-filtro");
-            periodoActual = new HBox(8, del, desde, al, hasta);
+            periodoActual = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
             periodoActual.setAlignment(Pos.CENTER_LEFT);
         }
         if (periodoActual.getParent() instanceof javafx.scene.layout.Pane padre) {
@@ -265,7 +265,7 @@ public class ComprasPagina extends Pagina {
                 .setContexto(Texto.plural(visibles.stream().mapToInt(CompraService.Resumen::lineas).sum(), "línea", "líneas"));
         long conBonificacion = visibles.stream().filter(CompraService.Resumen::conBonificacion).count();
         metricaBonificadas.setValor(String.valueOf(conBonificacion)).setContexto("Compras con mercancía regalada");
-        barraCompras.setResultados(compras.mostrados() == compras.total() ? Texto.plural(compras.total(), "compra", "compras")
+        barraCompras.exportar(compras, "Compras");        barraCompras.setResultados(compras.mostrados() == compras.total() ? Texto.plural(compras.total(), "compra", "compras")
                 : compras.mostrados() + " de " + Texto.plural(compras.total(), "compra", "compras"));
     }
 
@@ -357,7 +357,7 @@ public class ComprasPagina extends Pagina {
         String t = barraProveedores.busqueda();
         proveedores.setFiltro(p -> t.isEmpty() || Texto.contiene(p.nombre(), t) || Texto.contiene(p.rfc(), t)
                 || Texto.contiene(p.contacto(), t));
-        barraProveedores.setResultados(Texto.plural(proveedores.mostrados(), "proveedor", "proveedores"));
+        barraProveedores.exportar(proveedores, "Proveedores");        barraProveedores.setResultados(Texto.plural(proveedores.mostrados(), "proveedor", "proveedores"));
     }
 
     private void cambiarActivo(CompraService.Proveedor p) {
@@ -401,7 +401,7 @@ public class ComprasPagina extends Pagina {
         String t = barraDevoluciones.busqueda();
         devoluciones.setFiltro(d -> t.isEmpty() || Texto.contiene(d.folio(), t) || Texto.contiene(d.proveedor(), t)
                 || Texto.contiene(d.motivo(), t) || Texto.contiene(d.compraFolio(), t));
-        barraDevoluciones.setResultados(Texto.plural(devoluciones.mostrados(), "devolución", "devoluciones"));
+        barraDevoluciones.exportar(devoluciones, "Devoluciones a proveedor");        barraDevoluciones.setResultados(Texto.plural(devoluciones.mostrados(), "devolución", "devoluciones"));
     }
 
     /** Regresa mercancía al proveedor; {@code compra} la liga a una compra (sale de sus lotes). */

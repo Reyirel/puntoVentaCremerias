@@ -95,11 +95,11 @@ public class HistorialPagina extends Pagina {
         Label al = new Label("al");
         del.getStyleClass().add("etiqueta-filtro");
         al.getStyleClass().add("etiqueta-filtro");
-        HBox periodo = new HBox(8, del, desde, al, hasta);
+        HBox periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
-        barra.buscador("Buscar folio, descripción, usuario o id");
+        barra.buscador("Buscar folio, descripción o usuario");
         barra.agregar(periodo);
         tipo = barra.filtro("Tipo", new ComboBox<>(FXCollections.observableArrayList(new ArrayList<>(TIPOS.values()))),
                 TIPOS.get(""), t -> t);

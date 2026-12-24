@@ -20,6 +20,8 @@ public class LineaVenta {
     private final ReadOnlyLongWrapper importe = new ReadOnlyLongWrapper();
     private final ReadOnlyLongWrapper importeLista = new ReadOnlyLongWrapper();
     private final ReadOnlyObjectWrapper<Escala.Nivel> nivel = new ReadOnlyObjectWrapper<>(Escala.Nivel.MENUDEO);
+    /** Cómo se aplicó el precio de caja automático (p. ej. «12 pzas a precio de Caja 12»), o null. */
+    private final ReadOnlyObjectWrapper<String> precioCaja = new ReadOnlyObjectWrapper<>();
 
     public LineaVenta(Producto producto, BigDecimal cantidad) {
         this.producto = producto;
@@ -76,9 +78,23 @@ public class LineaVenta {
         importe.set(valor);
     }
 
+    /** Detalle del precio de caja automático, o null si se cobra a precio de pieza. */
+    public String getPrecioCaja() {
+        return precioCaja.get();
+    }
+
+    public ReadOnlyObjectProperty<String> precioCajaProperty() {
+        return precioCaja.getReadOnlyProperty();
+    }
+
     void aplicar(Escalas.Aplicacion aplicacion) {
+        aplicar(aplicacion, null);
+    }
+
+    void aplicar(Escalas.Aplicacion aplicacion, String detalleCaja) {
         importeLista.set(aplicacion.importeLista());
         nivel.set(aplicacion.nivel());
+        precioCaja.set(aplicacion.nivel() == Escala.Nivel.MENUDEO ? detalleCaja : null);
         importe.set(aplicacion.importe());
     }
 }

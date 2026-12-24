@@ -82,6 +82,8 @@ public class AjusteService {
     private final String dispositivoId;
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    /** Si lo que salió deja al producto en su mínimo, se pide solo al almacén. */
+    private final ReabastecimientoAutomatico reabastecimiento = new ReabastecimientoAutomatico();
 
     public AjusteService(Database database, String dispositivoId) {
         this.database = database;
@@ -141,6 +143,9 @@ public class AjusteService {
                     inventario.registrar(c, producto.id(), ubicacion.id(), s.lote().id(), "AJUSTE", s.cantidad().negate(),
                             ajusteId, quien.id(), motivo.nombre());
                     costo -= s.costoCentavos();
+                }
+                if (!ubicacion.esAlmacen()) {
+                    reabastecimiento.revisar(c, ubicacion.id(), producto.id(), quien, dispositivoId);
                 }
             } else {
                 LoteRepository.Lote lote = Peps.loteDeEntrada(c, producto.id(), ubicacion.id(), loteId, !ubicacion.esAlmacen())

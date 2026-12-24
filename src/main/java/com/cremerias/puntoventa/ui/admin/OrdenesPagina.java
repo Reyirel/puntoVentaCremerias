@@ -74,16 +74,16 @@ public class OrdenesPagina extends Pagina {
 
         pendientes = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         pendientes.setClave(OrdenRepository.Orden::id);
-        pendientes.fecha("Generada", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA).ancho(142);
+        pendientes.fecha("Generada", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA).ancho(140);
         pendientes.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).ancho(160);
         pendientes.dosLineas("Producto", OrdenRepository.Orden::producto, OrdenRepository.Orden::folio).flexible(170);
         pendientes.cantidad("Existencia", OrdenRepository.Orden::existencia, o -> Unidad.valueOf(o.unidad()),
-                        o -> "Mínimo " + cantidad(o, o.minimo())).ancho(140)
+                        o -> "Mínimo " + cantidad(o, o.minimo())).ancho(134)
                 .ayuda("Existencia de la sucursal al generarse la orden, y el mínimo que la disparó.");
         pendientes.cantidad("Se pide", OrdenRepository.Orden::cantidadSugerida, o -> Unidad.valueOf(o.unidad()),
-                        o -> "Máximo " + cantidad(o, o.maximo())).ancho(140).clase("columna-fuerte")
+                        o -> "Máximo " + cantidad(o, o.maximo())).ancho(134).clase("columna-fuerte")
                 .ayuda("Lo que falta para llegar al máximo.");
-        pendientes.nodo("", this::botonesDecision).ancho(222).minimo(222);
+        pendientes.nodo("", this::botonesDecision).ancho(276).minimo(276);
         pendientes.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay órdenes pendientes.",
                 "Cuando una sucursal llegue a su mínimo, su orden aparecerá aquí.").tono("exito"));
         pendientes.setSinResultados(EstadoVacio.sinResultados("No encontramos órdenes con esa búsqueda.", barra::limpiar));
@@ -129,10 +129,24 @@ public class OrdenesPagina extends Pagina {
         aprobar.setOnAction(e -> aprobar(o));
         aprobar.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         aprobar.setTooltip(new javafx.scene.control.Tooltip("Revisa la cantidad, fija precios y surte desde el almacén"));
-        Button rechazar = Ui.boton("Rechazar…", null, "flat", "danger", "small");
+        Button rechazar = Ui.boton(null, "mdi2c-close-circle-outline", "flat", "danger", "small", "button-icon");
+        rechazar.setTooltip(new javafx.scene.control.Tooltip("Rechazar la orden…"));
+        rechazar.setAccessibleText("Rechazar la orden " + o.folio());
         rechazar.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         rechazar.setOnAction(e -> rechazar(o));
         HBox h = new HBox(6, aprobar, rechazar);
+        // Varias órdenes de la misma sucursal: se surten juntas en un solo viaje.
+        List<OrdenRepository.Orden> deLaSucursal = pendientes.datos().stream()
+                .filter(x -> x.sucursalId().equals(o.sucursalId())).toList();
+        if (deLaSucursal.size() > 1) {
+            Button todas = Ui.boton("Todas (" + deLaSucursal.size() + ")", "mdi2c-check-all", "small");
+            todas.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            todas.setTooltip(new javafx.scene.control.Tooltip("Surtir en uno solo las " + deLaSucursal.size()
+                    + " órdenes pendientes de " + o.sucursal()));
+            todas.setAccessibleText("Aprobar las " + deLaSucursal.size() + " órdenes de " + o.sucursal());
+            todas.setOnAction(e -> aprobarTodas(o.sucursalId()));
+            h.getChildren().add(1, todas);
+        }
         h.setAlignment(Pos.CENTER_RIGHT);
         return h;
     }
@@ -164,7 +178,7 @@ public class OrdenesPagina extends Pagina {
                     || Texto.contiene(o.producto(), t));
         }
         TablaDatos<OrdenRepository.Orden> visible = porAprobar.isSelected() ? pendientes : atendidas;
-        barra.setResultados(visible.mostrados() == visible.total() ? Texto.plural(visible.total(), "orden", "órdenes")
+        barra.exportar(visible, "Ordenes de reabasto");        barra.setResultados(visible.mostrados() == visible.total() ? Texto.plural(visible.total(), "orden", "órdenes")
                 : visible.mostrados() + " de " + Texto.plural(visible.total(), "orden", "órdenes"));
     }
 
@@ -180,6 +194,40 @@ public class OrdenesPagina extends Pagina {
                 return;
             }
             DialogoSurtido.mostrar(a, sucursal, producto, o.cantidadSugerida(), o.id(), () -> {
+                alMostrar();
+                a.refrescarContadores().run();
+            });
+        }, e -> a.avisos().error(AdminContexto.mensaje(e)));
+    }
+
+    private void aprobarTodas(String sucursalId) {
+        List<OrdenRepository.Orden> lista = pendientes.datos().stream()
+                .filter(x -> x.sucursalId().equals(sucursalId)).toList();
+        Cargador.ejecutar(() -> new Object[]{a.admin().productos().listar(), a.admin().sucursales().listar()}, datos -> {
+            @SuppressWarnings("unchecked")
+            Map<String, ProductoCatalogo> productos = ((List<ProductoCatalogo>) datos[0]).stream()
+                    .filter(ProductoCatalogo::activo).collect(java.util.stream.Collectors.toMap(ProductoCatalogo::id, p -> p));
+            @SuppressWarnings("unchecked")
+            Sucursal sucursal = ((List<Sucursal>) datos[1]).stream().filter(s -> s.id().equals(sucursalId) && s.activo())
+                    .findFirst().orElse(null);
+            if (sucursal == null) {
+                a.avisos().error("La sucursal ya no está activa: rechaza sus órdenes.");
+                return;
+            }
+            List<Map.Entry<ProductoCatalogo, BigDecimal>> lineas = new java.util.ArrayList<>();
+            Map<String, String> ordenes = new java.util.LinkedHashMap<>();
+            for (OrdenRepository.Orden o : lista) {
+                ProductoCatalogo p = productos.get(o.productoId());
+                if (p != null) {
+                    lineas.add(Map.entry(p, o.cantidadSugerida()));
+                    ordenes.put(o.id(), p.id());
+                }
+            }
+            if (ordenes.isEmpty()) {
+                a.avisos().error("Los productos de estas órdenes ya no están activos: recházalas.");
+                return;
+            }
+            DialogoSurtido.aprobarVarias(a, sucursal, lineas, ordenes, () -> {
                 alMostrar();
                 a.refrescarContadores().run();
             });

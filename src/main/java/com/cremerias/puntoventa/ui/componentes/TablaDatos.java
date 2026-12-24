@@ -97,6 +97,10 @@ public class TablaDatos<T> {
     private enum Estado { CARGANDO, DATOS, ERROR }
 
     private final ObservableList<T> fuente = FXCollections.observableArrayList();
+    /** Clave en las propiedades de cada columna con el texto que se exporta a Excel. */
+    private static final String EXPORTAR = "tabla-datos.exportar";
+    private static final String SIN_ENCOGER = "tabla-datos.sin-encoger";
+    private static final DateTimeFormatter FECHA_EXPORTAR = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final FilteredList<T> filtrados = new FilteredList<>(fuente, x -> true);
     private final SortedList<T> ordenados = new SortedList<>(filtrados);
     private final TableView<T> tabla = new TableView<>(ordenados);
@@ -176,6 +180,64 @@ public class TablaDatos<T> {
     /** Filas que pasan el filtro, en el orden en que se ven. */
     public List<T> visibles() {
         return List.copyOf(ordenados);
+    }
+
+    /** Para columnas armadas a mano (campos editables): el texto con que salen al exportar. */
+    public static <T> void exportarColumna(TableColumn<T, ?> columna, Function<T, String> texto) {
+        columna.getProperties().put(EXPORTAR, texto);
+    }
+
+    /** ¿Hay columnas que se puedan exportar y filas a la vista? */
+    public boolean exportable() {
+        return !ordenados.isEmpty() && tabla.getVisibleLeafColumns().stream().anyMatch(c -> c.getProperties().containsKey(EXPORTAR));
+    }
+
+    /**
+     * Lo que se ve (filtrado y en el orden actual) como CSV para Excel: columnas visibles, importes
+     * como número ("1234.50") y fechas "aaaa-mm-dd hh:mm".
+     */
+    @SuppressWarnings("unchecked")
+    public String csv() {
+        List<TableColumn<T, ?>> columnas = new ArrayList<>();
+        for (TableColumn<T, ?> c : tabla.getVisibleLeafColumns()) {
+            if (c.getProperties().containsKey(EXPORTAR)) {
+                columnas.add(c);
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < columnas.size(); i++) {
+            sb.append(i == 0 ? "" : ",").append(campoCsv(columnas.get(i).getText()));
+        }
+        sb.append("\r\n");
+        for (T fila : ordenados) {
+            for (int i = 0; i < columnas.size(); i++) {
+                Function<T, String> f = (Function<T, String>) columnas.get(i).getProperties().get(EXPORTAR);
+                String v;
+                try {
+                    v = f.apply(fila);
+                } catch (RuntimeException e) {
+                    v = "";
+                }
+                sb.append(i == 0 ? "" : ",").append(campoCsv(v));
+            }
+            sb.append("\r\n");
+        }
+        return sb.toString();
+    }
+
+    static String campoCsv(String v) {
+        if (v == null) {
+            return "";
+        }
+        String t = v.replace("\r", " ").replace("\n", " ");
+        if (t.equals("—")) {
+            return ""; // el guion de «sin dato» de la pantalla queda como celda vacía
+        }
+        // Evita que Excel interprete un texto como fórmula (=, +, -, @ al inicio), salvo números.
+        if (!t.isEmpty() && "=+-@".indexOf(t.charAt(0)) >= 0 && !t.matches("-\\d.*")) {
+            t = "'" + t;
+        }
+        return t.contains(",") || t.contains("\"") || t.contains(";") ? "\"" + t.replace("\"", "\"\"") + "\"" : t;
     }
 
     public int total() {
@@ -359,7 +421,11 @@ public class TablaDatos<T> {
     /** Lo más que se encoge una columna; las de ancho fijo (acciones) no se encogen. */
     private static double limiteEncogido(TableColumn<?, ?> c) {
         double base = anchoBase(c);
-        return c.isResizable() ? Math.min(base, Math.max(c.getMinWidth(), base * ENCOGIMIENTO_MAXIMO)) : base;
+        // Las etiquetas de estado no se encogen: recortadas («Recibido con dif…») ya no se entienden.
+        if (!c.isResizable() || Boolean.TRUE.equals(c.getProperties().get(SIN_ENCOGER))) {
+            return base;
+        }
+        return Math.min(base, Math.max(c.getMinWidth(), base * ENCOGIMIENTO_MAXIMO));
     }
 
     /**
@@ -501,6 +567,12 @@ public class TablaDatos<T> {
             return this;
         }
 
+        /** Texto con que la columna sale al exportar (las columnas de nodos no se exportan si no se indica). */
+        public Columna<V> exportar(Function<T, String> texto) {
+            exportarColumna(columna, texto);
+            return this;
+        }
+
         public TableColumn<T, V> columna() {
             return columna;
         }
@@ -512,7 +584,7 @@ public class TablaDatos<T> {
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(valor.apply(f.getValue())));
         c.setComparator(Texto.ORDEN);
         c.setCellFactory(col -> new CeldaTexto<>(Function.identity(), null, false));
-        return new Columna<>(c);
+        return new Columna<>(c).exportar(valor);
     }
 
     /** Texto principal con una línea secundaria debajo; muestra el texto completo al pasar el mouse. */
@@ -521,7 +593,50 @@ public class TablaDatos<T> {
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(principal.apply(f.getValue())));
         c.setComparator(Texto.ORDEN);
         c.setCellFactory(col -> new CeldaTexto<>(Function.identity(), secundaria, true));
-        return new Columna<>(c);
+        return new Columna<>(c).exportar(f -> {
+            String a = principal.apply(f);
+            String b = secundaria == null ? null : secundaria.apply(f);
+            return b == null || b.isBlank() ? a : (a == null ? "" : a) + " · " + b;
+        });
+    }
+
+    /**
+     * Producto con el ícono de su categoría a la izquierda: nombre arriba y detalle abajo.
+     * El ícono ayuda a ubicar el producto de un vistazo; el texto exportado no cambia.
+     */
+    public Columna<String> producto(String titulo, Function<T, String> principal, Function<T, String> secundaria,
+                                    Function<T, String> categoria) {
+        Columna<String> col = dosLineas(titulo, principal, secundaria);
+        col.columna().setCellFactory(c -> new CeldaTexto<>(Function.identity(), secundaria, true, categoria));
+        return col;
+    }
+
+    /** Texto con un ícono a la izquierda (categorías de gasto, tipos…): se reconoce de un vistazo. */
+    public Columna<String> textoConIcono(String titulo, Function<T, String> valor, Function<T, String> icono) {
+        TableColumn<T, String> c = new TableColumn<>(titulo);
+        c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(valor.apply(f.getValue())));
+        c.setComparator(Texto.ORDEN);
+        c.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String v, boolean vacio) {
+                super.updateItem(v, vacio);
+                T fila = vacio ? null : fila(this);
+                if (vacio || v == null || fila == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                setText(v);
+                String nombre = icono.apply(fila);
+                FontIcon i = nombre == null ? null : new FontIcon(nombre);
+                if (i != null) {
+                    i.getStyleClass().add("icono-celda");
+                }
+                setGraphic(i);
+                setGraphicTextGap(8);
+            }
+        });
+        return new Columna<>(c).exportar(valor);
     }
 
     /** Texto largo que puede recortarse: el completo aparece en la ayuda. */
@@ -530,7 +645,7 @@ public class TablaDatos<T> {
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(valor.apply(f.getValue())));
         c.setComparator(Texto.ORDEN);
         c.setCellFactory(col -> new CeldaTexto<>(Function.identity(), null, true));
-        return new Columna<>(c);
+        return new Columna<>(c).exportar(valor);
     }
 
     /** Importe en centavos: alineado a la derecha y ordenado como número. */
@@ -538,7 +653,11 @@ public class TablaDatos<T> {
         TableColumn<T, Long> c = new TableColumn<>(titulo);
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(centavos.apply(f.getValue())));
         c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : Dinero.formatear(v)));
-        return new Columna<>(c).numero().ancho(120);
+        // Un importe recortado («$277.…») engaña: no se encoge de más.
+        return new Columna<>(c).numero().ancho(120).minimo(96).exportar(f -> {
+            Long v = centavos.apply(f);
+            return v == null ? "" : BigDecimal.valueOf(v, 2).toPlainString();
+        });
     }
 
     /** Cantidad con su unidad: ordena primero por unidad (piezas, kilos) y luego por cantidad. */
@@ -565,7 +684,10 @@ public class TablaDatos<T> {
         });
         c.setComparator(Comparator.nullsFirst(Comparator.naturalOrder()));
         c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : v.toString()));
-        return new Columna<>(c).numero().ancho(120);
+        return new Columna<>(c).numero().ancho(120).exportar(f -> {
+            BigDecimal v = cantidad.apply(f);
+            return v == null ? "" : Cantidades.formatear(unidad.apply(f), v);
+        });
     }
 
     /** Cantidad con una línea secundaria debajo (ej. la existencia y su mínimo); ordena por la cantidad. */
@@ -594,7 +716,7 @@ public class TablaDatos<T> {
                 setText(fila == null ? null : formato.apply(fila, v));
             }
         });
-        return new Columna<>(c);
+        return new Columna<>(c).exportar(f -> formato.apply(f, valor.apply(f)));
     }
 
     /** Número cualquiera (conteos, porcentajes) alineado a la derecha y ordenado como número. */
@@ -603,7 +725,10 @@ public class TablaDatos<T> {
         TableColumn<T, N> c = new TableColumn<>(titulo);
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(valor.apply(f.getValue())));
         c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : formato.apply(v)));
-        return new Columna<>(c).numero().ancho(96);
+        return new Columna<>(c).numero().ancho(96).exportar(f -> {
+            N v = valor.apply(f);
+            return v == null ? "" : formato.apply(v);
+        });
     }
 
     /** Fecha y hora; ordena cronológicamente. */
@@ -613,7 +738,10 @@ public class TablaDatos<T> {
         DateTimeFormatter fmt = formato == null ? FECHA_HORA : formato;
         c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : fmt.format(v.atZone(ZoneId.systemDefault()))));
         c.setComparator(Comparator.nullsFirst(Comparator.naturalOrder()));
-        return new Columna<>(c).ancho(140);
+        return new Columna<>(c).ancho(140).exportar(f -> {
+            Instant v = valor.apply(f);
+            return v == null ? "" : FECHA_EXPORTAR.format(v.atZone(ZoneId.systemDefault()));
+        });
     }
 
     /** Fecha con una línea secundaria debajo (ej. el día y, abajo, la hora); ordena cronológicamente. */
@@ -647,7 +775,11 @@ public class TablaDatos<T> {
                 setGraphic(etiqueta);
             }
         });
-        return new Columna<>(c).ancho(140);
+        c.getProperties().put(SIN_ENCOGER, Boolean.TRUE);
+        return new Columna<>(c).ancho(140).exportar(f -> {
+            V v = valor.apply(f);
+            return v == null || texto.apply(v) == null ? "" : texto.apply(v);
+        });
     }
 
     /**
@@ -702,8 +834,19 @@ public class TablaDatos<T> {
         private final Label segunda = new Label();
         private final VBox caja = new VBox(1, principal, segunda);
         private final Tooltip tooltip = new Tooltip();
+        private final Function<T, String> categoria;
+        private final HBox conIcono = new HBox();
 
         CeldaTexto(Function<V, String> texto, Function<T, String> secundaria, boolean ayuda) {
+            this(texto, secundaria, ayuda, null);
+        }
+
+        CeldaTexto(Function<V, String> texto, Function<T, String> secundaria, boolean ayuda,
+                   Function<T, String> categoria) {
+            this.categoria = categoria;
+            conIcono.getStyleClass().add("celda-con-icono");
+            conIcono.setMinWidth(0);
+            HBox.setHgrow(caja, javafx.scene.layout.Priority.ALWAYS);
             this.texto = texto;
             this.secundaria = secundaria;
             this.ayuda = ayuda;
@@ -739,7 +882,13 @@ public class TablaDatos<T> {
                 segunda.setVisible(s != null && !s.isBlank());
                 caja.setAlignment(getStyleClass().contains("columna-numero") ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
                 setText(null);
-                setGraphic(caja);
+                if (categoria == null) {
+                    setGraphic(caja);
+                } else {
+                    conIcono.getChildren().setAll(IconoCategoria.crear(fila == null ? null : categoria.apply(fila), t, 30),
+                            caja);
+                    setGraphic(conIcono);
+                }
                 t = s == null || s.isBlank() ? t : t + "\n" + s;
             }
             if (ayuda && t != null && !t.isBlank()) {

@@ -147,6 +147,7 @@ public class ProductosSucursalPagina extends Pagina {
         categoria = barra.filtroAdicional("Categoría", new ComboBox<>(FXCollections.observableArrayList(TODAS_CAT)),
                 TODAS_CAT, c -> c);
         categoria.setValue(TODAS_CAT);
+        com.cremerias.puntoventa.ui.componentes.IconoCategoria.enLista(categoria, TODAS_CAT);
         marca = barra.filtroAdicional("Marca", new ComboBox<>(FXCollections.observableArrayList(TODAS_MARCAS)),
                 TODAS_MARCAS, m -> m);
         marca.setValue(TODAS_MARCAS);
@@ -162,7 +163,7 @@ public class ProductosSucursalPagina extends Pagina {
         tabla.setClave(f -> f.sucursal().id() + "/" + f.fila().producto().id());
         columnaSucursal = tabla.dosLineas("Sucursal", f -> f.sucursal().nombre(), f -> f.sucursal().codigo())
                 .ancho(150).columna();
-        tabla.dosLineas("Producto", f -> f.fila().producto().nombre(), f -> detalleProducto(f.fila().producto()))
+        tabla.producto("Producto", f -> f.fila().producto().nombre(), f -> detalleProducto(f.fila().producto()), f -> f.fila().producto().categoria())
                 .flexible(220);
 
         // Inventario
@@ -331,8 +332,7 @@ public class ProductosSucursalPagina extends Pagina {
         tabla.setFiltro(f -> {
             ProductoCatalogo p = f.fila().producto();
             boolean deTemporada = p.temporada() != null;
-            return (t.isEmpty() || Texto.contiene(p.nombre(), t) || Texto.contiene(p.clave(), t)
-                    || Texto.contiene(p.codigoInventario(), t))
+            return (AlmacenPagina.coincide(p, t) || Texto.contiene(p.clave(), t) || Texto.contiene(p.codigoInventario(), t))
                     && (e.estado == null || f.estado() == e.estado)
                     && (TODAS_CAT.equals(cat) || cat.equals(p.categoria()))
                     && (TODAS_MARCAS.equals(mar) || mar.equals(p.marca()))
@@ -340,7 +340,7 @@ public class ProductosSucursalPagina extends Pagina {
                     && (!soloConExistencia.isSelected() || f.fila().existencia().signum() > 0);
         });
         long valor = tabla.visibles().stream().mapToLong(FilaDetallada::valorInventarioCentavos).sum();
-        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : tabla.mostrados() + " de ")
+        barra.exportar(tabla, "Productos por sucursal");        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : tabla.mostrados() + " de ")
                 + Texto.plural(tabla.total(), "producto", "productos") + " · Inventario " + Dinero.formatear(valor));
     }
 

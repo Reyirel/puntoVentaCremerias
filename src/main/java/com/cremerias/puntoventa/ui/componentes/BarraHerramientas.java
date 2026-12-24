@@ -51,6 +51,9 @@ public class BarraHerramientas extends VBox {
     private CustomTextField buscador;
     private Runnable alCambiar = () -> { };
     private boolean limpiando;
+    private Button botonExportar;
+    private TablaDatos<?> tablaExportar;
+    private String nombreExportar = "tabla";
 
     public BarraHerramientas() {
         getStyleClass().add("barra-herramientas");
@@ -113,7 +116,9 @@ public class BarraHerramientas extends VBox {
             }
         });
         buscador.textProperty().addListener((o, a, b) -> cambio());
-        buscador.setPrefWidth(300);
+        // Lo bastante ancho para que se lea completo qué se puede buscar (hasta 380 px).
+        int largo = ayuda == null ? 0 : ayuda.length();
+        buscador.setPrefWidth(Math.max(300, Math.min(380, 96 + largo * 7.4)));
         buscador.setMinWidth(220);
         izquierda.getChildren().addFirst(buscador);
         filtros.add(new Filtro("Búsqueda", () -> !buscador.getText().isBlank(), () -> buscador.getText().strip(),
@@ -148,6 +153,69 @@ public class BarraHerramientas extends VBox {
     /** Control libre en la barra (segmentado, fechas...) sin etiqueta de filtro activo. */
     public void agregar(Node control) {
         izquierda.getChildren().add(control);
+    }
+
+    /**
+     * Botón «Exportar a Excel» para la tabla de la barra: guarda lo que se ve (con los filtros y el
+     * orden actuales) en un CSV que Excel abre directo. Se puede llamar varias veces (p. ej. al
+     * cambiar de pestaña): el botón se agrega una sola vez y exporta la última tabla indicada.
+     */
+    public void exportar(TablaDatos<?> tabla, String nombre) {
+        tablaExportar = tabla;
+        nombreExportar = nombre;
+        if (botonExportar != null) {
+            return;
+        }
+        botonExportar = new Button("Excel", new org.kordamp.ikonli.javafx.FontIcon("mdi2m-microsoft-excel"));
+        botonExportar.getStyleClass().addAll("flat", "small");
+        botonExportar.setAccessibleText("Exportar a Excel");
+        botonExportar.setTooltip(new javafx.scene.control.Tooltip("Exportar a Excel lo que se ve en la tabla (con los filtros aplicados)"));
+        botonExportar.setOnAction(e -> exportarAhora());
+        agregarDerecha(botonExportar);
+    }
+
+    private void exportarAhora() {
+        Avisos avisos = Avisos.de(this).orElse(null);
+        if (tablaExportar == null || !tablaExportar.exportable()) {
+            if (avisos != null) {
+                avisos.info("No hay filas para exportar con estos filtros.");
+            }
+            return;
+        }
+        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+        fc.setTitle("Exportar a Excel");
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Excel (CSV)", "*.csv"));
+        String base = nombreExportar.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9áéíóúñü]+", "-")
+                .replaceAll("(^-|-$)", "");
+        fc.setInitialFileName(base + "-" + java.time.LocalDate.now() + ".csv");
+        java.io.File carpeta = new java.io.File(System.getProperty("user.home"), "Documents");
+        if (carpeta.isDirectory()) {
+            fc.setInitialDirectory(carpeta);
+        }
+        java.io.File archivo = fc.showSaveDialog(getScene() == null ? null : getScene().getWindow());
+        if (archivo == null) {
+            return;
+        }
+        try {
+            // Con BOM para que Excel respete los acentos.
+            java.nio.file.Files.writeString(archivo.toPath(), "\uFEFF" + tablaExportar.csv(), java.nio.charset.StandardCharsets.UTF_8);
+            if (avisos != null) {
+                avisos.conAccion("Se exportaron " + Texto.plural(tablaExportar.mostrados(), "fila", "filas") + " a " + archivo.getName(),
+                        "Abrir", () -> abrir(archivo));
+            }
+        } catch (java.io.IOException ex) {
+            if (avisos != null) {
+                avisos.error("No se pudo guardar el archivo: " + ex.getMessage() + ". ¿Está abierto en Excel?");
+            }
+        }
+    }
+
+    private static void abrir(java.io.File archivo) {
+        try {
+            new ProcessBuilder("cmd", "/c", "start", "", archivo.getAbsolutePath()).start();
+        } catch (java.io.IOException ignorado) {
+            // Si no se puede abrir, el archivo ya quedó guardado.
+        }
     }
 
     /** Botones o datos a la derecha, antes del conteo de resultados. */

@@ -59,6 +59,16 @@
     -info-borde: #BFD5EF;
     -neutro: #475263;
     -neutro-suave: #EEF0F3;
+
+    /* Categorías de producto: fondo suave + ícono con contraste ≥ 4.5:1 sobre su fondo. */
+    -cat-0-fondo: #FFF4D6; -cat-0-icono: #8A5A00;   /* quesos: amarillo */
+    -cat-1-fondo: #FCEAF3; -cat-1-icono: #9D174D;   /* cremas, mantequilla, huevo: rosa */
+    -cat-2-fondo: #E6F4EA; -cat-2-icono: #1E6B3A;   /* leche, frutas: verde */
+    -cat-3-fondo: #FFEEDD; -cat-3-icono: #9A3412;   /* postres, pan, botanas: naranja */
+    -cat-4-fondo: #FDECEC; -cat-4-icono: #A12828;   /* embutidos, enlatados: rojo */
+    -cat-5-fondo: #E4F0FB; -cat-5-icono: #1D4F91;   /* bebidas, limpieza: azul */
+    -cat-6-fondo: #EEF0F3; -cat-6-icono: #4A5260;   /* papelería, empaques: gris */
+    -cat-7-fondo: #EFEAFD; -cat-7-icono: #5B3BB5;   /* tecnología: morado */
     -neutro-borde: #D8DDE3;
 
     /* --- Interacción y profundidad --- */

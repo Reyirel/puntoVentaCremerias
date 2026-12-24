@@ -95,7 +95,7 @@ public class UsuariosPagina extends Pagina {
         tabla.setClave(f -> f.usuario().id());
         tabla.dosLineas("Empleado", f -> f.usuario().nombreCompleto(), f -> "Usuario: " + f.usuario().usuario()).flexible(220);
         tabla.nodo("Rol", f -> Etiqueta.conIcono(f.usuario().rol().nombre(), f.usuario().rol().icono(), Etiqueta.Tono.NEUTRO))
-                .ancho(170);
+                .ancho(170).exportar(f -> f.usuario().rol().nombre());
         tabla.textoLargo("Sucursal", UsuarioService.Fila::sucursal).ancho(226);
         var columnaHorario = tabla.etiqueta("Horario", f -> f.usuario().rol() == Rol.ADMINISTRADOR ? 2 : f.tieneHorario() ? 0 : 1,
                 v -> v == 0 ? "Con horario" : v == 1 ? "Sin horario" : "Sin restricción",
@@ -171,7 +171,7 @@ public class UsuariosPagina extends Pagina {
                 || Texto.contiene(f.usuario().usuario(), t))
                 && (TODOS_ROLES.equals(r) || f.usuario().rol().nombre().equals(r)));
         long bloqueados = tabla.datos().stream().filter(f -> estado(f) == Estado.BLOQUEADO).count();
-        barra.setResultados(Texto.plural(tabla.total(), "usuario", "usuarios")
+        barra.exportar(tabla, "Usuarios");        barra.setResultados(Texto.plural(tabla.total(), "usuario", "usuarios")
                 + (bloqueados > 0 ? " · " + bloqueados + " con acceso bloqueado" : ""));
     }
 

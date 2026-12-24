@@ -3,6 +3,7 @@ package com.cremerias.puntoventa.ui.supervisor;
 import com.cremerias.puntoventa.AppContext;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.service.admin.RecepcionSurtidoService;
+import com.cremerias.puntoventa.sync.Apartados;
 import com.cremerias.puntoventa.ui.Navegador;
 import com.cremerias.puntoventa.ui.admin.Ui;
 import com.cremerias.puntoventa.ui.componentes.Avisos;
@@ -66,7 +67,7 @@ public class RecepcionVista {
         this.alCambiar = alCambiar;
 
         VBox pagina = Ui.pagina("Recepción de surtidos", sucursalId == null ? "Tu usuario no tiene una sucursal asignada."
-                : "Confirma lo que llegó de la bodega. Si falta algo, escribe lo que sí llegó: el administrador lo aclara.");
+                : "Confirma lo que llegó de la bodega. Si algo faltó o llegó dañado, escribe lo que llegó bien y marca por qué: el administrador lo aclara.");
         tabla.setClave(RecepcionSurtidoService.PorRecibir::surtidoId);
         tabla.fecha("Enviado", RecepcionSurtidoService.PorRecibir::fecha, FECHA).ancho(150);
         tabla.dosLineas("Surtido", RecepcionSurtidoService.PorRecibir::folio,
@@ -108,20 +109,20 @@ public class RecepcionVista {
     }
 
     private void recibir(RecepcionSurtidoService.PorRecibir p) {
-        Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Escribe lo que llegó de cada producto. Ya viene lleno con "
+        Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Escribe lo que llegó en buen estado de cada producto. Ya viene lleno con "
                 + "lo enviado: cámbialo solo si falta algo.", "mdi2t-truck-check-outline", Dialogo.Tono.ACENTO);
-        d.setPrefWidth(800);
+        d.setPrefWidth(960);
         String recepcionId = Ids.nuevo();
         GridPane grid = new GridPane(14, 8);
         grid.getStyleClass().add("grid-surtido");
-        for (double ancho : new double[]{240, 110, 160, 170}) {
+        for (double ancho : new double[]{240, 110, 160, 160, 160}) {
             ColumnConstraints col = new ColumnConstraints();
             col.setPrefWidth(ancho);
             col.setMinWidth(Region.USE_PREF_SIZE);
             grid.getColumnConstraints().add(col);
         }
         grid.getColumnConstraints().getFirst().setHgrow(Priority.ALWAYS);
-        String[] titulos = {"Producto", "Enviado", "Llegó", "Diferencia"};
+        String[] titulos = {"Producto", "Enviado", "Llegó bien", "Diferencia", "¿Por qué?"};
         for (int i = 0; i < titulos.length; i++) {
             Label t = new Label(titulos[i]);
             t.getStyleClass().add("grid-surtido-encabezado");
@@ -129,6 +130,8 @@ public class RecepcionVista {
         }
         List<TextField> campos = new ArrayList<>();
         List<Label> diferencias = new ArrayList<>();
+        // Lo que no llegó en buen estado: si no llegó o llegó dañado (la central lo ve al aclarar).
+        List<javafx.scene.control.ComboBox<RecepcionSurtidoService.Motivo>> motivos = new ArrayList<>();
         Label resumen = new Label("Llegó completo.");
         Button[] botonConfirmar = new Button[1];
         Runnable recalcular = () -> {
@@ -141,6 +144,10 @@ public class RecepcionVista {
                 boolean invalida = llego.isEmpty() || llego.get().compareTo(l.enviada()) > 0;
                 campos.get(i).pseudoClassStateChanged(ERROR, invalida);
                 Label etiqueta = diferencias.get(i);
+                var motivo = motivos.get(i);
+                boolean conDiferencia = !invalida && dif.signum() > 0;
+                motivo.setVisible(conDiferencia);
+                boolean danado = motivo.getValue() == RecepcionSurtidoService.Motivo.DANADO;
                 if (invalida) {
                     invalidas++;
                     Etiqueta.aplicar(etiqueta, llego.isEmpty() ? "Escribe cuánto llegó" : "Más de lo enviado", Etiqueta.Tono.PELIGRO);
@@ -148,15 +155,16 @@ public class RecepcionVista {
                     Etiqueta.aplicar(etiqueta, "Completo", Etiqueta.Tono.EXITO);
                 } else {
                     faltan++;
-                    Etiqueta.aplicar(etiqueta, "Faltan " + Cantidades.formatear(l.unidad(), dif), Etiqueta.Tono.AVISO);
+                    Etiqueta.aplicar(etiqueta, danado ? "Dañado: " + Cantidades.formatear(l.unidad(), dif)
+                            : "Faltan " + Cantidades.formatear(l.unidad(), dif), danado ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO);
                 }
             }
             if (botonConfirmar[0] != null) {
-                botonConfirmar[0].setText(invalidas > 0 || faltan == 0 ? "Llegó completo" : "Confirmar con faltantes");
+                botonConfirmar[0].setText(invalidas > 0 || faltan == 0 ? "Llegó completo" : "Confirmar con diferencias");
             }
             resumen.setText(invalidas > 0 ? "Revisa las cantidades marcadas: lo que llegó no puede ser más de lo enviado."
-                    : faltan == 0 ? "Llegó completo." : faltantes(faltan) + " Se reportará como diferencia: sale de "
-                    + "tu existencia y el administrador decide si regresó a la bodega o se perdió.");
+                    : faltan == 0 ? "Llegó completo." : faltantes(faltan) + " Indica si no llegó o llegó dañado. Solo entra a "
+                    + "tu existencia lo que llegó bien; el resto se le avisa a la central para que decida qué pasó.");
         };
         int fila = 1;
         for (RecepcionSurtidoService.LineaEnviada l : p.lineas()) {
@@ -182,20 +190,95 @@ public class RecepcionVista {
             HBox celda = new HBox(6, llego, unidad);
             celda.setAlignment(Pos.CENTER_LEFT);
             Label diferencia = Etiqueta.de("Completo", Etiqueta.Tono.EXITO);
+            var motivo = new javafx.scene.control.ComboBox<>(javafx.collections.FXCollections.observableArrayList(
+                    RecepcionSurtidoService.Motivo.values()));
+            motivo.setValue(RecepcionSurtidoService.Motivo.NO_LLEGO);
+            motivo.setMaxWidth(Double.MAX_VALUE);
+            motivo.setAccessibleText("Por qué no llegó completo " + l.producto());
+            motivo.setVisible(false);
+            motivo.valueProperty().addListener((o, a, b) -> recalcular.run());
             campos.add(llego);
             diferencias.add(diferencia);
-            grid.addRow(fila++, nombre, enviada, celda, diferencia);
+            motivos.add(motivo);
+            grid.addRow(fila++, nombre, enviada, celda, diferencia, motivo);
         }
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPrefViewportHeight(Math.min(300, 52 + 46.0 * p.lineas().size()));
         scroll.getStyleClass().add("scroll-surtido");
+        // Verificar con el lector: todo empieza en 0 y cada escaneo suma a su producto; al final se ve qué faltó.
+        List<com.cremerias.puntoventa.model.ProductoCatalogo> catalogo = ctx.admin().productos().listar();
+        TextField escaner = new TextField();
+        escaner.setPromptText("Escanea cada pieza que llegó y Enter  (12*código suma doce)");
+        escaner.setAccessibleText("Escáner de la recepción");
+        HBox.setHgrow(escaner, Priority.ALWAYS);
+        Label lectura = new Label();
+        lectura.getStyleClass().add("campo-ayuda");
+        lectura.setWrapText(true);
+        HBox filaEscaner = new HBox(8, new org.kordamp.ikonli.javafx.FontIcon("mdi2b-barcode-scan"), escaner);
+        filaEscaner.setAlignment(Pos.CENTER_LEFT);
+        VBox bloqueEscaner = new VBox(6, filaEscaner, lectura);
+        bloqueEscaner.getStyleClass().add("surtido-captura");
+        bloqueEscaner.setVisible(false);
+        bloqueEscaner.setManaged(false);
+        Button verificar = new Button("Verificar con escáner", new org.kordamp.ikonli.javafx.FontIcon("mdi2b-barcode-scan"));
+        verificar.getStyleClass().add("small");
+        verificar.setOnAction(e -> {
+            for (int i = 0; i < campos.size(); i++) {
+                campos.get(i).setText("0");
+            }
+            verificar.setVisible(false);
+            verificar.setManaged(false);
+            bloqueEscaner.setVisible(true);
+            bloqueEscaner.setManaged(true);
+            lectura.setText("Todo quedó en 0: escanea lo que llegó.");
+            escaner.requestFocus();
+        });
+        escaner.setOnAction(e -> {
+            String texto = escaner.getText();
+            if (texto == null || texto.isBlank()) {
+                return;
+            }
+            escaner.clear();
+            var leida = com.cremerias.puntoventa.service.admin.LecturaCodigo.interpretar(texto, catalogo).orElse(null);
+            if (leida == null) {
+                lectura.setText("✗ No hay un producto con el código o clave «" + texto.strip() + "».");
+                return;
+            }
+            if (leida.pidePeso()) {
+                lectura.setText(leida.producto().nombre() + " es a granel: escribe abajo el peso que llegó.");
+                return;
+            }
+            // Se suma al primer renglón de ese producto con lugar (un producto puede venir en varios lotes).
+            int destino = -1;
+            for (int i = 0; i < p.lineas().size(); i++) {
+                RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
+                if (!l.productoId().equals(leida.producto().id())) {
+                    continue;
+                }
+                destino = i;
+                BigDecimal actual = Cantidades.desdeCaptura(l.unidad(), campos.get(i).getText()).orElse(BigDecimal.ZERO);
+                if (actual.compareTo(l.enviada()) < 0) {
+                    break;
+                }
+            }
+            if (destino < 0) {
+                lectura.setText("✗ " + leida.producto().nombre() + " no viene en este surtido: apártalo y avisa al almacén.");
+                return;
+            }
+            RecepcionSurtidoService.LineaEnviada l = p.lineas().get(destino);
+            BigDecimal total = Cantidades.desdeCaptura(l.unidad(), campos.get(destino).getText()).orElse(BigDecimal.ZERO)
+                    .add(leida.cantidadBase());
+            campos.get(destino).setText(Cantidades.aCaptura(l.unidad(), total));
+            lectura.setText("✓ " + l.producto() + " · van " + Cantidades.formatear(l.unidad(), total) + " de "
+                    + Cantidades.formatear(l.unidad(), l.enviada()));
+        });
         TextField notas = new TextField();
         notas.setPromptText("Ej. La caja de crema venía golpeada");
         resumen.setWrapText(true);
         resumen.getStyleClass().add("campo-ayuda");
-        d.setContenido(scroll, resumen, Formulario.opcional("Notas", notas));
+        d.setContenido(verificar, bloqueEscaner, scroll, resumen, Formulario.opcional("Notas", notas));
         recalcular.run();
 
         Runnable confirmar = () -> {
@@ -208,10 +291,11 @@ public class RecepcionVista {
                     campos.get(i).requestFocus();
                     return;
                 }
-                lineas.add(new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), llego.get()));
+                lineas.add(new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), llego.get(), motivos.get(i).getValue()));
             }
             String texto = notas.getText();
-            d.enviar(() -> ctx.admin().recepciones().recibir(recepcionId, p.surtidoId(), lineas, texto, supervisor), folio -> {
+            Runnable registrar = () -> d.enviar(() -> ctx.admin().recepciones().recibir(recepcionId, p.surtidoId(), lineas,
+                    texto, supervisor), folio -> {
                 d.cerrar();
                 avisos.exito("Surtido " + p.folio() + " recibido · Folio " + folio);
                 ctx.catalogo().recargar();
@@ -219,16 +303,55 @@ public class RecepcionVista {
                 actualizar();
                 alCambiar.run();
             });
+            // Varias computadoras en la sucursal: solo una puede recibir el surtido. Se aparta en la nube
+            // antes de guardar; si otra ya lo recibió, no se registra dos veces.
+            d.enviar(() -> ctx.sincronizador().apartar(Apartados.RECEPCION_SURTIDO, p.surtidoId()), apartado -> {
+                switch (apartado.estado()) {
+                    case DE_OTRA_CAJA -> {
+                        d.mostrarError("Este surtido ya lo recibió " + apartado.otraCaja() + ". No se registra otra vez"
+                                + " aquí: cierra esta ventana y la lista se actualizará en unos segundos.");
+                        ctx.sincronizador().revisarAhora();
+                    }
+                    case SIN_COMPROBAR -> confirmarSinConexion(p, registrar);
+                    default -> registrar.run();
+                }
+            });
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         botonConfirmar[0] = d.agregarBoton("Llegó completo", "mdi2c-check", confirmar, "accent");
         recalcular.run();
         d.setAlCancelar(d::cerrar);
-        d.setAlConfirmar(confirmar);
+        // Enter en el escáner suma la pieza leída; nunca confirma la recepción.
+        d.setAlConfirmar(() -> {
+            if (d.getScene() != null && d.getScene().getFocusOwner() == escaner) {
+                escaner.getOnAction().handle(new javafx.event.ActionEvent(escaner, escaner));
+            } else {
+                confirmar.run();
+            }
+        });
         if (!campos.isEmpty()) {
             d.setFocoInicial(campos.getFirst());
         }
         dialogos.mostrar(d);
+    }
+
+    /** Sin internet no se puede saber si otra computadora ya lo recibió: se pregunta antes de seguir. */
+    private void confirmarSinConexion(RecepcionSurtidoService.PorRecibir p, Runnable registrar) {
+        Dialogo c = new Dialogo("¿Recibir sin internet?", "Surtido " + p.folio(), "mdi2w-wifi-off", Dialogo.Tono.ADVERTENCIA);
+        c.setPrefWidth(500);
+        Label texto = new Label("No hay conexión con la nube, así que no se puede comprobar si otra computadora de la "
+                + "sucursal ya recibió este surtido. Si dos computadoras lo reciben, las diferencias se cuentan doble.\n\n"
+                + "Continúa solo si estás seguro de que nadie más lo está recibiendo.");
+        texto.setWrapText(true);
+        c.setContenido(texto);
+        c.agregarBoton("Cancelar", null, c::cancelar, "flat");
+        var seguir = c.agregarBoton("Recibir aquí", "mdi2c-check", () -> {
+            c.cerrar();
+            registrar.run();
+        }, "accent");
+        c.setAlCancelar(c::cerrar);
+        c.setFocoInicial(seguir);
+        dialogos.mostrar(c);
     }
 
     private static String faltantes(int faltan) {

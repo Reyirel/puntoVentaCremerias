@@ -102,13 +102,13 @@ public class ProductosVista {
         barra.setAlCambiar(this::filtrar);
 
         tabla.setClave(f -> f.producto().id());
-        tabla.dosLineas("Producto", f -> f.producto().nombre(), ProductosVista::detalle).flexible(260);
+        tabla.producto("Producto", f -> f.producto().nombre(), ProductosVista::detalle, f -> f.producto().categoria()).flexible(260);
         tabla.cantidad("Existencia", Fila::existencia, f -> f.producto().unidad()).ancho(130);
         tabla.dosLineas("Precio de venta", ProductosVista::precioPrincipal, ProductosVista::otrosPrecios).ancho(240);
         tabla.formato("Mín. / máx.", Fila::maximo, (f, v) -> v.signum() == 0 ? "Sin control"
                 : Cantidades.formatear(f.producto().unidad(), f.minimo()) + " / " + Cantidades.formatear(f.producto().unidad(), v))
                 .numero().ancho(170).ayuda("Con el máximo en 0 el producto no pide reabastecimiento solo.");
-        tabla.nodo("Estado", this::estado).ancho(200)
+        tabla.nodo("Estado", this::estado).ancho(200).exportar(this::estadoTexto)
                 .ayuda("Solo se marcan los agotados, los que hay que ofertar y los que están en su mínimo.");
         tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", sucursalId == null
                 ? "Tu usuario no tiene una sucursal asignada." : "Esta sucursal aún no tiene productos surtidos.", null));
@@ -159,7 +159,7 @@ public class ProductosVista {
             case AGOTADOS -> f.agotado();
             case CON_EXISTENCIA -> !f.agotado();
         });
-        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "producto", "productos")
+        barra.exportar(tabla, "Productos de la sucursal");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "producto", "productos")
                 : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "producto", "productos"));
     }
 
@@ -188,6 +188,21 @@ public class ProductosVista {
             chips.getChildren().add(Etiqueta.de("En mínimo", Etiqueta.Tono.AVISO));
         }
         return chips;
+    }
+
+    private String estadoTexto(Fila f) {
+        if (f.agotado()) {
+            return "Agotado";
+        }
+        java.util.List<String> partes = new java.util.ArrayList<>();
+        SinVenta s = paraOfertar.get(f.producto().id());
+        if (s != null) {
+            partes.add("Ofertar · " + AvisoSinVenta.formatear(s.sinVender()));
+        }
+        if (f.enMinimo()) {
+            partes.add("En mínimo");
+        }
+        return String.join(" · ", partes);
     }
 
     /** Categoría y clave/PLU debajo del nombre. */

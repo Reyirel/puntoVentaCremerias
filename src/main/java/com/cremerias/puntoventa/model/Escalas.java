@@ -52,6 +52,15 @@ public final class Escalas {
      *
      * @param cantidad cantidad en unidades de la presentación (kilos si es a granel)
      */
+    /**
+     * Precio de caja automático y luego la escala de mayoreo, si alguna baja más el precio. El
+     * importe de lista que se guarda sigue siendo el de pieza, para ver cuánto se ahorró.
+     */
+    public static Aplicacion conCajas(long importeLista, PrecioCaja.Resultado caja, BigDecimal cantidad, Escala escala) {
+        Aplicacion a = aplicar(caja.importe(), cantidad, escala);
+        return new Aplicacion(a.nivel(), a.escala(), importeLista, a.importe());
+    }
+
     public static Aplicacion aplicar(long importeLista, BigDecimal cantidad, Escala escala) {
         if (escala == null) {
             return new Aplicacion(Escala.Nivel.MENUDEO, null, importeLista, importeLista);

@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.model.Escala;
 import com.cremerias.puntoventa.model.Escalas;
 import com.cremerias.puntoventa.model.MetodoPago;
 import com.cremerias.puntoventa.model.Pago;
+import com.cremerias.puntoventa.model.PrecioCaja;
 import com.cremerias.puntoventa.model.Producto;
 import com.cremerias.puntoventa.model.Sesion;
 import com.cremerias.puntoventa.model.Tarifa;
@@ -202,9 +203,11 @@ public class VentaService {
                 }
                 BigDecimal cantidad = p.unidad().normalizar(r.cantidad());
                 Tarifa.Cotizacion cot = Tarifa.cotizar(tramos.tramos(), tramos.extra(), p.factor(), consumido, cantidad);
+                // Precio de caja automático con los precios de la base, igual que en el carrito.
+                PrecioCaja.Resultado caja = precioCaja(c, p, tramos, lotesProducto, precios, cot);
                 Escala escala = Escalas.aplicable(Escalas.deArticulo(escalas.getOrDefault(p.productoId(), List.of()),
                         p.id(), sucursalId), hoy, totalesBase.get(p.productoId()));
-                Escalas.Aplicacion aplicacion = Escalas.aplicar(cot.totalCentavos(), cantidad, escala);
+                Escalas.Aplicacion aplicacion = Escalas.conCajas(cot.totalCentavos(), caja, cantidad, escala);
                 cotizaciones.add(cot);
                 aplicaciones.add(aplicacion);
                 suma += aplicacion.importe();
@@ -320,6 +323,52 @@ public class VentaService {
             inventario.registrar(c, p.productoId(), sucursalId, parte.loteId(), "MERMA", parte.cantidadBase().negate(),
                     mermaId, usuario.id(), "Venta " + folioVenta + " (" + ventaId + ")");
         }
+    }
+
+    /**
+     * Precio de caja automático de un renglón por pieza: las presentaciones mayores del mismo
+     * producto y sus precios por lote se leen de la base, no de la pantalla.
+     */
+    private static PrecioCaja.Resultado precioCaja(Connection c, Producto p, PreciosLote.Tramos tramos,
+                                                   List<LoteRepository.Lote> lotesProducto,
+                                                   Map<String, Map<String, Long>> precios, Tarifa.Cotizacion cot) {
+        long lista = cot.totalCentavos();
+        if (p.unidad().esGranel() || p.mermaPct().signum() > 0) {
+            return new PrecioCaja.Resultado(lista, null);
+        }
+        List<PrecioCaja.Caja> cajas = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT id, nombre, factor FROM presentaciones
+                WHERE producto_id = ? AND id <> ? AND tipo = 'UNIDAD' AND activo = 1 AND eliminado_en IS NULL
+                  AND COALESCE(merma_pct, 0) = 0 AND factor > ?""")) {
+            ps.setString(1, p.productoId());
+            ps.setString(2, p.id());
+            ps.setDouble(3, p.factor().doubleValue());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Long> porLote = new HashMap<>();
+                    for (LoteRepository.Lote lote : lotesProducto) {
+                        Long precio = precios.getOrDefault(lote.id(), Map.of()).get(rs.getString("id"));
+                        if (precio != null) {
+                            porLote.put(lote.id(), precio);
+                        }
+                    }
+                    if (!porLote.isEmpty()) {
+                        cajas.add(new PrecioCaja.Caja(rs.getString("id"), rs.getString("nombre"),
+                                BigDecimal.valueOf(rs.getDouble("factor")).setScale(3, RoundingMode.HALF_UP), porLote));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        if (cajas.isEmpty()) {
+            return new PrecioCaja.Resultado(lista, null);
+        }
+        Map<String, Long> precioPieza = new HashMap<>();
+        tramos.tramos().forEach(t -> precioPieza.put(t.loteId(), t.precioCentavos()));
+        precioPieza.putIfAbsent(tramos.extra().loteId(), tramos.extra().precioCentavos());
+        return PrecioCaja.aplicar(p.factor(), precioPieza, cajas, cot.partes(), lista);
     }
 
     private List<LoteRepository.Lote> consultarLotes(Connection c, String productoId, String sucursalId) {

@@ -51,6 +51,18 @@ public class SucursalService {
         return database.con(c -> consultar(c, "WHERE activo = 1 AND es_almacen = 0 AND eliminado_en IS NULL AND tipo <> 'RUTA'"));
     }
 
+    /** ¿La sucursal es una ruta (camión que vende con la app del teléfono)? */
+    public boolean esRuta(String sucursalId) {
+        return database.con(c -> {
+            try (var ps = c.prepareStatement("SELECT 1 FROM sucursales WHERE id = ? AND tipo = 'RUTA'")) {
+                ps.setString(1, sucursalId);
+                try (var rs = ps.executeQuery()) {
+                    return rs.next();
+                }
+            }
+        });
+    }
+
     /** Todas las ubicaciones con inventario: almacén primero y luego sucursales activas. */
     public List<Sucursal> ubicaciones() {
         List<Sucursal> lista = new ArrayList<>();

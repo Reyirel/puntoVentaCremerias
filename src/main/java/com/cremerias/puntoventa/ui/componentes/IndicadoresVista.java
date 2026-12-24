@@ -16,6 +16,8 @@ import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -220,7 +222,18 @@ public class IndicadoresVista {
         });
         Button esteMes = acceso("Este mes", () -> fijarMes(hoy.getYear(), hoy.getMonthValue()));
 
-        HBox fila = new HBox(8, modo, comboMes, comboAnio, rango, new Region(), hoyBtn, semana, esteMes, anterior);
+        // Los accesos van en un solo botón «Periodo»: con la sucursal y el mes a la vista no cabían.
+        MenuButton periodo = new MenuButton("Periodo", new FontIcon("mdi2c-calendar-range"));
+        periodo.getStyleClass().add("boton-periodo");
+        periodo.setAccessibleText("Elegir un periodo");
+        periodo.setTooltip(new javafx.scene.control.Tooltip("Hoy, esta semana, este mes o el mes anterior"));
+        periodo.setMinWidth(Region.USE_PREF_SIZE);
+        for (Button b : List.of(hoyBtn, semana, esteMes, anterior)) {
+            MenuItem item = new MenuItem(b.getText());
+            item.setOnAction(e -> b.fire());
+            periodo.getItems().add(item);
+        }
+        HBox fila = new HBox(8, modo, comboMes, comboAnio, rango, new Region(), periodo);
         HBox.setHgrow(fila.getChildren().get(4), Priority.ALWAYS);
         fila.setAlignment(Pos.CENTER_LEFT);
 

@@ -14,6 +14,7 @@ module com.cremerias.puntoventa {
     requires bcrypt;
     requires org.slf4j;
     requires com.fasterxml.jackson.databind;
+    requires com.google.zxing;
 
     opens com.cremerias.puntoventa.ui to javafx.fxml;
     opens com.cremerias.puntoventa.ui.roles to javafx.fxml;
