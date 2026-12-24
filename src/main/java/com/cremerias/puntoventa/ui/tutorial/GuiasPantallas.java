@@ -79,7 +79,8 @@ public final class GuiasPantallas {
                                     + "F7: devolución de un cliente. F8: cancelar una venta (pide autorización)."),
                     p("mdi2c-calculator-variant-outline", "Al terminar: tu corte (F9)",
                             "Cuenta el efectivo de la caja y escríbelo. El sistema lo compara con lo que debería "
-                                    + "haber y te dice si sobra o falta. Con eso se cierra tu turno.")));
+                                    + "haber y te dice si sobra o falta. Si no cuadra, escribe por qué en las notas. "
+                                    + "Con eso se cierra tu turno.")));
 
     // ------------------------------------------------------------------ administrador
 

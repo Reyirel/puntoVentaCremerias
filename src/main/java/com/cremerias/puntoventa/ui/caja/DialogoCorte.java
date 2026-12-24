@@ -38,7 +38,7 @@ public final class DialogoCorte {
     public static void mostrar(Dialogos dialogos, ResumenTurno r, Resultado alCerrar) {
         Dialogo d = new Dialogo("Corte de caja", "Cuenta el efectivo del cajón y registra el cierre del turno.",
                 "mdi2c-calculator-variant-outline", Dialogo.Tono.ACENTO);
-        d.setPrefWidth(900);
+        d.setPrefWidth(1040);
 
         // Resumen
         VBox resumen = new VBox(8);
@@ -66,8 +66,8 @@ public final class DialogoCorte {
                     texto("Devoluciones", r.numeroDevoluciones() + "  (" + Dinero.formatear(r.totalDevuelto()) + ")"),
                     fila("Venta neta", r.ventaNeta(), true));
         }
-        resumen.setPrefWidth(360);
-        resumen.setMinWidth(320);
+        resumen.setPrefWidth(320);
+        resumen.setMinWidth(300);
 
         // Conteo
         GridPane conteo = new GridPane(10, 6);
@@ -79,6 +79,7 @@ public final class DialogoCorte {
         Label diferencia = new Label();
         diferencia.getStyleClass().add("corte-diferencia");
 
+        TextField[] notasRef = new TextField[1];
         Runnable recalcular = () -> {
             long total = 0;
             for (int i = 0; i < DENOMINACIONES.length; i++) {
@@ -94,6 +95,10 @@ public final class DialogoCorte {
             diferencia.pseudoClassStateChanged(FALTANTE, dif < 0);
             diferencia.pseudoClassStateChanged(SOBRANTE, dif > 0);
             totalContado.setUserData(total);
+            if (notasRef[0] != null) {
+                notasRef[0].setPromptText(dif == 0 ? "Notas del cierre (opcional)"
+                        : "¿Por qué " + (dif < 0 ? "falta" : "sobra") + " dinero? (obligatorio)");
+            }
         };
 
         for (int i = 0; i < DENOMINACIONES.length; i++) {
@@ -122,6 +127,8 @@ public final class DialogoCorte {
         }
         TextField notas = new TextField();
         notas.setPromptText("Notas del cierre (opcional)");
+        notas.setAccessibleText("Notas del cierre; si no cuadra, explica la diferencia");
+        notasRef[0] = notas;
 
         Label etiquetaContado = new Label("EFECTIVO CONTADO");
         etiquetaContado.getStyleClass().add("corte-contado-etiqueta");
@@ -135,9 +142,28 @@ public final class DialogoCorte {
         d.setContenido(cuerpo);
         recalcular.run();
 
+        boolean[] avisadoSinConteo = {false};
         Runnable cerrar = () -> {
+            long contado = (Long) totalContado.getUserData();
+            long dif = contado - r.efectivoEsperado();
+            if (contado == 0 && r.efectivoEsperado() > 0 && !avisadoSinConteo[0]) {
+                // Lo más común es haber olvidado contar: se avisa una vez y un segundo clic cierra.
+                avisadoSinConteo[0] = true;
+                d.mostrarError("No contaste efectivo y se esperaban " + Dinero.formatear(r.efectivoEsperado())
+                        + ". Escribe cuántos billetes y monedas hay; si de verdad no hay nada, pulsa "
+                        + "«Cerrar turno» otra vez.");
+                campos.getFirst().requestFocus();
+                return;
+            }
+            if (dif != 0 && (notas.getText() == null || notas.getText().isBlank())) {
+                d.mostrarError((dif < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(dif))
+                        + ". Escribe en las notas por qué no cuadra (por ejemplo: «pagué a un proveedor», "
+                        + "«di cambio de más»). El administrador lo verá en el corte.");
+                notas.requestFocus();
+                return;
+            }
             d.cerrar();
-            alCerrar.cerrar((Long) totalContado.getUserData(), notas.getText());
+            alCerrar.cerrar(contado, notas.getText());
         };
         d.agregarBoton("Regresar", null, d::cerrar, "flat");
         javafx.scene.control.Button botonCerrar =
