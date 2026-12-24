@@ -24,6 +24,7 @@ public class Dialogos {
     private final StackPane raiz;
     private final List<Abierto> abiertos = new ArrayList<>();
     private java.util.function.Consumer<Boolean> alCambiarAbiertos = x -> { };
+    private final List<Runnable> alQuedarSinAbiertos = new ArrayList<>();
 
     public Dialogos(StackPane raiz) {
         this.raiz = raiz;
@@ -57,6 +58,14 @@ public class Dialogos {
         }
         alCambiarAbiertos.accept(!abiertos.isEmpty());
         abierto.modal().hide(true);
+        if (abiertos.isEmpty() && !alQuedarSinAbiertos.isEmpty()) {
+            List<Runnable> pendientes = new ArrayList<>(alQuedarSinAbiertos);
+            alQuedarSinAbiertos.clear();
+            // Después de la animación de salida, para no encimar una ventana sobre la que se va.
+            PauseTransition despues = new PauseTransition(Duration.millis(Diseno.movimientoReducido() ? 0 : 260));
+            despues.setOnFinished(e -> pendientes.forEach(Runnable::run));
+            despues.play();
+        }
         PauseTransition espera = new PauseTransition(Duration.millis(Diseno.movimientoReducido() ? 0 : 250));
         espera.setOnFinished(e -> raiz.getChildren().remove(abierto.modal()));
         espera.play();
@@ -90,7 +99,17 @@ public class Dialogos {
     /** Olvida los diálogos abiertos (al cambiar de pantalla se retiran de la vista). */
     public void limpiar() {
         abiertos.clear();
+        alQuedarSinAbiertos.clear();
         alCambiarAbiertos.accept(false);
+    }
+
+    /** Corre la acción ahora si no hay ventanas abiertas, o en cuanto se cierre la última (no se encima). */
+    public void cuandoNoHayaAbiertos(Runnable accion) {
+        if (abiertos.isEmpty()) {
+            accion.run();
+        } else {
+            alQuedarSinAbiertos.add(accion);
+        }
     }
 
     /** Avisa cuando se abre el primer diálogo o se cierra el último (true: hay alguno abierto). */

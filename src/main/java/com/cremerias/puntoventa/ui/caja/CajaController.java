@@ -1615,9 +1615,9 @@ public class CajaController {
     private void actualizarInfoTurno() {
         if (turno == null) {
             // Dos renglones cortos en lugar de uno largo que se recorta en la tarjeta.
-            infoTurno.setText("Sin turno propio");
+            infoTurno.setText("Aún no tienes turno abierto");
             infoVentas.setText(ctx.caja().turnoAbierto()
-                    .map(t -> "Sigue abierto el turno de " + t.usuarioNombre())
+                    .map(t -> "Está abierto el de " + t.usuarioNombre())
                     .orElse("Se abre con la siguiente venta"));
             return;
         }

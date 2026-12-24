@@ -149,14 +149,30 @@ public final class GuiaPantalla {
         if (dialogos == null || enEspera || GuiasPantallas.de(clave) == null) {
             return;
         }
-        if (preferencias != null && usuarioId != null && preferencias.guiaVista(usuarioId, clave)) {
+        if (yaVista(clave)) {
             return;
         }
-        if (preferencias != null && usuarioId != null) {
-            preferencias.guardarGuiaVista(usuarioId, clave);
-        }
-        // Después de que la pantalla se dibuja, para que la guía quede encima de ella.
-        javafx.application.Platform.runLater(() -> mostrar(clave));
+        // Después de que la pantalla se dibuja, y sin encimarse a otra ventana (ej. «Caja con turno
+        // abierto»): sale en cuanto esa se cierra, si la persona sigue en la misma pantalla.
+        javafx.application.Platform.runLater(() -> {
+            if (dialogos == null || !clave.equals(pantallaActual)) {
+                return;
+            }
+            Dialogos d = dialogos;
+            d.cuandoNoHayaAbiertos(() -> {
+                if (d != dialogos || enEspera || !clave.equals(pantallaActual) || yaVista(clave)) {
+                    return;
+                }
+                if (preferencias != null && usuarioId != null) {
+                    preferencias.guardarGuiaVista(usuarioId, clave);
+                }
+                mostrar(clave);
+            });
+        });
+    }
+
+    private static boolean yaVista(String clave) {
+        return preferencias != null && usuarioId != null && preferencias.guiaVista(usuarioId, clave);
     }
 
     /** «¿Cómo se usa?»: vuelve a abrir la guía de la pantalla en la que está. */
