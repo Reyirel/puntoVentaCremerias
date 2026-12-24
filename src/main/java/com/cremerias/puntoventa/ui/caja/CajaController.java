@@ -818,7 +818,11 @@ public class CajaController {
         if (encontrados.size() == 1) {
             agregar(encontrados.getFirst(), cantidad);
         } else if (encontrados.isEmpty()) {
-            avisos.error("No se encontró ningún producto con \"" + texto + "\".");
+            Optional<String> sinPrecio = ctx.catalogo().productoSinPrecioAqui(texto);
+            avisos.error(sinPrecio.isPresent()
+                    ? sinPrecio.get() + " existe, pero aún no se puede vender en esta sucursal: no se le ha "
+                            + "surtido o no tiene precio. Avisa al administrador."
+                    : "No se encontró ningún producto con \"" + texto + "\". Revisa el código o búscalo por nombre.");
             Animations.shakeX(campoBusqueda, 6).playFromStart();
             campoBusqueda.selectAll();
         } else {

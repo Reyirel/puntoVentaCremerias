@@ -262,6 +262,31 @@ public class CatalogoService {
         });
     }
 
+    /**
+     * Si el código pertenece a un producto activo que esta sucursal no puede vender (aún no se le
+     * surte o no tiene precio), devuelve su nombre para explicarlo en lugar de decir que no existe.
+     */
+    public Optional<String> productoSinPrecioAqui(String texto) {
+        String codigo = texto == null ? "" : texto.strip();
+        if (codigo.isEmpty()) {
+            return Optional.empty();
+        }
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT p.nombre FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id
+                    WHERE pr.activo = 1 AND pr.eliminado_en IS NULL AND p.activo = 1 AND p.eliminado_en IS NULL
+                      AND (pr.codigo_barras = ? OR lower(p.clave) = lower(?) OR lower(p.codigo_inventario) = lower(?))
+                    LIMIT 1""")) {
+                ps.setString(1, codigo);
+                ps.setString(2, codigo);
+                ps.setString(3, codigo);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? Optional.of(rs.getString(1)) : Optional.<String>empty();
+                }
+            }
+        });
+    }
+
     /** Búsqueda por nombre (todas las palabras deben aparecer) o por inicio de clave/código. */
     public List<Producto> buscar(String texto, int limite) {
         String consulta = normalizar(texto);

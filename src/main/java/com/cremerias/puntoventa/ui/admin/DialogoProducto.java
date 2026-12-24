@@ -384,6 +384,12 @@ final class DialogoProducto {
             a.guardar(d, (nuevo ? "Producto creado: " : "Producto actualizado: ") + nombre.getText().strip(),
                     () -> a.admin().productos().guardar(datos, a.usuario()), () -> {
                         alGuardar.run();
+                        if (nuevo && !otro) {
+                            // Un producto recién creado aún no tiene existencia ni costo: se dice qué sigue.
+                            a.avisos().conAccion("Siguiente paso: regístralo en una compra para que entre al almacén "
+                                    + "con su costo (de ahí sale su precio) y luego súrtelo a las sucursales.",
+                                    "Nueva compra", () -> a.irA().accept("compras"));
+                        }
                         if (otro) {
                             // Alta de varios productos seguidos: formulario limpio con la misma categoría.
                             mostrar(a, null, alGuardar, categoriaElegida, null, null);

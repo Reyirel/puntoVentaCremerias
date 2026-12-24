@@ -68,6 +68,19 @@ class CajaYVentasTest {
     }
 
     @Test
+    void unCodigoDeOtroCatalogoSeExplicaEnLugarDeDecirQueNoExiste() {
+        Producto leche = producto("leche entera");
+        // Una sucursal sin precios no puede vender la leche, pero el código sí es de un producto real.
+        CatalogoService otraSucursal = new CatalogoService(db, Ids.nuevo());
+        otraSucursal.recargar();
+        assertTrue(otraSucursal.resolverCodigo(leche.codigoBarras()).isEmpty());
+        assertTrue(otraSucursal.productoSinPrecioAqui(leche.codigoBarras()).orElseThrow()
+                .toLowerCase().contains("leche"));
+        assertTrue(otraSucursal.productoSinPrecioAqui("0000000000000").isEmpty());
+        assertTrue(otraSucursal.productoSinPrecioAqui("  ").isEmpty());
+    }
+
+    @Test
     void ventaEnEfectivoCalculaCambioYDescuentaInventario() {
         Turno turno = caja.abrir(sesion, 50000);
         Producto leche = producto("leche entera");
