@@ -329,6 +329,65 @@ public final class GuiasPantallas {
                             p("mdi2c-calendar-range", "Filtra por fecha",
                                     "Usa «Periodo» para ver un día, una semana o un mes.")))),
 
+            Map.entry("rutas", new Guia("Rutas y camiones",
+                    "Aquí ves lo que hacen los camiones que venden en la calle: qué vendió cada uno, si hizo su chequeo, "
+                            + "si entregó el dinero y qué pedidos lleva a las sucursales. También das de alta rutas y camiones.",
+                    List.of(e("mdi2t-truck-outline", "El chofer sale con el teléfono"),
+                            e("mdi2c-cellphone-arrow-down", "Vende y sube todo"),
+                            e("mdi2r-receipt-text-outline", "Aquí ves su día"),
+                            e("mdi2c-cash-check", "Revisas que entregue el dinero")),
+                    List.of(
+                            p("mdi2r-receipt-text-outline", "«Jornadas»",
+                                    "Cada camión que salió: cuánto vendió, su chequeo y si entregó todo el efectivo. Pulsa el ojo "
+                                            + "de una jornada para ver sus ventas, la merma y el chequeo."),
+                            p("mdi2m-magnify", "«Buscar venta»",
+                                    "Escanea o escribe el folio del ticket del camión para encontrar esa venta. Ahí mismo la "
+                                            + "puedes cancelar si fue un error: la mercancía regresa al camión."),
+                            p("mdi2a-alert-outline", "Envíos con error",
+                                    "Si un teléfono mandó algo que la nube no pudo registrar, aparece aquí con qué hacer. "
+                                            + "Corrige lo que dice y pulsa «Reintentar»."),
+                            p("mdi2s-storefront-outline", "«Pedidos»",
+                                    "Los surtidos a sucursales: si siguen en el almacén, van en camino o ya llegaron completos."),
+                            p("mdi2m-map-marker-path", "«Rutas»",
+                                    "Da de alta cada ruta con su prefijo de folios y su camión. Ahí también das de baja un "
+                                            + "teléfono si se pierde."),
+                            p("mdi2t-truck-outline", "«Vehículos»",
+                                    "Cada camión con sus placas y kilometraje, y cuándo fue su último chequeo."),
+                            p("mdi2c-clipboard-check-outline", "«Chequeo»",
+                                    "Lo que el chofer revisa cada mañana (frenos, llantas…). Puedes impedir que salga si un "
+                                            + "punto crítico está mal."),
+                            p("mdi2s-shield-key-outline", "Tu contraseña",
+                                    "Para cambiar algo te pide tu contraseña una sola vez; mientras no cierres el sistema ya no "
+                                            + "la vuelve a pedir.")))),
+            Map.entry("distribuidores", new Guia("Distribuidores",
+                    "Aquí das de alta a quienes usan el teléfono del camión: choferes, encargados y almacenistas, cada uno "
+                            + "con su PIN de 4 números.",
+                    List.of(e("mdi2a-account-plus-outline", "Lo agregas aquí con su PIN"),
+                            e("mdi2c-cellphone", "Aparece en el teléfono"),
+                            e("mdi2l-lock-open-outline", "Elige su nombre y pone su PIN")),
+                    List.of(
+                            p("mdi2a-account-plus-outline", "«Agregar chofer o encargado»",
+                                    "Elige a la persona (primero créala en Usuarios), di si es chofer, encargado o almacén, "
+                                            + "en qué ruta trabaja y su PIN."),
+                            p("mdi2a-account-hard-hat-outline", "Chofer, encargado o almacén",
+                                    "El chofer vende. El encargado autoriza cancelaciones en el teléfono. El almacenista firma "
+                                            + "la carga de la mañana y el cierre."),
+                            p("mdi2p-pencil-outline", "Cambiar rol, ruta o PIN",
+                                    "Pulsa el lápiz. Si dejas el PIN vacío, conserva el que tenía."),
+                            p("mdi2a-account-remove-outline", "Dar de baja",
+                                    "En el menú ⋮ de la persona. Ya no podrá entrar al teléfono; no se borra nada.")))),
+            Map.entry("descargas", new Guia("Descarga choferes",
+                    "Aquí está la app del teléfono del camión. El chofer escanea el código con su teléfono y la instala.",
+                    List.of(e("mdi2c-cloud-upload-outline", "Se publica la app"),
+                            e("mdi2q-qrcode", "El chofer escanea el código"),
+                            e("mdi2c-cellphone-check", "La instala y entra")),
+                    List.of(
+                            p("mdi2q-qrcode", "El código QR",
+                                    "Escanéalo con la cámara del teléfono del camión: se descarga la app. También puedes "
+                                            + "«Copiar enlace» y mandarlo por WhatsApp."),
+                            p("mdi2c-cloud-upload-outline", "«Publicar versión nueva»",
+                                    "Cuando haya una versión nueva de la app, elige el archivo .apk, escribe su número de "
+                                            + "versión y publícala. Los teléfonos la toman al actualizarse.")))),
             Map.entry("cajas", new Guia("Estado de las cajas",
                     "Aquí ves si todas las computadoras de las tiendas están funcionando y conectadas. Cada una "
                             + "avisa cada minuto.",
@@ -429,7 +488,7 @@ public final class GuiasPantallas {
                                             + "aviso para que decidas."),
                             p("mdi2k-key-outline", "«Contraseña»",
                                     "Si alguien la olvidó, pónle una nueva aquí."),
-                            p("mdi2c-cellphone-link", "«App y web»",
+                            p("mdi2w-web", "«Cuenta web»",
                                     "Le crea su cuenta para la página web o para el teléfono del camión (si su sucursal "
                                             + "es una ruta) y el PIN de los choferes."),
                             p("mdi2c-cloud-check-outline", "Sirve en todas las cajas",

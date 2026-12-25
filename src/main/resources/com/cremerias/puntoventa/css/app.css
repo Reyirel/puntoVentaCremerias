@@ -4136,3 +4136,103 @@ HBox:con-pendientes .accion-texto {
 .boton-ayuda-pantalla .ikonli-font-icon {
     -fx-icon-color: -acento-texto;
 }
+
+/* ── Recorrido guiado sobre la pantalla real ───────────────────────────── */
+.recorrido-sombra {
+    -fx-fill: rgba(15, 20, 26, 0.62);
+}
+.recorrido-anillo {
+    -fx-fill: transparent;
+    -fx-stroke: -acento;
+    -fx-stroke-width: 3;
+    -fx-effect: dropshadow(gaussian, rgba(180, 83, 9, 0.55), 18, 0.25, 0, 0);
+}
+.recorrido-burbuja {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 14;
+    -fx-border-color: -borde;
+    -fx-border-radius: 14;
+    -fx-padding: 16 18 14 18;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 28, 0.15, 0, 8);
+}
+.recorrido-contador {
+    -fx-text-fill: -acento-texto;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+}
+.recorrido-titulo {
+    -fx-text-fill: -texto;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 17px;
+    -fx-graphic-text-gap: 8;
+}
+.recorrido-titulo .ikonli-font-icon {
+    -fx-icon-color: -acento-texto;
+    -fx-icon-size: 20px;
+}
+.recorrido-texto {
+    -fx-text-fill: -texto-secundario;
+    -fx-font-size: 14px;
+    -fx-line-spacing: 2;
+}
+.recorrido-pista {
+    -fx-background-color: -superficie-sutil;
+    -fx-background-radius: 8;
+    -fx-padding: 8 10;
+}
+.recorrido-pista .ikonli-font-icon {
+    -fx-icon-color: -acento-texto;
+    -fx-icon-size: 18px;
+}
+.recorrido-pista-texto {
+    -fx-text-fill: -texto;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13px;
+}
+.recorrido-lienzo {
+    -fx-background-color: -superficie-sutil;
+    -fx-background-radius: 10;
+    -fx-padding: 10 12;
+}
+.recorrido-flujo-fila {
+    -fx-padding: 2 0;
+}
+.recorrido-flujo-icono {
+    -fx-icon-color: -acento-texto;
+    -fx-icon-size: 18px;
+}
+.recorrido-flujo-texto {
+    -fx-text-fill: -texto;
+    -fx-font-size: 13px;
+}
+.recorrido-saltar {
+    -fx-text-fill: -texto-secundario;
+}
+
+/* Rutas, distribuidores y descarga de la app de los choferes */
+.paso-numero {
+    -fx-min-width: 26px;
+    -fx-min-height: 26px;
+    -fx-max-width: 26px;
+    -fx-max-height: 26px;
+    -fx-alignment: center;
+    -fx-background-color: -color-accent-emphasis;
+    -fx-background-radius: 13px;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.rutas-liquidacion {
+    -fx-padding: 12px 14px;
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 10px;
+}
+
+/* Primeros pasos de rutas: paso ya hecho */
+.paso-numero.paso-hecho {
+    -fx-background-color: -color-success-emphasis;
+}
+.paso-numero.paso-hecho .ikonli-font-icon {
+    -fx-icon-color: white;
+    -fx-icon-size: 15px;
+}

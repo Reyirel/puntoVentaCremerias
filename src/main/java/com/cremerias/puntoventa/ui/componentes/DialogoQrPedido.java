@@ -81,7 +81,7 @@ public final class DialogoQrPedido {
         dialogos.mostrar(d);
     }
 
-    private static WritableImage imagen(String texto, int lado) {
+    public static WritableImage imagen(String texto, int lado) {
         try {
             BitMatrix m = new QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, lado, lado,
                     Map.of(EncodeHintType.CHARACTER_SET, StandardCharsets.UTF_8.name(),

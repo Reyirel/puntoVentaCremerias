@@ -18,8 +18,18 @@ public class App extends Application {
     private AppContext contexto;
     private Navegador navegador;
 
+    private static javafx.application.HostServices servicios;
+
+    /** Abre un enlace en el navegador del equipo (mapa, foto de un chequeo, descarga). */
+    public static void abrirEnlace(String url) {
+        if (servicios != null && url != null && !url.isBlank()) {
+            servicios.showDocument(url);
+        }
+    }
+
     @Override
     public void start(Stage stage) {
+        servicios = getHostServices();
         Fuentes.cargar();
         cargarIcono(stage);
         // Mientras la caja prepara su base (migraciones, respaldo), se ve el splash con su animación.

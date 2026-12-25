@@ -31,6 +31,11 @@ public class Dialogos {
         raiz.addEventFilter(KeyEvent.ANY, this::redirigirTeclado);
     }
 
+    /** Capa de la ventana donde se ponen los diálogos (y el recorrido guiado, encima de todo). */
+    public StackPane raiz() {
+        return raiz;
+    }
+
     public void mostrar(Dialogo dialogo) {
         ModalPane modal = new ModalPane();
         modal.setPersistent(true);
@@ -82,7 +87,7 @@ public class Dialogos {
         }
         Dialogo activo = abiertos.getLast().dialogo();
         Node foco = raiz.getScene().getFocusOwner();
-        if (foco != null && activo.isAncestor(foco)) {
+        if (foco != null && (activo.isAncestor(foco) || enRecorrido(foco))) {
             return;
         }
         e.consume();
@@ -90,6 +95,16 @@ public class Dialogos {
             activo.teclas(e);
         }
         activo.enfocar();
+    }
+
+    /** La burbuja del recorrido guiado maneja sus propias teclas: no se mandan al diálogo de atrás. */
+    private static boolean enRecorrido(Node foco) {
+        for (Node n = foco; n != null; n = n.getParent()) {
+            if (n.getStyleClass().contains("recorrido-capa")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean hayAbierto() {

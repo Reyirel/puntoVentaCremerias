@@ -26,6 +26,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -106,7 +107,7 @@ public class UsuariosPagina extends Pagina {
                 Accion.<UsuarioService.Fila>boton("mdi2c-clock-edit-outline", "Horario",
                         f -> DialogoHorario.mostrar(a, f.usuario(), this::cargar)),
                 Accion.<UsuarioService.Fila>menu("mdi2k-key-outline", f -> "Cambiar contraseña…", f -> password(f.usuario())),
-                Accion.<UsuarioService.Fila>menu("mdi2c-cellphone-key", f -> "App del camión y web…",
+                Accion.<UsuarioService.Fila>boton("mdi2w-web", "Cuenta para la página web o el teléfono del camión",
                         f -> DialogoCuentasApp.mostrar(a, f.usuario())),
                 Accion.<UsuarioService.Fila>menu("mdi2e-eye-off-outline",
                         f -> f.usuario().activo() ? "Deshabilitar…" : "Habilitar…", f -> cambiarActivo(f.usuario())),
@@ -206,7 +207,7 @@ public class UsuariosPagina extends Pagina {
         verHorario.setOnAction(x -> DialogoHorario.mostrar(a, u, this::cargar));
         Button clave = Ui.secundario("Contraseña", "mdi2k-key-outline");
         clave.setOnAction(x -> password(u));
-        Button app = Ui.secundario("App y web", "mdi2c-cellphone-key");
+        Button app = Ui.secundario("Cuenta web", "mdi2w-web");
         app.setOnAction(x -> DialogoCuentasApp.mostrar(a, u));
         app.setAccessibleText("Cuenta de la app del camión o del panel web, y PIN de ruta");
         detalle.setAcciones(editar, verHorario, clave, app);
@@ -249,10 +250,16 @@ public class UsuariosPagina extends Pagina {
         rolCombo.setConverter(Combos.de(Rol::nombre));
         Sucursal almacen = a.admin().sucursales().almacen().orElse(null);
         ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(a.admin().sucursales().activas()));
-        sucursal.setConverter(Combos.sucursal());
+        java.util.Set<String> rutasIds = new java.util.HashSet<>();
+        a.admin().sucursales().rutas().forEach(r -> rutasIds.add(r.id()));
+        StringConverter<Sucursal> base = Combos.sucursal();
+        sucursal.setConverter(Combos.de(s -> base.toString(s) + (s.id() != null && rutasIds.contains(s.id()) ? " (ruta, camión)" : "")));
         sucursal.setPromptText("Elige la sucursal");
         Formulario.Campo campoRol = Formulario.campo("Rol", rolCombo);
         Formulario.Campo campoSucursal = Formulario.campo("Sucursal", sucursal);
+        sucursal.valueProperty().addListener((o, x, sel) -> campoSucursal.ayuda(sel != null && rutasIds.contains(sel.id())
+                ? "Es una ruta: esta persona será la cuenta del teléfono del camión. Al guardar, dale su cuenta con el botón del globo."
+                : null));
         rolCombo.valueProperty().addListener((o, x, r) -> {
             boolean admin = r == Rol.ADMINISTRADOR;
             sucursal.setDisable(admin);
@@ -299,7 +306,7 @@ public class UsuariosPagina extends Pagina {
             campoSucursal.setError(null);
             campoSucursal.ayuda(y != null && a.admin().sucursales().esRuta(y.id())
                     ? "Es una ruta: esta cuenta entra al teléfono del camión, no a una caja. Después dale su "
-                            + "correo y contraseña en el menú ⋮ › «App del camión y web»."
+                            + "correo y contraseña con el botón del globo (cuenta web) de su renglón."
                     : null);
         });
         VBox contenido = new VBox(14, campoNombre, campoUsuario);
@@ -342,6 +349,8 @@ public class UsuariosPagina extends Pagina {
                         cargar();
                         if (nuevo && rolElegido != Rol.ADMINISTRADOR) {
                             ofrecerHorario(usuarioTexto.strip());
+                        } else if (nuevo) {
+                            ofrecerCuentaWeb(usuarioTexto.strip());
                         }
                     });
         };
@@ -355,6 +364,15 @@ public class UsuariosPagina extends Pagina {
     }
 
     /** Al dar de alta a un empleado: sin horario puede entrar a cualquier hora, así que se ofrece fijarlo ya. */
+    /** Un administrador nuevo casi siempre necesita entrar a la página web: se le ofrece de una vez. */
+    private void ofrecerCuentaWeb(String usuarioTexto) {
+        a.admin().usuarios().listar().stream().map(UsuarioService.Fila::usuario)
+                .filter(x -> x.usuario().equalsIgnoreCase(usuarioTexto)).findFirst()
+                .ifPresent(nuevo -> a.avisos().conAccion(nuevo.nombreCompleto() + " ya puede entrar a las cajas. "
+                                + "Para la página web necesita su correo y contraseña.", "Crear cuenta web",
+                        () -> DialogoCuentasApp.mostrar(a, nuevo)));
+    }
+
     private void ofrecerHorario(String usuarioTexto) {
         a.admin().usuarios().listar().stream().map(UsuarioService.Fila::usuario)
                 .filter(x -> x.usuario().equalsIgnoreCase(usuarioTexto)).findFirst()

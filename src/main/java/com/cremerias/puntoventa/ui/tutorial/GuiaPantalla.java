@@ -118,6 +118,8 @@ public final class GuiaPantalla {
 
     /** Al iniciar sesión: a quién se le guardan las guías ya vistas y dónde se muestran. */
     public static void configurar(Dialogos dialogos, PreferenciasService preferencias, String usuarioId) {
+        RecorridoGuiado.cerrarActual();
+        GuiaPantalla.claveRecorrido = null;
         GuiaPantalla.dialogos = dialogos;
         GuiaPantalla.preferencias = preferencias;
         GuiaPantalla.usuarioId = usuarioId;
@@ -153,6 +155,9 @@ public final class GuiaPantalla {
         pantallaActual = clave;
         if (abierta != null && !clave.equals(claveAbierta)) {
             abierta.cerrar();
+        }
+        if (RecorridoGuiado.activo() && !clave.equals(claveRecorrido)) {
+            RecorridoGuiado.cerrarActual();
         }
         if (dialogos == null || enEspera || GuiasPantallas.de(clave) == null) {
             return;
@@ -205,7 +210,27 @@ public final class GuiaPantalla {
         return g.total();
     }
 
+    /** De qué pantalla es el recorrido guiado abierto (null si no hay). */
+    private static String claveRecorrido;
+
+    /**
+     * La guía es un recorrido sobre la pantalla real: señala cada parte y en los trabajos principales
+     * la persona lo hace ella misma. Si no hay ventana donde ponerlo, se usa la guía en ventana.
+     */
     private static void mostrar(String clave) {
+        java.util.List<RecorridoGuiado.Paso> pasos = RecorridosGuiados.de(clave);
+        if (!pasos.isEmpty() && dialogos != null) {
+            if (abierta != null) {
+                abierta.cerrar();
+            }
+            claveRecorrido = clave;
+            RecorridoGuiado.iniciar(dialogos.raiz(), pasos, () -> claveRecorrido = null);
+            return;
+        }
+        mostrarEnVentana(clave);
+    }
+
+    private static void mostrarEnVentana(String clave) {
         GuiasPantallas.Guia guia = GuiasPantallas.de(clave);
         if (guia != null && dialogos != null) {
             if (abierta != null) {

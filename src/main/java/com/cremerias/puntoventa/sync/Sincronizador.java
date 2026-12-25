@@ -154,6 +154,28 @@ public class Sincronizador implements AutoCloseable {
         return EstadoCajas.consultar(nube);
     }
 
+    /**
+     * La conexión de esta caja con la nube, para consultar (rutas, jornadas, vehículos…). Lo que
+     * cambia datos del panel lo hace {@link PanelNube} con la sesión del administrador.
+     */
+    public Nube nube() {
+        Nube prueba = nubeDePrueba;
+        if (prueba != null) {
+            return prueba;
+        }
+        if (nube == null) {
+            throw new IllegalStateException("Esta computadora no está conectada a la nube.");
+        }
+        return nube;
+    }
+
+    private volatile Nube nubeDePrueba;
+
+    /** Solo pruebas: lo que regresa {@link #nube()} para las pantallas de rutas. */
+    public void usarNubeDePrueba(Nube prueba) {
+        this.nubeDePrueba = prueba;
+    }
+
     public Apartados.Apartado apartar(String tipo, String clave) {
         return Apartados.apartar(nube, dispositivoId, tipo, clave);
     }

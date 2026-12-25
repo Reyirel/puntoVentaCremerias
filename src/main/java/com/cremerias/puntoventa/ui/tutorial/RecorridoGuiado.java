@@ -1,0 +1,622 @@
+package com.cremerias.puntoventa.ui.tutorial;
+
+import com.cremerias.puntoventa.ui.componentes.Diseno;
+import com.cremerias.puntoventa.ui.componentes.Formulario;
+import javafx.animation.AnimationTimer;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.ParallelTransition;
+import javafx.animation.TranslateTransition;
+import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.collections.ListChangeListener;
+import javafx.event.ActionEvent;
+import javafx.event.Event;
+import javafx.event.EventHandler;
+import javafx.geometry.Bounds;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBoxBase;
+import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.Shape;
+import javafx.util.Duration;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * Recorrido guiado sobre la pantalla real: oscurece todo menos la parte que explica, pone una burbuja
+ * junto a ella y, en los pasos «hazlo tú», espera a que la persona pulse lo resaltado para seguir.
+ * Fuera del hueco no se puede hacer clic, así nadie se pierde a mitad del recorrido.
+ *
+ * <p>Cada paso busca su objetivo en vivo (puede aparecer después, por ejemplo dentro del diálogo que
+ * abrió el paso anterior). Si un paso «hazlo tú» ya mostró su objetivo y este desaparece (se cerró la
+ * ventana), el recorrido sigue solo.
+ */
+public final class RecorridoGuiado {
+
+    public enum Modo { VER, HACER }
+
+    /** Un paso. {@code objetivo} puede ser null (burbuja al centro) y {@code lienzo} un dibujo opcional. */
+    public record Paso(Function<Parent, Node> objetivo, String icono, String titulo, String texto, Modo modo,
+                       Node lienzo) {
+    }
+
+    private static final double MARGEN = 6;
+    private static final double ANCHO_BURBUJA = 360;
+    /** Si un objetivo no aparece en este tiempo, el paso se muestra al centro y se puede seguir. */
+    private static final long ESPERA_NS = 2_500_000_000L;
+
+    private static RecorridoGuiado actual;
+
+    private final StackPane raiz;
+    private final List<Paso> pasos;
+    private final Runnable alTerminar;
+    private final Pane capa = new Pane();
+    private final Rectangle anillo = new Rectangle();
+    private final VBox burbuja = new VBox(8);
+    private final StackPane lienzo = new StackPane();
+    private final Label contador = new Label();
+    private final Label titulo = new Label();
+    private final Label texto = new Label();
+    private final HBox pista = new HBox(6);
+    private final Label pistaTexto = new Label();
+    private final Button atras = new Button("Atrás");
+    private final Button siguiente = new Button("Siguiente");
+    private final Button saltar = new Button("Saltar este paso");
+    private final ListChangeListener<Node> alCambiarCapas = c -> Platform.runLater(this::alFrente);
+    private final AnimationTimer reloj;
+    private Shape sombra;
+    private int indice = -1;
+    private Node objetivo;
+    private boolean objetivoVisto;
+    private long inicioPaso;
+    private boolean alCentro;
+    private EventHandler<ActionEvent> alAccion;
+    private ChangeListener<Object> alElegir;
+    private double hx, hy, hw, hh;
+    private double sx = -1, sy, sw, sh;
+    private boolean terminado;
+    private FadeTransition latido;
+    private int ventanasAlEmpezar;
+
+    private RecorridoGuiado(StackPane raiz, List<Paso> pasos, Runnable alTerminar) {
+        this.raiz = raiz;
+        this.pasos = List.copyOf(pasos);
+        this.alTerminar = alTerminar;
+        capa.getStyleClass().add("recorrido-capa");
+        capa.setPickOnBounds(false);
+        // Los ModalPane de los diálogos se ponen al frente con viewOrder (-15): el recorrido va más arriba.
+        capa.setViewOrder(-1000);
+        anillo.getStyleClass().add("recorrido-anillo");
+        anillo.setMouseTransparent(true);
+        anillo.setArcWidth(14);
+        anillo.setArcHeight(14);
+
+        burbuja.getStyleClass().add("recorrido-burbuja");
+        burbuja.setPrefWidth(ANCHO_BURBUJA);
+        burbuja.setMaxWidth(ANCHO_BURBUJA);
+        contador.getStyleClass().add("recorrido-contador");
+        titulo.getStyleClass().add("recorrido-titulo");
+        titulo.setWrapText(true);
+        texto.getStyleClass().add("recorrido-texto");
+        texto.setWrapText(true);
+        texto.setMinHeight(Region.USE_PREF_SIZE);
+        pistaTexto.setWrapText(true);
+        pistaTexto.getStyleClass().add("recorrido-pista-texto");
+        pista.getStyleClass().add("recorrido-pista");
+        pista.setAlignment(Pos.CENTER_LEFT);
+        pista.getChildren().addAll(new FontIcon("mdi2g-gesture-tap"), pistaTexto);
+        pista.managedProperty().bind(pista.visibleProperty());
+        lienzo.managedProperty().bind(lienzo.visibleProperty());
+        lienzo.getStyleClass().add("recorrido-lienzo");
+
+        Button salir = new Button("Salir");
+        salir.getStyleClass().add("flat");
+        salir.setOnAction(e -> terminar());
+        atras.getStyleClass().add("flat");
+        atras.setOnAction(e -> ir(indice - 1));
+        saltar.getStyleClass().addAll("flat", "recorrido-saltar");
+        saltar.setOnAction(e -> ir(indice + 1));
+        siguiente.getStyleClass().add("accent");
+        siguiente.setOnAction(e -> ir(indice + 1));
+        saltar.managedProperty().bind(saltar.visibleProperty());
+        siguiente.managedProperty().bind(siguiente.visibleProperty());
+        Region hueco = new Region();
+        HBox.setHgrow(hueco, Priority.ALWAYS);
+        HBox botones = new HBox(6, salir, hueco, atras, saltar, siguiente);
+        botones.setAlignment(Pos.CENTER_RIGHT);
+        burbuja.getChildren().addAll(lienzo, contador, titulo, texto, pista, botones);
+        burbuja.setManaged(false);
+
+        capa.getChildren().addAll(anillo, burbuja);
+        if (!Diseno.movimientoReducido()) {
+            // El anillo «respira» para que la vista vaya directo a lo que hay que tocar.
+            latido = new FadeTransition(Duration.millis(900), anillo);
+            latido.setFromValue(1);
+            latido.setToValue(0.45);
+            latido.setAutoReverse(true);
+            latido.setCycleCount(javafx.animation.Animation.INDEFINITE);
+            latido.play();
+        }
+        reloj = new AnimationTimer() {
+            @Override
+            public void handle(long ahora) {
+                cuadro(ahora);
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------ uso
+
+    /** Empieza un recorrido encima de todo lo que hay en {@code raiz}; cierra el que hubiera. */
+    public static void iniciar(StackPane raiz, List<Paso> pasos, Runnable alTerminar) {
+        cerrarActual();
+        if (raiz == null || pasos.isEmpty()) {
+            return;
+        }
+        RecorridoGuiado r = new RecorridoGuiado(raiz, pasos, alTerminar);
+        actual = r;
+        raiz.getChildren().add(r.capa);
+        raiz.getChildren().addListener(r.alCambiarCapas);
+        r.reloj.start();
+        r.ir(0);
+    }
+
+    public static void cerrarActual() {
+        if (actual != null) {
+            actual.terminar();
+        }
+    }
+
+    public static boolean activo() {
+        return actual != null;
+    }
+
+    /** Para pruebas: en qué paso va el recorrido abierto (-1 si no hay). */
+    static int pasoActual() {
+        return actual == null ? -1 : actual.indice;
+    }
+
+    static boolean objetivoEncontrado() {
+        return actual != null && actual.objetivo != null;
+    }
+
+    // ------------------------------------------------------------------ pasos
+
+    private void ir(int nuevo) {
+        if (terminado) {
+            return;
+        }
+        if (nuevo >= pasos.size()) {
+            terminar();
+            return;
+        }
+        if (nuevo < 0) {
+            return;
+        }
+        soltarObjetivo();
+        indice = nuevo;
+        objetivoVisto = false;
+        ventanasAlEmpezar = ventanasAbiertas();
+        alCentro = false;
+        inicioPaso = System.nanoTime();
+        Paso p = pasos.get(indice);
+        contador.setText(pasos.size() > 1 ? "Paso " + (indice + 1) + " de " + pasos.size() : "");
+        titulo.setText(p.titulo());
+        titulo.setGraphic(p.icono() == null ? null : new FontIcon(p.icono()));
+        texto.setText(p.texto());
+        lienzo.getChildren().setAll(p.lienzo() == null ? List.of() : List.of(p.lienzo()));
+        lienzo.setVisible(p.lienzo() != null);
+        boolean hacer = p.modo() == Modo.HACER && p.objetivo() != null;
+        pista.setVisible(hacer);
+        pistaTexto.setText("Hazlo tú: pulsa lo que está resaltado para seguir.");
+        siguiente.setVisible(!hacer);
+        saltar.setVisible(hacer);
+        siguiente.setText(indice == pasos.size() - 1 ? "Terminar" : "Siguiente");
+        atras.setDisable(indice == 0);
+        burbuja.setAccessibleText(titulo.getText() + ". " + texto.getText());
+        animarEntrada();
+        // Con una ventana abierta el foco se queda en ella (para escribir en el campo que se señala).
+        Platform.runLater(() -> {
+            if (dialogo().apply(raiz) == null) {
+                (hacer ? saltar : siguiente).requestFocus();
+            }
+        });
+    }
+
+    private void cuadro(long ahora) {
+        if (terminado) {
+            return;
+        }
+        // Las ventanas se ponen al frente al abrirse: el recorrido siempre queda encima de ellas.
+        alFrente();
+        Paso p = pasos.get(indice);
+        if (p.modo() == Modo.HACER && p.objetivo() != null && ventanasAbiertas() > ventanasAlEmpezar) {
+            // Lo que pulsó abrió una ventana (aunque haya sido otro botón igual): sigue dentro de ella.
+            ventanasAlEmpezar = Integer.MAX_VALUE;
+            int esperado = indice;
+            javafx.animation.PauseTransition espera = new javafx.animation.PauseTransition(Duration.millis(380));
+            espera.setOnFinished(x -> {
+                if (indice == esperado) {
+                    ir(indice + 1);
+                }
+            });
+            espera.play();
+        }
+        Node nodo = p.objetivo() == null ? null : buscarVisible(p.objetivo());
+        if (nodo != objetivo) {
+            if (objetivo != null && objetivoVisto && nodo == null && p.modo() == Modo.HACER) {
+                // Se cerró la ventana del paso «hazlo tú» (guardó o canceló): sigue el recorrido.
+                ir(indice + 1);
+                return;
+            }
+            soltarObjetivo();
+            objetivo = nodo;
+            if (nodo != null) {
+                objetivoVisto = true;
+                engancharObjetivo(nodo, p);
+            }
+        }
+        double w = capa.getWidth();
+        double h = capa.getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        if (objetivo != null) {
+            Bounds b = capa.sceneToLocal(objetivo.localToScene(objetivo.getBoundsInLocal()));
+            hx = Math.max(4, b.getMinX() - MARGEN);
+            hy = Math.max(4, b.getMinY() - MARGEN);
+            hw = Math.min(w - 8, b.getWidth() + 2 * MARGEN);
+            hh = Math.min(h - 8, b.getHeight() + 2 * MARGEN);
+            alCentro = false;
+        } else {
+            // Un paso «mira» que no encuentra su objetivo se explica al centro de una vez; uno «hazlo tú»
+            // espera un momento por si su objetivo está por aparecer (la ventana que se acaba de abrir).
+            boolean venció = p.modo() == Modo.VER || ahora - inicioPaso > ESPERA_NS;
+            if (p.objetivo() != null && venció && !alCentro) {
+                // No apareció: se explica al centro y se puede seguir.
+                alCentro = true;
+                siguiente.setVisible(true);
+                pista.setVisible(false);
+            }
+            hx = w / 2;
+            hy = h / 2;
+            hw = 0;
+            hh = 0;
+        }
+        // El hueco se mueve suave hacia su lugar (sin animación con movimiento reducido).
+        double f = Diseno.movimientoReducido() || sx < 0 ? 1 : 0.28;
+        double nx = sx + (hx - sx) * f, ny = sy + (hy - sy) * f, nw = sw + (hw - sw) * f, nh = sh + (hh - sh) * f;
+        boolean cambio = sombra == null || Math.abs(nx - sx) + Math.abs(ny - sy) + Math.abs(nw - sw) + Math.abs(nh - sh) > 0.3
+                || sombra.getUserData() == null || !sombra.getUserData().equals(w + "x" + h);
+        sx = nx;
+        sy = ny;
+        sw = nw;
+        sh = nh;
+        if (cambio) {
+            dibujarSombra(w, h);
+        }
+        colocarBurbuja(w, h);
+    }
+
+    private void dibujarSombra(double w, double h) {
+        Rectangle todo = new Rectangle(0, 0, w, h);
+        Shape nueva;
+        if (sw > 1 && sh > 1) {
+            Rectangle hueco = new Rectangle(sx, sy, sw, sh);
+            hueco.setArcWidth(14);
+            hueco.setArcHeight(14);
+            nueva = Shape.subtract(todo, hueco);
+        } else {
+            nueva = todo;
+        }
+        nueva.getStyleClass().add("recorrido-sombra");
+        nueva.setUserData(w + "x" + h);
+        // Fuera del hueco no pasa ningún clic a la pantalla de atrás.
+        nueva.addEventHandler(MouseEvent.ANY, Event::consume);
+        nueva.addEventHandler(javafx.scene.input.ScrollEvent.ANY, Event::consume);
+        if (sombra != null) {
+            capa.getChildren().remove(sombra);
+        }
+        sombra = nueva;
+        capa.getChildren().add(0, sombra);
+        anillo.setVisible(sw > 1 && sh > 1);
+        anillo.setX(sx);
+        anillo.setY(sy);
+        anillo.setWidth(Math.max(0, sw));
+        anillo.setHeight(Math.max(0, sh));
+    }
+
+    private void colocarBurbuja(double w, double h) {
+        double bw = Math.min(ANCHO_BURBUJA, w - 24);
+        double bh = burbuja.prefHeight(bw);
+        burbuja.resize(bw, bh);
+        double x, y;
+        if (sw <= 1 || sh <= 1) {
+            x = (w - bw) / 2;
+            y = (h - bh) / 2;
+        } else {
+            double abajo = sy + sh + 14;
+            double arriba = sy - bh - 14;
+            if (abajo + bh <= h - 12) {
+                y = abajo;
+                x = sx + sw / 2 - bw / 2;
+            } else if (arriba >= 12) {
+                y = arriba;
+                x = sx + sw / 2 - bw / 2;
+            } else {
+                // Objetivo muy alto (una tabla, un diálogo): la burbuja va a un lado.
+                y = Math.min(Math.max(12, sy + 12), h - bh - 12);
+                x = sx + sw + 14 + bw <= w - 12 ? sx + sw + 14 : sx - bw - 14;
+                if (x < 12) {
+                    x = w - bw - 24;
+                    y = h - bh - 24;
+                }
+            }
+            x = Math.min(Math.max(12, x), w - bw - 12);
+        }
+        burbuja.relocate(Math.round(x), Math.round(y));
+    }
+
+    private void engancharObjetivo(Node nodo, Paso p) {
+        if (p.modo() != Modo.HACER) {
+            return;
+        }
+        if (nodo instanceof TableView<?> tabla) {
+            alElegir = (o, a, b) -> {
+                if (b != null) {
+                    Platform.runLater(() -> ir(indice + 1));
+                }
+            };
+            tabla.getSelectionModel().selectedItemProperty().addListener(alElegir);
+            return;
+        }
+        int esperado = indice;
+        alAccion = e -> {
+            // Se deja que la acción abra su ventana antes de buscar el siguiente objetivo.
+            javafx.animation.PauseTransition espera = new javafx.animation.PauseTransition(Duration.millis(380));
+            espera.setOnFinished(x -> {
+                if (indice == esperado) {
+                    ir(indice + 1);
+                }
+            });
+            espera.play();
+        };
+        nodo.addEventHandler(ActionEvent.ACTION, alAccion);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void soltarObjetivo() {
+        if (objetivo != null && alAccion != null) {
+            objetivo.removeEventHandler(ActionEvent.ACTION, alAccion);
+        }
+        if (objetivo instanceof TableView tabla && alElegir != null) {
+            tabla.getSelectionModel().selectedItemProperty().removeListener(alElegir);
+        }
+        alAccion = null;
+        alElegir = null;
+        objetivo = null;
+    }
+
+    private void alFrente() {
+        if (!terminado && raiz.getChildren().contains(capa)
+                && raiz.getChildren().indexOf(capa) != raiz.getChildren().size() - 1) {
+            capa.toFront();
+        }
+    }
+
+    private void animarEntrada() {
+        if (Diseno.movimientoReducido()) {
+            burbuja.setOpacity(1);
+            return;
+        }
+        FadeTransition fade = new FadeTransition(Duration.millis(220), burbuja);
+        fade.setFromValue(0);
+        fade.setToValue(1);
+        TranslateTransition mover = new TranslateTransition(Duration.millis(220), burbuja);
+        mover.setFromY(10);
+        mover.setToY(0);
+        mover.setInterpolator(Interpolator.EASE_OUT);
+        new ParallelTransition(fade, mover).play();
+    }
+
+    private void terminar() {
+        if (terminado) {
+            return;
+        }
+        terminado = true;
+        reloj.stop();
+        if (latido != null) {
+            latido.stop();
+        }
+        soltarObjetivo();
+        raiz.getChildren().removeListener(alCambiarCapas);
+        raiz.getChildren().remove(capa);
+        if (actual == this) {
+            actual = null;
+        }
+        if (alTerminar != null) {
+            alTerminar.run();
+        }
+    }
+
+    // ------------------------------------------------------------------ búsqueda de objetivos
+
+    private Node buscarVisible(Function<Parent, Node> buscar) {
+        try {
+            Node n = buscar.apply(raiz);
+            return n != null && visible(n) && !dentroDeCapa(n) ? n : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private boolean dentroDeCapa(Node n) {
+        for (Node p = n; p != null; p = p.getParent()) {
+            if (p == capa) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean visible(Node n) {
+        if (n.getScene() == null) {
+            return false;
+        }
+        for (Node p = n; p != null; p = p.getParent()) {
+            if (!p.isVisible() || p.getOpacity() == 0) {
+                return false;
+            }
+        }
+        Bounds b = n.localToScene(n.getBoundsInLocal());
+        return b.getWidth() > 2 && b.getHeight() > 2;
+    }
+
+    /** Todos los nodos visibles en orden de dibujo: el último es el que está más arriba. */
+    private static List<Node> todos(Parent raiz) {
+        List<Node> lista = new ArrayList<>();
+        recorrer(raiz, lista);
+        return lista;
+    }
+
+    private static void recorrer(Node n, List<Node> lista) {
+        if (!n.isVisible() || n.getStyleClass().contains("recorrido-capa")) {
+            return;
+        }
+        lista.add(n);
+        if (n instanceof Parent p) {
+            for (Node h : p.getChildrenUnmodifiable()) {
+                recorrer(h, lista);
+            }
+        }
+    }
+
+    /**
+     * El nodo que cumple: si hay una ventana abierta, el de esa ventana (lo de atrás no se puede tocar);
+     * si no, el primero de la pantalla (el botón del encabezado antes que el de una lista vacía).
+     */
+    private static Node ultimo(Parent raiz, java.util.function.Predicate<Node> cumple) {
+        List<Node> nodos = todos(raiz);
+        Node ventana = null;
+        for (Node n : nodos) {
+            if (n.getStyleClass().contains("dialogo") && visible(n)) {
+                ventana = n;
+            }
+        }
+        for (Node n : nodos) {
+            if (cumple.test(n) && visible(n) && (ventana == null || n == ventana || dentro(n, ventana))) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    private static boolean dentro(Node n, Node padre) {
+        for (Node p = n.getParent(); p != null; p = p.getParent()) {
+            if (p == padre) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int ventanasAbiertas() {
+        int total = 0;
+        for (Node n : todos(raiz)) {
+            if (n.getStyleClass().contains("dialogo") && visible(n)) {
+                total++;
+            }
+        }
+        return total;
+    }
+
+    private static String sinMarcas(String s) {
+        return s == null ? "" : com.cremerias.puntoventa.ui.componentes.Texto.normalizar(s).strip();
+    }
+
+    /** Botón (o pestaña, menú) cuyo texto empieza con {@code texto}; el de más arriba si hay varios. */
+    public static Function<Parent, Node> boton(String texto) {
+        String buscado = sinMarcas(texto);
+        return r -> ultimo(r, n -> n instanceof ButtonBase b && sinMarcas(b.getText()).startsWith(buscado));
+    }
+
+    /** Cualquier texto visible (botón, etiqueta, pestaña) que empiece con {@code texto}. */
+    public static Function<Parent, Node> texto(String texto) {
+        String buscado = sinMarcas(texto);
+        return r -> ultimo(r, n -> n instanceof Labeled l && sinMarcas(l.getText()).startsWith(buscado));
+    }
+
+    /** El campo de un formulario por su etiqueta («Nombre», «Sucursal»...). */
+    public static Function<Parent, Node> campo(String etiqueta) {
+        String buscado = sinMarcas(etiqueta);
+        return r -> ultimo(r, n -> n instanceof Formulario.Campo c && c.getChildrenUnmodifiable().stream()
+                .anyMatch(h -> h instanceof Label l && sinMarcas(l.getText()).startsWith(buscado)));
+    }
+
+    /** Un campo de texto o lista por lo que dice cuando está vacío. */
+    public static Function<Parent, Node> indicacion(String inicio) {
+        String buscado = sinMarcas(inicio);
+        return r -> ultimo(r, n -> (n instanceof TextInputControl t && sinMarcas(t.getPromptText()).startsWith(buscado))
+                || (n instanceof ComboBoxBase<?> c && sinMarcas(c.getPromptText()).startsWith(buscado)));
+    }
+
+    public static Function<Parent, Node> id(String id) {
+        return r -> r.lookup("#" + id);
+    }
+
+    public static Function<Parent, Node> clase(String clase) {
+        return r -> ultimo(r, n -> n.getStyleClass().contains(clase));
+    }
+
+    /** La tabla principal de la pantalla (la más grande visible). */
+    public static Function<Parent, Node> tabla() {
+        return r -> todos(r).stream().filter(n -> n instanceof TableView<?> && visible(n))
+                .max(java.util.Comparator.comparingDouble(n -> n.getBoundsInLocal().getWidth() * n.getBoundsInLocal().getHeight()))
+                .orElse(null);
+    }
+
+    /** El diálogo abierto de hasta arriba. */
+    public static Function<Parent, Node> dialogo() {
+        return clase("dialogo");
+    }
+
+    /** Un objetivo u otro: el primero que exista. */
+    @SafeVarargs
+    public static Function<Parent, Node> primero(Function<Parent, Node>... opciones) {
+        return r -> {
+            for (Function<Parent, Node> o : opciones) {
+                Node n = o.apply(r);
+                if (n != null && visible(n)) {
+                    return n;
+                }
+            }
+            return null;
+        };
+    }
+
+    /** El contenedor de un objetivo (por ejemplo la tarjeta entera en vez de solo su texto). */
+    public static Function<Parent, Node> padre(Function<Parent, Node> hijo) {
+        return r -> {
+            Node n = hijo.apply(r);
+            return n == null ? null : n.getParent();
+        };
+    }
+}

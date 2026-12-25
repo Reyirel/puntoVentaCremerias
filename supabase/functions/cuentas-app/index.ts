@@ -23,6 +23,12 @@
 //       Alta o cambio en el personal de ruta (chofer, encargado, almacén) con su
 //       PIN de 4 números. Sin pin conserva el que tenía. Los PIN se pueden repetir.
 //   * quitar_personal { usuario_id }               → ya no entra al teléfono
+//   * sesion    {}  (solo con usuario y contraseña de la caja)
+//       Entrega una sesión de Supabase Auth del propio administrador, para que la caja
+//       de escritorio use las mismas pantallas y funciones que el panel web (rutas,
+//       vehículos, chequeo, personal de ruta, publicar la app de los choferes). Si el
+//       administrador aún no tiene cuenta web, se le crea una interna ligada a él (su
+//       contraseña es aleatoria: él entra con la de la caja; la web la pone con «Cuenta web»).
 //
 // Cada intento del administrador queda en bitacora_accesos; tras 5 contraseñas
 // incorrectas en 15 minutos se rechaza hasta que pase ese tiempo.
@@ -64,6 +70,10 @@ Deno.serve(async (peticion) => {
             ? await exigirAdministrador(texto(datos.usuario).toLowerCase(),
                 typeof datos.contrasena === 'string' ? datos.contrasena : '')
             : await administradorDeLaSesion(peticion.headers.get('Authorization'));
+        if (texto(datos.accion) === 'sesion') {
+            if (!texto(datos.usuario)) throw new Rechazo(400, 'La sesión se pide con tu usuario y contraseña de la caja.');
+            return responder(200, await sesionDe(admin));
+        }
         if (texto(datos.accion) === 'crear_persona') {
             return responder(200, await crearPersona(admin, datos));
         }
@@ -271,6 +281,45 @@ async function guardarPersonal(admin: { id: string; usuario: string }, persona: 
     await registrarAcceso(admin.usuario, admin.id, true,
         `Cuentas de la app: ${persona.usuario} en el personal de ruta (${rol.toLowerCase()})`);
     return await estado(persona);
+}
+
+/** Sesión de Auth del administrador (enlace mágico generado y canjeado aquí: no se manda ningún correo). */
+async function sesionDe(admin: { id: string; usuario: string }) {
+    const { data: fila, error } = await db.from('usuarios').select('auth_user_id').eq('id', admin.id).single();
+    if (error) throw new Error(error.message);
+    let correo: string | null = null;
+    if (fila.auth_user_id) {
+        const { data } = await db.auth.admin.getUserById(fila.auth_user_id);
+        correo = data?.user?.email ?? null;
+    }
+    if (!correo) {
+        const base = admin.usuario.toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'admin';
+        correo = `${base}.caja@cremerias.local`;
+        let cuentaId = await buscarCuenta(correo);
+        if (!cuentaId) {
+            const aleatoria = crypto.randomUUID() + crypto.randomUUID();
+            const { data, error: errorCrear } = await db.auth.admin.createUser({ email: correo, password: aleatoria, email_confirm: true });
+            if (errorCrear) throw new Error(errorCrear.message);
+            cuentaId = data.user.id;
+        }
+        const { error: errorLiga } = await db.rpc('vincular_usuario', { p_usuario_id: admin.id, p_correo: correo });
+        if (errorLiga) throw new Error(errorLiga.message);
+    }
+    const { data: enlace, error: errorEnlace } = await db.auth.admin.generateLink({ type: 'magiclink', email: correo });
+    if (errorEnlace) throw new Error(errorEnlace.message);
+    const publica = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+        auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: canje, error: errorCanje } = await publica.auth.verifyOtp({
+        type: 'magiclink', token_hash: enlace.properties.hashed_token,
+    });
+    if (errorCanje || !canje.session) throw new Error(errorCanje?.message ?? 'No se pudo abrir la sesión.');
+    await registrarAcceso(admin.usuario, admin.id, true, 'Cuentas de la app: sesión de administrador desde la caja');
+    return {
+        access_token: canje.session.access_token,
+        refresh_token: canje.session.refresh_token,
+        expires_in: canje.session.expires_in,
+    };
 }
 
 async function buscarCuenta(correo: string): Promise<string | null> {

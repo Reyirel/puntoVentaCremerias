@@ -45,7 +45,16 @@ public class AvisosPagina extends Pagina {
                               int diferencias) {
     }
 
+    /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
+    private record Hoy(int cortes, long faltante, int cajas, int envios) {
+        boolean vacio() {
+            return cortes <= 0 && cajas <= 0 && envios <= 0;
+        }
+    }
+
     private final Cargador carga = new Cargador();
+    private final Cargador cargaHoy = new Cargador();
+    private final VBox revisarHoy = new VBox();
     private VBox secciones;
     private ComboBox<Sucursal> sucursalAviso;
     private TextField dias;
@@ -105,12 +114,15 @@ public class AvisosPagina extends Pagina {
                 "Los productos con aviso propio (se define en el producto) usan su plazo y avisan solo a quien se eligió.",
                 null, fila, resultadoDias);
 
-        pagina.getChildren().addAll(secciones, ajustes);
+        revisarHoy.setVisible(false);
+        revisarHoy.setManaged(false);
+        pagina.getChildren().addAll(revisarHoy, secciones, ajustes);
         return Ui.desplazable(pagina);
     }
 
     @Override
     public void alMostrar() {
+        cargaHoy.cargar(this::revisarHoy, this::pintarHoy, e -> pintarHoy(new Hoy(0, 0, 0, 0)));
         carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
                 a.admin().alertas().productosSinVenta(), a.admin().sucursales().tiendas(),
                 a.ctx().reconciliacion().negativos(a.usuario()).size(),
@@ -155,6 +167,69 @@ public class AvisosPagina extends Pagina {
         } else if (!p.sucursales().isEmpty()) {
             sucursalAviso.setValue(p.sucursales().getFirst());
         }
+    }
+
+    /** Cada fuente por separado: si una no responde (sin internet), las demás sí se muestran. */
+    private Hoy revisarHoy() {
+        int cortes = 0;
+        long faltante = 0;
+        try {
+            for (var c : a.ctx().caja().cortesDelDia(null, java.time.LocalDate.now())) {
+                if (c.diferencia() != 0) {
+                    cortes++;
+                    faltante += Math.min(0, c.diferencia());
+                }
+            }
+        } catch (RuntimeException e) {
+            cortes = -1;
+        }
+        int cajas = -1;
+        int envios = -1;
+        try {
+            cajas = (int) a.ctx().sincronizador().estadoCajas().stream()
+                    .filter(c -> c.activa() && (c.conexion() == com.cremerias.puntoventa.sync.EstadoCajas.Conexion.DESCONECTADA
+                            || c.rechazados() > 0))
+                    .count();
+        } catch (Exception e) {
+            // Sin internet o caja solo local: no se muestra.
+        }
+        try {
+            envios = RutasDatos.enviosConError(a.ctx().sincronizador().nube()).size();
+        } catch (Exception e) {
+            // La nube aún no tiene rutas o no hay internet.
+        }
+        return new Hoy(cortes, faltante, cajas, envios);
+    }
+
+    private void pintarHoy(Hoy h) {
+        boolean hay = !h.vacio();
+        revisarHoy.setVisible(hay);
+        revisarHoy.setManaged(hay);
+        if (!hay) {
+            revisarHoy.getChildren().clear();
+            return;
+        }
+        VBox lista = new VBox();
+        if (h.cortes() > 0) {
+            lista.getChildren().add(tarea(Texto.plural(h.cortes(), "corte no cuadró hoy", "cortes no cuadraron hoy")
+                            + (h.faltante() < 0 ? " (faltan " + com.cremerias.puntoventa.util.Dinero.formatear(-h.faltante()) + ")" : ""),
+                    "Revisa el motivo que escribió el cajero en cada corte.", "Ver cortes", () -> a.irA().accept("cortes")));
+        }
+        if (h.cajas() > 0) {
+            lista.getChildren().add(tarea(Texto.plural(h.cajas(), "computadora de caja sin conexión o con errores",
+                            "computadoras de caja sin conexión o con errores"),
+                    "Puede estar apagada o sin internet; sus ventas se suben solas al volver.", "Ver cajas",
+                    () -> a.irA().accept("cajas")));
+        }
+        if (h.envios() > 0) {
+            lista.getChildren().add(tarea(Texto.plural(h.envios(), "envío de un camión no se pudo registrar",
+                            "envíos de los camiones no se pudieron registrar"),
+                    "Ahí mismo dice qué pasó y qué hacer; luego pulsa «Reintentar».", "Revisar",
+                    () -> a.irA().accept("rutas")));
+        }
+        VBox panel = Ui.panel("Para revisar hoy", "Lo urgente del día, junto en un solo lugar.", null, lista);
+        quitarRelleno(panel);
+        revisarHoy.getChildren().setAll(panel);
     }
 
     private Node todoAlDia() {
