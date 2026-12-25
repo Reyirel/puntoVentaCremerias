@@ -46,12 +46,14 @@ final class DialogoCuentasApp {
             return;
         }
         // 1. Confirmar quién lo pide (la nube revisa que sea administrador).
-        Dialogo d = new Dialogo("App del camión y web", persona.nombreCompleto(), "mdi2c-cellphone-key",
-                Dialogo.Tono.ACENTO);
+        boolean celular = a.admin().sucursales().esRuta(persona.sucursalId());
+        Dialogo d = new Dialogo(celular ? "Cuenta del celular" : "Cuenta web", persona.nombreCompleto(),
+                celular ? "mdi2c-cellphone-key" : "mdi2w-web", Dialogo.Tono.ACENTO);
         PasswordTextField clave = new PasswordTextField();
-        d.setContenido(Formulario.nota("mdi2i-information-outline",
-                        "Aquí le das a " + persona.nombreCompleto() + " su cuenta para el teléfono del camión o el "
-                                + "panel web, y su PIN si es chofer, encargado o almacenista.", "info"),
+        d.setContenido(Formulario.nota("mdi2i-information-outline", celular
+                        ? "Aquí pones el correo y la contraseña con los que entra la app en el celular de este camión."
+                        : "Aquí le das a " + persona.nombreCompleto() + " un correo y una contraseña para la página web.",
+                        "info"),
                 Formulario.campo("Tu contraseña (" + a.usuario().usuario() + ")", clave)
                         .ayuda("Para confirmar que eres administrador. Es la misma con la que entras a la caja."));
         Runnable continuar = () -> {
@@ -76,8 +78,8 @@ final class DialogoCuentasApp {
     /** 2. Lo que tiene hoy y lo que se puede cambiar. */
     private static void editar(AdminContexto a, Usuario persona, CuentasApp cuentas, Estado inicial) {
         Estado[] estado = {inicial};
-        Dialogo d = new Dialogo("App del camión y web", persona.nombreCompleto(), "mdi2c-cellphone-key",
-                Dialogo.Tono.ACENTO);
+        Dialogo d = new Dialogo(inicial.esRuta() ? "Cuenta del celular" : "Cuenta web", persona.nombreCompleto(),
+                inicial.esRuta() ? "mdi2c-cellphone-key" : "mdi2w-web", Dialogo.Tono.ACENTO);
         d.setPrefWidth(600);
 
         // --- Cuenta para entrar
@@ -196,10 +198,11 @@ final class DialogoCuentasApp {
                 "Para que aparezca en el teléfono del camión: ahí se elige su nombre y escribe su PIN.",
                 hoyPersonal, Formulario.fila(Formulario.campo("Es", rol), Formulario.campo("Ruta", ruta), campoPin),
                 botonesPersonal);
-        d.setContenido(cuenta, personal);
+        // El PIN del teléfono se pone en un solo lugar: «Nuevo usuario › En un camión» o Distribuidores.
+        d.setContenido(cuenta);
         d.agregarBoton("Cerrar", null, d::cerrar, "flat");
         d.setAlCancelar(d::cerrar);
-        d.setFocoInicial(inicial.correo() == null ? correo : rol);
+        d.setFocoInicial(correo);
         a.dialogos().mostrar(d);
     }
 }

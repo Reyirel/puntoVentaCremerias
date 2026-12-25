@@ -55,7 +55,16 @@ public final class RecorridoGuiado {
 
     /** Un paso. {@code objetivo} puede ser null (burbuja al centro) y {@code lienzo} un dibujo opcional. */
     public record Paso(Function<Parent, Node> objetivo, String icono, String titulo, String texto, Modo modo,
-                       Node lienzo) {
+                       Node lienzo, boolean enVentana) {
+        public Paso(Function<Parent, Node> objetivo, String icono, String titulo, String texto, Modo modo,
+                    Node lienzo) {
+            this(objetivo, icono, titulo, texto, modo, lienzo, false);
+        }
+
+        /** El mismo paso, marcado como parte de una ventana (alta, surtido…) que la persona abrió. */
+        public Paso dentroDeVentana() {
+            return new Paso(objetivo, icono, titulo, texto, modo, lienzo, true);
+        }
     }
 
     private static final double MARGEN = 6;
@@ -95,6 +104,8 @@ public final class RecorridoGuiado {
     private boolean terminado;
     private FadeTransition latido;
     private int ventanasAlEmpezar;
+    /** Ventanas abiertas al empezar el paso (sin el truco de {@link #ventanasAlEmpezar}). */
+    private int ventanasAlEntrar;
 
     private RecorridoGuiado(StackPane raiz, List<Paso> pasos, Runnable alTerminar) {
         this.raiz = raiz;
@@ -215,6 +226,7 @@ public final class RecorridoGuiado {
         indice = nuevo;
         objetivoVisto = false;
         ventanasAlEmpezar = ventanasAbiertas();
+        ventanasAlEntrar = ventanasAlEmpezar;
         alCentro = false;
         inicioPaso = System.nanoTime();
         Paso p = pasos.get(indice);
@@ -248,6 +260,15 @@ public final class RecorridoGuiado {
         // Las ventanas se ponen al frente al abrirse: el recorrido siempre queda encima de ellas.
         alFrente();
         Paso p = pasos.get(indice);
+        // Se abrió una ventana que el recorrido no pidió (la persona pulsó algo justo antes de que
+        // saliera): se hace a un lado y vuelve cuando la cierre, para no taparla.
+        boolean estorba = p.modo() == Modo.VER && !p.enVentana() && ventanasAbiertas() > ventanasAlEntrar;
+        if (capa.isVisible() == estorba) {
+            capa.setVisible(!estorba);
+        }
+        if (estorba) {
+            return;
+        }
         if (p.modo() == Modo.HACER && p.objetivo() != null && ventanasAbiertas() > ventanasAlEmpezar) {
             // Lo que pulsó abrió una ventana (aunque haya sido otro botón igual): sigue dentro de ella.
             ventanasAlEmpezar = Integer.MAX_VALUE;
@@ -259,6 +280,15 @@ public final class RecorridoGuiado {
                 }
             });
             espera.play();
+        }
+        if (p.enVentana() && ventanasAbiertas() < ventanasAlEntrar) {
+            // Cerró la ventana a la mitad (X, Esc o «Cancelar»): ya no tiene caso explicar sus campos.
+            int siguientePaso = indice + 1;
+            while (siguientePaso < pasos.size() && pasos.get(siguientePaso).enVentana()) {
+                siguientePaso++;
+            }
+            ir(siguientePaso);
+            return;
         }
         Node nodo = p.objetivo() == null ? null : buscarVisible(p.objetivo());
         if (nodo != objetivo) {

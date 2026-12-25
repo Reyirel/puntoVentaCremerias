@@ -154,12 +154,21 @@ public class DistribuidoresPagina extends Pagina {
                 "Para entrar al teléfono del camión", "mdi2a-account-hard-hat-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
         ComboBox<Usuario> persona = new ComboBox<>();
-        persona.setConverter(Combos.de(u -> u.nombreCompleto() + " (" + u.usuario() + ")"));
-        persona.setPromptText("Elige a la persona");
+        persona.setConverter(Combos.de(u -> u == null ? "Alguien nuevo" : u.nombreCompleto() + " (" + u.usuario() + ")"));
         persona.setMaxWidth(Double.MAX_VALUE);
         List<String> yaEstan = tabla.datos().stream().filter(Personal::activo).map(Personal::usuarioId).toList();
-        persona.getItems().setAll(a.admin().usuarios().listar().stream().map(f -> f.usuario())
-                .filter(u -> u.activo() && !yaEstan.contains(u.id())).toList());
+        List<Usuario> opcionesPersona = new ArrayList<>();
+        opcionesPersona.add(null);
+        a.admin().usuarios().listar().stream().map(f -> f.usuario())
+                .filter(u -> u.activo() && !yaEstan.contains(u.id()) && !a.admin().sucursales().esRuta(u.sucursalId()))
+                .forEach(opcionesPersona::add);
+        persona.getItems().setAll(opcionesPersona);
+        persona.setValue(null);
+        persona.setPromptText("Alguien nuevo");
+        TextField nombreNuevo = new TextField();
+        nombreNuevo.setPromptText("Ej. Juan Pérez");
+        Formulario.Campo campoNombreNuevo = Formulario.campo("Nombre completo", nombreNuevo);
+        nombreNuevo.textProperty().addListener((o, x, y) -> campoNombreNuevo.setError(null));
         ComboBox<String> rolNuevo = new ComboBox<>(FXCollections.observableArrayList(ROLES));
         rolNuevo.setConverter(Combos.de(RutasDatos::rolRuta));
         rolNuevo.setValue(nuevo ? "CHOFER" : p.rol());
@@ -172,6 +181,7 @@ public class DistribuidoresPagina extends Pagina {
         ruta.setValue(nuevo ? null : rutas.stream().filter(s -> s != null && s.id().equals(p.sucursalId()))
                 .findFirst().orElse(null));
         ruta.setMaxWidth(Double.MAX_VALUE);
+        ruta.setPromptText("Cualquier ruta");
         // Su ruta todavía no baja a esta caja: si no se toca el campo, se queda la que tenía.
         boolean rutaNoLlega = !nuevo && p.sucursalId() != null && ruta.getValue() == null;
         boolean[] rutaTocada = {false};
@@ -189,8 +199,12 @@ public class DistribuidoresPagina extends Pagina {
             }
         });
         boolean conservaPin = !nuevo && p.activo();
-        Formulario.Campo campoPersona = Formulario.campo("Persona", persona)
-                .ayuda("Si no aparece, créala primero en Usuarios y espera a que la caja diga «Al día».");
+        Formulario.Campo campoPersona = Formulario.campo("¿Quién?", persona)
+                .ayuda("«Alguien nuevo» si todavía no está en el sistema, o elige a alguien que ya trabaja aquí.");
+        persona.valueProperty().addListener((o, x, y) -> {
+            campoNombreNuevo.setVisible(y == null);
+            campoNombreNuevo.setManaged(y == null);
+        });
         Formulario.Campo campoPin = Formulario.campo("PIN", pin).ayuda(conservaPin
                 ? "Déjalo vacío para conservar el que tiene. Se puede repetir entre personas."
                 : nuevo ? "Obligatorio. Se puede repetir entre personas."
@@ -198,6 +212,7 @@ public class DistribuidoresPagina extends Pagina {
         List<Node> partes = new ArrayList<>();
         if (nuevo) {
             partes.add(campoPersona);
+            partes.add(campoNombreNuevo);
         }
         partes.add(Formulario.fila(Formulario.campo("Es", rolNuevo)
                         .ayuda("Encargado: autoriza cancelaciones. Almacén: firma la carga."),
@@ -208,8 +223,9 @@ public class DistribuidoresPagina extends Pagina {
         d.setContenido(partes.toArray(Node[]::new));
         Runnable guardar = () -> {
             Usuario u = nuevo ? persona.getValue() : null;
-            if (nuevo && u == null) {
-                campoPersona.setError("Elige a la persona.");
+            String nombreEscrito = nombreNuevo.getText() == null ? "" : nombreNuevo.getText().strip();
+            if (nuevo && u == null && nombreEscrito.isEmpty()) {
+                campoNombreNuevo.setError("Escribe su nombre completo.");
                 return;
             }
             if (!pin.getText().matches("\\d{4}") && !(conservaPin && pin.getText().isEmpty())) {
@@ -218,10 +234,20 @@ public class DistribuidoresPagina extends Pagina {
                         : "El PIN son 4 números.");
                 return;
             }
-            String id = nuevo ? u.id() : p.usuarioId();
-            String nombre = nuevo ? u.nombreCompleto() : p.nombre();
             Sucursal r = ruta.getValue();
             String rutaId = r != null ? r.id() : rutaNoLlega && !rutaTocada[0] ? p.sucursalId() : null;
+            if (nuevo && u == null) {
+                // Alguien nuevo: se crea y queda en el teléfono en un solo paso.
+                String rolElegido = rolNuevo.getValue();
+                String pinElegido = pin.getText();
+                d.enviar(() -> AltasSinCaja.crearPersona(a, nombreEscrito), idNuevo -> {
+                    d.cerrar();
+                    AltasSinCaja.ponerEnRuta(a, idNuevo, nombreEscrito, rolElegido, rutaId, pinElegido, this::cargar);
+                });
+                return;
+            }
+            String id = nuevo ? u.id() : p.usuarioId();
+            String nombre = nuevo ? u.nombreCompleto() : p.nombre();
             ConexionNube.guardar(a, d, s -> {
                 RutasDatos.guardarPersonal(s, id, rolNuevo.getValue(), rutaId, pin.getText());
                 return true;

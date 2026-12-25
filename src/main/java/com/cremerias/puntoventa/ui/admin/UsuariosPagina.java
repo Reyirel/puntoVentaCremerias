@@ -12,10 +12,12 @@ import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
+import com.cremerias.puntoventa.ui.componentes.Errores;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.MaestroDetalle;
 import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
+import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
@@ -26,7 +28,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
 
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -107,7 +108,7 @@ public class UsuariosPagina extends Pagina {
                 Accion.<UsuarioService.Fila>boton("mdi2c-clock-edit-outline", "Horario",
                         f -> DialogoHorario.mostrar(a, f.usuario(), this::cargar)),
                 Accion.<UsuarioService.Fila>menu("mdi2k-key-outline", f -> "Cambiar contraseña…", f -> password(f.usuario())),
-                Accion.<UsuarioService.Fila>boton("mdi2w-web", "Cuenta para la página web o el teléfono del camión",
+                Accion.<UsuarioService.Fila>boton("mdi2w-web", "Cuenta web: correo y contraseña para la página web",
                         f -> DialogoCuentasApp.mostrar(a, f.usuario())),
                 Accion.<UsuarioService.Fila>menu("mdi2e-eye-off-outline",
                         f -> f.usuario().activo() ? "Deshabilitar…" : "Habilitar…", f -> cambiarActivo(f.usuario())),
@@ -209,7 +210,7 @@ public class UsuariosPagina extends Pagina {
         clave.setOnAction(x -> password(u));
         Button app = Ui.secundario("Cuenta web", "mdi2w-web");
         app.setOnAction(x -> DialogoCuentasApp.mostrar(a, u));
-        app.setAccessibleText("Cuenta de la app del camión o del panel web, y PIN de ruta");
+        app.setAccessibleText("Cuenta web: correo y contraseña para la página web");
         detalle.setAcciones(editar, verHorario, clave, app);
 
         if (u.rol() != Rol.ADMINISTRADOR) {
@@ -238,7 +239,7 @@ public class UsuariosPagina extends Pagina {
     private void formulario(Usuario u) {
         boolean nuevo = u == null;
         Dialogo d = new Dialogo(nuevo ? "Nuevo usuario" : "Editar usuario",
-                nuevo ? "Elige su rol y la sucursal donde trabajará." : u.nombreCompleto(),
+                nuevo ? "Elige qué va a hacer y llena sus datos." : u.nombreCompleto(),
                 "mdi2a-account-group-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(580);
         TextField nombre = new TextField(nuevo ? "" : u.nombreCompleto());
@@ -249,17 +250,14 @@ public class UsuariosPagina extends Pagina {
         ComboBox<Rol> rolCombo = new ComboBox<>(FXCollections.observableArrayList(Rol.values()));
         rolCombo.setConverter(Combos.de(Rol::nombre));
         Sucursal almacen = a.admin().sucursales().almacen().orElse(null);
-        ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(a.admin().sucursales().activas()));
-        java.util.Set<String> rutasIds = new java.util.HashSet<>();
-        a.admin().sucursales().rutas().forEach(r -> rutasIds.add(r.id()));
-        StringConverter<Sucursal> base = Combos.sucursal();
-        sucursal.setConverter(Combos.de(s -> base.toString(s) + (s.id() != null && rutasIds.contains(s.id()) ? " (ruta, camión)" : "")));
+        java.util.function.Supplier<List<Sucursal>> tiendas = () -> a.admin().sucursales().activas().stream()
+                .filter(x -> !a.admin().sucursales().esRuta(x.id()) || (!nuevo && x.id().equals(u.sucursalId())))
+                .toList();
+        ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(tiendas.get()));
+        sucursal.setConverter(Combos.sucursal());
         sucursal.setPromptText("Elige la sucursal");
         Formulario.Campo campoRol = Formulario.campo("Rol", rolCombo);
         Formulario.Campo campoSucursal = Formulario.campo("Sucursal", sucursal);
-        sucursal.valueProperty().addListener((o, x, sel) -> campoSucursal.ayuda(sel != null && rutasIds.contains(sel.id())
-                ? "Es una ruta: esta persona será la cuenta del teléfono del camión. Al guardar, dale su cuenta con el botón del globo."
-                : null));
         rolCombo.valueProperty().addListener((o, x, r) -> {
             boolean admin = r == Rol.ADMINISTRADOR;
             sucursal.setDisable(admin);
@@ -268,7 +266,7 @@ public class UsuariosPagina extends Pagina {
                 sucursal.setValue(almacen);
             } else {
                 Sucursal actual = sucursal.getValue();
-                sucursal.getItems().setAll(a.admin().sucursales().activas());
+                sucursal.getItems().setAll(tiendas.get());
                 sucursal.setValue(actual != null && !actual.esAlmacen() ? actual : null);
             }
             campoRol.ayuda(r == null ? null : switch (r) {
@@ -305,17 +303,63 @@ public class UsuariosPagina extends Pagina {
         sucursal.valueProperty().addListener((o, x, y) -> {
             campoSucursal.setError(null);
             campoSucursal.ayuda(y != null && a.admin().sucursales().esRuta(y.id())
-                    ? "Es una ruta: esta cuenta entra al teléfono del camión, no a una caja. Después dale su "
-                            + "correo y contraseña con el botón del globo (cuenta web) de su renglón."
-                    : null);
+                    ? "Es la cuenta del celular de ese camión." : null);
         });
         VBox contenido = new VBox(14, campoNombre, campoUsuario);
+        Node filaClaves = Formulario.fila(campoPassword, campoConfirmar);
         if (nuevo) {
-            contenido.getChildren().add(Formulario.fila(campoPassword, campoConfirmar));
+            contenido.getChildren().add(filaClaves);
         }
-        contenido.getChildren().add(Formulario.fila(campoRol, campoSucursal));
+        Node filaRol = Formulario.fila(campoRol, campoSucursal);
+        contenido.getChildren().add(filaRol);
+
+        // Lo primero al dar de alta: qué va a hacer la persona. Así cada quien llena solo lo suyo.
+        Segmentado<String> tipo = new Segmentado<String>()
+                .opcion(CAJA, "En una caja", "mdi2c-cash-register")
+                .opcion(CAMION, "En un camión", "mdi2t-truck-outline");
+        Formulario.Campo campoTipo = Formulario.campo("¿Qué va a hacer?", tipo);
+        ComboBox<String> rolRuta = new ComboBox<>(FXCollections.observableArrayList("CHOFER", "ENCARGADO", "ALMACEN"));
+        rolRuta.setConverter(Combos.de(RutasDatos::rolRuta));
+        rolRuta.setValue("CHOFER");
+        rolRuta.setMaxWidth(Double.MAX_VALUE);
+        List<Sucursal> rutasConCualquiera = new ArrayList<>();
+        rutasConCualquiera.add(null);
+        rutasConCualquiera.addAll(a.admin().sucursales().rutas());
+        ComboBox<Sucursal> rutaCamion = new ComboBox<>(FXCollections.observableArrayList(rutasConCualquiera));
+        rutaCamion.setConverter(Combos.de(x -> x == null ? "Cualquier ruta" : x.nombre()));
+        rutaCamion.setMaxWidth(Double.MAX_VALUE);
+        rutaCamion.setPromptText("Cualquier ruta");
+        TextField pin = new TextField();
+        pin.setPromptText("4 números");
+        pin.textProperty().addListener((o, x, y) -> {
+            if (y != null && !y.matches("\\d{0,4}")) {
+                pin.setText(x);
+            }
+        });
+        Formulario.Campo campoPin = Formulario.campo("PIN para el teléfono", pin)
+                .ayuda("Con esto entra al teléfono del camión: elige su nombre y escribe su PIN. Se puede repetir entre personas.");
+        Node filaCamion = Formulario.fila(Formulario.campo("Es", rolRuta)
+                        .ayuda("Encargado: autoriza cancelaciones. Almacén: firma la carga."),
+                Formulario.campo("Ruta", rutaCamion).ayuda("«Cualquier ruta» si cubre varias."));
+        pin.textProperty().addListener((o, x, y) -> campoPin.setError(null));
+        if (nuevo) {
+            contenido.getChildren().add(0, campoTipo);
+            contenido.getChildren().addAll(filaCamion, campoPin);
+            Runnable mostrarTipo = () -> {
+                String t = tipo.getValor();
+                mostrar(CAJA.equals(t), campoUsuario, filaClaves, filaRol);
+                mostrar(CAMION.equals(t), filaCamion, campoPin);
+            };
+            tipo.valorProperty().addListener((o, x, y) -> mostrarTipo.run());
+            mostrarTipo.run();
+        }
         d.setContenido(contenido);
         Runnable guardar = () -> {
+            String t = nuevo ? tipo.getValor() : CAJA;
+            if (CAMION.equals(t)) {
+                guardarCamion(d, nombre, campoNombre, rolRuta.getValue(), rutaCamion.getValue(), pin, campoPin);
+                return;
+            }
             boolean valido = true;
             if (nombre.getText() == null || nombre.getText().isBlank()) {
                 campoNombre.setError("Escribe el nombre completo.");
@@ -361,6 +405,46 @@ public class UsuariosPagina extends Pagina {
         d.setFocoInicial(nombre);
         d.vigilarCambios(nombre, usuario, password, confirmar, rolCombo, sucursal);
         a.dialogos().mostrar(d);
+    }
+
+    private static final String CAJA = "CAJA";
+    private static final String CAMION = "CAMION";
+
+    private static void mostrar(boolean si, Node... nodos) {
+        for (Node n : nodos) {
+            n.setVisible(si);
+            n.setManaged(si);
+        }
+    }
+
+    /** Alta de un chofer, encargado o almacén: su nombre, su ruta y su PIN, todo de una vez. */
+    private void guardarCamion(Dialogo d, TextField nombre, Formulario.Campo campoNombre, String rolRuta,
+                               Sucursal rutaCamion, TextField pin, Formulario.Campo campoPin) {
+        boolean valido = true;
+        String nombreTexto = nombre.getText() == null ? "" : nombre.getText().strip();
+        if (nombreTexto.isEmpty()) {
+            campoNombre.setError("Escribe el nombre completo.");
+            valido = false;
+        }
+        if (!pin.getText().matches("\\d{4}")) {
+            campoPin.setError("Escribe un PIN de 4 números.");
+            valido = false;
+        }
+        if (!valido) {
+            return;
+        }
+        String pinTexto = pin.getText();
+        String rutaId = rutaCamion == null ? null : rutaCamion.id();
+        String[] id = new String[1];
+        a.guardar(d, RutasDatos.rolRuta(rolRuta) + " creado: " + nombreTexto,
+                () -> {
+                    id[0] = AltasSinCaja.crearPersona(a, nombreTexto);
+                    return null;
+                },
+                () -> {
+                    cargar();
+                    AltasSinCaja.ponerEnRuta(a, id[0], nombreTexto, rolRuta, rutaId, pinTexto, null);
+                });
     }
 
     /** Al dar de alta a un empleado: sin horario puede entrar a cualquier hora, así que se ofrece fijarlo ya. */

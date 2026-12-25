@@ -749,7 +749,7 @@ public class RutasPagina extends Pagina {
             tabla.etiqueta("Estado", r -> r.activo() ? "Activa" : "Desactivada", v -> v,
                     v -> "Activa".equals(v) ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(120);
             tabla.acciones(
-                    Accion.boton("mdi2c-cellphone-cog", "Teléfonos de esta ruta", this::telefonos),
+                    Accion.boton("mdi2c-cellphone-cog", "Celular de esta ruta: cuenta y teléfonos", this::telefonos),
                     Accion.boton("mdi2p-pencil-outline", "Editar ruta", r -> editarRuta(r)));
             tabla.setAlActivar(r -> editarRuta(r));
             tabla.setVacio(new EstadoVacio("mdi2m-map-marker-path", "Aún no tienes rutas.",
@@ -785,13 +785,24 @@ public class RutasPagina extends Pagina {
         }
 
         private void telefonos(Ruta r) {
-            Dialogo d = new Dialogo("Teléfonos de " + r.nombre(), "Los que suben las ventas de esta ruta",
+            Dialogo d = new Dialogo("Celular de " + r.nombre(), "Con qué entra a la app y qué teléfonos la usan",
                     "mdi2c-cellphone-cog", Dialogo.Tono.INFO);
             d.setPrefWidth(620);
             VBox lista = new VBox(8);
+            Button cuenta = Ui.principal("Correo y contraseña del celular", "mdi2k-key-outline");
+            cuenta.setOnAction(e -> {
+                String falta = AltasSinCaja.faltaParaCelular(a, r.sucursalId());
+                if (falta != null) {
+                    d.mostrarError(falta);
+                    return;
+                }
+                d.cerrar();
+                AltasSinCaja.cuentaDelTelefono(a, r.sucursalId(), r.nombre());
+            });
+            lista.getChildren().add(cuenta);
             if (r.telefonos().isEmpty()) {
-                lista.getChildren().add(Ui.texto("Ningún teléfono se ha registrado todavía. Se registra solo la primera vez "
-                        + "que alguien entra a la app con la cuenta de esta ruta.", "campo-ayuda"));
+                lista.getChildren().add(Ui.texto("Todavía ningún teléfono ha entrado. Ponle correo y contraseña, instala la "
+                        + "app (Descarga choferes) y entra con ellos: el teléfono aparece aquí solo.", "campo-ayuda"));
             }
             for (Telefono t : r.telefonos()) {
                 Label nombre = new Label((t.nombre() == null ? "Teléfono " + t.terminal() : t.nombre())

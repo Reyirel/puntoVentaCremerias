@@ -70,6 +70,15 @@ final class DialogoProducto {
         mostrar(a, null, alGuardar, null, modelo, null);
     }
 
+    /** Se abre desde una compra: al guardar no hace falta decir «regístralo en una compra». */
+    private static boolean desdeCompra;
+
+    /** Alta sin salir de la compra que se está capturando. {@code codigo} puede ser null. */
+    static void nuevoDesdeCompra(AdminContexto a, String codigo, Runnable alGuardar) {
+        desdeCompra = true;
+        mostrar(a, null, alGuardar, null, null, codigo);
+    }
+
     /** Alta de un producto que se escaneó y no existe: el código ya va en su presentación. */
     static void nuevoConCodigo(AdminContexto a, String codigoBarras, Runnable alGuardar) {
         mostrar(a, null, alGuardar, null, null, codigoBarras);
@@ -83,6 +92,8 @@ final class DialogoProducto {
     private static void mostrar(AdminContexto a, ProductoCatalogo p, Runnable alGuardar, String categoriaInicial,
                                 ProductoCatalogo modelo, String codigoInicial) {
         boolean nuevo = p == null;
+        boolean sinSiguientePaso = desdeCompra;
+        desdeCompra = false;
         // De dónde se llenan los campos: el producto que se edita o, en un alta, el que se copia.
         ProductoCatalogo base = nuevo ? modelo : p;
         boolean conBase = base != null;
@@ -347,11 +358,31 @@ final class DialogoProducto {
 
         VBox generales = Formulario.seccion(null, null,
                 Formulario.fila(campoNombre, Formulario.campo("Categoría", categoria), Formulario.opcional("Marca", marca)));
-        VBox venta = Formulario.seccionSeparada("Venta y control", null,
-                Formulario.fila(campoUnidad, Formulario.campo("Clave / PLU", clave),
-                        Formulario.campo("Código de inventario", codigoInventario),
-                        Formulario.campo("Disponibilidad", disponibilidad)));
-        d.setContenido(generales, venta, seccionPresentaciones, seccionGramaje, seccionTemporada, seccionAviso);
+        VBox venta = Formulario.seccionSeparada("¿Cómo se vende?", null, Formulario.fila(campoUnidad));
+        // Lo demás casi nunca hace falta al darlo de alta: queda guardado en «Más opciones».
+        VBox masOpciones = new VBox(14,
+                Formulario.seccionSeparada("Claves y disponibilidad", null,
+                        Formulario.fila(Formulario.campo("Clave / PLU", clave),
+                                Formulario.campo("Código de inventario", codigoInventario),
+                                Formulario.campo("Disponibilidad", disponibilidad))),
+                seccionTemporada, seccionAviso);
+        boolean abiertas = !nuevo || conBase;
+        masOpciones.setVisible(abiertas);
+        masOpciones.setManaged(abiertas);
+        Button verMas = Ui.boton("", abiertas ? "mdi2c-chevron-up" : "mdi2c-chevron-down", "flat");
+        Runnable textoVerMas = () -> verMas.setText(masOpciones.isVisible()
+                ? "Ocultar más opciones"
+                : "Más opciones: clave, código de inventario, disponibilidad, temporada y avisos");
+        textoVerMas.run();
+        verMas.setOnAction(x -> {
+            boolean ver = !masOpciones.isVisible();
+            masOpciones.setVisible(ver);
+            masOpciones.setManaged(ver);
+            verMas.setGraphic(new FontIcon(ver ? "mdi2c-chevron-up" : "mdi2c-chevron-down"));
+            textoVerMas.run();
+        });
+        // El gramaje es obligatorio: siempre a la vista.
+        d.setContenido(generales, venta, seccionPresentaciones, seccionGramaje, verMas, masOpciones);
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
 
         java.util.function.Consumer<Boolean> guardarYSeguir = otro -> {
@@ -384,7 +415,7 @@ final class DialogoProducto {
             a.guardar(d, (nuevo ? "Producto creado: " : "Producto actualizado: ") + nombre.getText().strip(),
                     () -> a.admin().productos().guardar(datos, a.usuario()), () -> {
                         alGuardar.run();
-                        if (nuevo && !otro) {
+                        if (nuevo && !otro && !sinSiguientePaso) {
                             // Un producto recién creado aún no tiene existencia ni costo: se dice qué sigue.
                             a.avisos().conAccion("Siguiente paso: regístralo en una compra para que entre al almacén "
                                     + "con su costo (de ahí sale su precio) y luego súrtelo a las sucursales.",

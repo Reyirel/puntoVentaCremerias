@@ -98,6 +98,9 @@ public final class RecorridosGuiados {
             Map.entry("usuarios", Map.of(
                     "Dar de alta a alguien", Destino.hacer(boton("Nuevo usuario"),
                             "Pulsa «Nuevo usuario» para abrir la ventana del alta. Te enseño qué va en cada campo.",
+                            mira(campo("¿Qué va a hacer?"), "mdi2t-truck-outline", "¿En una caja o en un camión?",
+                                    "«En una caja» para quien cobra o atiende. «En un camión» para un chofer: solo pides su "
+                                            + "nombre, su ruta y su PIN."),
                             mira(campo("Nombre completo"), "mdi2a-account-outline", "Su nombre",
                                     "El nombre completo de la persona. Así aparece en los tickets y en los cortes."),
                             mira(campo("Usuario para iniciar"), "mdi2l-login", "Su usuario",
@@ -105,13 +108,13 @@ public final class RecorridosGuiados {
                             mira(campo("Contraseña"), "mdi2k-key-outline", "Su contraseña",
                                     "Al menos 6 caracteres. Dísela a la persona; luego la puede cambiar."),
                             mira(campo("Sucursal"), "mdi2s-storefront-outline", "Su sucursal",
-                                    "Dónde trabaja. Si es una ruta, es la cuenta del teléfono de ese camión."),
+                                    "La tienda donde trabaja."),
                             cerrarPractica("Crear usuario")),
                     "«Horario»", Destino.ver(boton("Horario")).conAntes(
                             haz(tabla(), "mdi2g-gesture-tap", "Elige a una persona",
                                     "Toca a cualquier persona de la lista: a la derecha salen sus opciones.")),
                     "«Contraseña»", Destino.ver(boton("Contraseña")),
-                    "«Cuenta web»", Destino.ver(boton("Cuenta web")))),
+                    "El globo: «Cuenta web»", Destino.ver(boton("Cuenta web")))),
             Map.entry("surtidos", Map.of(
                     "Armar el surtido", Destino.hacer(boton("Nuevo surtido"),
                             "Pulsa «Nuevo surtido» para abrir la ventana. Te enseño cómo se arma.",
@@ -182,7 +185,7 @@ public final class RecorridosGuiados {
             pasos.addAll(d.antes());
             pasos.add(new Paso(d.objetivo(), p.icono(), p.titulo(), d.texto() != null ? d.texto() : p.texto(),
                     d.modo(), null));
-            pasos.addAll(d.despues());
+            d.despues().forEach(paso -> pasos.add(paso.dentroDeVentana()));
         }
         pasos.add(new Paso(null, "mdi2c-check-circle-outline", "¡Listo!",
                 "Ya conoces " + guia.pantalla() + ". Para volver a ver este recorrido pulsa «¿Cómo se usa?» "

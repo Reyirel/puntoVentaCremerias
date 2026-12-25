@@ -8,7 +8,6 @@ import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
-import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
@@ -116,12 +115,7 @@ final class DialogoCompra {
                 datos -> {
                     @SuppressWarnings("unchecked")
                     List<CompraService.Proveedor> lista = (List<CompraService.Proveedor>) datos[0];
-                    if (lista.stream().noneMatch(CompraService.Proveedor::activo)) {
-                        DialogoConfirmacion.mostrar(a.dialogos(), "Primero agrega un proveedor",
-                                "Cada compra queda ligada a su proveedor. Agrega el primero y luego registra la compra.",
-                                "Agregar proveedor", false, () -> proveedor(a, null, alTerminar));
-                        return;
-                    }
+                    // Sin proveedores también se abre: el primero se da de alta con «Nuevo» junto al campo.
                     mostrar(a, lista, (CompraService.PoliticaBonificacion) datos[1], alTerminar);
                 }, e -> a.avisos().error("No se pudo abrir la compra: " + AdminContexto.mensaje(e)));
     }
@@ -145,9 +139,24 @@ final class DialogoCompra {
         proveedor.setPromptText("Elige el proveedor");
         proveedor.setId("compra-proveedor");
         proveedor.setMaxWidth(Double.MAX_VALUE);
-        Formulario.Campo campoProveedor = Formulario.campo("Proveedor", proveedor);
+        // Proveedor nuevo sin salir de la compra.
+        Button proveedorNuevo = Ui.secundario("Nuevo", "mdi2p-plus");
+        proveedorNuevo.setTooltip(new javafx.scene.control.Tooltip("Dar de alta un proveedor sin salir de la compra"));
+        proveedorNuevo.setOnAction(x -> proveedor(a, null, () -> {
+            List<CompraService.Proveedor> antes = List.copyOf(proveedor.getItems());
+            List<CompraService.Proveedor> ahora = a.admin().compras().proveedores().stream()
+                    .filter(CompraService.Proveedor::activo).toList();
+            proveedor.getItems().setAll(ahora);
+            ahora.stream().filter(n -> antes.stream().noneMatch(v -> v.id().equals(n.id()))).findFirst()
+                    .ifPresent(proveedor::setValue);
+            proveedor.requestFocus();
+        }));
+        HBox.setHgrow(proveedor, Priority.ALWAYS);
+        HBox proveedorConBoton = new HBox(8, proveedor, proveedorNuevo);
+        proveedorConBoton.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        Formulario.Campo campoProveedor = Formulario.campo("Proveedor", proveedorConBoton);
         if (proveedor.getItems().isEmpty()) {
-            campoProveedor.ayuda("Primero da de alta al proveedor en la pestaña «Proveedores».");
+            campoProveedor.ayuda("Todavía no hay proveedores: pulsa «Nuevo» para dar de alta el primero.");
         }
         TextField documento = new TextField();
         documento.setPromptText("Ej. Factura A-1234");
@@ -333,7 +342,25 @@ final class DialogoCompra {
 
         TextField notas = new TextField();
         notas.setPromptText("Notas de la compra (opcional)");
-        HBox captura = new HBox(8, selector, presentacionNueva, agregar);
+        // Producto que todavía no existe: se da de alta aquí mismo y queda elegido.
+        Button productoNuevo = Ui.secundario("Producto nuevo", "mdi2p-plus-box-outline");
+        productoNuevo.setTooltip(new javafx.scene.control.Tooltip("Dar de alta un producto sin salir de la compra"));
+        productoNuevo.setOnAction(x -> {
+            String escrito = selector.getEditor().getText() == null ? "" : selector.getEditor().getText().strip();
+            DialogoProducto.nuevoDesdeCompra(a, escrito.matches("\\d{6,14}") ? escrito : null, () -> {
+                @SuppressWarnings("unchecked")
+                javafx.collections.ObservableList<ProductoCatalogo> fuente = (javafx.collections.ObservableList<ProductoCatalogo>)
+                        ((javafx.collections.transformation.FilteredList<ProductoCatalogo>) selector.getItems()).getSource();
+                a.admin().productos().listar().stream().filter(ProductoCatalogo::activo)
+                        .filter(n -> fuente.stream().noneMatch(v -> v.id().equals(n.id())))
+                        .findFirst().ifPresent(n -> {
+                            fuente.add(n);
+                            selector.setValue(n);
+                            selector.getEditor().setText(n.nombre());
+                        });
+            });
+        });
+        HBox captura = new HBox(8, selector, presentacionNueva, agregar, productoNuevo);
         captura.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(selector, Priority.ALWAYS);
         VBox bloqueCaptura = new VBox(6, captura, errorCaptura);

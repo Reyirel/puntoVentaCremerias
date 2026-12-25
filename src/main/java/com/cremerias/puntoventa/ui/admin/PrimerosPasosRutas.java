@@ -40,7 +40,7 @@ final class PrimerosPasosRutas {
             new String[]{"Limpiaparabrisas", "Limpian sin dejar rayas", "no"});
 
     private record Estado(boolean vehiculo, boolean ruta, boolean puntos, boolean choferes, boolean telefono,
-                          boolean carga) {
+                          boolean carga, List<Ruta> rutas) {
         boolean todo() {
             return vehiculo && ruta && puntos && choferes && telefono && carga;
         }
@@ -93,7 +93,8 @@ final class PrimerosPasosRutas {
             return new Estado(vs.stream().anyMatch(Vehiculo::activo), rs.stream().anyMatch(Ruta::activo),
                     ch.puntos().stream().anyMatch(RutasDatos.Punto::activo),
                     ps.stream().anyMatch(p -> p.activo() && "CHOFER".equals(p.rol())),
-                    rs.stream().flatMap(r -> r.telefonos().stream()).anyMatch(RutasDatos.Telefono::activo), carga);
+                    rs.stream().flatMap(r -> r.telefonos().stream()).anyMatch(RutasDatos.Telefono::activo), carga,
+                    rs.stream().filter(Ruta::activo).toList());
         }, this::mostrar, e -> {
             nodo.setVisible(false);
             nodo.setManaged(false);
@@ -119,10 +120,18 @@ final class PrimerosPasosRutas {
                         boton("Ir a Chequeo", () -> irVista.accept(RutasPagina.Vista.CHEQUEO))),
                 paso(4, e.choferes(), "Da de alta a los choferes con su PIN", "Así entran al teléfono del camión.",
                         boton("Ir a Distribuidores", () -> a.irA().accept("distribuidores"))),
-                paso(5, e.telefono(), "Crea la cuenta del teléfono e instala la app",
-                        "En Usuarios: una persona cuya sucursal sea la ruta y su cuenta con el botón del globo. "
-                                + "Luego escanea el código de Descarga choferes con el teléfono.",
-                        boton("Ir a Usuarios", () -> a.irA().accept("usuarios")),
+                paso(5, e.telefono(), "Prepara el celular del camión",
+                        "Ponle un correo y una contraseña, instala la app escaneando el código de Descarga choferes "
+                                + "y entra con ellos.",
+                        boton("Correo y contraseña del celular", () -> {
+                            if (e.rutas().size() == 1) {
+                                Ruta r = e.rutas().get(0);
+                                AltasSinCaja.cuentaDelTelefono(a, r.sucursalId(), r.nombre());
+                            } else {
+                                irVista.accept(RutasPagina.Vista.RUTAS);
+                                a.avisos().info("Pulsa el celular en el renglón de la ruta.");
+                            }
+                        }),
                         boton("Ir a Descarga choferes", () -> a.irA().accept("descargas"))),
                 paso(6, e.carga(), "Carga el camión", "En Surtidos › Nuevo surtido elige la ruta y escanea lo que lleva.",
                         boton("Ir a Surtidos", () -> a.irA().accept("surtidos"))));

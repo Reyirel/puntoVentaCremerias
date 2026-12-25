@@ -352,8 +352,8 @@ public final class GuiasPantallas {
                             p("mdi2s-storefront-outline", "«Pedidos»",
                                     "Los surtidos a sucursales: si siguen en el almacén, van en camino o ya llegaron completos."),
                             p("mdi2m-map-marker-path", "«Rutas»",
-                                    "Da de alta cada ruta con su prefijo de folios y su camión. Ahí también das de baja un "
-                                            + "teléfono si se pierde."),
+                                    "Da de alta cada ruta con su prefijo de folios y su camión. Con el celular de su renglón "
+                                            + "le pones correo y contraseña a la app, o das de baja un teléfono perdido."),
                             p("mdi2t-truck-outline", "«Vehículos»",
                                     "Cada camión con sus placas y kilometraje, y cuándo fue su último chequeo."),
                             p("mdi2c-clipboard-check-outline", "«Chequeo»",
@@ -370,8 +370,8 @@ public final class GuiasPantallas {
                             e("mdi2l-lock-open-outline", "Elige su nombre y pone su PIN")),
                     List.of(
                             p("mdi2a-account-plus-outline", "«Agregar chofer o encargado»",
-                                    "Elige a la persona (primero créala en Usuarios), di si es chofer, encargado o almacén, "
-                                            + "en qué ruta trabaja y su PIN."),
+                                    "Escribe su nombre (o elige a alguien que ya trabaja aquí), di si es chofer, encargado "
+                                            + "o almacén, en qué ruta trabaja y su PIN. Listo en un solo paso."),
                             p("mdi2a-account-hard-hat-outline", "Chofer, encargado o almacén",
                                     "El chofer vende. El encargado autoriza cancelaciones en el teléfono. El almacenista firma "
                                             + "la carga de la mañana y el cierre."),
@@ -484,16 +484,16 @@ public final class GuiasPantallas {
                             e("mdi2l-login", "Ya puede entrar")),
                     List.of(
                             p("mdi2a-account-plus-outline", "Dar de alta a alguien",
-                                    "Pulsa «Nuevo usuario». Escribe su nombre, el usuario y la contraseña con los que "
-                                            + "entrará, su puesto (cajero, supervisor o administrador) y su sucursal."),
+                                    "Pulsa «Nuevo usuario» y elige qué va a hacer: «En una caja» (usuario, contraseña, "
+                                            + "puesto y sucursal) o «En un camión» (si es chofer, su ruta y su PIN)."),
                             p("mdi2c-clock-outline", "«Horario»",
                                     "Si le pones horario, solo puede entrar en esas horas. Si intenta fuera, te llega un "
                                             + "aviso para que decidas."),
                             p("mdi2k-key-outline", "«Contraseña»",
                                     "Si alguien la olvidó, pónle una nueva aquí."),
-                            p("mdi2w-web", "«Cuenta web»",
-                                    "Le crea su cuenta para la página web o para el teléfono del camión (si su sucursal "
-                                            + "es una ruta) y el PIN de los choferes."),
+                            p("mdi2w-web", "El globo: «Cuenta web»",
+                                    "Está en su renglón y en su panel. Ahí le das un correo y una contraseña para que "
+                                            + "entre a la página web."),
                             p("mdi2c-cloud-check-outline", "Sirve en todas las cajas",
                                     "Créalo en una caja conectada («Al día») y en segundos podrá entrar en cualquier "
                                             + "computadora.")))),
