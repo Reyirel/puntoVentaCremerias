@@ -337,6 +337,9 @@ public final class GuiasPantallas {
                             e("mdi2r-receipt-text-outline", "Aquí ves su día"),
                             e("mdi2c-cash-check", "Revisas que entregue el dinero")),
                     List.of(
+                            p("mdi2f-flag-checkered", "Para que salga tu primer camión",
+                                    "Los pasos para empezar, en orden. Cada uno tiene su botón y se palomea solo. "
+                                            + "Cuando todo está listo, desaparece."),
                             p("mdi2r-receipt-text-outline", "«Jornadas»",
                                     "Cada camión que salió: cuánto vendió, su chequeo y si entregó todo el efectivo. Pulsa el ojo "
                                             + "de una jornada para ver sus ventas, la merma y el chequeo."),

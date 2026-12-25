@@ -65,6 +65,7 @@ final class PrimerosPasosRutas {
         desc.setWrapText(true);
         nodo.getChildren().addAll(new VBox(2, titulo, desc), pasos);
         nodo.getStyleClass().addAll("panel", "panel-aviso");
+        nodo.setId("rutas-primeros-pasos");
         nodo.setVisible(false);
         nodo.setManaged(false);
     }

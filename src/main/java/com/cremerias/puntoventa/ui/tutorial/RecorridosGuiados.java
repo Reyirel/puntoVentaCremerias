@@ -93,6 +93,8 @@ public final class RecorridosGuiados {
                             cerrarPractica("Crear producto")),
                     "Presentaciones y código de barras", OMITIR,
                     "Buscar y editar", Destino.ver(indicacion("Buscar")))),
+            Map.entry("rutas", Map.of(
+                    "Para que salga tu primer camión", Destino.ver(id("rutas-primeros-pasos")))),
             Map.entry("usuarios", Map.of(
                     "Dar de alta a alguien", Destino.hacer(boton("Nuevo usuario"),
                             "Pulsa «Nuevo usuario» para abrir la ventana del alta. Te enseño qué va en cada campo.",
