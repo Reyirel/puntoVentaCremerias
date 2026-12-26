@@ -205,8 +205,10 @@ public class SucursalService {
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();
                     if (rs.getInt(1) > 0) {
-                        throw new IllegalStateException("La sucursal tiene " + rs.getInt(1)
-                                + " usuario(s). Muévelos a otra sucursal o elimínalos primero.");
+                        throw new IllegalStateException(rs.getInt(1) == 1
+                                ? "La sucursal tiene 1 usuario. Muévelo a otra sucursal o elimínalo primero."
+                                : "La sucursal tiene " + rs.getInt(1)
+                                + " usuarios. Muévelos a otra sucursal o elimínalos primero.");
                     }
                 }
             }

@@ -19,8 +19,11 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Navegación lateral grafito, agrupada por tipo de trabajo. La opción activa se distingue por
@@ -33,14 +36,21 @@ public class MenuLateral extends VBox {
                           Label detalle, Label contador, Tooltip ayuda, javafx.scene.shape.Circle punto) {
     }
 
-    /** Sección a la que se puede saltar con «Ir a…» (Ctrl+K). */
-    public record Destino(String clave, String texto, String grupo, String icono, String pendientes, Runnable ir) {
+    /**
+     * Sección a la que se puede saltar con «Ir a…» (Ctrl+K).
+     *
+     * @param palabras otras formas de llamar a lo que hay ahí, separadas con comas («roles, contraseñas»)
+     */
+    public record Destino(String clave, String texto, String grupo, String icono, String pendientes, String palabras,
+                          Runnable ir) {
     }
 
     private final ToggleGroup grupo = new ToggleGroup();
     private final VBox opciones = new VBox();
     private final Map<String, Opcion> porClave = new LinkedHashMap<>();
     private final Map<Label, String> titulosGrupo = new LinkedHashMap<>();
+    private final Map<String, String> palabras = new LinkedHashMap<>();
+    private final List<Destino> atajos = new ArrayList<>();
     private final ReadOnlyStringWrapper grupoActual = new ReadOnlyStringWrapper("");
     private final ReadOnlyStringWrapper paginaActual = new ReadOnlyStringWrapper("");
     private final BooleanProperty compacto = new SimpleBooleanProperty(false);
@@ -196,6 +206,17 @@ public class MenuLateral extends VBox {
         paginaActual.set(o.texto());
     }
 
+    /** Otras palabras con las que «Ir a…» encuentra esta sección, separadas con comas; en el menú no se ven. */
+    public void setPalabras(String clave, String otrasPalabras) {
+        palabras.put(clave, otrasPalabras);
+    }
+
+    /** Algo que se hace dentro de una sección y a lo que «Ir a…» lleva directo («Nuevo usuario»); en el menú no se ve. */
+    public void atajo(String clave, String texto, Runnable accion) {
+        Opcion o = porClave.get(clave);
+        atajos.add(new Destino(clave, texto, o.texto(), o.icono(), "", "", accion));
+    }
+
     /** Número de pendientes junto a la opción (0 lo oculta). */
     public void setContador(String clave, int n) {
         Opcion o = porClave.get(clave);
@@ -234,12 +255,12 @@ public class MenuLateral extends VBox {
         }
     }
 
-    /** Las secciones del menú, en orden, con sus pendientes; ir() equivale a hacer clic en la opción. */
-    public java.util.List<Destino> destinos() {
-        return porClave.values().stream()
+    /** Las secciones del menú, en orden, con sus pendientes (ir() equivale a hacer clic) y, al final, los atajos. */
+    public List<Destino> destinos() {
+        return Stream.concat(porClave.values().stream()
                 .map(o -> new Destino(o.clave(), o.texto(), o.grupo(), o.icono(),
                         o.contador().isVisible() || o.punto().isVisible() ? o.contador().getText() : "",
-                        o.boton()::fire))
+                        palabras.getOrDefault(o.clave(), ""), o.boton()::fire)), atajos.stream())
                 .toList();
     }
 

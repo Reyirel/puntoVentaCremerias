@@ -46,7 +46,7 @@ public class ProductosVista {
 
     private enum Estado {
         TODOS("Todos los estados"), OFERTAR("Para ofertar"), EN_MINIMO("En mínimo"), AGOTADOS("Agotados"),
-        CON_EXISTENCIA("Con existencia");
+        CON_EXISTENCIA("Con existencia"), SIN_SURTIR("Aún sin surtir");
 
         final String texto;
 
@@ -112,9 +112,10 @@ public class ProductosVista {
         tabla.dosLineas("Precio de venta", ProductosVista::precioPrincipal, ProductosVista::otrosPrecios).ancho(240);
         tabla.formato("Mín. / máx.", Fila::maximo, (f, v) -> v.signum() == 0 ? "Sin control"
                 : Cantidades.formatear(f.producto().unidad(), f.minimo()) + " / " + Cantidades.formatear(f.producto().unidad(), v))
-                .numero().ancho(170).ayuda("Con el máximo en 0 el producto no pide reabastecimiento solo.");
+                .numero().ancho(170).ayuda("Con el máximo en 0, el producto no se pide solo.");
         tabla.nodo("Estado", this::estado).ancho(200).exportar(this::estadoTexto)
-                .ayuda("Solo se marcan los agotados, los que hay que ofertar y los que están en su mínimo.");
+                .ayuda("Solo se marcan los agotados, los que hay que ofertar, los que están en su mínimo y los que "
+                        + "aún no te han surtido.");
         tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", sucursalId == null
                 ? "Tu usuario no tiene una sucursal asignada." : "Esta sucursal aún no tiene productos surtidos.", null));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar));
@@ -136,20 +137,21 @@ public class ProductosVista {
         tabla.cargando("Cargando productos…");
         carga.cargar(() -> new Datos(
                 // Primero los que hay que reabastecer: ahí llega el supervisor desde el aviso de mínimos.
+                // Al final, los que el administrador le asignó y todavía no le llegan.
                 ctx.inventarioSucursal().listar(sucursalId).stream()
-                        .sorted(Comparator.comparing((Fila f) -> !f.porReabastecer())).toList(),
+                        .sorted(Comparator.comparing((Fila f) -> !f.surtido() ? 2 : f.porReabastecer() ? 0 : 1)).toList(),
                 ctx.sinVenta().pendientes(Rol.SUPERVISOR, sucursalId).stream()
                         .collect(Collectors.toMap(SinVenta::productoId, s -> s, (a, b) -> a))), d -> {
             paraOfertar = d.ofertar();
             tabla.setDatos(d.filas());
             long enMinimo = d.filas().stream().filter(Fila::enMinimo).count();
             long agotados = d.filas().stream().filter(Fila::agotado).count();
-            metricaProductos.setValor(String.valueOf(d.filas().size()));
-            metricaOfertar.setValor(String.valueOf(paraOfertar.size()))
+            metricaProductos.setValor(d.filas().size());
+            metricaOfertar.setValor(paraOfertar.size())
                     .setContexto(paraOfertar.isEmpty() ? "Nada que ofertar" : "Llevan su plazo sin venderse")
                     .setTono(paraOfertar.isEmpty() ? null : Etiqueta.Tono.AVISO);
-            metricaMinimo.setValor(String.valueOf(enMinimo)).setTono(enMinimo > 0 ? Etiqueta.Tono.AVISO : null);
-            metricaAgotados.setValor(String.valueOf(agotados)).setTono(agotados > 0 ? Etiqueta.Tono.PELIGRO : null);
+            metricaMinimo.setValor(enMinimo).setTono(enMinimo > 0 ? Etiqueta.Tono.AVISO : null);
+            metricaAgotados.setValor(agotados).setTono(agotados > 0 ? Etiqueta.Tono.PELIGRO : null);
             filtrar();
         }, e -> tabla.error("No se pudieron cargar los productos.", Errores.mensaje(e), this::actualizar));
     }
@@ -162,10 +164,11 @@ public class ProductosVista {
             case OFERTAR -> paraOfertar.containsKey(f.producto().id());
             case EN_MINIMO -> f.enMinimo();
             case AGOTADOS -> f.agotado();
-            case CON_EXISTENCIA -> !f.agotado();
+            case CON_EXISTENCIA -> f.existencia().signum() > 0;
+            case SIN_SURTIR -> !f.surtido();
         });
         barra.exportar(tabla, "Productos de la sucursal");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "producto", "productos")
-                : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "producto", "productos"));
+                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "producto", "productos"));
     }
 
     private static boolean coincide(Fila f, String texto) {
@@ -175,10 +178,16 @@ public class ProductosVista {
                 .anyMatch(v -> Texto.contiene(v, texto));
     }
 
-    /** Solo las excepciones: agotado, para ofertar (con el tiempo sin venta) o en mínimo. */
+    /** Solo las excepciones: sin surtir, agotado, para ofertar (con el tiempo sin venta) o en mínimo. */
     private Node estado(Fila f) {
         HBox chips = new HBox(4);
         chips.setAlignment(Pos.CENTER_LEFT);
+        if (!f.surtido()) {
+            Label sinSurtir = Etiqueta.de("Aún sin surtir", Etiqueta.Tono.INFO);
+            sinSurtir.setTooltip(new Tooltip("El administrador ya lo asignó a tu sucursal; se podrá vender cuando llegue."));
+            chips.getChildren().add(sinSurtir);
+            return chips;
+        }
         if (f.agotado()) {
             chips.getChildren().add(Etiqueta.de("Agotado", Etiqueta.Tono.PELIGRO));
             return chips;
@@ -196,6 +205,9 @@ public class ProductosVista {
     }
 
     private String estadoTexto(Fila f) {
+        if (!f.surtido()) {
+            return "Aún sin surtir";
+        }
         if (f.agotado()) {
             return "Agotado";
         }
@@ -228,7 +240,6 @@ public class ProductosVista {
     }
 
     private static String precio(InventarioSucursalService.Precio p) {
-        return p.presentacion().nombre() + (p.presentacion().granel() ? " (kg)" : "") + ": "
-                + Dinero.formatear(p.precioCentavos());
+        return p.presentacion().nombreClaro() + ": " + Dinero.formatear(p.precioCentavos());
     }
 }

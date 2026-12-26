@@ -77,6 +77,15 @@ public class PreferenciasService {
         marcar(ConfigLocalRepository.MENU_COMPACTO, compacto);
     }
 
+    /** «Primeros pasos» de Avisos encogido a un renglón. */
+    public boolean primerosPasosOcultos() {
+        return marcada(ConfigLocalRepository.PRIMEROS_PASOS_OCULTOS);
+    }
+
+    public void guardarPrimerosPasosOcultos(boolean ocultos) {
+        marcar(ConfigLocalRepository.PRIMEROS_PASOS_OCULTOS, ocultos);
+    }
+
     /** Imprimir todo el ticket en negritas (sale más oscuro en térmicas con poco contraste). */
     public boolean ticketEnNegritas() {
         return marcada(ConfigLocalRepository.TICKET_NEGRITAS);

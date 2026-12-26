@@ -60,7 +60,7 @@ public class ComisionService {
 
     /** En qué se mide la meta de producto: gramos (gramaje neto vendido) o piezas. */
     public enum Medida {
-        GRAMOS("Gramos"), UNIDADES("Piezas");
+        GRAMOS("Peso"), UNIDADES("Piezas");
 
         private final String nombre;
 

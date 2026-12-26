@@ -183,7 +183,6 @@ public class InicioController {
 
         MenuItem guia = new MenuItem("Cómo se usa esta pantalla", new FontIcon("mdi2h-help-circle-outline"));
         guia.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.mostrarActual());
-        menuUsuario.setOnShowing(e -> guia.setDisable(!com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.hayGuiaActual()));
 
         MenuItem salir = new MenuItem("Cerrar sesión", new FontIcon("mdi2l-logout"));
         salir.getStyleClass().add("peligro");
@@ -192,6 +191,7 @@ public class InicioController {
         menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, tamano, guia, tutorial,
                 new SeparatorMenuItem(), salir);
         menuUsuario.setOnShowing(e -> {
+            guia.setDisable(!com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.hayGuiaActual());
             tema.setSelected(navegador.temaOscuro());
             movimiento.setSelected(navegador.movimientoReducido());
             grupoTamano.getToggles().forEach(t -> t.setSelected(t.getUserData().equals(navegador.tamano())));

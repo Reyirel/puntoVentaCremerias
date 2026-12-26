@@ -46,7 +46,7 @@ public class Pestanas extends HBox {
     /** Conteo junto al nombre; {@code alerta} lo resalta (pendientes por atender). */
     public static void setContador(ToggleButton pestana, int n, boolean alerta) {
         if (pestana.getProperties().get(CONTADOR) instanceof Label l) {
-            l.setText(String.valueOf(n));
+            l.setText(Texto.numero(n));
             l.getStyleClass().remove("alerta");
             if (alerta && n > 0) {
                 l.getStyleClass().add("alerta");

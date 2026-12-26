@@ -496,7 +496,7 @@ public final class Ilustraciones {
             marcas.add(marca);
         }
         HBox aviso = new HBox(6, icono("mdi2b-bell-ring-outline", 16, "tut-icono-aviso"),
-                texto("1 llegó dañado · se avisa a la central", "tut-nota"));
+                texto("1 llegó dañado · se avisa al administrador", "tut-nota"));
         aviso.setAlignment(Pos.CENTER_LEFT);
         aviso.getStyleClass().add("tut-pie-panel");
         panel.getChildren().add(aviso);
@@ -589,7 +589,7 @@ public final class Ilustraciones {
     }
 
     /**
-     * Verificar la carga: el pedido de la sucursal llega lleno y se escanea lo que sube al camión;
+     * Verificar la carga: la orden de la sucursal llega llena y se escanea lo que sube al camión;
      * cada renglón pasa de «faltan» a «completo» y lo que no cuadra se ve antes de surtir.
      */
     public static Escena verificarCarga() {
@@ -604,7 +604,7 @@ public final class Ilustraciones {
         int[] pedido = {12, 6, 4};
         int[] cargado = {12, 6, 3};
         VBox panel = panel(360);
-        panel.getChildren().add(new HBox(texto("Pedido de Sucursal Centro", "tut-nota"), espacio(),
+        panel.getChildren().add(new HBox(texto("Orden de Sucursal Centro", "tut-nota"), espacio(),
                 texto("Cargado", "tut-nota")));
         List<Label> estados = new ArrayList<>();
         List<FontIcon> marcas = new ArrayList<>();
@@ -725,6 +725,69 @@ public final class Ilustraciones {
         t.getKeyFrames().add(new KeyFrame(Duration.seconds(6.5)));
         t.setCycleCount(Animation.INDEFINITE);
         return new Escena(p, t);
+    }
+
+    /** Asignar productos: qué vende la sucursal, con cuánto debe tener de cada uno. */
+    public static Escena asignar() {
+        Pane p = lienzo();
+        StackPane tienda = ficha("mdi2s-storefront-outline", 84, "tut-acento");
+        ubicar(tienda, 40, 44);
+        Label etiquetaTienda = texto("Sucursal Centro", "tut-nota");
+        ubicarCentro(etiquetaTienda, 82, 136, 140);
+        p.getChildren().addAll(tienda, etiquetaTienda);
+
+        String[][] productos = {{"Queso Oaxaca", "5 kg", "20 kg"}, {"Crema 1 L", "6", "24"}, {"Leche 1 L", "12", "48"}};
+        VBox panel = panel(350);
+        panel.getChildren().add(renglonAsignar(null, texto("Producto", "tut-nota"), texto("Mínimo", "tut-nota"),
+                texto("Máximo", "tut-nota")));
+        List<Node> marcas = new ArrayList<>();
+        List<Label> numeros = new ArrayList<>();
+        for (String[] prod : productos) {
+            FontIcon marca = icono("mdi2c-checkbox-marked-outline", 18, "tut-icono-acento");
+            Label minimo = texto(prod[1], "tut-fila-valor");
+            Label maximo = texto(prod[2], "tut-fila-valor");
+            panel.getChildren().add(renglonAsignar(marca, texto(prod[0], "tut-fila-texto"), minimo, maximo));
+            marcas.add(marca);
+            numeros.add(minimo);
+            numeros.add(maximo);
+        }
+        HBox pie = new HBox(6, icono("mdi2c-clipboard-list-outline", 16, "tut-icono-acento"),
+                texto("Al llegar al mínimo, se pide solo", "tut-nota"));
+        pie.setAlignment(Pos.CENTER_LEFT);
+        pie.getStyleClass().add("tut-pie-panel");
+        panel.getChildren().add(pie);
+        ubicar(panel, 180, 20);
+        p.getChildren().add(panel);
+
+        Timeline t = new Timeline();
+        for (int i = 0; i < marcas.size(); i++) {
+            double s = 0.4 + i * 0.9;
+            aparecer(t, marcas.get(i), s, 0, 0);
+            aparecer(t, numeros.get(2 * i), s + 0.25, 0, 6);
+            aparecer(t, numeros.get(2 * i + 1), s + 0.45, 0, 6);
+        }
+        aparecer(t, pie, 3.4, 0, 8);
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(5.8)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** Un renglón de {@link #asignar()}: casilla, producto, mínimo y máximo, alineados en columnas. */
+    private static HBox renglonAsignar(Node marca, Label nombre, Label minimo, Label maximo) {
+        StackPane casilla = new StackPane();
+        casilla.setMinWidth(20);
+        casilla.setPrefWidth(20);
+        if (marca != null) {
+            casilla.getChildren().add(marca);
+        }
+        for (Label numero : List.of(minimo, maximo)) {
+            numero.setMinWidth(66);
+            numero.setPrefWidth(66);
+            numero.setAlignment(Pos.CENTER_RIGHT);
+        }
+        HBox renglon = new HBox(8, casilla, nombre, espacio(), minimo, maximo);
+        renglon.setAlignment(Pos.CENTER_LEFT);
+        return renglon;
     }
 
     /** Lotes: lo que entró primero es lo primero que sale (PEPS). */
@@ -857,11 +920,12 @@ public final class Ilustraciones {
     /** El menú lateral del administrador, grupo por grupo. */
     public static Escena menu() {
         return menu(new String[][]{
-                {"mdi2w-warehouse", "Almacén", "Productos, precios, inventario, compras y surtidos"},
-                {"mdi2s-storefront-outline", "Sucursales", "Tiendas y rutas, mínimos y máximos, devoluciones"},
-                {"mdi2c-cash-minus", "Finanzas", "Crédito de sucursales, gastos y cortes de caja"},
-                {"mdi2a-account-group-outline", "Personal", "Usuarios y horarios, nómina y comisiones"},
-                {"mdi2c-chart-line", "Análisis", "Indicadores e historial de movimientos"}});
+                {"mdi2s-storefront-outline", "Sucursales y personal", "Tus tiendas, tu gente y sus horarios"},
+                {"mdi2p-package-variant-closed", "Productos", "Catálogo, precios y qué vende cada sucursal"},
+                {"mdi2w-warehouse", "Almacén", "Compras, inventario, órdenes y surtidos"},
+                {"mdi2m-map-marker-path", "Rutas", "Camiones, choferes y la app del teléfono"},
+                {"mdi2c-cash-minus", "Finanzas", "Ventas, cortes, gastos, crédito y nómina"},
+                {"mdi2c-chart-line", "Análisis", "Indicadores e historial de lo que se hizo"}});
     }
 
     /** El menú lateral del supervisor: lo de su sucursal. */
@@ -876,7 +940,7 @@ public final class Ilustraciones {
 
     private static Escena menu(String[][] grupos) {
         Pane p = lienzo();
-        VBox lateral = new VBox(2);
+        VBox lateral = new VBox();
         lateral.getStyleClass().add("tut-menu");
         lateral.setPrefWidth(200);
         List<HBox> opciones = new ArrayList<>();
@@ -887,7 +951,8 @@ public final class Ilustraciones {
             opciones.add(o);
             lateral.getChildren().add(o);
         }
-        ubicar(lateral, 30, 10);
+        // Cada opción mide unos 30 px: así queda centrado con cinco grupos o con seis.
+        ubicar(lateral, 30, (ALTO - 16 - 30 * grupos.length) / 2);
         Label detalle = texto("", "tut-leyenda");
         detalle.setWrapText(true);
         detalle.setPrefWidth(280);
@@ -909,7 +974,7 @@ public final class Ilustraciones {
         return new Escena(p, t);
     }
 
-    /** La campana junta lo que necesita atención. */
+    /** La campana junta los primeros pasos y lo que necesita atención. */
     public static Escena avisos() {
         Pane p = lienzo();
         StackPane campana = ficha("mdi2b-bell-outline", 96, "tut-acento");
@@ -919,9 +984,9 @@ public final class Ilustraciones {
         p.getChildren().addAll(campana, contador);
 
         String[][] avisos = {
-                {"mdi2a-alert-outline", "Existencia baja: Queso Oaxaca"},
-                {"mdi2t-truck-alert-outline", "Surtido recibido con diferencia"},
-                {"mdi2c-clock-alert-outline", "Producto sin venta en 7 días"}};
+                {"mdi2f-flag-checkered", "Primeros pasos: qué sigue"},
+                {"mdi2c-clipboard-list-outline", "Órdenes por surtir"},
+                {"mdi2t-truck-alert-outline", "Surtido recibido con diferencia"}};
         VBox lista = new VBox(10);
         List<Node> filas = new ArrayList<>();
         for (String[] a : avisos) {

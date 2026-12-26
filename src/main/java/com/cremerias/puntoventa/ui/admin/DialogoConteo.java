@@ -9,6 +9,7 @@ import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Texto;
+import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Ids;
 import javafx.application.Platform;
@@ -111,7 +112,7 @@ final class DialogoConteo {
         Runnable redibujar = () -> {
             grid.getChildren().clear();
             String[] titulos = {"Producto", "Según el sistema", "Contado", "Diferencia", ""};
-            for (int i = 0; i < titulos.length; i++) {
+            for (int i = 0; i < titulos.length && !renglones.isEmpty(); i++) {
                 Label t = new Label(titulos[i]);
                 t.getStyleClass().add("grid-surtido-encabezado");
                 grid.add(t, i, 0);
@@ -121,9 +122,7 @@ final class DialogoConteo {
                 Label nombre = new Label(x.producto.nombre());
                 nombre.getStyleClass().add("celda-principal");
                 Label sistema = new Label(Cantidades.formatear(x.producto.unidad(), x.sistema));
-                Label unidad = new Label(Cantidades.unidadCaptura(x.producto.unidad()));
-                unidad.getStyleClass().add("unidad-campo");
-                HBox contado = new HBox(6, x.contado, unidad);
+                HBox contado = new HBox(6, x.contado, new UnidadCaptura(x.contado, x.producto.unidad()));
                 contado.setAlignment(Pos.CENTER_LEFT);
                 Button quitar = new Button(null, new FontIcon("mdi2t-trash-can-outline"));
                 quitar.getStyleClass().addAll("flat", "button-icon", "danger");

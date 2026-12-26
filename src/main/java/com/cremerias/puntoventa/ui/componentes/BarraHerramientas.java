@@ -201,7 +201,7 @@ public class BarraHerramientas extends VBox {
             java.nio.file.Files.writeString(archivo.toPath(), "\uFEFF" + tablaExportar.csv(), java.nio.charset.StandardCharsets.UTF_8);
             if (avisos != null) {
                 avisos.conAccion("Se exportaron " + Texto.plural(tablaExportar.mostrados(), "fila", "filas") + " a " + archivo.getName(),
-                        "Abrir", () -> abrir(archivo));
+                        "Abrir", () -> abrir(archivo, avisos));
             }
         } catch (java.io.IOException ex) {
             if (avisos != null) {
@@ -210,12 +210,21 @@ public class BarraHerramientas extends VBox {
         }
     }
 
-    private static void abrir(java.io.File archivo) {
+    /** Lo abre el programa del equipo (Excel, Numbers…); si no se puede, se dice dónde quedó guardado. */
+    private static void abrir(java.io.File archivo, Avisos avisos) {
         try {
-            new ProcessBuilder("cmd", "/c", "start", "", archivo.getAbsolutePath()).start();
-        } catch (java.io.IOException ignorado) {
-            // Si no se puede abrir, el archivo ya quedó guardado.
+            new ProcessBuilder(ordenAbrir(System.getProperty("os.name", ""), archivo.getAbsolutePath())).start();
+        } catch (java.io.IOException e) {
+            avisos.info("No se pudo abrir. El archivo quedó en " + archivo.getAbsolutePath());
         }
+    }
+
+    /** Cada sistema abre un archivo con su propio comando. */
+    static List<String> ordenAbrir(String sistema, String ruta) {
+        if (sistema.startsWith("Windows")) {
+            return List.of("cmd", "/c", "start", "", ruta);
+        }
+        return List.of(sistema.startsWith("Mac") ? "open" : "xdg-open", ruta);
     }
 
     /** Botones o datos a la derecha, antes del conteo de resultados. */

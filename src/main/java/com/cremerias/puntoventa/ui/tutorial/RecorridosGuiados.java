@@ -27,10 +27,13 @@ import java.util.regex.Pattern;
 
 import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.boton;
 import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.campo;
+import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.clase;
 import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.id;
 import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.indicacion;
 import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.padre;
+import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.primero;
 import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.tabla;
+import static com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado.texto;
 
 /**
  * Convierte la guía de cada pantalla ({@link GuiasPantallas}) en un recorrido sobre la pantalla real:
@@ -78,6 +81,8 @@ public final class RecorridosGuiados {
     private static final Map<String, Map<String, Destino>> DESTINOS = Map.ofEntries(
             Map.entry("caja", caja()),
             Map.entry("sup.caja", caja()),
+            Map.entry("avisos", Map.of(
+                    "«Primeros pasos»", Destino.ver(id("primeros-pasos")))),
             Map.entry("productos", Map.of(
                     "Dar de alta un producto", Destino.hacer(boton("Nuevo producto"),
                             "Pulsa «Nuevo producto» para abrir la ventana del alta. Te enseño cada campo.",
@@ -85,14 +90,115 @@ public final class RecorridosGuiados {
                                     "Escribe el nombre como lo conoce la gente, por ejemplo «Leche entera 1 L»."),
                             mira(campo("Categoría"), "mdi2s-shape-outline", "La categoría",
                                     "Elige una o escribe una nueva. Le pone su ícono y su color al producto."),
-                            mira(campo("Se vende"), "mdi2s-scale-balance", "¿Pieza o kilo?",
-                                    "«Por pieza» para lo que se cuenta; «A granel» para lo que se pesa (queso, crema)."),
-                            mira(RecorridoGuiado.texto("Presentaciones"), "mdi2b-barcode", "Presentaciones y códigos",
+                            mira(campo("¿Cómo se vende?"), "mdi2s-scale-balance", "¿Pieza o kilo?",
+                                    "«Por pieza» para lo que se cuenta; «Por kilo» para lo que se pesa (queso, crema)."),
+                            mira(texto("Presentaciones"), "mdi2b-barcode", "Presentaciones y códigos",
                                     "Cada forma de venderlo: la pieza, la caja de 12… Ponle a cada una su código de "
                                             + "barras para que el escáner la encuentre."),
+                            mira(texto("Más opciones"), "mdi2d-dots-horizontal", "Lo demás es opcional",
+                                    "Clave, temporada, merma y avisos están aquí guardados. Ábrelo solo si lo "
+                                            + "necesitas."),
                             cerrarPractica("Crear producto")),
                     "Presentaciones y código de barras", OMITIR,
+                    "«¿Dónde se vende?»", Destino.ver(boton("Más acciones")),
+                    "Muchos parecidos: «Duplicar»", Destino.ver(boton("Más acciones")),
                     "Buscar y editar", Destino.ver(indicacion("Buscar")))),
+            Map.entry("precios", Map.of(
+                    "El margen", Destino.ver(tabla()),
+                    "Tres canales, cada uno con su margen", Destino.ver(texto("Público en sucursal")))),
+            Map.entry("almacen", Map.of(
+                    "Cuánto hay de cada producto", Destino.ver(tabla()),
+                    "«Ajustar»", Destino.ver(primero(boton("Ajustar"), boton("Más acciones"))))),
+            Map.entry("sucursales", Map.of(
+                    "Dar de alta una tienda", Destino.ver(boton("Nueva sucursal")),
+                    "«Canal de precios»", Destino.ver(boton("Canal de precios")).conAntes(
+                            haz(tabla(), "mdi2g-gesture-tap", "Elige una sucursal",
+                                    "Toca una de tus tiendas en la lista: a la derecha salen sus datos y sus pasos.")),
+                    "Editar o dar de baja", Destino.ver(primero(boton("Más acciones"), boton("Editar"))))),
+            Map.entry("productos-sucursal", Map.of(
+                    "Cuatro vistas de la misma lista", Destino.ver(clase("segmentado")),
+                    "Busca y filtra", Destino.ver(indicacion("Buscar")),
+                    "Las existencias se mueven solas", Destino.ver(tabla()))),
+            Map.entry("limites", Map.of(
+                    "Escribe los números", Destino.ver(tabla()))),
+            Map.entry("ordenes", Map.of(
+                    "Cada orden", Destino.ver(tabla()),
+                    "Rechazar", Destino.ver(boton("Rechazar")))),
+            Map.entry("devoluciones", Map.of(
+                    "Las de clientes se hacen en la caja", Destino.ver(texto("De clientes")),
+                    "Filtra por fecha", Destino.ver(boton("Periodo")))),
+            Map.entry("credito", Map.of(
+                    "El saldo", Destino.ver(tabla()),
+                    "Sus movimientos", Destino.ver(tabla()))),
+            Map.entry("gastos", Map.of(
+                    "Anotar un gasto", Destino.ver(boton("Nuevo gasto")))),
+            Map.entry("nomina", Map.of(
+                    "Elige la sucursal y el mes", Destino.ver(indicacion("Elige la sucursal")))),
+            Map.entry("distribuidores", Map.of(
+                    "Cambiar rol, ruta o PIN", Destino.ver(boton("Cambiar rol")),
+                    "Dar de baja", Destino.ver(boton("Más acciones")))),
+            Map.entry("cajas", Map.of(
+                    "En línea", Destino.ver(padre(texto("En línea"))),
+                    "Desconectada", Destino.ver(padre(texto("Desconectadas"))),
+                    "Con pendientes", Destino.ver(padre(texto("Con cambios por subir"))),
+                    "Sin actualizar", Destino.ver(padre(texto("Sin actualizar"))))),
+            Map.entry("indicadores", Map.of(
+                    "Elige el periodo y la sucursal", Destino.ver(boton("Periodo")),
+                    "Las tarjetas de arriba", Destino.ver(padre(clase("kpi"))),
+                    "Pon la meta del mes", Destino.ver(primero(boton("Capturar meta"), boton("Editar meta"),
+                            texto("Meta del mes"))),
+                    "Las gráficas", Destino.ver(padre(clase("leyenda-grafica"))))),
+            Map.entry("sup.indicadores", Map.of(
+                    "Elige el periodo", Destino.ver(boton("Periodo")),
+                    "Las tarjetas", Destino.ver(padre(clase("kpi"))),
+                    "Las gráficas", Destino.ver(padre(clase("leyenda-grafica"))))),
+            Map.entry("ventas", Map.of(
+                    "Elige las fechas y la sucursal", Destino.ver(boton("Periodo")),
+                    "Busca una venta", Destino.ver(indicacion("Buscar")),
+                    "«Ver ticket»", Destino.ver(tabla()),
+                    "Pásalo a Excel", Destino.ver(boton("Excel")))),
+            Map.entry("cortes", Map.of(
+                    "Cajas abiertas", Destino.ver(texto("Cajas abiertas")),
+                    "Elige la sucursal y el día", Destino.ver(texto("Cortes realizados")),
+                    "Faltante o sobrante", Destino.ver(texto("Diferencia")),
+                    "El detalle", Destino.ver(tabla()))),
+            Map.entry("comisiones", Map.of(
+                    "Crear una regla", Destino.ver(boton("Nueva regla")),
+                    "«Calcular»", Destino.ver(texto("Comisiones ganadas")))),
+            Map.entry("historial", Map.of(
+                    "Busca", Destino.ver(indicacion("Buscar")),
+                    "Filtra por fecha", Destino.ver(boton("Periodo")),
+                    "No se puede borrar", Destino.ver(tabla()))),
+            Map.entry("ajustes", Map.of(
+                    "Transformaciones", Destino.ver(texto("Transformaciones")),
+                    "Existencias negativas", Destino.ver(texto("Existencias negativas")))),
+            Map.entry("sup.ajustes", Map.of(
+                    "Transformaciones", Destino.ver(texto("Transformaciones")))),
+            Map.entry("sup.recepcion", Map.of(
+                    "Elige el surtido", Destino.hacer(boton("Recibir"),
+                            "Pulsa «Recibir» en el surtido que llegó. Te enseño cómo se confirma.",
+                            mira(boton("Verificar con escáner"), "mdi2b-barcode-scan", "«Verificar con escáner»",
+                                    "Escanea cada producto que bajas del camión (o los códigos que te enseña el teléfono "
+                                            + "del chofer). El sistema va contando y te dice si está completo."),
+                            mira(clase("recepcion-llego"), "mdi2a-alert-outline", "Si algo faltó o se dañó",
+                                    "Ya viene lo enviado: cámbialo solo si llegó menos y marca por qué, «No llegó» o "
+                                            + "«Llegó dañado». El administrador recibe el aviso para aclararlo."),
+                            mira(boton("Llegó completo"), "mdi2c-check-circle-outline", "Confirma",
+                                    "Si todo llegó bien, pulsa aquí. Con faltantes, este mismo botón dice «Confirmar "
+                                            + "con diferencias»."),
+                            cerrarPractica("Llegó completo")),
+                    "«Verificar con escáner»", OMITIR,
+                    "Si algo faltó o se dañó", OMITIR,
+                    "Confirma", OMITIR)),
+            Map.entry("sup.productos", Map.of(
+                    "Busca", Destino.ver(indicacion("Buscar")),
+                    "Filtra por estado", Destino.ver(indicacion("Filtrar por estado")),
+                    "Solo consulta", Destino.ver(tabla()))),
+            Map.entry("sup.cortes", Map.of(
+                    "Faltante o sobrante", Destino.ver(texto("Diferencia")),
+                    "Cortes anteriores", Destino.ver(tabla()))),
+            Map.entry("sup.devoluciones", Map.of(
+                    "Lo que ya se regresó", Destino.ver(tabla()))),
             Map.entry("rutas", Map.of(
                     "Para que salga tu primer camión", Destino.ver(id("rutas-primeros-pasos")))),
             Map.entry("usuarios", Map.of(
@@ -103,12 +209,15 @@ public final class RecorridosGuiados {
                                             + "nombre, su ruta y su PIN."),
                             mira(campo("Nombre completo"), "mdi2a-account-outline", "Su nombre",
                                     "El nombre completo de la persona. Así aparece en los tickets y en los cortes."),
+                            mira(campo("Rol"), "mdi2b-badge-account-outline", "Su puesto",
+                                    "«Cajero» vende y cobra. «Supervisor» además autoriza y recibe los surtidos. "
+                                            + "«Administrador» ve todo."),
+                            mira(campo("Sucursal"), "mdi2s-storefront-outline", "Su sucursal",
+                                    "La tienda donde trabaja."),
                             mira(campo("Usuario para iniciar"), "mdi2l-login", "Su usuario",
                                     "Con lo que va a entrar, sin espacios. Por ejemplo «mlopez»."),
                             mira(campo("Contraseña"), "mdi2k-key-outline", "Su contraseña",
                                     "Al menos 6 caracteres. Dísela a la persona; luego la puede cambiar."),
-                            mira(campo("Sucursal"), "mdi2s-storefront-outline", "Su sucursal",
-                                    "La tienda donde trabaja."),
                             cerrarPractica("Crear usuario")),
                     "«Horario»", Destino.ver(boton("Horario")).conAntes(
                             haz(tabla(), "mdi2g-gesture-tap", "Elige a una persona",
@@ -125,7 +234,8 @@ public final class RecorridosGuiados {
                             mira(boton("Lo que está en su mínimo"), "mdi2a-arrow-collapse-up", "El atajo",
                                     "Llena el surtido con lo que le falta a esa sucursal. Puedes cambiar las cantidades."),
                             mira(boton("Verificar la carga"), "mdi2c-clipboard-check-outline", "Revisa la carga",
-                                    "Escanea lo que de verdad sube al camión y te dice qué está completo y qué falta."),
+                                    "En cuanto agregas productos sale «Verificar la carga con escáner»: escaneas lo que "
+                                            + "sube al camión y te dice qué está completo y qué falta."),
                             mira(boton("Surtir"), "mdi2t-truck-delivery-outline", "Surtir",
                                     "Al terminar, «Surtir» saca la mercancía del almacén, imprime el ticket y el QR del chofer."),
                             cerrarPractica("Surtir")),
@@ -145,7 +255,9 @@ public final class RecorridosGuiados {
                             mira(boton("Registrar compra"), "mdi2c-check-circle-outline", "Registrar",
                                     "Al registrar, la mercancía entra al almacén y su costo sirve para el precio."),
                             cerrarPractica("Registrar compra")),
-                    "Agregar lo que llegó", OMITIR)));
+                    "Agregar lo que llegó", OMITIR,
+                    "«Devolver al proveedor»", Destino.ver(primero(boton("Devolver al proveedor"),
+                            boton("Más acciones"))))));
 
     private static Map<String, Destino> caja() {
         return Map.of(
@@ -154,11 +266,11 @@ public final class RecorridosGuiados {
                         "Escanea un producto, o escribe su nombre (por ejemplo «leche») y pulsa Enter. Así se agrega "
                                 + "a la venta. Con el buscador vacío salen los más vendidos."),
                 "¿Cuántos? Cambia la cantidad", Destino.ver(id("tablaCarrito")),
-                "El precio de caja se pone solo", Destino.ver(id("tarjetaUltimo")),
+                "El precio de caja se pone solo", Destino.ver(primero(id("tarjetaUltimo"), id("tablaCarrito"))),
                 "Cobra con F12", Destino.ver(id("botonCobrar")),
-                "Si el cliente se espera: F3 y F4", Destino.ver(id("gridAcciones")),
-                "Las demás teclas", Destino.ver(id("barraAtajos")),
-                "Al terminar: tu corte (F9)", Destino.ver(id("gridAcciones")));
+                "Si el cliente se espera: F3 y F4", Destino.ver(id("accion-F3")),
+                "Los demás botones y sus teclas", Destino.ver(id("gridAcciones")),
+                "Al terminar: tu corte (F9)", Destino.ver(id("accion-F9")));
     }
 
     private static final Pattern ENTRE_COMILLAS = Pattern.compile("«([^»]+)»");
@@ -198,10 +310,14 @@ public final class RecorridosGuiados {
         return GuiasPantallas.claves();
     }
 
-    /** Sin destino escrito a mano: si el título nombra un botón entre «», se señala ese botón. */
+    /** Sin destino escrito a mano: si el título nombra algo entre «», se señala ese botón o ese texto. */
     private static Function<Parent, Node> automatico(String titulo) {
         Matcher m = ENTRE_COMILLAS.matcher(titulo);
-        return m.find() ? RecorridoGuiado.texto(m.group(1).replace("…", "").strip()) : null;
+        if (!m.find()) {
+            return null;
+        }
+        String nombre = m.group(1).replace("…", "").strip();
+        return primero(boton(nombre), texto(nombre));
     }
 
     /** Las etapas del trabajo, una debajo de otra, apareciendo en orden. */

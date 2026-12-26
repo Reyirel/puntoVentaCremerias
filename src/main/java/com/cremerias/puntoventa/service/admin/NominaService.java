@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.NominaRepository;
 import com.cremerias.puntoventa.util.Dinero;
+import com.cremerias.puntoventa.util.EnPalabras;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -79,7 +80,7 @@ public class NominaService {
             boolean existia = nomina.buscar(c, sucursalId, usuarioId, semanaInicio).isPresent();
             nomina.guardar(c, sucursalId, usuarioId, semanaInicio, salarioCentavos, comidaCentavos);
             return bitacora.registrar(c, existia ? AccionBitacora.NOMINA_EDITADA : AccionBitacora.NOMINA_CAPTURADA,
-                    quien, dispositivoId, "nomina_semanal", sucursalId, "Semana del " + semanaInicio + ": "
+                    quien, dispositivoId, "nomina_semanal", sucursalId, "Semana del " + EnPalabras.fecha(semanaInicio) + ": "
                             + Dinero.formatear(salarioCentavos + comidaCentavos));
         });
     }

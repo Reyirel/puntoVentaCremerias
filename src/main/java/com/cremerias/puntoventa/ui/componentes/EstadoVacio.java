@@ -4,6 +4,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -11,8 +12,12 @@ import org.kordamp.ikonli.javafx.FontIcon;
 /**
  * Lo que se ve cuando no hay datos que mostrar: sin registros, sin resultados para los filtros,
  * un error recuperable o mientras se carga. Siempre dice qué pasó y, si se puede, qué hacer.
+ * En una ventana baja se sacrifica el ícono, nunca el texto ni el botón.
  */
 public class EstadoVacio extends VBox {
+
+    /** Alto del círculo del ícono (igual que en la hoja de estilos). */
+    private static final double ALTO_ICONO = 48;
 
     private final Label titulo = new Label();
     private final Label texto = new Label();
@@ -25,10 +30,15 @@ public class EstadoVacio extends VBox {
         setMaxWidth(440);
         icono = new StackPane(new FontIcon(literalIcono));
         icono.getStyleClass().add("estado-vacio-icono");
+        // Es lo único que se puede encoger: si no cabe entero, mejor no se dibuja.
+        icono.heightProperty().addListener((o, antes, alto) -> icono.setVisible(alto.doubleValue() >= ALTO_ICONO));
         this.titulo.getStyleClass().add("estado-vacio-titulo");
         this.titulo.setWrapText(true);
+        this.titulo.setMinHeight(Region.USE_PREF_SIZE);
         this.texto.getStyleClass().add("estado-vacio-texto");
         this.texto.setWrapText(true);
+        this.texto.setMinHeight(Region.USE_PREF_SIZE);
+        acciones.setMinHeight(Region.USE_PREF_SIZE);
         acciones.setAlignment(Pos.CENTER);
         acciones.managedProperty().bind(acciones.visibleProperty());
         acciones.setVisible(false);

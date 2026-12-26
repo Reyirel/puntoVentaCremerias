@@ -1,15 +1,18 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.util.Cantidades;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -34,6 +37,14 @@ final class Formatos {
         return instante == null ? "—" : FECHA_CORTA.format(instante.atZone(ZoneId.systemDefault()));
     }
 
+    /** "25 nov 2026 – 25 dic 2026"; si es un solo día, su fecha una sola vez. */
+    static String periodo(LocalDate desde, LocalDate hasta) {
+        if (desde == null || hasta == null) {
+            return "";
+        }
+        return desde.equals(hasta) ? FECHA_CORTA.format(desde) : FECHA_CORTA.format(desde) + " – " + FECHA_CORTA.format(hasta);
+    }
+
     /** "Hoy, 14:05" / "12 oct, 09:30". */
     static String cuando(Instant instante) {
         if (instante == null) {
@@ -52,6 +63,22 @@ final class Formatos {
 
     static String porUnidad(Unidad unidad) {
         return unidad == Unidad.KG ? " / kg" : " / pza";
+    }
+
+    /**
+     * Una presentación con lo que trae: «Caja (12 pzas)», «Medio kilo (500 g)», «A granel (por kilo)». Si su
+     * nombre ya lo dice («Caja 12 pzas», «Bola 1 kg») no se repite.
+     */
+    static String presentacion(Presentacion p, Unidad unidad) {
+        String nombre = p.nombre();
+        if (p.granel()) {
+            return p.nombreClaro();
+        }
+        String trae = Cantidades.formatear(unidad, p.factor());
+        boolean unaPieza = unidad == Unidad.PZA && p.factor().compareTo(BigDecimal.ONE) == 0;
+        String numero = trae.substring(0, trae.indexOf(' '));
+        boolean yaLoDice = Pattern.compile("(^|[^\\d.,])" + Pattern.quote(numero) + "([^\\d.,]|$)").matcher(nombre).find();
+        return unaPieza || yaLoDice ? nombre : nombre + " (" + trae + ")";
     }
 
     /** "Clave 401 · Inv. INV-Q01 · Quesos". */
@@ -83,7 +110,7 @@ final class Formatos {
             case "SURTIDO_ENTRADA" -> "Llegó por surtido";
             case "COMPRA" -> "Compra a proveedor";
             case "DEVOLUCION_CLIENTE" -> "Devolución de cliente";
-            case "DEVOLUCION_SUCURSAL_SALIDA" -> "Devuelto a la bodega";
+            case "DEVOLUCION_SUCURSAL_SALIDA" -> "Devuelto al almacén";
             case "DEVOLUCION_SUCURSAL_ENTRADA" -> "Regresó de sucursal";
             case "DEVOLUCION_PROVEEDOR" -> "Devuelto al proveedor";
             case "TRANSFORMACION_SALIDA" -> "Se usó en transformación";
@@ -124,7 +151,7 @@ final class Formatos {
     /** Origen de un lote en palabras. */
     static String origenLote(String origen) {
         return switch (origen) {
-            case "ENTRADA" -> "Reabastecimiento";
+            case "ENTRADA" -> "Entrada al almacén";
             case "SURTIDO" -> "Surtido";
             case "INICIAL" -> "Inventario inicial";
             default -> "Migración";

@@ -12,6 +12,7 @@ import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
+import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
 
@@ -312,7 +313,7 @@ public class CompraService {
             }
             bitacora.registrar(c, AccionBitacora.COMPRA, quien, dispositivoId, "compras", compraId,
                     proveedor.nombre() + (vacio(documento) == null ? "" : " · nota " + documento.strip()) + ": "
-                            + lineas.size() + " producto(s), total " + Dinero.formatear(total)
+                            + EnPalabras.plural(lineas.size(), "producto", "productos") + ", total " + Dinero.formatear(total)
                             + (bonificadas == 0 ? "" : " · " + bonificadas + " con bonificación ("
                             + politica.nombre().toLowerCase() + ")"), folio);
             return null;
@@ -579,7 +580,8 @@ public class CompraService {
                 }
             }
             bitacora.registrar(c, AccionBitacora.DEVOLUCION_PROVEEDOR, quien, dispositivoId, "devoluciones_proveedor",
-                    devolucionId, "A " + proveedor.nombre() + ": " + lineas.size() + " producto(s), costo "
+                    devolucionId, "A " + proveedor.nombre() + ": "
+                            + EnPalabras.plural(lineas.size(), "producto", "productos") + ", costo "
                             + Dinero.formatear(total) + " · " + (tratamiento == null ? Tratamiento.POR_DEFINIR : tratamiento)
                             .nombre().toLowerCase() + " · " + motivoLimpio, folio);
             return folio;

@@ -64,16 +64,16 @@ public class NominaPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        capturar = Ui.principal("Capturar nómina", "mdi2p-plus");
+        capturar = Ui.boton("Solo un empleado", "mdi2a-account-outline");
         capturar.setOnAction(e -> formulario(null));
         capturar.setDisable(true);
-        semanaCompleta = Ui.boton("Capturar la semana", "mdi2t-table-edit");
+        semanaCompleta = Ui.principal("Capturar la semana", "mdi2t-table-edit");
         semanaCompleta.setTooltip(new javafx.scene.control.Tooltip(
                 "Todos los empleados de la sucursal en una sola pantalla, con lo de su semana anterior ya escrito"));
         semanaCompleta.setOnAction(e -> semanaCompleta());
         semanaCompleta.setDisable(true);
         VBox pagina = Ui.pagina("Nómina", "Salario y comida de cada empleado por semana (de lunes a domingo).",
-                semanaCompleta, capturar);
+                capturar, semanaCompleta);
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total del mes").principal();
@@ -107,8 +107,8 @@ public class NominaPagina extends Pagina {
         tabla.dinero("Total", Nomina::total).ancho(130).clase("columna-fuerte");
         tabla.acciones(Accion.<Nomina>boton("mdi2p-pencil-outline", "Editar", this::formulario));
         tabla.setVacio(new EstadoVacio("mdi2a-account-cash-outline", "No hay nómina capturada en este mes.",
-                "Captura el salario y la comida de cada empleado por semana.")
-                .accion("Capturar nómina", "mdi2p-plus", () -> formulario(null)));
+                "Captura el salario y la comida de todos los empleados de la semana, en una sola pantalla.")
+                .accion("Capturar la semana", "mdi2t-table-edit", this::semanaCompleta));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos a ese empleado en la nómina del mes.", barra::limpiar));
         tabla.setAlActivar(this::formulario);
 
@@ -177,7 +177,7 @@ public class NominaPagina extends Pagina {
         List<Usuario> empleados = empleadosDeSucursal(s.id());
         List<LocalDate> semanas = NominaService.semanasDelMes(mes.getValue());
 
-        Dialogo d = new Dialogo(nueva ? "Capturar nómina" : "Editar nómina", Formatos.sucursal(s), "mdi2a-account-cash-outline",
+        Dialogo d = new Dialogo(nueva ? "Nómina de un empleado" : "Editar nómina", Formatos.sucursal(s), "mdi2a-account-cash-outline",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
         ComboBox<Usuario> empleado = new ComboBox<>(FXCollections.observableArrayList(empleados));
@@ -219,7 +219,7 @@ public class NominaPagina extends Pagina {
                 empleado.setValue(empleados.getFirst());
             }
             if (!semanas.isEmpty()) {
-                semana.setValue(semanas.getFirst());
+                semana.setValue(semanaDeHoy(semanas));
             }
         } else {
             empleados.stream().filter(u -> u.id().equals(n.usuarioId())).findFirst().ifPresent(empleado::setValue);
@@ -258,6 +258,12 @@ public class NominaPagina extends Pagina {
         a.dialogos().mostrar(d);
     }
 
+    /** La semana en la que estamos; en un mes pasado, la última, y en uno que no llega, la primera. */
+    private static LocalDate semanaDeHoy(List<LocalDate> semanas) {
+        LocalDate hoy = LocalDate.now();
+        return semanas.stream().filter(f -> !f.isAfter(hoy)).reduce((x, y) -> y).orElse(semanas.getFirst());
+    }
+
     /**
      * La semana de todos los empleados de la sucursal en una sola pantalla. Cada renglón viene con lo
      * ya capturado esa semana o, si no hay, con lo de su semana anterior: casi siempre solo se revisa
@@ -281,8 +287,7 @@ public class NominaPagina extends Pagina {
         }
         ComboBox<LocalDate> semana = new ComboBox<>(FXCollections.observableArrayList(semanas));
         semana.setConverter(Combos.de(f -> "Semana del " + SEMANA.format(f)));
-        LocalDate hoy = LocalDate.now();
-        semana.setValue(semanas.stream().filter(f -> !f.isAfter(hoy)).reduce((x, y) -> y).orElse(semanas.getFirst()));
+        semana.setValue(semanaDeHoy(semanas));
 
         javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane(12, 8);
         for (double ancho : new double[]{200, 150, 150, 100}) {

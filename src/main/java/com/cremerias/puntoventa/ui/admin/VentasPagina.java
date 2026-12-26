@@ -119,7 +119,7 @@ public class VentasPagina extends Pagina {
         tabla.dinero("Total", VentaService.Registro::totalCentavos).ancho(120);
         tabla.etiqueta("Estado", VentaService.Registro::cancelada, c -> c ? "Cancelada" : "Completada",
                 c -> c ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.EXITO).ancho(120);
-        tabla.acciones(Accion.<VentaService.Registro>boton("mdi2r-receipt", "Ver ticket", this::verTicket));
+        tabla.acciones(Accion.<VentaService.Registro>boton("mdi2r-receipt-text-outline", "Ver ticket", this::verTicket));
         tabla.setVacio(new EstadoVacio("mdi2c-cash-register", "No hay ventas en estas fechas.",
                 "Cambia el periodo con «Del» y «al», o con el botón de atajos."));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos ventas con estos filtros.", barra::limpiar));
@@ -173,12 +173,11 @@ public class VentasPagina extends Pagina {
         List<VentaService.Registro> validas = todas.stream().filter(v -> !v.cancelada()).toList();
         long total = validas.stream().mapToLong(VentaService.Registro::totalCentavos).sum();
         long canceladasN = todas.stream().filter(VentaService.Registro::cancelada).count();
-        String fechas = Formatos.FECHA_CORTA.format(desde.getValue()) + " – " + Formatos.FECHA_CORTA.format(hasta.getValue());
-        metricaTotal.setValor(Dinero.formatear(total)).setContexto(fechas);
-        metricaTickets.setValor(String.valueOf(validas.size())).setContexto("Sin contar canceladas");
+        metricaTotal.setValor(Dinero.formatear(total)).setContexto(Formatos.periodo(desde.getValue(), hasta.getValue()));
+        metricaTickets.setValor(validas.size()).setContexto("Sin contar canceladas");
         metricaPromedio.setValor(validas.isEmpty() ? "—" : Dinero.formatear(total / validas.size()))
                 .setContexto("Por cada ticket");
-        metricaCanceladas.setValor(String.valueOf(canceladasN)).setContexto("Revisa el motivo en su ticket")
+        metricaCanceladas.setValor(canceladasN).setContexto("Revisa el motivo en su ticket")
                 .setTono(canceladasN > 0 ? Etiqueta.Tono.AVISO : null);
         barra.exportar(tabla, "Ventas");
         barra.setResultados(Texto.plural(tabla.mostrados(), "venta", "ventas"));

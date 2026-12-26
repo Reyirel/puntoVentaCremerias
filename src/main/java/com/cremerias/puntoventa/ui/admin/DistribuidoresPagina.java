@@ -118,10 +118,10 @@ public class DistribuidoresPagina extends Pagina {
         if (tabla.total() == 0) {     tabla.cargando("Consultando el personal de ruta…"); }
         carga.cargar(() -> RutasDatos.personal(a.ctx().sincronizador().nube()), lista -> {
             tabla.setDatos(lista);
-            choferes.setValor(String.valueOf(contar(lista, "CHOFER")));
-            encargados.setValor(String.valueOf(contar(lista, "ENCARGADO")));
-            almacen.setValor(String.valueOf(contar(lista, "ALMACEN")));
-            deBaja.setValor(String.valueOf(lista.stream().filter(p -> !p.activo()).count()));
+            choferes.setValor(contar(lista, "CHOFER"));
+            encargados.setValor(contar(lista, "ENCARGADO"));
+            almacen.setValor(contar(lista, "ALMACEN"));
+            deBaja.setValor(lista.stream().filter(p -> !p.activo()).count());
             filtrar();
         }, e -> tabla.error("No se pudo consultar el personal de ruta.", ConexionNube.explicar(e), this::cargar));
     }

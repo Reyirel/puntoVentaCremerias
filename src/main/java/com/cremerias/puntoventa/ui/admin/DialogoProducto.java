@@ -3,7 +3,6 @@ package com.cremerias.puntoventa.ui.admin;
 import atlantafx.base.controls.ToggleSwitch;
 import com.cremerias.puntoventa.model.AvisoSinVenta;
 import com.cremerias.puntoventa.model.Disponibilidad;
-import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Temporada;
 import com.cremerias.puntoventa.model.Unidad;
@@ -11,10 +10,14 @@ import com.cremerias.puntoventa.repository.ProductoRepository;
 import com.cremerias.puntoventa.service.admin.ProductoAdminService;
 import com.cremerias.puntoventa.ui.componentes.CampoMasa;
 import com.cremerias.puntoventa.ui.componentes.Campos;
+import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
-import com.cremerias.puntoventa.util.Cantidades;
+import com.cremerias.puntoventa.ui.componentes.Segmentado;
+import com.cremerias.puntoventa.ui.componentes.Texto;
+import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Masa;
+import com.cremerias.puntoventa.util.MedidaEnNombre;
 import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
@@ -23,43 +26,45 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.control.Tooltip;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Alta y edición de un producto con sus presentaciones. */
 final class DialogoProducto {
 
-    /** Renglón editable de una presentación. */
-    private static final class Fila {
-        String id;
-        final TextField nombre = new TextField();
-        final ComboBox<String> tipo = new ComboBox<>();
-        final TextField contenido = new TextField();
-        final Label unidadContenido = new Label();
-        final TextField codigo = new TextField();
-        /** Merma al preparar cada venta (derivados como queso rallado); vacío = sin merma. */
-        final TextField merma = new TextField();
-        final RadioButton principal = new RadioButton();
-        final CheckBox activa = new CheckBox();
-        final Button quitar = new Button(null, new FontIcon("mdi2t-trash-can-outline"));
-    }
+    private static final BigDecimal UN_KILO = new BigDecimal("1000");
 
     private DialogoProducto() {
     }
 
+    /**
+     * Con qué empieza un alta.
+     *
+     * @param modelo         producto del que se copian los datos, o null
+     * @param nombre         lo que se había escrito al buscarlo, o null
+     * @param codigo         código de barras de la presentación principal, o null
+     * @param categoria      al dar de alta varios seguidos se conserva la del anterior
+     * @param preguntarDonde al terminar se pregunta en qué sucursales se vende; no, si se abrió a la mitad
+     *                       de otra captura, que es con lo que se sigue
+     * @param varios         ofrece «Crear y agregar otro»; no, si solo hace falta uno (el que faltaba en una compra)
+     * @param seguidos       cuántos van con «Crear y agregar otro»
+     */
+    private record Alta(ProductoCatalogo modelo, String nombre, String codigo, String categoria, boolean preguntarDonde,
+                        boolean varios, int seguidos) {
+    }
+
+    /** Edita el producto o, con null, da de alta uno nuevo. */
     static void mostrar(AdminContexto a, ProductoCatalogo p, Runnable alGuardar) {
-        mostrar(a, p, alGuardar, null, null, null);
+        mostrar(a, p, alGuardar, new Alta(null, null, null, null, true, true, 0));
     }
 
     /**
@@ -67,43 +72,44 @@ final class DialogoProducto {
      * gramaje, merma, avisos y presentaciones; sin claves ni códigos de barras, que son únicos.
      */
     static void duplicar(AdminContexto a, ProductoCatalogo modelo, Runnable alGuardar) {
-        mostrar(a, null, alGuardar, null, modelo, null);
+        mostrar(a, null, alGuardar, new Alta(modelo, null, null, null, true, true, 0));
     }
 
-    /** Se abre desde una compra: al guardar no hace falta decir «regístralo en una compra». */
-    private static boolean desdeCompra;
+    /**
+     * Alta del producto que faltaba en una compra: al terminar se regresa a ella. {@code escrito} es lo que se
+     * buscó sin encontrarlo: si es un código de barras va en su presentación y, si no, es su nombre.
+     */
+    static void nuevoSinSalir(AdminContexto a, String escrito, Runnable alGuardar) {
+        boolean esCodigo = ProductosPagina.esCodigoDeBarras(escrito);
+        mostrar(a, null, alGuardar, new Alta(null, esCodigo ? null : escrito, esCodigo ? escrito.strip() : null, null,
+                false, false, 0));
+    }
 
-    /** Alta sin salir de la compra que se está capturando. {@code codigo} puede ser null. */
-    static void nuevoDesdeCompra(AdminContexto a, String codigo, Runnable alGuardar) {
-        desdeCompra = true;
-        mostrar(a, null, alGuardar, null, null, codigo);
+    /** Alta de uno o varios productos desde «Asignar productos»: al terminar se regresa a ella. */
+    static void nuevosSinSalir(AdminContexto a, Runnable alGuardar) {
+        mostrar(a, null, alGuardar, new Alta(null, null, null, null, false, true, 0));
     }
 
     /** Alta de un producto que se escaneó y no existe: el código ya va en su presentación. */
     static void nuevoConCodigo(AdminContexto a, String codigoBarras, Runnable alGuardar) {
-        mostrar(a, null, alGuardar, null, null, codigoBarras);
+        mostrar(a, null, alGuardar, new Alta(null, null, codigoBarras, null, true, true, 0));
     }
 
-    /**
-     * {@code categoriaInicial}: al dar de alta varios seguidos se conserva la categoría del anterior.
-     * {@code modelo}: producto del que se copian los datos de un alta nueva. {@code codigoInicial}:
-     * código de barras de la presentación principal de un alta nueva.
-     */
-    private static void mostrar(AdminContexto a, ProductoCatalogo p, Runnable alGuardar, String categoriaInicial,
-                                ProductoCatalogo modelo, String codigoInicial) {
+    private static void mostrar(AdminContexto a, ProductoCatalogo p, Runnable alGuardar, Alta alta) {
         boolean nuevo = p == null;
-        boolean sinSiguientePaso = desdeCompra;
-        desdeCompra = false;
+        ProductoCatalogo modelo = alta.modelo();
         // De dónde se llenan los campos: el producto que se edita o, en un alta, el que se copia.
         ProductoCatalogo base = nuevo ? modelo : p;
         boolean conBase = base != null;
         Dialogo d = new Dialogo(nuevo ? (modelo != null ? "Nuevo producto (copia de " + modelo.nombre() + ")"
                         : "Nuevo producto") : "Editar producto",
-                nuevo ? "Captura sus datos y las presentaciones en que se vende." : p.nombre(),
+                nuevo ? "Qué es y cómo se vende. El precio no va aquí: sale solo de tu margen al surtirlo."
+                        : p.nombre(),
                 "mdi2p-package-variant-closed", Dialogo.Tono.ACENTO);
         d.setPrefWidth(960);
 
-        TextField nombre = new TextField(conBase ? base.nombre() : "");
+        boolean conNombre = !conBase && alta.nombre() != null && !alta.nombre().isBlank();
+        TextField nombre = new TextField(conBase ? base.nombre() : conNombre ? Texto.capitalizar(alta.nombre().strip()) : "");
         nombre.setPromptText("Ej. Queso Oaxaca");
         Formulario.Campo campoNombre = Formulario.campo("Nombre", nombre);
         ComboBox<String> categoria = new ComboBox<>(FXCollections.observableArrayList(
@@ -113,8 +119,8 @@ final class DialogoProducto {
         com.cremerias.puntoventa.ui.componentes.IconoCategoria.enLista(categoria, null);
         if (conBase && base.categoria() != null) {
             categoria.setValue(base.categoria());
-        } else if (nuevo && categoriaInicial != null && !categoriaInicial.isBlank()) {
-            categoria.setValue(categoriaInicial);
+        } else if (nuevo && alta.categoria() != null && !alta.categoria().isBlank()) {
+            categoria.setValue(alta.categoria());
         }
         TextField marca = new TextField(!conBase || base.marca() == null ? "" : base.marca());
         marca.setPromptText("Ej. Lala");
@@ -122,54 +128,53 @@ final class DialogoProducto {
         clave.setPromptText("Opcional · PLU de báscula");
         TextField codigoInventario = new TextField(nuevo || p.codigoInventario() == null ? "" : p.codigoInventario());
         codigoInventario.setPromptText("Opcional · control interno");
-        ComboBox<Unidad> unidad = new ComboBox<>(FXCollections.observableArrayList(Unidad.PZA, Unidad.KG));
-        unidad.setConverter(Combos.de(u -> u == Unidad.KG ? "Por kilo (en gramos)" : "Por pieza"));
-        unidad.setValue(conBase ? base.unidad() : Unidad.PZA);
+        Segmentado<Unidad> unidad = new Segmentado<Unidad>()
+                .opcion(Unidad.PZA, "Por pieza", "mdi2p-package-variant-closed")
+                .opcion(Unidad.KG, "Por kilo", "mdi2s-scale");
+        unidad.setValor(conBase ? base.unidad() : Unidad.PZA);
         unidad.setDisable(!nuevo); // cambiarla alteraría las existencias ya registradas
-        Formulario.Campo campoUnidad = Formulario.campo("Se vende", unidad);
+        Formulario.Campo campoUnidad = Formulario.campo("¿Cómo se vende?", unidad);
         if (!nuevo) {
             campoUnidad.ayuda("No se puede cambiar: alteraría las existencias registradas.");
         }
         ComboBox<Disponibilidad> disponibilidad = new ComboBox<>(FXCollections.observableArrayList(Disponibilidad.values()));
         disponibilidad.setValue(conBase ? base.disponibilidad() : Disponibilidad.REGULAR);
-        ToggleSwitch merma = new ToggleSwitch("Sujeto a merma (ej. jamón, queso)");
+        ToggleSwitch merma = new ToggleSwitch("Sujeto a merma: pierde peso al limpiarlo o cortarlo (ej. jamón, queso)");
         merma.setSelected(conBase && base.sujetoMerma());
 
-        // Gramaje (todos los productos) y merma (se resta del gramaje)
+        // Gramaje (obligatorio) y lo que pierde de peso, si está sujeto a merma
         CampoMasa gramaje = new CampoMasa();
         CampoMasa cantidadMerma = new CampoMasa();
         if (conBase) {
-            gramaje.setGramos(base.gramajeGramos());
+            gramaje.setGramos(base.gramajeGramos() == null && base.unidad() == Unidad.KG ? UN_KILO : base.gramajeGramos());
             if (base.sujetoMerma() && base.mermaGramos().signum() > 0) {
                 cantidadMerma.setGramos(base.mermaGramos());
             }
         }
         Formulario.Campo campoGramaje = Formulario.campo("Gramaje", gramaje);
-        Formulario.Campo campoMerma = Formulario.campo("Merma (se resta del gramaje)", cantidadMerma);
+        Formulario.Campo campoMerma = Formulario.campo("¿Cuánto pierde?", cantidadMerma);
+        campoMerma.setMaxWidth(300);
         campoMerma.visibleProperty().bind(merma.selectedProperty());
         campoMerma.managedProperty().bind(campoMerma.visibleProperty());
-        Label neto = Ui.texto("", "gramaje-neto");
-        neto.managedProperty().bind(neto.visibleProperty());
+        // El peso que ya dice el nombre («Yogurt 900 g») no se vuelve a escribir; lo corregido a mano se respeta.
+        BigDecimal[] delNombre = {nuevo && conBase ? MedidaEnNombre.gramos(base.nombre()).orElse(null) : null};
         Runnable actualizarGramaje = () -> {
-            boolean porKilo = unidad.getValue() == Unidad.KG;
-            campoGramaje.ayuda(porKilo
-                    ? "Peso de referencia por kilo vendido (normalmente 1000 g = 1 kg)."
-                    : "Lo que pesa una pieza. Sirve para las comisiones por gramaje.");
+            boolean porKilo = unidad.getValor() == Unidad.KG;
+            String cadaUno = porKilo ? "kilo" : "pieza";
             BigDecimal g = gramaje.gramos().orElse(null);
-            BigDecimal m = merma.isSelected() ? cantidadMerma.gramos().orElse(BigDecimal.ZERO) : BigDecimal.ZERO;
-            neto.setText(g == null ? "" : "Gramaje neto: " + Masa.formatear(g.subtract(m).max(BigDecimal.ZERO))
-                    + (porKilo ? " por kilo" : " por pieza")
-                    + (m.signum() > 0 ? "  (" + Masa.formatear(g) + " − " + Masa.formatear(m) + " de merma)" : ""));
-            neto.setVisible(g != null);
+            campoGramaje.setError(null);
+            campoGramaje.ayuda(porKilo ? "Un kilo pesa 1000 g: así déjalo."
+                    : g != null && delNombre[0] != null && g.compareTo(delNombre[0]) == 0
+                    ? "Lo dice el nombre; cámbialo si pesa otra cosa." : "Sirve para las comisiones por gramaje.");
+            BigDecimal m = cantidadMerma.gramos().orElse(BigDecimal.ZERO);
+            campoMerma.ayuda("De cada " + cadaUno + (g == null || m.signum() <= 0 ? "." : " quedan "
+                    + Masa.formatear(g.subtract(m).max(BigDecimal.ZERO)) + " (gramaje neto)."));
         };
         for (var control : List.of(gramaje.campo().textProperty(), cantidadMerma.campo().textProperty())) {
             control.addListener((o, x, y) -> actualizarGramaje.run());
         }
         gramaje.selectorUnidad().valueProperty().addListener((o, x, y) -> actualizarGramaje.run());
         cantidadMerma.selectorUnidad().valueProperty().addListener((o, x, y) -> actualizarGramaje.run());
-        merma.selectedProperty().addListener((o, x, y) -> actualizarGramaje.run());
-        VBox seccionGramaje = Formulario.seccionSeparada("Gramaje", null, merma,
-                Formulario.fila(campoGramaje, campoMerma), neto);
 
         // Aviso opcional si el producto no se vende en cierto tiempo (para ofertarlo)
         AvisoSinVenta avisoActual = conBase ? base.avisoSinVenta() : null;
@@ -245,134 +250,79 @@ final class DialogoProducto {
         seccionTemporada.visibleProperty().bind(Bindings.equal(disponibilidad.valueProperty(), Disponibilidad.TEMPORADA));
         seccionTemporada.managedProperty().bind(seccionTemporada.visibleProperty());
 
-        // Presentaciones
-        ToggleGroup principales = new ToggleGroup();
-        List<Fila> filas = new ArrayList<>();
-        List<String> eliminadas = new ArrayList<>();
-        GridPane grid = new GridPane(10, 8);
-        grid.getStyleClass().add("grid-presentaciones");
-        Runnable[] redibujar = new Runnable[1];
-        Runnable agregar = () -> {
-            Fila f = nuevaFila(principales, unidad.getValue());
-            if (filas.isEmpty()) {
-                f.principal.setSelected(true);
-                f.nombre.setText(unidad.getValue() == Unidad.KG ? "Kilo" : "Pieza");
-                f.tipo.setValue(unidad.getValue() == Unidad.KG ? "A granel" : "Por unidad");
-                f.contenido.setText(unidad.getValue() == Unidad.KG ? "1000" : "1");
-            }
-            f.quitar.setOnAction(e -> {
-                filas.remove(f);
-                if (f.id != null) {
-                    eliminadas.add(f.id);
-                }
-                if (f.principal.isSelected() && !filas.isEmpty()) {
-                    filas.getFirst().principal.setSelected(true);
-                }
-                d.marcarCambios();
-                redibujar[0].run();
-            });
-            filas.add(f);
-            redibujar[0].run();
-        };
-        redibujar[0] = () -> {
-            grid.getChildren().clear();
-            String[] titulos = {"Principal", "Nombre", "Se vende", "Contenido", "", "Merma %", "Código de barras", "Activa",
-                    ""};
-            for (int i = 0; i < titulos.length; i++) {
-                Label l = new Label(titulos[i]);
-                l.getStyleClass().add("grid-surtido-encabezado");
-                l.setMinWidth(Region.USE_PREF_SIZE);
-                grid.add(l, i, 0);
-            }
-            int r = 1;
-            for (Fila f : filas) {
-                grid.addRow(r++, f.principal, f.nombre, f.tipo, f.contenido, f.unidadContenido, f.merma, f.codigo, f.activa,
-                        f.quitar);
-            }
-        };
-        if (!conBase) {
-            agregar.run();
-            if (codigoInicial != null && !filas.isEmpty()) {
-                filas.getFirst().codigo.setText(codigoInicial.strip());
-            }
+        PresentacionesProducto presentaciones = new PresentacionesProducto(unidad.getValor(), d::marcarCambios);
+        if (conBase) {
+            presentaciones.cargar(base.presentaciones(), nuevo);
         } else {
-            for (Presentacion pr : base.presentaciones()) {
-                if (nuevo && !pr.activo()) {
-                    continue; // en la copia solo van las presentaciones que se usan
-                }
-                Fila f = nuevaFila(principales, base.unidad());
-                f.id = nuevo ? null : pr.id();
-                f.nombre.setText(pr.nombre());
-                f.tipo.setValue(pr.granel() ? "A granel" : "Por unidad");
-                f.contenido.setText(Cantidades.aCaptura(base.unidad(), pr.factor()));
-                f.codigo.setText(nuevo || pr.codigoBarras() == null ? "" : pr.codigoBarras());
-                f.merma.setText(pr.mermaPct().signum() == 0 ? "" : pr.mermaPct().stripTrailingZeros().toPlainString());
-                f.principal.setSelected(pr.principal());
-                f.activa.setSelected(pr.activo());
-                f.quitar.setOnAction(e -> {
-                    filas.remove(f);
-                    if (f.id != null) {
-                        eliminadas.add(f.id);
-                    }
-                    if (f.principal.isSelected() && !filas.isEmpty()) {
-                        filas.getFirst().principal.setSelected(true);
-                    }
-                    d.marcarCambios();
-                    redibujar[0].run();
-                });
-                filas.add(f);
-            }
-            if (nuevo && filas.isEmpty()) {
-                agregar.run();
-            } else if (nuevo && filas.stream().noneMatch(f -> f.principal.isSelected())) {
-                filas.getFirst().principal.setSelected(true);
-            }
-            redibujar[0].run();
+            presentaciones.empezar(alta.codigo());
         }
-        unidad.valueProperty().addListener((o, x, u) -> {
-            for (Fila f : filas) {
-                configurarTipo(f, u);
-                // La presentación que se puso sola cambia con la unidad; si no, quedaría una
-                // "Pieza" de 1 g (al pasar a kilo) o un "Kilo" de 1000 piezas (al pasar a pieza).
-                if ((x == Unidad.KG ? "Kilo" : "Pieza").equals(f.nombre.getText().strip())) {
-                    f.nombre.setText(u == Unidad.KG ? "Kilo" : "Pieza");
-                    f.tipo.setValue(u == Unidad.KG ? "A granel" : "Por unidad");
-                    f.contenido.setText(u == Unidad.KG ? "1000" : "1");
-                }
+        Runnable pesoDelNombre = () -> {
+            BigDecimal g = gramaje.gramos().orElse(null);
+            boolean automatico = g == null || (delNombre[0] != null && g.compareTo(delNombre[0]) == 0);
+            if (unidad.getValor() == Unidad.PZA && automatico) {
+                delNombre[0] = MedidaEnNombre.gramos(nombre.getText()).orElse(null);
+                gramaje.setGramos(delNombre[0]);
+                actualizarGramaje.run();
             }
-            gramaje.setGramos(u == Unidad.KG ? new BigDecimal("1000") : null);
+        };
+        ToggleSwitch preparado = new ToggleSwitch("Se prepara al venderse y algo se pierde (ej. queso rallado)");
+        preparado.setSelected(presentaciones.conMermaProperty().get());
+        presentaciones.conMermaProperty().bind(preparado.selectedProperty());
+        Label ayudaPreparado = Ui.texto("Escribe arriba, en cada presentación, qué porcentaje se pierde: al venderla se "
+                + "descuenta además del inventario y queda registrado como merma.", "campo-ayuda");
+        ayudaPreparado.visibleProperty().bind(preparado.selectedProperty());
+        ayudaPreparado.managedProperty().bind(ayudaPreparado.visibleProperty());
+        VBox seccionMerma = Formulario.seccionSeparada("Merma", null, merma, campoMerma, preparado, ayudaPreparado);
+
+        GridPane generales = new GridPane(12, 14);
+        for (int i = 0; i < 3; i++) {
+            ColumnConstraints tercio = new ColumnConstraints();
+            tercio.setPercentWidth(100.0 / 3);
+            generales.getColumnConstraints().add(tercio);
+        }
+        generales.addRow(0, campoNombre, Formulario.campo("Categoría", categoria), Formulario.opcional("Marca", marca));
+        generales.addRow(1, campoUnidad);
+        // Por pieza hay que decir cuánto pesa. Un kilo siempre pesa lo mismo: ahí el gramaje va en «Más opciones».
+        Runnable ubicarGramaje = () -> {
+            boolean porKilo = unidad.getValor() == Unidad.KG;
+            generales.getChildren().remove(campoGramaje);
+            seccionMerma.getChildren().remove(campoGramaje);
+            campoGramaje.etiqueta().setText(porKilo ? "Gramaje de un kilo" : "Gramaje (lo que pesa una pieza)");
+            campoGramaje.setMaxWidth(porKilo ? 300 : Double.MAX_VALUE);
+            if (porKilo) {
+                seccionMerma.getChildren().add(campoGramaje);
+            } else {
+                generales.add(campoGramaje, 1, 1);
+            }
+        };
+        unidad.valorProperty().addListener((o, x, u) -> {
+            presentaciones.setUnidad(u);
+            gramaje.setGramos(u == Unidad.KG ? UN_KILO : null);
+            ubicarGramaje.run();
+            pesoDelNombre.run();
             actualizarGramaje.run();
         });
+        nombre.textProperty().addListener((o, x, y) -> pesoDelNombre.run());
+        ubicarGramaje.run();
+        pesoDelNombre.run();
         actualizarGramaje.run();
-        Button masPresentacion = Ui.boton("Agregar presentación", "mdi2p-plus", "small");
-        masPresentacion.setOnAction(e -> {
-            agregar.run();
-            d.marcarCambios();
-        });
-        VBox seccionPresentaciones = Formulario.seccionSeparada("Presentaciones",
-                "«Contenido» es cuánto trae cada presentación en la unidad del producto: piezas (ej. Caja = 12) o "
-                        + "gramos (ej. Pieza de queso = 400). A granel siempre es 1000 g = 1 kg. «Merma %» es solo para "
-                        + "lo que se prepara al venderse (ej. queso rallado): al vender se descuenta además ese porcentaje "
-                        + "del inventario y queda registrado como merma.",
-                grid, masPresentacion);
-
-        VBox generales = Formulario.seccion(null, null,
-                Formulario.fila(campoNombre, Formulario.campo("Categoría", categoria), Formulario.opcional("Marca", marca)));
-        VBox venta = Formulario.seccionSeparada("¿Cómo se vende?", null, Formulario.fila(campoUnidad));
-        // Lo demás casi nunca hace falta al darlo de alta: queda guardado en «Más opciones».
+        // Lo demás casi nunca hace falta: queda guardado en «Más opciones» y sale abierto solo si ya tiene algo.
         VBox masOpciones = new VBox(14,
                 Formulario.seccionSeparada("Claves y disponibilidad", null,
                         Formulario.fila(Formulario.campo("Clave / PLU", clave),
                                 Formulario.campo("Código de inventario", codigoInventario),
                                 Formulario.campo("Disponibilidad", disponibilidad))),
-                seccionTemporada, seccionAviso);
-        boolean abiertas = !nuevo || conBase;
+                seccionTemporada, seccionMerma, seccionAviso);
+        boolean kiloDistinto = unidad.getValor() == Unidad.KG && gramaje.gramos().map(g -> g.compareTo(UN_KILO) != 0).orElse(false);
+        boolean abiertas = !clave.getText().isBlank() || !codigoInventario.getText().isBlank() || merma.isSelected()
+                || preparado.isSelected() || avisoActual != null || disponibilidad.getValue() != Disponibilidad.REGULAR
+                || kiloDistinto;
         masOpciones.setVisible(abiertas);
         masOpciones.setManaged(abiertas);
         Button verMas = Ui.boton("", abiertas ? "mdi2c-chevron-up" : "mdi2c-chevron-down", "flat");
         Runnable textoVerMas = () -> verMas.setText(masOpciones.isVisible()
                 ? "Ocultar más opciones"
-                : "Más opciones: clave, código de inventario, disponibilidad, temporada y avisos");
+                : "Más opciones: clave, código de inventario, disponibilidad, temporada, merma y avisos");
         textoVerMas.run();
         verMas.setOnAction(x -> {
             boolean ver = !masOpciones.isVisible();
@@ -381,9 +331,11 @@ final class DialogoProducto {
             verMas.setGraphic(new FontIcon(ver ? "mdi2c-chevron-up" : "mdi2c-chevron-down"));
             textoVerMas.run();
         });
-        // El gramaje es obligatorio: siempre a la vista.
-        d.setContenido(generales, venta, seccionPresentaciones, seccionGramaje, verMas, masOpciones);
+        d.setContenido(generales, presentaciones.nodo(), verMas, masOpciones);
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
+        if (nuevo) {
+            avisarSiSeRepite(a, nombre, campoNombre);
+        }
 
         java.util.function.Consumer<Boolean> guardarYSeguir = otro -> {
             if (nombre.getText() == null || nombre.getText().isBlank()) {
@@ -391,13 +343,11 @@ final class DialogoProducto {
                 nombre.requestFocus();
                 return;
             }
-            List<Presentacion> lista = new ArrayList<>();
-            for (Fila f : filas) {
-                boolean granel = "A granel".equals(f.tipo.getValue());
-                BigDecimal factor = granel ? BigDecimal.ONE
-                        : Cantidades.desdeCaptura(unidad.getValue(), f.contenido.getText()).orElse(null);
-                lista.add(new Presentacion(f.id, nuevo ? null : p.id(), f.nombre.getText(), granel, factor,
-                        f.codigo.getText(), f.principal.isSelected(), f.activa.isSelected(), porcentaje(f.merma.getText())));
+            boolean porKilo = unidad.getValor() == Unidad.KG;
+            if (!porKilo && gramaje.gramos().filter(g -> g.signum() > 0).isEmpty()) {
+                campoGramaje.setError("Escribe cuánto pesa una pieza.");
+                gramaje.campo().requestFocus();
+                return;
             }
             AvisoSinVenta aviso = avisar.isSelected() ? new AvisoSinVenta(entero(plazo.getText()),
                     unidadPlazo.getValue(), avisarAdmin.isSelected(), avisarSupervisor.isSelected(),
@@ -409,32 +359,40 @@ final class DialogoProducto {
                     : null;
             var datos = new ProductoAdminService.Datos(nuevo ? null : p.id(), nombre.getText(),
                     categoria.getEditor().getText(), marca.getText(), clave.getText(), codigoInventario.getText(),
-                    unidad.getValue(), merma.isSelected(), disponibilidad.getValue(), temporada, lista, List.copyOf(eliminadas),
-                    gramaje.gramos().orElse(null), merma.isSelected() ? cantidadMerma.gramos().orElse(null) : null, aviso);
+                    unidad.getValor(), merma.isSelected(), disponibilidad.getValue(), temporada,
+                    presentaciones.valor(nuevo ? null : p.id()), presentaciones.eliminadas(),
+                    gramaje.gramos().orElse(porKilo ? UN_KILO : null), merma.isSelected() ? cantidadMerma.gramos().orElse(null) : null, aviso);
             String categoriaElegida = categoria.getEditor().getText();
+            String id = nuevo ? Ids.nuevo() : p.id();
             a.guardar(d, (nuevo ? "Producto creado: " : "Producto actualizado: ") + nombre.getText().strip(),
-                    () -> a.admin().productos().guardar(datos, a.usuario()), () -> {
+                    () -> a.admin().productos().guardar(datos, id, a.usuario()), () -> {
                         alGuardar.run();
-                        if (nuevo && !otro && !sinSiguientePaso) {
-                            // Un producto recién creado aún no tiene existencia ni costo: se dice qué sigue.
-                            a.avisos().conAccion("Siguiente paso: regístralo en una compra para que entre al almacén "
-                                    + "con su costo (de ahí sale su precio) y luego súrtelo a las sucursales.",
-                                    "Nueva compra", () -> a.irA().accept("compras"));
-                        }
+                        int seguidos = alta.seguidos() + 1;
                         if (otro) {
                             // Alta de varios productos seguidos: formulario limpio con la misma categoría.
-                            mostrar(a, null, alGuardar, categoriaElegida, null, null);
+                            mostrar(a, null, alGuardar, new Alta(null, null, null, categoriaElegida, alta.preguntarDonde(), true, seguidos));
+                        } else if (nuevo && alta.preguntarDonde()) {
+                            if (seguidos == 1) {
+                                DialogoDondeSeVende.recienCreado(a, id, alGuardar);
+                            } else {
+                                SiguientePaso.trasVariosProductos(a, seguidos, alGuardar);
+                            }
                         }
                     });
         };
         Runnable guardar = () -> guardarYSeguir.accept(false);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        if (nuevo) {
+        if (nuevo && alta.varios()) {
             d.agregarBoton("Crear y agregar otro", "mdi2p-plus", () -> guardarYSeguir.accept(true), "");
         }
         d.agregarBoton(nuevo ? "Crear producto" : "Guardar cambios", "mdi2c-check", guardar, "accent");
-        d.setAlCancelar(d::cerrar);
-        d.setFocoInicial(nombre);
+        d.setAlCancelar(() -> {
+            d.cerrar();
+            if (nuevo && alta.preguntarDonde() && alta.seguidos() > 0) {
+                SiguientePaso.trasVariosProductos(a, alta.seguidos(), alGuardar); // ya no hubo otro que agregar
+            }
+        });
+        d.setFocoInicial(conNombre ? categoria : nombre);
         if (nuevo && modelo != null) {
             // En una copia lo primero es cambiar el nombre: queda seleccionado para escribir encima.
             nombre.focusedProperty().addListener(new javafx.beans.value.ChangeListener<>() {
@@ -448,9 +406,21 @@ final class DialogoProducto {
             });
         }
         d.vigilarCambios(nombre, categoria, marca, clave, codigoInventario, unidad, disponibilidad, merma, gramaje,
-                cantidadMerma, avisar, plazo, unidadPlazo, avisarAdmin, avisarSupervisor, avisarCaja, desdeTemporada,
-                hastaTemporada, repetirTemporada, plazoTemporada, unidadTemporada, grid);
+                cantidadMerma, preparado, avisar, plazo, unidadPlazo, avisarAdmin, avisarSupervisor, avisarCaja, desdeTemporada,
+                hastaTemporada, repetirTemporada, plazoTemporada, unidadTemporada, presentaciones.nodo());
         a.dialogos().mostrar(d);
+    }
+
+    /** Darlo de alta dos veces partiría su inventario en dos: se avisa, sin impedirlo (puede ser de otra marca). */
+    private static void avisarSiSeRepite(AdminContexto a, TextField nombre, Formulario.Campo campo) {
+        Map<String, String> existentes = new HashMap<>();
+        Runnable avisar = () -> campo.ayuda(existentes.get(Texto.normalizar(nombre.getText())));
+        nombre.textProperty().addListener((o, x, y) -> avisar.run());
+        Cargador.ejecutar(() -> a.admin().productos().listar(), lista -> {
+            lista.forEach(p -> existentes.putIfAbsent(Texto.normalizar(p.nombre()), "Ya tienes uno con este nombre"
+                    + (p.marca() == null || p.marca().isBlank() ? "." : ", de marca " + p.marca() + ".")));
+            avisar.run();
+        }, e -> { });
     }
 
     /** Número entero capturado; 0 si está vacío y el máximo si es demasiado grande. */
@@ -462,69 +432,6 @@ final class DialogoProducto {
             return Integer.parseInt(texto.strip());
         } catch (NumberFormatException e) {
             return Integer.MAX_VALUE;
-        }
-    }
-
-    /** Porcentaje capturado; vacío o inválido = 0 (el servicio valida el rango). */
-    private static BigDecimal porcentaje(String texto) {
-        if (texto == null || texto.isBlank()) {
-            return BigDecimal.ZERO;
-        }
-        try {
-            return new BigDecimal(texto.strip());
-        } catch (NumberFormatException e) {
-            return BigDecimal.ZERO;
-        }
-    }
-
-    private static Fila nuevaFila(ToggleGroup principales, Unidad unidad) {
-        Fila f = new Fila();
-        f.principal.setToggleGroup(principales);
-        f.principal.setAccessibleText("Presentación principal");
-        f.nombre.setPromptText("Ej. Caja 12 pzas");
-        f.nombre.setPrefColumnCount(12);
-        f.contenido.setPrefColumnCount(6);
-        f.contenido.setAlignment(Pos.CENTER_RIGHT);
-        Campos.soloNumeros(f.contenido, 0);
-        f.codigo.setPromptText("Opcional");
-        f.merma.setPromptText("0");
-        f.merma.setPrefColumnCount(4);
-        f.merma.setAlignment(Pos.CENTER_RIGHT);
-        f.merma.setAccessibleText("Merma al preparar, en porcentaje");
-        f.merma.setTooltip(new Tooltip("Solo para lo que se prepara al venderse (ej. rallado). Déjalo vacío si no aplica."));
-        Campos.soloNumeros(f.merma, 2);
-        f.tipo.setPrefWidth(140);
-        f.tipo.setMinWidth(140);
-        f.unidadContenido.setMinWidth(Region.USE_PREF_SIZE);
-        f.unidadContenido.getStyleClass().add("unidad-campo");
-        f.codigo.setPrefColumnCount(13);
-        f.activa.setSelected(true);
-        f.activa.setAccessibleText("Presentación activa");
-        f.quitar.getStyleClass().addAll("flat", "boton-icono", "danger");
-        f.quitar.setAccessibleText("Quitar presentación");
-        f.quitar.setTooltip(new Tooltip("Quitar presentación"));
-        f.tipo.valueProperty().addListener((o, x, t) -> {
-            boolean granel = "A granel".equals(t);
-            f.contenido.setDisable(granel);
-            if (granel) {
-                f.contenido.setText("1000");
-            }
-        });
-        configurarTipo(f, unidad);
-        return f;
-    }
-
-    private static void configurarTipo(Fila f, Unidad unidad) {
-        if (unidad == Unidad.KG) {
-            f.tipo.getItems().setAll("A granel", "Por unidad");
-            f.unidadContenido.setText("g");
-        } else {
-            f.tipo.getItems().setAll("Por unidad");
-            f.tipo.setValue("Por unidad");
-            f.unidadContenido.setText("pzas");
-        }
-        if (f.tipo.getValue() == null) {
-            f.tipo.setValue(unidad == Unidad.KG ? "A granel" : "Por unidad");
         }
     }
 }

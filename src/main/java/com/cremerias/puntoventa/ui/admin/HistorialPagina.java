@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.ui.admin;
 
 import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
+import com.cremerias.puntoventa.ui.Fuentes;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
@@ -35,7 +36,7 @@ public class HistorialPagina extends Pagina {
 
     private static final DateTimeFormatter FECHA_SEGUNDOS = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
     private static final int LIMITE = 2000;
-    private static final Map<String, String> TIPOS = new LinkedHashMap<>();
+    static final Map<String, String> TIPOS = new LinkedHashMap<>();
 
     static {
         TIPOS.put("", "Todas las acciones");
@@ -44,16 +45,32 @@ public class HistorialPagina extends Pagina {
         TIPOS.put("HOR", "Horarios");
         TIPOS.put("ACC", "Accesos");
         TIPOS.put("PRD", "Productos");
-        TIPOS.put("ENT", "Reabastecimientos");
-        TIPOS.put("MER", "Mermas");
-        TIPOS.put("SUR", "Surtidos");
-        TIPOS.put("ORD", "Órdenes");
         TIPOS.put("LIM", "Mínimos y máximos");
-        TIPOS.put("ABN", "Abonos");
-        TIPOS.put("COM", "Comisiones");
+        TIPOS.put("PRE", "Márgenes de precio");
+        TIPOS.put("ESC", "Precios de mayoreo");
+        TIPOS.put("PRV", "Proveedores");
+        TIPOS.put("CMP", "Compras");
+        TIPOS.put("DVP", "Devoluciones a proveedor");
+        TIPOS.put("ENT", "Entradas al almacén");
+        TIPOS.put("ORD", "Órdenes de reabasto");
+        TIPOS.put("SUR", "Surtidos");
+        TIPOS.put("REC", "Surtidos recibidos");
+        TIPOS.put("ACL", "Diferencias aclaradas");
+        TIPOS.put("CSU", "Surtidos cancelados");
+        TIPOS.put("DVS", "Devoluciones de sucursal");
+        TIPOS.put("AJU", "Ajustes de inventario");
+        TIPOS.put("TRA", "Transformaciones");
+        TIPOS.put("MER", "Mermas");
         TIPOS.put("CRT", "Cortes de caja");
         TIPOS.put("CAN", "Ventas canceladas");
+        TIPOS.put("DEV", "Devoluciones de clientes");
         TIPOS.put("MOV", "Entradas/retiros de caja");
+        TIPOS.put("GAS", "Gastos");
+        TIPOS.put("ABN", "Abonos a crédito");
+        TIPOS.put("NCR", "Notas de crédito");
+        TIPOS.put("NOM", "Nómina");
+        TIPOS.put("COM", "Comisiones");
+        TIPOS.put("MET", "Metas de venta");
         TIPOS.put("CFG", "Configuración");
     }
 
@@ -110,12 +127,12 @@ public class HistorialPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(BitacoraRepository.Registro::id);
-        tabla.fecha("Fecha", BitacoraRepository.Registro::fecha, Formatos.FECHA_HORA).ancho(146);
-        tabla.texto("Folio", BitacoraRepository.Registro::folio).ancho(160);
+        tabla.fecha("Fecha", BitacoraRepository.Registro::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        tabla.texto("Folio", BitacoraRepository.Registro::folio).ancho(162).minimo(162);
         tabla.etiqueta("Acción", BitacoraRepository.Registro::accion, AccionBitacora::descripcion,
                 HistorialPagina::tono).ancho(230);
         tabla.textoLargo("Descripción", BitacoraRepository.Registro::descripcion).flexible(300);
-        tabla.dosLineas("Usuario", BitacoraRepository.Registro::usuario, BitacoraRepository.Registro::sucursal).ancho(200);
+        tabla.dosLineas("Usuario", BitacoraRepository.Registro::usuario, BitacoraRepository.Registro::sucursal).ancho(210);
         tabla.setVacio(new EstadoVacio("mdi2h-history", "No hay acciones con estos filtros.",
                 "Amplía el periodo o cambia el tipo de acción."));
         tabla.setSinResultados(new EstadoVacio("mdi2h-history", "No hay acciones con estos filtros.", null));
@@ -202,6 +219,7 @@ public class HistorialPagina extends Pagina {
         TextField t = new TextField(valor == null ? "—" : valor);
         t.setEditable(false);
         t.getStyleClass().addAll("campo-solo-lectura", "texto-id");
+        Fuentes.deAnchoFijo(t);
         t.setAccessibleText(etiqueta);
         Label l = new Label(etiqueta);
         l.getStyleClass().add("dato-etiqueta");

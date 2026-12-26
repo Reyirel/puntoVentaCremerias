@@ -9,6 +9,7 @@ import com.cremerias.puntoventa.service.InventarioSucursalService.EstadoInventar
 import com.cremerias.puntoventa.service.InventarioSucursalService.FilaDetallada;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
+import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
@@ -17,11 +18,13 @@ import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.Texto;
+import com.cremerias.puntoventa.ui.tutorial.GuiaPantalla;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
@@ -29,8 +32,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -39,17 +44,18 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Productos por sucursal, solo lectura. La misma lista en tres vistas para que cada columna se lea
- * completa: inventario (existencia y reposición), precios y costos, y ventas y rotación del periodo.
+ * Todo lo de cada sucursal en un solo lugar: qué productos vende («Asignar productos»), cuánto tiene, con
+ * qué mínimo y máximo, a qué precio y cuánto se vende. La misma lista en varias vistas para que cada
+ * columna se lea completa; «Mínimos y máximos» ({@link LimitesVista}) es la única que se edita.
  */
 public class ProductosSucursalPagina extends Pagina {
 
-    private enum Vista { INVENTARIO, PRECIOS, VENTAS }
+    private enum Vista { INVENTARIO, LIMITES, PRECIOS, VENTAS }
 
     private enum Estado {
         TODOS("Todos los estados", null), AGOTADO("Agotado", EstadoInventario.AGOTADO),
         EN_MINIMO("En mínimo", EstadoInventario.EN_MINIMO), POR_REABASTECER("Orden pendiente", EstadoInventario.POR_REABASTECER),
-        CON_EXISTENCIA("Con existencia", EstadoInventario.OK);
+        SIN_SURTIR("Aún sin surtir", EstadoInventario.SIN_SURTIR), CON_EXISTENCIA("Con existencia", EstadoInventario.OK);
 
         final String texto;
         final EstadoInventario estado;
@@ -93,6 +99,8 @@ public class ProductosSucursalPagina extends Pagina {
     private boolean aplicandoVista;
     private PanelDetalle detalle;
     private MaestroDetalle maestro;
+    private LimitesVista limites;
+    private boolean revirtiendo;
 
     public ProductosSucursalPagina(AdminContexto a) {
         super(a);
@@ -100,21 +108,54 @@ public class ProductosSucursalPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Productos por sucursal";
+        return enLimites() ? "Mínimos y máximos" : "Productos por sucursal";
     }
 
     @Override
     public TextField busqueda() {
-        return barra.campoBusqueda();
+        return enLimites() ? limites.busqueda() : barra.campoBusqueda();
+    }
+
+    @Override
+    public boolean cambiosPendientes() {
+        return limites != null && limites.cambiosPendientes();
+    }
+
+    @Override
+    public void descartarCambios() {
+        limites.descartarCambios();
+    }
+
+    /** {@code "limites"} abre los mínimos y máximos; {@code "asignar"}, el formulario para asignar productos. */
+    @Override
+    public void abrir(String seccion) {
+        if ("limites".equals(seccion)) {
+            vista.setValor(Vista.LIMITES);
+        } else if ("asignar".equals(seccion)) {
+            asignar(elegida());
+        }
+    }
+
+    @Override
+    public String claveGuia(String clave) {
+        return enLimites() ? "limites" : clave;
+    }
+
+    private boolean enLimites() {
+        return vista != null && vista.getValor() == Vista.LIMITES;
     }
 
     @Override
     protected Node construir() {
+        Button asignar = Ui.principal("Asignar productos", "mdi2p-playlist-plus");
+        asignar.setOnAction(e -> asignar(enLimites() ? limites.sucursal() : elegida()));
         VBox pagina = Ui.pagina("Productos por sucursal",
-                "Existencias, precios y ventas de lo que tiene cada sucursal. Solo consulta: se actualiza con los surtidos y las ventas.");
+                "Qué vende cada sucursal, cuánto tiene y con qué mínimo y máximo.", asignar);
 
+        limites = new LimitesVista(a, this::asignar);
         vista = new Segmentado<Vista>()
                 .opcion(Vista.INVENTARIO, "Inventario", "mdi2p-package-variant-closed")
+                .opcion(Vista.LIMITES, "Mínimos y máximos", "mdi2t-tune-vertical")
                 .opcion(Vista.PRECIOS, "Precios y costos", "mdi2t-tag-outline")
                 .opcion(Vista.VENTAS, "Ventas y rotación", "mdi2c-chart-timeline-variant");
         LocalDate hoy = LocalDate.now();
@@ -139,7 +180,7 @@ public class ProductosSucursalPagina extends Pagina {
         barra = new BarraHerramientas();
         barra.buscador("Buscar producto o código");
         sucursal = barra.filtro("Sucursal", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre() : Formatos.sucursal(s));
-        sucursal.setPrefWidth(250);
+        sucursal.setPrefWidth(210);
         sucursal.valueProperty().addListener((o, x, y) -> cargar());
         estado = barra.filtro("Estado", new ComboBox<>(FXCollections.observableArrayList(Estado.values())), Estado.TODOS,
                 e -> e.texto);
@@ -162,7 +203,7 @@ public class ProductosSucursalPagina extends Pagina {
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(f -> f.sucursal().id() + "/" + f.fila().producto().id());
         columnaSucursal = tabla.dosLineas("Sucursal", f -> f.sucursal().nombre(), f -> f.sucursal().codigo())
-                .ancho(150).columna();
+                .ancho(190).columna();
         tabla.producto("Producto", f -> f.fila().producto().nombre(), f -> detalleProducto(f.fila().producto()), f -> f.fila().producto().categoria())
                 .flexible(220);
 
@@ -171,7 +212,7 @@ public class ProductosSucursalPagina extends Pagina {
                 .ancho(120).columna());
         columnasInventario.add(secundaria(tabla.formato("Mínimo", f -> f.fila().minimo(),
                 (f, v) -> f.fila().maximo().signum() == 0 ? "—" : Cantidades.formatear(f.fila().producto().unidad(), v))
-                .numero().ancho(110).ayuda("Al llegar aquí la sucursal pide reabastecimiento.").columna()));
+                .numero().ancho(110).ayuda("Al llegar aquí, la sucursal pide lo que le falta.").columna()));
         columnasInventario.add(secundaria(tabla.formato("Máximo", f -> f.fila().maximo(),
                 (f, v) -> v.signum() == 0 ? "Sin control" : Cantidades.formatear(f.fila().producto().unidad(), v))
                 .numero().ancho(116).ayuda("Lo que se pide es hasta llegar a este máximo. «Sin control» = no se pide solo.")
@@ -205,8 +246,6 @@ public class ProductosSucursalPagina extends Pagina {
                         (f, v) -> f.diasSinVenta() == null ? "Nunca se ha vendido" : Texto.plural(v, "día", "días"))
                 .numero().ancho(150).columna());
 
-        tabla.setVacio(new EstadoVacio("mdi2s-storefront-outline", "Esta sucursal aún no tiene productos.",
-                "Aparecen al surtirle productos o al capturarles mínimo y máximo."));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar));
         tabla.setAlActivar(f -> {
             mostrarDetalle(f);
@@ -217,7 +256,7 @@ public class ProductosSucursalPagina extends Pagina {
                 mostrarDetalle(f);
             }
         });
-        vista.valorProperty().addListener((o, x, v) -> aplicarVista());
+        vista.valorProperty().addListener((o, antes, ahora) -> cambiarVista(antes, ahora));
         aplicarVista();
 
         detalle = new PanelDetalle();
@@ -228,8 +267,75 @@ public class ProductosSucursalPagina extends Pagina {
         });
         maestro.tablaReducidaProperty().addListener((o, x, y) -> aplicarVista());
         aplicarVista();
-        pagina.getChildren().addAll(barraVistas, maestro);
-        return Ui.ajustable(pagina, maestro, 320);
+        maestro.managedProperty().bind(maestro.visibleProperty());
+        limites.nodo().managedProperty().bind(limites.nodo().visibleProperty());
+        limites.nodo().setVisible(false);
+        StackPane zona = new StackPane(maestro, limites.nodo());
+        pagina.getChildren().addAll(barraVistas, zona);
+        return Ui.ajustable(pagina, zona, 320);
+    }
+
+    /** Las vistas comparten la sucursal: lo que se elige en una se conserva al pasar a la otra. */
+    private void cambiarVista(Vista antes, Vista ahora) {
+        if (revirtiendo || antes == ahora) {
+            return;
+        }
+        if (antes == Vista.LIMITES && limites.cambiosPendientes()) {
+            revirtiendo = true;
+            vista.setValor(Vista.LIMITES);
+            revirtiendo = false;
+            DialogoConfirmacion.mostrar(a.dialogos(), "¿Salir sin guardar?",
+                    "Tienes mínimos y máximos sin guardar en " + limites.sucursal().nombre()
+                            + ". Si sales ahora, se descartan.", "Descartar y salir", true, () -> {
+                        limites.descartarCambios();
+                        vista.setValor(ahora);
+                    });
+            return;
+        }
+        boolean enLimites = ahora == Vista.LIMITES;
+        maestro.setVisible(!enLimites);
+        limites.nodo().setVisible(enLimites);
+        if (enLimites) {
+            limites.mostrar(elegida());
+        } else {
+            aplicarVista();
+            if (antes == Vista.LIMITES) {
+                Sucursal viendo = limites.sucursal();
+                // Quien venía viendo todas las sucursales las sigue viendo.
+                boolean cambio = elegida() != null && viendo != null && !viendo.id().equals(elegida().id());
+                Sucursal misma = !cambio ? null : sucursal.getItems().stream()
+                        .filter(s -> viendo.id().equals(s.id())).findFirst().orElse(null);
+                if (misma != null) {
+                    sucursal.setValue(misma); // al cambiar, se recarga
+                } else {
+                    cargar();
+                }
+            }
+        }
+        if (enLimites || antes == Vista.LIMITES) {
+            GuiaPantalla.entrar(claveGuia("productos-sucursal"));
+        }
+    }
+
+    /** La sucursal elegida en la lista, o null si se están viendo todas. */
+    private Sucursal elegida() {
+        Sucursal s = sucursal.getValue();
+        return s == null || s.id() == null ? null : s;
+    }
+
+    private void asignar(Sucursal s) {
+        DialogoAsignar.mostrar(a, s, this::alMostrar);
+    }
+
+    private EstadoVacio vacio(Sucursal s) {
+        if (sucursal.getItems().size() <= 1) {
+            return new EstadoVacio("mdi2s-storefront-outline", "Todavía no hay sucursales.",
+                    "Crea la primera y después eliges qué va a vender.")
+                    .accion("Nueva sucursal", "mdi2p-plus", () -> a.irA().accept("sucursales#nueva"));
+        }
+        return new EstadoVacio("mdi2s-storefront-outline", s == TODAS ? "Ninguna sucursal tiene productos todavía."
+                : s.nombre() + " todavía no tiene productos.", "Elige cuáles va a vender, con su mínimo y su máximo.")
+                .accion("Asignar productos", "mdi2p-playlist-plus", () -> asignar(elegida()));
     }
 
     /**
@@ -243,6 +349,9 @@ public class ProductosSucursalPagina extends Pagina {
         aplicandoVista = true;
         try {
             Vista v = vista.getValor();
+            if (v == Vista.LIMITES) {
+                return; // esa vista tiene su propia tabla
+            }
             columnasInventario.forEach(c -> c.setVisible(v == Vista.INVENTARIO));
             columnasPrecios.forEach(c -> c.setVisible(v == Vista.PRECIOS));
             columnasVentas.forEach(c -> c.setVisible(v == Vista.VENTAS));
@@ -264,6 +373,9 @@ public class ProductosSucursalPagina extends Pagina {
 
     @Override
     public void alMostrar() {
+        if (enLimites()) {
+            limites.mostrar(null);
+        }
         Cargador.ejecutar(() -> new Object[]{a.admin().sucursales().listar(), a.admin().productos().listar()}, datos -> {
             @SuppressWarnings("unchecked")
             List<Sucursal> reales = (List<Sucursal>) datos[0];
@@ -297,8 +409,12 @@ public class ProductosSucursalPagina extends Pagina {
             a.avisos().advertencia("El periodo de ventas no es válido: «desde» es después de «hasta».");
             return;
         }
+        if (enLimites()) {
+            return; // se carga al volver a la lista
+        }
         boolean todas = s == TODAS;
         columnaSucursal.setVisible(todas);
+        tabla.setVacio(vacio(s));
         tabla.cargando("Cargando productos de " + (todas ? "todas las sucursales" : s.nombre()) + "…");
         List<Sucursal> elegidas = todas ? sucursal.getItems().stream().filter(x -> x.id() != null).toList() : List.of(s);
         carga.cargar(() -> {
@@ -340,8 +456,24 @@ public class ProductosSucursalPagina extends Pagina {
                     && (!soloConExistencia.isSelected() || f.fila().existencia().signum() > 0);
         });
         long valor = tabla.visibles().stream().mapToLong(FilaDetallada::valorInventarioCentavos).sum();
-        barra.exportar(tabla, "Productos por sucursal");        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : tabla.mostrados() + " de ")
-                + Texto.plural(tabla.total(), "producto", "productos") + " · Inventario " + Dinero.formatear(valor));
+        barra.exportar(tabla, "Productos por sucursal");
+        barra.setResultados(cuantos() + " · Inventario " + Dinero.formatear(valor));
+    }
+
+    /**
+     * «5 de 46 productos en 3 sucursales». Con varias sucursales a la vista, un mismo producto sale en un
+     * renglón por cada una: se cuentan los productos, no los renglones.
+     */
+    private String cuantos() {
+        long vistos = distintos(tabla.visibles(), f -> f.fila().producto().id());
+        long todos = distintos(tabla.datos(), f -> f.fila().producto().id());
+        long sucursales = distintos(tabla.visibles(), f -> f.sucursal().id());
+        return (vistos == todos ? "" : Texto.numero(vistos) + " de ") + Texto.plural(todos, "producto", "productos")
+                + (sucursales > 1 ? " en " + sucursales + " sucursales" : "");
+    }
+
+    private static long distintos(List<FilaDetallada> filas, java.util.function.Function<FilaDetallada, String> clave) {
+        return filas.stream().map(clave).distinct().count();
     }
 
     private static String detalleProducto(ProductoCatalogo p) {
@@ -351,6 +483,7 @@ public class ProductosSucursalPagina extends Pagina {
 
     private static String textoEstado(EstadoInventario e) {
         return switch (e) {
+            case SIN_SURTIR -> "Aún sin surtir";
             case AGOTADO -> "Agotado";
             case EN_MINIMO -> "En mínimo";
             case POR_REABASTECER -> "Orden pendiente";
@@ -360,6 +493,7 @@ public class ProductosSucursalPagina extends Pagina {
 
     private static Etiqueta.Tono tonoEstado(EstadoInventario e) {
         return switch (e) {
+            case SIN_SURTIR -> Etiqueta.Tono.INFO;
             case AGOTADO -> Etiqueta.Tono.PELIGRO;
             case EN_MINIMO -> Etiqueta.Tono.AVISO;
             case POR_REABASTECER -> Etiqueta.Tono.INFO;
@@ -374,8 +508,7 @@ public class ProductosSucursalPagina extends Pagina {
     }
 
     private static String nombrePrincipal(FilaDetallada f) {
-        var pr = f.fila().precios().getFirst().presentacion();
-        return pr.nombre() + (pr.granel() ? " (kg)" : "");
+        return f.fila().precios().getFirst().presentacion().nombreClaro();
     }
 
     private static String otrosPrecios(FilaDetallada f) {
@@ -387,8 +520,7 @@ public class ProductosSucursalPagina extends Pagina {
     }
 
     private static String precio(InventarioSucursalService.Precio p) {
-        return p.presentacion().nombre() + (p.presentacion().granel() ? " (kg)" : "") + ": "
-                + Dinero.formatear(p.precioCentavos());
+        return p.presentacion().nombreClaro() + ": " + Dinero.formatear(p.precioCentavos());
     }
 
     // ------------------------------------------------------------------ detalle
@@ -402,17 +534,18 @@ public class ProductosSucursalPagina extends Pagina {
         VBox existencia = PanelDetalle.cifra("Existencia en la sucursal", partes[0], partes[1]);
         VBox reposicion = PanelDetalle.seccion("Reposición",
                 f.fila().maximo().signum() == 0
-                        ? Ui.texto("Sin control de reposición: el máximo está en 0, así que no se piden órdenes solas.",
-                        "campo-ayuda")
+                        ? Ui.texto("No se pide solo: su máximo está en 0. Ponle mínimo y máximo para que la sucursal "
+                        + "pida sola lo que le falta.", "campo-ayuda")
                         : new VBox(6, PanelDetalle.dato("Mínimo", Cantidades.formatear(p.unidad(), f.fila().minimo())),
                         PanelDetalle.dato("Máximo", Cantidades.formatear(p.unidad(), f.fila().maximo()))));
         List<Node> filasPrecio = new ArrayList<>();
         for (InventarioSucursalService.Precio pr : f.fila().precios()) {
-            filasPrecio.add(PanelDetalle.filaLista(pr.presentacion().nombre() + (pr.presentacion().granel() ? " (kg)" : ""),
-                    null, Dinero.formatear(pr.precioCentavos()), null));
+            filasPrecio.add(PanelDetalle.filaLista(pr.presentacion().nombreClaro(), null,
+                    Dinero.formatear(pr.precioCentavos()), null));
         }
         VBox precios = PanelDetalle.seccion("Precios de venta", filasPrecio.isEmpty()
-                ? Ui.texto("Sin precio: aún no tiene lotes con existencia.", "campo-ayuda") : PanelDetalle.lista(filasPrecio));
+                ? Ui.texto(f.fila().surtido() ? "Sin precio: ya no le queda existencia."
+                : "Se le pone al surtirlo por primera vez.", "campo-ayuda") : PanelDetalle.lista(filasPrecio));
         VBox costos = PanelDetalle.seccion("Costo",
                 PanelDetalle.dato("Costo promedio", Dinero.formatear(f.costoPromedioCentavos())),
                 PanelDetalle.dato("Valor del inventario", Dinero.formatear(f.valorInventarioCentavos())));
@@ -429,8 +562,18 @@ public class ProductosSucursalPagina extends Pagina {
                     Formatos.FECHA.format(t.desde()) + " – " + Formatos.FECHA.format(t.fin())
                             + (t.repite() ? " (se repite " + t.describirRepeticion() + ")" : ""))));
         }
+        if (!f.fila().surtido()) {
+            secciones.add(1, Ui.texto("Ya está asignado a " + f.sucursal().nombre() + ", pero todavía no le ha llegado: "
+                    + "la caja lo podrá vender cuando lo surtas.", "campo-ayuda"));
+        }
         detalle.setContenido(secciones.toArray(Node[]::new));
-        detalle.setAcciones();
+        Button surtir = Ui.principal("Surtir…", "mdi2t-truck-delivery-outline");
+        surtir.setOnAction(e -> DialogoSurtido.deProducto(a, f.sucursal(), p, f.fila().maximo().signum() == 0
+                ? BigDecimal.ZERO : f.fila().maximo().subtract(f.fila().existencia()), this::cargar));
+        surtir.setDisable(!f.sucursal().activo());
+        Button ajustarLimites = Ui.secundario("Mínimo y máximo…", "mdi2t-tune-vertical");
+        ajustarLimites.setOnAction(e -> DialogoDondeSeVende.mostrar(a, p, this::cargar));
+        detalle.setAcciones(surtir, ajustarLimites);
         cargaDetalle.cargar(() -> new DatosDetalle(a.ctx().inventarioSucursal().lotesDe(a.usuario(), p.id(), f.sucursal().id()),
                         a.ctx().inventarioSucursal().movimientos(a.usuario(), p.id(), f.sucursal().id(), 8)),
                 d -> {

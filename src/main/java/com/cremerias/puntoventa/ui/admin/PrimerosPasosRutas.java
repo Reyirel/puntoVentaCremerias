@@ -7,14 +7,8 @@ import com.cremerias.puntoventa.ui.admin.RutasDatos.Ruta;
 import com.cremerias.puntoventa.ui.admin.RutasDatos.Vehiculo;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
-import javafx.geometry.Pos;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -49,8 +43,8 @@ final class PrimerosPasosRutas {
     private final AdminContexto a;
     private final Consumer<RutasPagina.Vista> irVista;
     private final Runnable alCambiar;
-    private final VBox nodo = new VBox(10);
-    private final VBox pasos = new VBox(6);
+    private final VBox nodo = new VBox();
+    private final VBox pasos = new VBox(12);
     private final Cargador carga = new Cargador();
     private boolean listo;
 
@@ -58,13 +52,8 @@ final class PrimerosPasosRutas {
         this.a = a;
         this.irVista = irVista;
         this.alCambiar = alCambiar;
-        Label titulo = new Label("Para que salga tu primer camión");
-        titulo.getStyleClass().add("panel-titulo");
-        Label desc = new Label("Hazlo en este orden. Cada paso tiene su botón; la palomita aparece sola cuando ya está.");
-        desc.getStyleClass().add("panel-descripcion");
-        desc.setWrapText(true);
-        nodo.getChildren().addAll(new VBox(2, titulo, desc), pasos);
-        nodo.getStyleClass().addAll("panel", "panel-aviso");
+        nodo.getChildren().add(Ui.panel("Para que salga tu primer camión",
+                "Hazlo en este orden. Cada paso tiene su botón; la palomita aparece sola cuando ya está.", null, pasos));
         nodo.setId("rutas-primeros-pasos");
         nodo.setVisible(false);
         nodo.setManaged(false);
@@ -111,19 +100,19 @@ final class PrimerosPasosRutas {
         Button basicos = Ui.secundario("Usar los 10 puntos básicos", "mdi2c-clipboard-check-outline");
         basicos.setOnAction(x -> cargarBasicos());
         pasos.getChildren().setAll(
-                paso(1, e.vehiculo(), "Agrega el camión", "Número económico, placas y kilometraje.",
-                        boton("Ir a Vehículos", () -> irVista.accept(RutasPagina.Vista.VEHICULOS))),
-                paso(2, e.ruta(), "Crea la ruta", "Su nombre y las letras de sus folios (por ejemplo RNORTE).",
-                        boton("Ir a Rutas", () -> irVista.accept(RutasPagina.Vista.RUTAS))),
-                paso(3, e.puntos(), "Pon qué revisa el chofer al salir",
+                Pasos.paso(1, e.vehiculo(), "Agrega el camión", "Número económico, placas y kilometraje.",
+                        Pasos.boton("Ir a Vehículos", () -> irVista.accept(RutasPagina.Vista.VEHICULOS))),
+                Pasos.paso(2, e.ruta(), "Crea la ruta", "Su nombre y las letras de sus folios (por ejemplo RNORTE).",
+                        Pasos.boton("Ir a Rutas", () -> irVista.accept(RutasPagina.Vista.RUTAS))),
+                Pasos.paso(3, e.puntos(), "Pon qué revisa el chofer al salir",
                         "Frenos, llantas, luces… Puedes cargar los básicos de un clic y luego ajustarlos.", basicos,
-                        boton("Ir a Chequeo", () -> irVista.accept(RutasPagina.Vista.CHEQUEO))),
-                paso(4, e.choferes(), "Da de alta a los choferes con su PIN", "Así entran al teléfono del camión.",
-                        boton("Ir a Distribuidores", () -> a.irA().accept("distribuidores"))),
-                paso(5, e.telefono(), "Prepara el celular del camión",
+                        Pasos.boton("Ir a Chequeo", () -> irVista.accept(RutasPagina.Vista.CHEQUEO))),
+                Pasos.paso(4, e.choferes(), "Da de alta a los choferes con su PIN", "Así entran al teléfono del camión.",
+                        Pasos.boton("Ir a Distribuidores", () -> a.irA().accept("distribuidores"))),
+                Pasos.paso(5, e.telefono(), "Prepara el celular del camión",
                         "Ponle un correo y una contraseña, instala la app escaneando el código de Descarga choferes "
                                 + "y entra con ellos.",
-                        boton("Correo y contraseña del celular", () -> {
+                        Pasos.boton("Correo y contraseña del celular", () -> {
                             if (e.rutas().size() == 1) {
                                 Ruta r = e.rutas().get(0);
                                 AltasSinCaja.cuentaDelTelefono(a, r.sucursalId(), r.nombre());
@@ -132,45 +121,9 @@ final class PrimerosPasosRutas {
                                 a.avisos().info("Pulsa el celular en el renglón de la ruta.");
                             }
                         }),
-                        boton("Ir a Descarga choferes", () -> a.irA().accept("descargas"))),
-                paso(6, e.carga(), "Carga el camión", "En Surtidos › Nuevo surtido elige la ruta y escanea lo que lleva.",
-                        boton("Ir a Surtidos", () -> a.irA().accept("surtidos"))));
-    }
-
-    private static Button boton(String texto, Runnable accion) {
-        Button b = Ui.secundario(texto, "mdi2a-arrow-right");
-        b.setOnAction(x -> accion.run());
-        return b;
-    }
-
-    private static HBox paso(int n, boolean hecho, String titulo, String ayuda, Button... botones) {
-        Label numero = new Label(hecho ? "" : String.valueOf(n));
-        numero.getStyleClass().add("paso-numero");
-        if (hecho) {
-            numero.setGraphic(new FontIcon("mdi2c-check"));
-            numero.getStyleClass().add("paso-hecho");
-        }
-        Label t = new Label(titulo);
-        t.getStyleClass().add("campo-etiqueta");
-        Label d = new Label(hecho ? "Listo." : ayuda);
-        d.getStyleClass().add("campo-ayuda");
-        d.setWrapText(true);
-        d.setMinHeight(Region.USE_PREF_SIZE);
-        VBox textos = new VBox(2, t, d);
-        textos.setMinWidth(0);
-        HBox.setHgrow(textos, Priority.ALWAYS);
-        HBox fila = new HBox(12, numero, textos);
-        fila.setAlignment(Pos.CENTER_LEFT);
-        if (!hecho) {
-            for (Button b : botones) {
-                b.setMinWidth(Region.USE_PREF_SIZE);
-                fila.getChildren().add(b);
-            }
-        } else {
-            fila.setOpacity(0.65);
-        }
-        fila.setAccessibleText("Paso " + n + (hecho ? ", listo: " : ", pendiente: ") + titulo);
-        return fila;
+                        Pasos.boton("Ir a Descarga choferes", () -> a.irA().accept("descargas"))),
+                Pasos.paso(6, e.carga(), "Carga el camión", "En Surtidos › Nuevo surtido elige la ruta y escanea lo que lleva.",
+                        Pasos.boton("Ir a Surtidos", () -> a.irA().accept("surtidos"))));
     }
 
     private void cargarBasicos() {

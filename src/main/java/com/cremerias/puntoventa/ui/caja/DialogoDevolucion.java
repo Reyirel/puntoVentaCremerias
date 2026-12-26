@@ -13,6 +13,7 @@ import com.cremerias.puntoventa.ui.componentes.Errores;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TicketTexto;
+import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
@@ -34,7 +35,9 @@ import java.math.RoundingMode;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -55,6 +58,8 @@ final class DialogoDevolucion {
         final ComboBox<DevolucionService.EstadoProducto> estado = new ComboBox<>(FXCollections.observableArrayList(
                 DevolucionService.EstadoProducto.values()));
         final Label importe = new Label("—");
+        private boolean estadoElegido;
+        private boolean sugiriendo;
 
         Renglon(DevolucionService.RenglonDevolvible r) {
             this.r = r;
@@ -71,6 +76,16 @@ final class DialogoDevolucion {
             });
             estado.setValue(DevolucionService.EstadoProducto.VENDIBLE);
             estado.setMaxWidth(Double.MAX_VALUE);
+            estado.valueProperty().addListener((o, a, b) -> estadoElegido |= !sugiriendo);
+        }
+
+        /** El estado que corresponde al motivo; si quien atiende ya eligió otro a mano, se respeta. */
+        void sugerir(DevolucionService.EstadoProducto e) {
+            if (!estadoElegido) {
+                sugiriendo = true;
+                estado.setValue(e);
+                sugiriendo = false;
+            }
         }
 
         /** Cantidad en las unidades del ticket (kilos o piezas de la presentación). */
@@ -158,9 +173,7 @@ final class DialogoDevolucion {
                 }
             });
             x.cantidad.textProperty().addListener((o, a, b) -> recalcular.run());
-            Label unidad = new Label(Cantidades.unidadCaptura(r.unidad()));
-            unidad.getStyleClass().add("unidad-campo");
-            HBox cantidad = new HBox(6, x.cantidad, unidad);
+            HBox cantidad = new HBox(6, x.cantidad, new UnidadCaptura(x.cantidad, r.unidad()));
             cantidad.setAlignment(Pos.CENTER_LEFT);
             x.estado.setDisable(r.disponible().signum() <= 0);
             x.importe.getStyleClass().add("celda-principal");
@@ -206,20 +219,27 @@ final class DialogoDevolucion {
         motivo.setPromptText("Ej. Venía echado a perder");
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, a, b) -> campoMotivo.setError(null));
-        // Motivos frecuentes: un clic en vez de escribirlo (se puede completar después).
+        // Motivos frecuentes: un clic en vez de escribirlo (se puede completar después). Ponen también el
+        // estado: lo que venía echado a perder no debe regresar al inventario por no haberlo cambiado.
+        Map<String, DevolucionService.EstadoProducto> frecuentes = new LinkedHashMap<>();
+        frecuentes.put("Caducado", DevolucionService.EstadoProducto.CADUCADO);
+        frecuentes.put("Venía echado a perder", DevolucionService.EstadoProducto.DANADO);
+        frecuentes.put("Empaque dañado", DevolucionService.EstadoProducto.DANADO);
+        frecuentes.put("No era lo que pidió", DevolucionService.EstadoProducto.VENDIBLE);
+        frecuentes.put("Se cobró de más", DevolucionService.EstadoProducto.VENDIBLE);
         javafx.scene.layout.FlowPane motivos = new javafx.scene.layout.FlowPane(6, 6);
-        for (String m : List.of("Caducado", "Venía echado a perder", "Empaque dañado", "No era lo que pidió",
-                "Se cobró de más")) {
+        frecuentes.forEach((m, estado) -> {
             javafx.scene.control.Button chip = new javafx.scene.control.Button(m);
             chip.getStyleClass().addAll("small", "chip-motivo");
             chip.setAccessibleText("Motivo: " + m);
             chip.setOnAction(e -> {
                 motivo.setText(m);
+                renglones.forEach(x -> x.sugerir(estado));
                 motivo.requestFocus();
                 motivo.end();
             });
             motivos.getChildren().add(chip);
-        }
+        });
         VBox resumen = Formulario.resumen("Reembolso al cliente", total,
                 etiqueta("Lo que regresa en buen estado vuelve al inventario; lo dañado o caducado no se vuelve a vender "
                         + "y queda como pérdida al costo."));

@@ -43,7 +43,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -56,7 +58,7 @@ import java.util.function.Predicate;
  *
  * <ul>
  *   <li>Las columnas conservan su ancho; si no caben, aparece desplazamiento horizontal en lugar de
- *       encogerlas hasta volverlas ilegibles. Una columna «flexible» toma el espacio que sobra.</li>
+ *       encogerlas hasta volverlas ilegibles. Las columnas «flexibles» se reparten el espacio que sobra.</li>
  *   <li>Al recargar los datos se conservan la selección (por clave) y la posición de desplazamiento.</li>
  *   <li>Sin datos se muestra un estado claro: cargando, sin registros, sin resultados para los
  *       filtros o error con «Reintentar».</li>
@@ -99,6 +101,8 @@ public class TablaDatos<T> {
     private final ObservableList<T> fuente = FXCollections.observableArrayList();
     /** Clave en las propiedades de cada columna con el texto que se exporta a Excel. */
     private static final String EXPORTAR = "tabla-datos.exportar";
+    /** La columna sale en el Excel aunque esté oculta (en la pantalla su dato va junto con el de otra). */
+    private static final String SIEMPRE_EN_EXCEL = "tabla-datos.siempre-en-excel";
     private static final String SIN_ENCOGER = "tabla-datos.sin-encoger";
     private static final DateTimeFormatter FECHA_EXPORTAR = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final FilteredList<T> filtrados = new FilteredList<>(fuente, x -> true);
@@ -109,8 +113,8 @@ public class TablaDatos<T> {
     private Function<T, ?> clave = Function.identity();
     private Predicate<T> filtro = x -> true;
     private Consumer<T> alActivar;
-    private TableColumn<T, ?> flexible;
-    private double minimoFlexible = 180;
+    /** Columnas que se reparten el espacio que sobra, con el ancho mínimo de cada una. */
+    private final Map<TableColumn<T, ?>, Double> flexibles = new LinkedHashMap<>();
     private boolean recreacionPendiente;
     private boolean ajustando;
     private ScrollBar barraVertical;
@@ -124,6 +128,9 @@ public class TablaDatos<T> {
         tabla.getStyleClass().add("tabla-datos");
         tabla.setFixedCellSize(densidad.alto());
         tabla.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        // Sin un mínimo propio, la tabla usa la altura que ya tenía: al faltar lugar (una ventana más chica,
+        // la barra de «cambios sin guardar») no se encogería y empujaría lo demás fuera de la pantalla.
+        tabla.setMinHeight(40 + 2.0 * densidad.alto());
         tabla.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
         ordenados.comparatorProperty().bind(tabla.comparatorProperty());
         tabla.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> seleccionado.set(b));
@@ -136,7 +143,7 @@ public class TablaDatos<T> {
         });
         fuente.addListener((javafx.collections.ListChangeListener<T>) c -> actualizarPlaceholder());
         filtrados.addListener((javafx.collections.ListChangeListener<T>) c -> actualizarPlaceholder());
-        tabla.widthProperty().addListener((o, a, b) -> ajustarFlexible());
+        tabla.widthProperty().addListener((o, a, b) -> ajustarFlexibles());
         tabla.skinProperty().addListener((o, a, b) -> Platform.runLater(this::alCrearSkin));
         actualizarPlaceholder();
     }
@@ -193,14 +200,14 @@ public class TablaDatos<T> {
     }
 
     /**
-     * Lo que se ve (filtrado y en el orden actual) como CSV para Excel: columnas visibles, importes
-     * como número ("1234.50") y fechas "aaaa-mm-dd hh:mm".
+     * Lo que se ve (filtrado y en el orden actual) como CSV para Excel: columnas visibles (y las de
+     * {@link Columna#siempreEnExcel()}), importes como número ("1234.50") y fechas "aaaa-mm-dd hh:mm".
      */
     @SuppressWarnings("unchecked")
     public String csv() {
         List<TableColumn<T, ?>> columnas = new ArrayList<>();
-        for (TableColumn<T, ?> c : tabla.getVisibleLeafColumns()) {
-            if (c.getProperties().containsKey(EXPORTAR)) {
+        for (TableColumn<T, ?> c : tabla.getColumns()) {
+            if (c.getProperties().containsKey(EXPORTAR) && (c.isVisible() || c.getProperties().containsKey(SIEMPRE_EN_EXCEL))) {
                 columnas.add(c);
             }
         }
@@ -362,20 +369,23 @@ public class TablaDatos<T> {
         for (Node n : tabla.lookupAll(".scroll-bar")) {
             if (n instanceof ScrollBar sb && sb.getOrientation() == Orientation.VERTICAL && barraVertical == null) {
                 barraVertical = sb;
-                sb.visibleProperty().addListener((o, a, b) -> ajustarFlexible());
+                sb.visibleProperty().addListener((o, a, b) -> ajustarFlexibles());
+                // Recién aparecida mide 0 y toma su ancho después: sin esto la tabla se pasaba por lo que mide la barra.
+                sb.widthProperty().addListener((o, a, b) -> ajustarFlexibles());
             }
         }
         instalarAyudasEncabezado();
-        ajustarFlexible();
+        ajustarFlexibles();
     }
 
     /**
-     * El espacio sobrante es para la columna flexible. Si falta espacio, primero se encogen las
+     * El espacio sobrante se reparte entre las columnas flexibles. Si falta espacio, primero se encogen las
      * demás columnas (hasta {@link #ENCOGIMIENTO_MAXIMO} de su ancho) para que las acciones de la
      * fila, que van al final, sigan a la vista; solo si aún no cabe, la tabla se desplaza de lado.
      */
-    private void ajustarFlexible() {
-        if (flexible == null || !flexible.isVisible() || tabla.getWidth() <= 0 || ajustando) {
+    private void ajustarFlexibles() {
+        List<TableColumn<T, ?>> elasticas = flexibles.keySet().stream().filter(TableColumn::isVisible).toList();
+        if (elasticas.isEmpty() || tabla.getWidth() <= 0 || ajustando) {
             return;
         }
         ajustando = true;
@@ -384,19 +394,20 @@ public class TablaDatos<T> {
                     - (barraVertical != null && barraVertical.isVisible() ? barraVertical.getWidth() : 0) - 1;
             // Las columnas propias, no getVisibleLeafColumns(): esa lista se actualiza después de que
             // avisa el cambio de visibilidad y contaría la columna recién mostrada como oculta.
+            double minimos = elasticas.stream().mapToDouble(flexibles::get).sum();
             double base = 0;
             double encogible = 0;
             for (TableColumn<T, ?> c : tabla.getColumns()) {
-                if (c != flexible && c.isVisible()) {
+                if (c.isVisible() && !flexibles.containsKey(c)) {
                     base += anchoBase(c);
                     encogible += anchoBase(c) - limiteEncogido(c);
                 }
             }
-            double faltante = base + minimoFlexible - disponible;
+            double faltante = base + minimos - disponible;
             double proporcion = faltante <= 0 || encogible <= 0 ? 0 : Math.min(1, faltante / encogible);
             double otras = 0;
             for (TableColumn<T, ?> c : tabla.getColumns()) {
-                if (c != flexible && c.isVisible()) {
+                if (c.isVisible() && !flexibles.containsKey(c)) {
                     double ancho = Math.floor(anchoBase(c) - (anchoBase(c) - limiteEncogido(c)) * proporcion);
                     if (Math.abs(c.getPrefWidth() - ancho) > 0.5) {
                         c.setPrefWidth(ancho);
@@ -404,9 +415,16 @@ public class TablaDatos<T> {
                     otras += ancho;
                 }
             }
-            double ancho = Math.max(minimoFlexible, Math.floor(disponible - otras));
-            if (Math.abs(flexible.getPrefWidth() - ancho) > 0.5) {
-                flexible.setPrefWidth(ancho);
+            double sobra = Math.max(0, Math.floor(disponible - otras - minimos));
+            for (int i = 0; i < elasticas.size(); i++) {
+                // A partes iguales; lo que no se divide exacto se lo queda la última.
+                double parte = i == elasticas.size() - 1 ? sobra : Math.floor(sobra / (elasticas.size() - i));
+                sobra -= parte;
+                TableColumn<T, ?> c = elasticas.get(i);
+                double ancho = flexibles.get(c) + parte;
+                if (Math.abs(c.getPrefWidth() - ancho) > 0.5) {
+                    c.setPrefWidth(ancho);
+                }
             }
         } finally {
             ajustando = false;
@@ -445,14 +463,15 @@ public class TablaDatos<T> {
     }
 
     /**
-     * Ancho que piden las columnas visibles (la flexible con su mínimo), más el lugar de la barra
+     * Ancho que piden las columnas visibles (las flexibles con su mínimo), más el lugar de la barra
      * vertical: debajo de esto la tabla se desplaza de lado.
      */
     public double anchoNecesario() {
         double total = 16;
         for (TableColumn<T, ?> c : tabla.getColumns()) {
             if (c.isVisible()) {
-                total += c == flexible ? minimoFlexible : anchoBase(c);
+                Double minimo = flexibles.get(c);
+                total += minimo != null ? minimo : anchoBase(c);
             }
         }
         return total;
@@ -499,23 +518,26 @@ public class TablaDatos<T> {
             // Cualquier cambio de ancho que no hace el ajuste automático (la página o el usuario al
             // arrastrar el borde) es el nuevo ancho deseado.
             columna.prefWidthProperty().addListener((o, a, b) -> {
-                if (!ajustando && columna != flexible) {
+                if (!ajustando && !flexibles.containsKey(columna)) {
                     columna.getProperties().put(ANCHO_BASE, b.doubleValue());
                 }
             });
             columna.widthProperty().addListener((o, a, b) -> {
-                if (columna != flexible) {
-                    ajustarFlexible();
+                if (!flexibles.containsKey(columna)) {
+                    ajustarFlexibles();
                 }
             });
             columna.visibleProperty().addListener((o, a, b) -> {
-                ajustarFlexible();
+                ajustarFlexibles();
                 recrearFilasLuego();
             });
             tabla.getColumns().add(columna);
         }
 
         public Columna<V> ancho(double ancho) {
+            if (ancho < columna.getMinWidth()) {
+                columna.setMinWidth(ancho); // si no, se quedaría en su mínimo y la tabla se pasaría de ancho
+            }
             columna.setPrefWidth(ancho);
             return this;
         }
@@ -525,10 +547,9 @@ public class TablaDatos<T> {
             return this;
         }
 
-        /** Toma el espacio libre de la tabla (normalmente el nombre). */
+        /** Toma el espacio libre de la tabla (normalmente el nombre). Si hay varias, se lo reparten. */
         public Columna<V> flexible(double minimo) {
-            flexible = columna;
-            minimoFlexible = minimo;
+            flexibles.put(columna, minimo);
             columna.setMinWidth(minimo);
             return this;
         }
@@ -567,6 +588,12 @@ public class TablaDatos<T> {
             return this;
         }
 
+        /** Sale en el Excel aunque esté oculta: su dato ya se ve junto con el de otra columna. */
+        public Columna<V> siempreEnExcel() {
+            columna.getProperties().put(SIEMPRE_EN_EXCEL, Boolean.TRUE);
+            return this;
+        }
+
         /** Texto con que la columna sale al exportar (las columnas de nodos no se exportan si no se indica). */
         public Columna<V> exportar(Function<T, String> texto) {
             exportarColumna(columna, texto);
@@ -576,6 +603,11 @@ public class TablaDatos<T> {
         public TableColumn<T, V> columna() {
             return columna;
         }
+    }
+
+    /** Columna que arma la página con su propia celda: su ancho se reparte igual que el de las demás. */
+    public <V> Columna<V> agregar(TableColumn<T, V> columna) {
+        return new Columna<>(columna);
     }
 
     /** Texto simple. Ordena alfabéticamente en español. */
@@ -738,6 +770,7 @@ public class TablaDatos<T> {
         DateTimeFormatter fmt = formato == null ? FECHA_HORA : formato;
         c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : fmt.format(v.atZone(ZoneId.systemDefault()))));
         c.setComparator(Comparator.nullsFirst(Comparator.naturalOrder()));
+        c.getProperties().put(SIN_ENCOGER, true); // «25/12/2026…» no dice la hora
         return new Columna<>(c).ancho(140).exportar(f -> {
             Instant v = valor.apply(f);
             return v == null ? "" : FECHA_EXPORTAR.format(v.atZone(ZoneId.systemDefault()));

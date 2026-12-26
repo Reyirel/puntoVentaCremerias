@@ -29,6 +29,18 @@ public abstract class Pagina {
     public void alMostrar() {
     }
 
+    /**
+     * Abre una parte de la página al llegar con un destino como {@code "usuarios#nuevo"}: lo que va
+     * después de {@code #}. Las que no tienen partes lo ignoran.
+     */
+    public void abrir(String seccion) {
+    }
+
+    /** Qué guía explica lo que se está viendo (una página con varias vistas puede tener varias). */
+    public String claveGuia(String clave) {
+        return clave;
+    }
+
     /** Nombre de la página para mensajes ("Mínimos y máximos"). */
     public String titulo() {
         return "esta página";

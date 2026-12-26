@@ -37,12 +37,12 @@ public enum Masa {
         return valorEnGramos.divide(gramos, 6, RoundingMode.HALF_UP).stripTrailingZeros();
     }
 
-    /** La unidad más cómoda para mostrar una cantidad de gramos. */
+    /**
+     * La unidad más cómoda para mostrar una cantidad de gramos. Nunca toneladas: aquí se compra, se vende
+     * y se pone la meta en kilos, y «2,785 kg» se entiende mejor que «2.785 t».
+     */
     public static Masa sugerida(BigDecimal enGramos) {
         BigDecimal g = enGramos.abs();
-        if (g.compareTo(new BigDecimal("1000000")) >= 0) {
-            return TON;
-        }
         if (g.compareTo(new BigDecimal("1000")) >= 0) {
             return KG;
         }

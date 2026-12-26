@@ -179,7 +179,7 @@ class EscenariosIntegralesTest extends EscenarioBase {
         long costoVendido = indicadores().calcular(administrador, matriz.id(), HOY, HOY).costoVenta();
 
         DevolucionService devoluciones = new DevolucionService(db, dispositivo);
-        String renglon = devoluciones.buscarVenta(t.folio(), matriz.id()).orElseThrow().renglones().getFirst().ventaDetalleId();
+        String renglon = devoluciones.buscarVentas(t.folio(), matriz.id()).getFirst().renglones().getFirst().ventaDetalleId();
         DevolucionService.Resultado primera = devoluciones.registrar(Ids.nuevo(), t.ventaId(),
                 List.of(new DevolucionService.LineaDevolucion(renglon, new BigDecimal("3"),
                         DevolucionService.EstadoProducto.VENDIBLE)),

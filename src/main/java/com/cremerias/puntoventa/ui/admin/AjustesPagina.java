@@ -23,6 +23,7 @@ import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
+import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
@@ -122,9 +123,8 @@ public class AjustesPagina extends Pagina {
         conteo.setOnAction(e -> DialogoConteo.mostrar(a, ubicaciones, productos, fija, this::cargar));
         conteo.visibleProperty().bind(principal.visibleProperty());
         conteo.managedProperty().bind(conteo.visibleProperty());
-        VBox pagina = Ui.pagina(fija == null ? "Ajustes de inventario" : "Ajustes de " + fija.nombre(), fija == null
-                ? "Correcciones con motivo y documento, transformaciones entre productos y existencias negativas."
-                : "Correcciones de existencia con su motivo y transformaciones de productos en tu sucursal.", conteo, principal);
+        VBox pagina = Ui.pagina(fija == null ? "Ajustes de inventario" : "Ajustes de " + fija.nombre(),
+                "Corrige existencias con su motivo o convierte un producto en otro.", conteo, principal);
         Pestanas pestanas = new Pestanas();
         pestanaAjustes = pestanas.agregar("Ajustes");
         pestanaTransformaciones = pestanas.agregar("Transformaciones");
@@ -190,20 +190,20 @@ public class AjustesPagina extends Pagina {
 
         ajustes = new TablaDatos<>(Diseno.Densidad.NORMAL);
         ajustes.setClave(AjusteService.Ajuste::id);
-        ajustes.fecha("Fecha", AjusteService.Ajuste::fecha, Formatos.FECHA_HORA).ancho(142);
+        ajustes.fecha("Fecha", AjusteService.Ajuste::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
         ajustes.dosLineas("Folio", AjusteService.Ajuste::folio, x -> x.documento() == null ? null : "Doc. " + x.documento())
-                .ancho(170);
+                .ancho(156).minimo(156);
         ajustes.dosLineas("Producto", AjusteService.Ajuste::producto, AjusteService.Ajuste::sucursal).flexible(200);
-        ajustes.etiqueta("Motivo", AjusteService.Ajuste::motivo, AjusteService.Motivo::nombre, AjustesPagina::tono).ancho(190);
+        ajustes.etiqueta("Motivo", AjusteService.Ajuste::motivo, AjusteService.Motivo::nombre, AjustesPagina::tono).ancho(184);
         ajustes.formato("Cantidad", AjusteService.Ajuste::cantidad, (x, v) -> (v.signum() < 0 ? "−" : "+")
-                + Cantidades.formatear(x.unidad(), v.abs())).numero().ancho(120);
+                + Cantidades.formatear(x.unidad(), v.abs())).numero().ancho(104);
         ajustes.formato("Costo", AjusteService.Ajuste::costoCentavos, (x, v) -> (v < 0 ? "−" : "+")
-                + Dinero.formatear(Math.abs(v))).numero().ancho(120)
+                + Dinero.formatear(Math.abs(v))).numero().ancho(112)
                 .ayuda("Valor al costo de los lotes que salieron o entraron.");
-        ajustes.textoLargo("Nota", x -> x.nota() == null ? "" : x.nota()).ancho(200);
+        ajustes.textoLargo("Nota", x -> x.nota() == null ? "" : x.nota()).flexible(170);
         ajustes.texto("Registró", AjusteService.Ajuste::usuario).ancho(170).oculta();
         ajustes.setVacio(new EstadoVacio("mdi2c-clipboard-edit-outline", "No hay ajustes en estas fechas.",
-                "Registra sobrantes, faltantes, caducidad o daños con «Nuevo ajuste».")
+                "Aquí queda lo que se echó a perder, faltó o sobró.")
                 .accion("Nuevo ajuste", "mdi2p-plus", () -> ajustar(null, null, null)));
         ajustes.setSinResultados(EstadoVacio.sinResultados("No encontramos ajustes con estos filtros.", barraAjustes::limpiar));
         VBox panel = Ui.panelTabla(barraAjustes, ajustes);
@@ -229,13 +229,13 @@ public class AjustesPagina extends Pagina {
         metricaPerdida.setValor(Dinero.formatear(perdida)).setContexto("Faltantes, caducidad, daños y otras salidas")
                 .setTono(perdida > 0 ? Etiqueta.Tono.PELIGRO : null);
         metricaSobrante.setValor(Dinero.formatear(sobrante)).setContexto("Sobrantes y otras entradas");
-        metricaAjustes.setValor(String.valueOf(visibles.size())).setContexto(periodoTexto());
+        metricaAjustes.setValor(visibles.size()).setContexto(periodoTexto());
         barraAjustes.exportar(ajustes, "Ajustes de inventario");        barraAjustes.setResultados(ajustes.mostrados() == ajustes.total() ? Texto.plural(ajustes.total(), "ajuste", "ajustes")
-                : ajustes.mostrados() + " de " + Texto.plural(ajustes.total(), "ajuste", "ajustes"));
+                : Texto.numero(ajustes.mostrados()) + " de " + Texto.plural(ajustes.total(), "ajuste", "ajustes"));
     }
 
     private String periodoTexto() {
-        return Formatos.FECHA_CORTA.format(desde.getValue()) + " – " + Formatos.FECHA_CORTA.format(hasta.getValue());
+        return Formatos.periodo(desde.getValue(), hasta.getValue());
     }
 
     /** Ajuste nuevo; los parámetros (opcionales) llegan desde «Existencias negativas». */
@@ -291,12 +291,8 @@ public class AjustesPagina extends Pagina {
         Campos.soloNumeros(cantidad, 0);
         cantidad.setAlignment(Pos.CENTER_RIGHT);
         cantidad.setPromptText("0");
-        Label unidad = new Label("pzas");
-        unidad.getStyleClass().add("unidad-campo");
-        HBox filaCantidad = new HBox(8, cantidad, unidad);
-        filaCantidad.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(cantidad, Priority.ALWAYS);
-        Formulario.Campo campoCantidad = Formulario.campo("Cantidad", filaCantidad);
+        UnidadCaptura unidad = new UnidadCaptura(cantidad, null);
+        Formulario.Campo campoCantidad = Formulario.campo("Cantidad", Formulario.conUnidad(cantidad, unidad));
         TextField documento = new TextField();
         documento.setPromptText("Ej. Acta de conteo 12, nota de cortesía 45");
         Formulario.Campo campoDocumento = Formulario.campo("Documento de referencia", documento);
@@ -315,12 +311,10 @@ public class AjustesPagina extends Pagina {
             if (m != null && m.signo() != 0) {
                 direccion.setValor(m.signo() > 0 ? Direccion.ENTRA : Direccion.SALE);
             }
-            campoDocumento.ayuda(m != null && m.pideDocumento() ? "Obligatorio para " + m.nombre().toLowerCase() + "."
-                    : "Opcional: acta de conteo, nota o folio que respalde el ajuste.");
-            campoNota.ayuda(m == AjusteService.Motivo.CORRECCION || m == AjusteService.Motivo.OTRO
-                    ? "Obligatoria para este motivo: explica qué pasó." : "Opcional.");
+            campoDocumento.setOpcional(m == null || !m.pideDocumento());
+            campoNota.setOpcional(m != AjusteService.Motivo.CORRECCION && m != AjusteService.Motivo.OTRO);
             ProductoCatalogo p = SelectorProducto.valor(producto);
-            unidad.setText(p == null ? "pzas" : Cantidades.unidadCaptura(p.unidad()));
+            unidad.setUnidad(p == null ? null : p.unidad());
             if (p == null || actual[0] == null) {
                 existencia.setText("—");
                 despues.setText(p == null ? "Elige el producto para ver su existencia." : "");
@@ -373,7 +367,7 @@ public class AjustesPagina extends Pagina {
             AjusteService.Motivo m = motivo.getValue();
             boolean valido = true;
             if (p == null) {
-                campoProducto.setError("Elige el producto.");
+                campoProducto.setError(SelectorProducto.falta(producto));
                 valido = false;
             }
             Optional<BigDecimal> c = p == null ? Optional.empty() : DialogoCompra.base(p, cantidad.getText());
@@ -416,16 +410,16 @@ public class AjustesPagina extends Pagina {
         barraTransformaciones.setAlCambiar(this::filtrarTransformaciones);
         transformaciones = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         transformaciones.setClave(TransformacionService.Transformacion::id);
-        transformaciones.fecha("Fecha", TransformacionService.Transformacion::fecha, Formatos.FECHA_HORA).ancho(142);
+        transformaciones.fecha("Fecha", TransformacionService.Transformacion::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
         transformaciones.dosLineas("Folio", TransformacionService.Transformacion::folio,
-                TransformacionService.Transformacion::sucursal).ancho(180);
+                TransformacionService.Transformacion::sucursal).ancho(184);
         transformaciones.dosLineas("Se usó", TransformacionService.Transformacion::origen,
                 t -> Cantidades.formatear(t.unidadOrigen(), t.cantidadOrigen())).flexible(180);
         transformaciones.dosLineas("Se obtuvo", TransformacionService.Transformacion::destino,
                 t -> Cantidades.formatear(t.unidadDestino(), t.cantidadDestino())).flexible(180);
         transformaciones.formato("Merma", TransformacionService.Transformacion::merma,
                 (t, v) -> Cantidades.formatear(t.unidadOrigen(), v) + " (" + porcentaje(v, t.cantidadOrigen()) + ")")
-                .numero().ancho(150).ayuda("Lo consumido que no quedó en el producto nuevo.");
+                .numero().ancho(136).ayuda("Lo consumido que no quedó en el producto nuevo.");
         transformaciones.formato("Costo", TransformacionService.Transformacion::costoCentavos,
                         (t, v) -> Dinero.formatear(v)).numero().ancho(120)
                 .ayuda("Costo de lo consumido; pasa completo al producto nuevo (incluida la merma).");
@@ -471,19 +465,20 @@ public class AjustesPagina extends Pagina {
         origen.setMaxWidth(Double.MAX_VALUE);
         Formulario.Campo campoOrigen = Formulario.campo("Producto que se usa", origen);
         TextField cantidadOrigen = new TextField();
-        Label unidadOrigen = new Label("g");
-        Formulario.Campo campoCantidadOrigen = Formulario.campo("Cantidad que se usa", conUnidad(cantidadOrigen, unidadOrigen));
+        UnidadCaptura unidadOrigen = new UnidadCaptura(cantidadOrigen, Unidad.KG);
+        Formulario.Campo campoCantidadOrigen = Formulario.campo("Cantidad que se usa",
+                Formulario.conUnidad(cantidadOrigen, unidadOrigen));
         ComboBox<ProductoCatalogo> destino = SelectorProducto.crear(productos);
         destino.setMaxWidth(Double.MAX_VALUE);
         Formulario.Campo campoDestino = Formulario.campo("Producto que se obtiene", destino);
         TextField cantidadDestino = new TextField();
-        Label unidadDestino = new Label("pzas");
+        UnidadCaptura unidadDestino = new UnidadCaptura(cantidadDestino, Unidad.PZA);
         Formulario.Campo campoCantidadDestino = Formulario.campo("Cantidad que se obtiene",
-                conUnidad(cantidadDestino, unidadDestino));
+                Formulario.conUnidad(cantidadDestino, unidadDestino));
         TextField equivalencia = new TextField();
-        Label unidadEquivalencia = new Label("g");
+        UnidadCaptura unidadEquivalencia = new UnidadCaptura(equivalencia, Unidad.KG);
         Formulario.Campo campoEquivalencia = Formulario.campo("Cada unidad obtenida lleva",
-                conUnidad(equivalencia, unidadEquivalencia)).ayuda("Del producto que se usa. Ej. un paquete de 500 g lleva 500 g.");
+                Formulario.conUnidad(equivalencia, unidadEquivalencia)).ayuda("Del producto que se usa. Ej. un paquete de 500 g lleva 500 g.");
         for (TextField campo : List.of(cantidadOrigen, cantidadDestino, equivalencia)) {
             Campos.soloNumeros(campo, 0);
             campo.setAlignment(Pos.CENTER_RIGHT);
@@ -498,15 +493,15 @@ public class AjustesPagina extends Pagina {
                 "El lote nuevo se vende con estos precios.", precios);
         seccionPrecios.managedProperty().bind(seccionPrecios.visibleProperty());
         TextField nota = new TextField();
-        nota.setPromptText("Opcional");
+        nota.setPromptText("Ej. Se rebanó para la vitrina");
 
         Runnable[] vista = new Runnable[1];
         vista[0] = () -> {
             ProductoCatalogo o = SelectorProducto.valor(origen);
             ProductoCatalogo dd = SelectorProducto.valor(destino);
-            unidadOrigen.setText(o == null ? "g" : Cantidades.unidadCaptura(o.unidad()));
-            unidadEquivalencia.setText(o == null ? "g" : Cantidades.unidadCaptura(o.unidad()));
-            unidadDestino.setText(dd == null ? "pzas" : Cantidades.unidadCaptura(dd.unidad()));
+            unidadOrigen.setUnidad(o == null ? Unidad.KG : o.unidad());
+            unidadEquivalencia.setUnidad(o == null ? Unidad.KG : o.unidad());
+            unidadDestino.setUnidad(dd == null ? Unidad.PZA : dd.unidad());
             campoEquivalencia.etiqueta().setText(dd != null && dd.unidad() == Unidad.KG ? "Cada kilo obtenido lleva"
                     : "Cada pieza obtenida lleva");
             Optional<BigDecimal> co = o == null ? Optional.empty() : Cantidades.desdeCaptura(o.unidad(), cantidadOrigen.getText());
@@ -629,14 +624,6 @@ public class AjustesPagina extends Pagina {
         return Cantidades.desdeCaptura(origen.unidad(), texto).filter(v -> v.signum() > 0).map(BigDecimal::stripTrailingZeros);
     }
 
-    private static HBox conUnidad(TextField campo, Label unidad) {
-        unidad.getStyleClass().add("unidad-campo");
-        HBox h = new HBox(8, campo, unidad);
-        h.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(campo, Priority.ALWAYS);
-        return h;
-    }
-
     // ------------------------------------------------------------------ existencias negativas
 
     private VBox construirNegativos() {
@@ -662,9 +649,8 @@ public class AjustesPagina extends Pagina {
         VBox panel = Ui.panelTabla(null, negativos);
         VBox.setVgrow(panel, Priority.ALWAYS);
         HBox nota = Formulario.nota("mdi2i-information-outline",
-                "Sin conexión, dos cajas pueden vender las mismas últimas piezas. Al sincronizar, la existencia puede "
-                        + "quedar negativa. No se corrige sola: si solo un lote quedó en negativo se reacomoda; si el total "
-                        + "es negativo, cuenta el producto y registra el ajuste.", "aviso");
+                "Pasa cuando dos cajas sin conexión venden las mismas últimas piezas. En «Qué hacer» está cómo corregirlo: "
+                        + "reacomodar los lotes, o contar el producto y registrar el ajuste.", "aviso");
         return new VBox(Diseno.ESPACIO_M, nota, panel);
     }
 

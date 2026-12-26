@@ -78,7 +78,7 @@ public class CreditoPagina extends Pagina {
     @Override
     protected Node construir() {
         VBox pagina = Ui.pagina("Crédito de sucursales",
-                "Los surtidos a crédito se cargan a precio interno; los abonos y las notas de crédito reducen el saldo.");
+                "Lo que cada sucursal le debe al almacén: sube con sus surtidos a crédito y baja con sus abonos.");
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total por cobrar").principal();
         metricaConAdeudo = resumen.agregar("Sucursales con adeudo");
@@ -132,14 +132,14 @@ public class CreditoPagina extends Pagina {
         movimientos.setClave(l -> l.movimiento().id());
         movimientos.fecha("Fecha", l -> l.movimiento().fecha(), Formatos.FECHA,
                 l -> Formatos.HORA.format(l.movimiento().fecha().atZone(java.time.ZoneId.systemDefault()))).ancho(108);
-        movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre(), l -> l.movimiento().folio()).ancho(250);
+        movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre(), l -> l.movimiento().folio()).flexible(170);
         movimientos.formato("Monto", l -> l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos(),
                 (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(116)
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");
         movimientos.dinero("Saldo", Linea::saldoDespues).ancho(116).ayuda("Saldo que quedó después del movimiento.");
         movimientos.dosLineas("Nota", l -> l.movimiento().nota() == null || l.movimiento().nota().isBlank()
-                ? "—" : l.movimiento().nota(), l -> "Registró " + l.movimiento().usuario()).flexible(100);
+                ? "—" : l.movimiento().nota(), l -> "Por " + l.movimiento().usuario()).flexible(160);
         movimientos.setVacio(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos de crédito.",
                 "Aparecen al surtirle a crédito o al registrar abonos.").compacto());
         movimientos.setSinResultados(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos.", null));
@@ -187,7 +187,7 @@ public class CreditoPagina extends Pagina {
             long conAdeudo = lista.stream().filter(s -> s.saldo() > 0).count();
             metricaTotal.setValor(Dinero.formatear(total))
                     .setContexto(total > 0 ? "Suma de los saldos pendientes" : "Ninguna sucursal debe al almacén");
-            metricaConAdeudo.setValor(String.valueOf(conAdeudo))
+            metricaConAdeudo.setValor(conAdeudo)
                     .setContexto("De " + Texto.plural(lista.size(), "sucursal", "sucursales"));
             if (saldos.seleccionado() == null && !lista.isEmpty()) {
                 // La primera con adeudo, o la primera de la lista.

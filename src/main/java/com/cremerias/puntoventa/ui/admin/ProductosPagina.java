@@ -5,6 +5,7 @@ import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Temporada;
 import com.cremerias.puntoventa.model.Unidad;
+import com.cremerias.puntoventa.service.admin.LimitesService;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
@@ -34,9 +35,13 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
-/** Catálogo de productos del almacén: alta, edición, habilitación y borrado. */
+/** Catálogo de todo el negocio: alta, edición, dónde se vende cada producto, habilitación y borrado. */
 public class ProductosPagina extends Pagina {
+
+    private record Datos(List<ProductoCatalogo> productos, Set<String> sinSucursal) {
+    }
 
     private enum Estado {
         TODOS("Todos los estados"), ACTIVOS("Activos"), DESHABILITADOS("Deshabilitados");
@@ -54,6 +59,9 @@ public class ProductosPagina extends Pagina {
     private static final String TODAS_MARCAS = "Todas";
 
     private final Cargador carga = new Cargador();
+    private final Cargador cargaDonde = new Cargador();
+    /** Los que todavía no vende ninguna sucursal. */
+    private Set<String> sinSucursal = Set.of();
     private TablaDatos<ProductoCatalogo> tabla;
     private EstadoVacio sinResultados;
     private BarraHerramientas barra;
@@ -64,6 +72,7 @@ public class ProductosPagina extends Pagina {
     private CheckBox soloMerma;
     private CheckBox sinGramaje;
     private CheckBox conAviso;
+    private CheckBox soloSinSucursal;
     private PanelDetalle detalle;
     private MaestroDetalle maestro;
 
@@ -86,7 +95,7 @@ public class ProductosPagina extends Pagina {
         Button nuevo = Ui.principal("Nuevo producto", "mdi2p-plus");
         nuevo.setOnAction(e -> DialogoProducto.mostrar(a, null, this::cargar));
         VBox pagina = Ui.pagina("Productos",
-                "Catálogo del almacén. Cada producto se vende en una o varias presentaciones; el precio se fija por sucursal al surtir.",
+                "Cada producto se da de alta una sola vez; aquí mismo dices en qué sucursales se vende.",
                 nuevo);
 
         barra = new BarraHerramientas();
@@ -110,7 +119,8 @@ public class ProductosPagina extends Pagina {
         soloMerma = casilla("Sujetos a merma");
         sinGramaje = casilla("Sin gramaje");
         conAviso = casilla("Con aviso propio sin venta");
-        for (CheckBox c : List.of(soloMerma, sinGramaje, conAviso)) {
+        soloSinSucursal = casilla("Que no vende ninguna sucursal");
+        for (CheckBox c : List.of(soloSinSucursal, soloMerma, sinGramaje, conAviso)) {
             barra.filtroAdicional("", c, c::isSelected, c::getText, () -> c.setSelected(false), c.selectedProperty());
         }
         barra.setAlCambiar(this::filtrar);
@@ -126,11 +136,14 @@ public class ProductosPagina extends Pagina {
                 .exportar(p -> String.join(" / ", p.presentaciones().stream().filter(Presentacion::activo)
                         .map(pr -> pr.codigoBarras() == null || pr.codigoBarras().isBlank() ? pr.nombre()
                                 : pr.nombre() + " (" + pr.codigoBarras() + ")").toList()));
-        var columnaEstado = tabla.nodo("Estado", ProductosPagina::estado).ancho(196)
+        var columnaEstado = tabla.nodo("Estado", this::estado).ancho(196)
                 .exportar(p -> (p.activo() ? "Activo" : "Deshabilitado") + (p.disponibilidad() == Disponibilidad.REGULAR ? ""
-                        : p.disponibilidad() == Disponibilidad.TEMPORADA ? " · Temporada" : " · Edición especial"));
+                        : p.disponibilidad() == Disponibilidad.TEMPORADA ? " · Temporada" : " · Edición especial")
+                        + (sinSucursal.contains(p.id()) ? " · Sin sucursal" : ""));
         var columnaAcciones = tabla.acciones(
                 Accion.<ProductoCatalogo>boton("mdi2p-pencil-outline", "Editar", p -> DialogoProducto.mostrar(a, p, this::cargar)),
+                Accion.<ProductoCatalogo>menu("mdi2s-storefront-outline", p -> "¿Dónde se vende?…",
+                        p -> DialogoDondeSeVende.mostrar(a, p, this::cargar)),
                 Accion.<ProductoCatalogo>menu("mdi2c-content-copy", p -> "Duplicar (otro sabor o tamaño)",
                         p -> DialogoProducto.duplicar(a, p, this::cargar)),
                 Accion.<ProductoCatalogo>menu("mdi2e-eye-off-outline",
@@ -185,9 +198,18 @@ public class ProductosPagina extends Pagina {
         cargar();
     }
 
+    @Override
+    public void abrir(String seccion) {
+        if ("nuevo".equals(seccion)) {
+            DialogoProducto.mostrar(a, null, this::cargar);
+        }
+    }
+
     private void cargar() {
         tabla.cargando("Cargando productos…");
-        carga.cargar(() -> a.admin().productos().listar(), lista -> {
+        carga.cargar(() -> new Datos(a.admin().productos().listar(), a.admin().limites().sinSucursal()), datos -> {
+            List<ProductoCatalogo> lista = datos.productos();
+            sinSucursal = datos.sinSucursal();
             actualizarOpciones(categoria, TODAS_CATEGORIAS, lista.stream().map(ProductoCatalogo::categoria).toList());
             actualizarOpciones(marca, TODAS_MARCAS, lista.stream().map(ProductoCatalogo::marca).toList());
             tabla.setDatos(lista);
@@ -237,7 +259,8 @@ public class ProductosPagina extends Pagina {
                 && (TODAS_MARCAS.equals(mar) || mar.equals(p.marca()))
                 && (!soloMerma.isSelected() || p.sujetoMerma())
                 && (!sinGramaje.isSelected() || p.gramajeGramos() == null)
-                && (!conAviso.isSelected() || p.avisoSinVenta() != null));
+                && (!conAviso.isSelected() || p.avisoSinVenta() != null)
+                && (!soloSinSucursal.isSelected() || sinSucursal.contains(p.id())));
         if (sinResultados != null) {
             if (esCodigoDeBarras(t)) {
                 sinResultados.setTextos("Ningún producto tiene el código " + t.strip() + ".",
@@ -248,9 +271,11 @@ public class ProductosPagina extends Pagina {
             }
         }
         long activos = tabla.datos().stream().filter(ProductoCatalogo::activo).count();
-        barra.exportar(tabla, "Productos");        barra.setResultados(tabla.mostrados() == tabla.total()
-                ? Texto.plural(tabla.total(), "producto", "productos") + " · " + activos + " activos"
-                : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "producto", "productos"));
+        barra.exportar(tabla, "Productos");
+        barra.setResultados(tabla.mostrados() == tabla.total()
+                ? Texto.plural(tabla.total(), "producto", "productos") + " · " + activos + (activos == 1 ? " activo" : " activos")
+                + (sinSucursal.isEmpty() ? "" : " · " + sinSucursal.size() + " sin sucursal")
+                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "producto", "productos"));
     }
 
     /** Lo escaneado con el lector: solo dígitos y de 6 o más (las claves y PLU son más cortas). */
@@ -275,8 +300,8 @@ public class ProductosPagina extends Pagina {
                 : Masa.formatear(p.gramajeGramos()) + porUnidad;
     }
 
-    /** Activo o deshabilitado y, si no es de línea, si es de temporada o edición especial. */
-    private static Node estado(ProductoCatalogo p) {
+    /** Activo o deshabilitado; si es de temporada o edición especial, y si aún no se vende en ninguna sucursal. */
+    private Node estado(ProductoCatalogo p) {
         FlowPane f = new FlowPane(4, 4);
         f.setAlignment(Pos.CENTER_LEFT);
         f.getChildren().add(p.activo() ? Etiqueta.de("Activo", Etiqueta.Tono.EXITO) : Etiqueta.de("Deshabilitado", Etiqueta.Tono.NEUTRO));
@@ -289,6 +314,11 @@ public class ProductosPagina extends Pagina {
                         + (t.repite() ? " · se repite " + t.describirRepeticion() : "")));
             }
             f.getChildren().add(tipo);
+        }
+        if (sinSucursal.contains(p.id())) {
+            Label falta = Etiqueta.simple("Sin sucursal", Etiqueta.Tono.AVISO);
+            falta.setTooltip(new Tooltip("Todavía no lo vende ninguna sucursal: usa «¿Dónde se vende?» en el menú ⋯"));
+            f.getChildren().add(falta);
         }
         return f;
     }
@@ -322,6 +352,11 @@ public class ProductosPagina extends Pagina {
                     p.disponibilidad() == Disponibilidad.TEMPORADA ? Etiqueta.Tono.INFO : Etiqueta.Tono.ACENTO));
         }
         detalle.setEtiquetas(etiquetas.toArray(Node[]::new));
+
+        VBox donde = PanelDetalle.seccion("Dónde se vende", Ui.texto("Cargando…", "texto-secundario"));
+        cargaDonde.cargar(() -> a.admin().limites().enSucursales(p.id()),
+                lista -> donde.getChildren().set(1, dondeSeVende(p, lista)),
+                e -> donde.getChildren().set(1, Ui.texto("No se pudo cargar: " + AdminContexto.mensaje(e), "texto-error")));
 
         VBox venta = PanelDetalle.seccion("Venta",
                 PanelDetalle.dato("Se vende", Formatos.seVende(p.unidad())),
@@ -373,12 +408,7 @@ public class ProductosPagina extends Pagina {
         }
         VBox seccionReglas = PanelDetalle.seccion("Disponibilidad y avisos", reglas.toArray(Node[]::new));
 
-        Label id = new Label(p.id());
-        id.getStyleClass().add("texto-id");
-        id.setWrapText(true);
-        VBox tecnico = PanelDetalle.seccion("Identificador interno", id);
-
-        detalle.setContenido(venta, seccionGramaje, seccionPresentaciones, seccionReglas, tecnico);
+        detalle.setContenido(donde, venta, seccionPresentaciones, seccionGramaje, seccionReglas);
 
         Button editar = Ui.principal("Editar", "mdi2p-pencil-outline");
         editar.setOnAction(e -> DialogoProducto.mostrar(a, p, this::cargar));
@@ -393,6 +423,33 @@ public class ProductosPagina extends Pagina {
         eliminar.setOnAction(e -> eliminar(p));
         acciones.add(eliminar);
         detalle.setAcciones(acciones.toArray(Node[]::new));
+    }
+
+    /** Las sucursales que lo venden, con lo que tienen y su mínimo y máximo, y el botón para cambiarlo. */
+    private Node dondeSeVende(ProductoCatalogo p, List<LimitesService.EnSucursal> lista) {
+        List<LimitesService.EnSucursal> venden = lista.stream().filter(LimitesService.EnSucursal::asignado).toList();
+        List<String> faltan = lista.stream().filter(x -> !x.asignado()).map(x -> x.sucursal().nombre()).toList();
+        VBox v = new VBox(10);
+        if (venden.isEmpty()) {
+            v.getChildren().add(Ui.texto(lista.isEmpty() ? "Todavía no hay sucursales."
+                    : "Todavía en ninguna sucursal: di cuáles lo venden para que lo puedan pedir.", "campo-ayuda"));
+        } else {
+            v.getChildren().add(PanelDetalle.lista(venden.stream().map(x -> PanelDetalle.filaLista(x.sucursal().nombre(),
+                    x.maximo().signum() == 0 ? "Sin mínimo ni máximo: no se pide solo"
+                            : "Mínimo " + Cantidades.formatear(p.unidad(), x.minimo()) + " · máximo "
+                            + Cantidades.formatear(p.unidad(), x.maximo()),
+                    Cantidades.formatear(p.unidad(), x.existencia()), null)).toList()));
+            if (!faltan.isEmpty()) {
+                v.getChildren().add(Ui.texto("No lo venden: " + String.join(", ", faltan) + ".", "campo-ayuda"));
+            }
+        }
+        if (!lista.isEmpty()) {
+            Button cambiar = Ui.boton(venden.isEmpty() ? "Elegir sucursales" : "Cambiar sucursales, mínimos y máximos",
+                    "mdi2s-storefront-outline", "small");
+            cambiar.setOnAction(e -> DialogoDondeSeVende.mostrar(a, p, this::cargar));
+            v.getChildren().add(cambiar);
+        }
+        return v;
     }
 
     // ------------------------------------------------------------------ acciones

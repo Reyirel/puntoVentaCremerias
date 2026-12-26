@@ -23,14 +23,20 @@ public final class PasosTutorial {
                     + "cómo agregar productos, los atajos de teclado, el cobro y el corte de tu turno.";
             case SUPERVISOR -> "Eres responsable de tu sucursal: la caja, los cortes, lo que llega del almacén, "
                     + "los ajustes de inventario y las devoluciones. Te mostramos dónde está cada cosa.";
-            case ADMINISTRADOR -> "Desde aquí controlas todo el negocio: el almacén central, las sucursales, las rutas, "
-                    + "el dinero y el personal. Te damos un recorrido por cada parte.";
+            case ADMINISTRADOR -> "Desde aquí controlas todo el negocio: las sucursales, el personal, los productos, el "
+                    + "almacén, las rutas y el dinero. Te lo mostramos en el orden en que se hace.";
         }, Ilustraciones::bienvenida));
-        pasos.add(new Paso("Funciona aunque no haya internet",
-                "Todo se guarda primero en esta computadora, así que puedes seguir trabajando sin conexión. "
-                        + "Cuando vuelve el internet, la caja sube sola los cambios a la nube. El ícono de conexión, "
-                        + "arriba a la derecha, te dice si está en línea, sincronizando o sin conexión.",
-                Ilustraciones::sinInternet));
+        pasos.add(rol == Rol.ADMINISTRADOR
+                ? new Paso("Funciona aunque no haya internet",
+                        "Cada computadora guarda todo y lo sube sola cuando hay internet, así que nadie deja de vender. En "
+                                + "Estado de las cajas ves cuál está en línea, cuál lleva rato desconectada y cuál falta "
+                                + "actualizar.",
+                        Ilustraciones::estadoCajas)
+                : new Paso("Funciona aunque no haya internet",
+                        "Todo se guarda primero en esta computadora, así que puedes seguir trabajando sin conexión. "
+                                + "Cuando vuelve el internet, la caja sube sola los cambios a la nube. El ícono de "
+                                + "conexión, arriba a la derecha, te dice si está en línea, sincronizando o sin conexión.",
+                        Ilustraciones::sinInternet));
 
         switch (rol) {
             case CAJERO -> pasosCaja(pasos, false);
@@ -85,10 +91,9 @@ public final class PasosTutorial {
                 Ilustraciones::menuSupervisor));
         pasosCaja(pasos, true);
         pasos.add(new Paso("Recibe lo que manda el almacén",
-                "Cuando el almacén surte tu sucursal, el envío aparece en Recepción. Con «Verificar con escáner» "
-                        + "escaneas lo que llegó (o los códigos que te enseña el chofer en su teléfono) y el sistema lo "
-                        + "compara con lo enviado. Si algo no llegó o llegó dañado, márcalo: solo entra lo que llegó bien "
-                        + "y la central recibe el aviso para aclararlo.",
+                "Cuando el almacén surte tu sucursal, el envío aparece en Recepción. Pulsa «Recibir» y confirma lo que "
+                        + "llegó; con «Verificar con escáner» el sistema lo compara con lo enviado. Si algo no llegó o "
+                        + "llegó dañado, márcalo y el administrador recibe el aviso.",
                 Ilustraciones::recepcionEscaner));
         pasos.add(new Paso("Ajustes de inventario y devoluciones",
                 "Si algo se dañó o caducó, regístralo en Ajustes con su motivo. Para contar el inventario usa «Conteo "
@@ -101,56 +106,55 @@ public final class PasosTutorial {
                 Ilustraciones::indicadores));
     }
 
+    /** En el orden en que se echa a andar el negocio: empezar, dar de alta, comprar, surtir y revisar. */
     private static void pasosAdministrador(List<Paso> pasos) {
-        pasos.add(new Paso("Todo está en el menú de la izquierda",
-                "El menú se agrupa por áreas: Almacén, Sucursales, Finanzas, Personal y Análisis. Arriba de todo está "
-                        + "Avisos. Con Ctrl+K saltas a cualquier sección escribiendo su nombre (ej. «surt» → Surtidos). "
-                        + "Cada producto lleva el ícono y color de su categoría, y cada lista tiene «Periodo» y «Excel».",
-                Ilustraciones::menu));
-        pasos.add(new Paso("Avisos: lo que necesita tu atención",
-                "En Avisos se juntan las existencias bajas, las órdenes de reabasto, los surtidos con diferencia y los "
-                        + "productos que llevan días sin venderse. El número junto a Avisos te dice cuántos hay pendientes.",
+        pasos.add(new Paso("Empieza por Avisos",
+                "Mientras falte algo para empezar a vender, ahí sale «Primeros pasos»: qué hacer y en qué orden, cada "
+                        + "paso con su botón. Después te llega ahí lo que necesita tu atención, y el número del menú te "
+                        + "dice cuántos pendientes hay.",
                 Ilustraciones::avisos));
-        pasos.add(new Paso("Inventario por lotes",
-                "Cada compra entra como un lote con su costo. Al vender, se toma primero el lote más antiguo (primero en "
-                        + "entrar, primero en salir). Así el costo y la utilidad son reales y lo viejo no se queda en bodega.",
+        pasos.add(new Paso("Todo está en el menú de la izquierda",
+                "Va en el orden en que se trabaja: Sucursales y personal, Productos, Almacén, Rutas, Finanzas y Análisis. "
+                        + "En «Ir a…» (Ctrl+K) escribes lo que buscas o quieres hacer, como «mínimos» o «nuevo usuario», "
+                        + "y te lleva. «¿Cómo se usa?» te enseña cada pantalla.",
+                Ilustraciones::menu));
+        pasos.add(new Paso("Primero: tus sucursales y su personal",
+                "Da de alta cada tienda y después a quien trabaja en ella, con su puesto y su sucursal. El supervisor "
+                        + "autoriza en la caja las cancelaciones, los retiros y las devoluciones.",
+                () -> Ilustraciones.autorizacion("¿Puedo hacer un retiro?")));
+        pasos.add(new Paso("Después: tus productos y dónde se venden",
+                "Cada producto se da de alta una sola vez. Al crearlo eliges en qué sucursales se vende, con su mínimo y "
+                        + "su máximo. Para asignar muchos de una vez, o copiar los de otra tienda, usa «Asignar productos» "
+                        + "en Productos por sucursal.",
+                Ilustraciones::asignar));
+        pasos.add(new Paso("Compra: entra al almacén por lotes",
+                "En Compras registras lo que trae el proveedor y a qué costo. Cada compra es un lote y siempre sale "
+                        + "primero el más antiguo: el costo es el real y nada se queda viejo en el almacén.",
                 Ilustraciones::peps));
         pasos.add(new Paso("Surte a las sucursales y a las rutas",
-                "Desde Surtidos mandas mercancía del almacén a cada sucursal o ruta. Escanea cada producto (una caja suma "
-                        + "todas sus piezas) o usa «Lo que está en su mínimo» para llenarlo de un clic. «Surtir lo mismo otra "
-                        + "vez» repite un surtido anterior. Si algo llega dañado o no llega, lo verás en Diferencias.",
+                "En Surtidos mandas mercancía del almacén a cada tienda o camión. «Lo que está en su mínimo» lo llena de "
+                        + "un clic y el precio sale solo de tu margen, que pones una sola vez.",
                 Ilustraciones::surtido));
-        pasos.add(new Paso("Pedidos automáticos y verificar la carga",
-                "Cuando una sucursal llega a su mínimo, su pedido te llega solo a Órdenes de reabasto. Tú decides: "
-                        + "surtirlo (puedes cambiar cantidades), juntar varios en uno o rechazarlo. Antes de surtir, "
-                        + "«Verificar la carga con escáner» compara lo que sube al camión con lo pedido y te avisa lo que falta.",
+        pasos.add(new Paso("Las sucursales piden solas",
+                "Cuando algo llega a su mínimo, la orden aparece en Órdenes de reabasto. Tú decides cuánto se manda o si "
+                        + "se rechaza. Al surtirla, «Verificar la carga con escáner» compara lo que sube al camión con lo "
+                        + "que se pidió.",
                 Ilustraciones::verificarCarga));
-        pasos.add(new Paso("El QR del pedido para el chofer",
-                "Al surtir sale un código QR con el pedido. El chofer lo escanea con la app del camión y la sucursal "
-                        + "lo usa para verificar lo que llegó. Si lo necesitas después, está en el menú de cada surtido.",
+        pasos.add(new Paso("El QR para el chofer",
+                "Al surtir sale un código QR. El chofer lo escanea con la app del camión y la sucursal lo usa para revisar "
+                        + "lo que llegó. Si lo necesitas después, está en el renglón de cada surtido.",
                 Ilustraciones::qrPedido));
         pasos.add(new Paso("Rutas y camiones",
-                "Los choferes venden con la app del camión. Antes de salir revisan el vehículo (llantas, frenos, luces…). "
-                        + "Los vehículos, el chequeo y las jornadas de cada ruta se consultan en el panel web.",
+                "Los choferes venden con la app del camión y antes de salir revisan el vehículo. En Rutas y camiones ves "
+                        + "qué vendió cada uno, su chequeo y si entregó el dinero.",
                 Ilustraciones::ruta));
-        pasos.add(new Paso("Estado de las cajas",
-                "Cada computadora avisa a la nube cada minuto. En Sucursales → Estado de las cajas ves cuál está en "
-                        + "línea, cuál lleva rato desconectada, cuál tiene cambios por subir y cuál no tiene la versión más "
-                        + "nueva. Lo que hay que revisar sale primero. Una caja «Sin avisos todavía» puede tener la versión "
-                        + "anterior: sigue vendiendo y sincronizando, solo falta actualizarla.",
-                Ilustraciones::estadoCajas));
-        pasos.add(new Paso("Autorizaciones y personal",
-                "En Usuarios y horarios das de alta a tu gente, eliges su rol y en qué horario puede entrar. Los "
-                        + "supervisores autorizan en caja las cancelaciones, retiros y devoluciones.",
-                () -> Ilustraciones.autorizacion("¿Puedo hacer un retiro?")));
-        pasos.add(new Paso("Dinero: crédito, gastos y cortes",
-                "En Finanzas ves lo que cada sucursal le debe al almacén por sus surtidos, registras gastos y revisas "
-                        + "los cortes de caja de todas las sucursales. En Nómina, «Capturar la semana» llena a todos los "
-                        + "empleados de una sucursal con lo de la semana anterior.",
+        pasos.add(new Paso("El dinero",
+                "En Finanzas están las ventas y los cortes de todas las cajas, los gastos, la nómina y lo que cada "
+                        + "sucursal le debe al almacén por lo que se le surtió a crédito.",
                 Ilustraciones::corte));
-        pasos.add(new Paso("Indicadores del negocio",
-                "En Análisis ves las ventas por día, por sucursal y contra la meta, la utilidad y el historial de todo "
-                        + "lo que se ha hecho en el sistema.",
+        pasos.add(new Paso("Cómo va el negocio",
+                "En Indicadores ves cuánto se vende, cuánto se gana y qué sucursal va mejor. En Historial queda quién hizo "
+                        + "cada cosa y cuándo.",
                 Ilustraciones::indicadores));
     }
 }

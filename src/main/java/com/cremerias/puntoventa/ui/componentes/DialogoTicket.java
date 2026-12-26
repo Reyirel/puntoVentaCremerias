@@ -1,6 +1,7 @@
 package com.cremerias.puntoventa.ui.componentes;
 
 import atlantafx.base.controls.ToggleSwitch;
+import com.cremerias.puntoventa.ui.Fuentes;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -22,6 +23,7 @@ public final class DialogoTicket {
         d.setPrefWidth(460);
         Label papel = new Label(texto);
         papel.getStyleClass().add("ticket-texto");
+        Fuentes.deAnchoFijo(papel);
         StackPane hoja = new StackPane(papel);
         hoja.getStyleClass().add("ticket-papel");
         ScrollPane scroll = new ScrollPane(hoja);

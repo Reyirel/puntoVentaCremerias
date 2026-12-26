@@ -7,7 +7,6 @@ import com.cremerias.puntoventa.service.admin.LimitesService;
 import com.cremerias.puntoventa.ui.componentes.BarraCambios;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
-import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
@@ -24,7 +23,6 @@ import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
-import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
@@ -32,20 +30,24 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import javafx.scene.control.Tooltip;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Mínimos y máximos de cada producto por sucursal. Cuando la existencia llega al mínimo se
- * genera una orden de reabastecimiento por (máximo − existencia). Un máximo en 0 significa que el
- * producto no se controla (no se piden órdenes solas): así funcionaba y así sigue.
+ * Vista «Mínimos y máximos» de {@link ProductosSucursalPagina}: los de cada producto que ya es de la
+ * sucursal. Cuando la existencia llega al mínimo se genera una orden de reabasto por
+ * (máximo − existencia). Un máximo en 0 significa que el producto no se controla (no se piden órdenes
+ * solas): así funcionaba y así sigue. Los productos que todavía no son suyos se agregan con
+ * {@link DialogoAsignar}.
  */
-public class LimitesPagina extends Pagina {
+final class LimitesVista {
 
     private static final PseudoClass MODIFICADA = PseudoClass.getPseudoClass("modificada");
     private static final Tooltip AYUDA_SIN_CONTROL =
@@ -130,7 +132,10 @@ public class LimitesPagina extends Pagina {
         }
     }
 
+    private final AdminContexto a;
+    private final Consumer<Sucursal> alAsignar;
     private final Cargador carga = new Cargador();
+    private final VBox contenedor = new VBox(12);
     private BarraHerramientas barra;
     private ComboBox<Sucursal> sucursal;
     private ComboBox<Filtro> filtro;
@@ -140,37 +145,39 @@ public class LimitesPagina extends Pagina {
     private Sucursal sucursalCargada;
     private boolean revirtiendo;
 
-    public LimitesPagina(AdminContexto a) {
-        super(a);
+    /** @param alAsignar abre «Asignar productos» para la sucursal que se está viendo */
+    LimitesVista(AdminContexto a, Consumer<Sucursal> alAsignar) {
+        this.a = a;
+        this.alAsignar = alAsignar;
+        construir();
     }
 
-    @Override
-    public String titulo() {
-        return "Mínimos y máximos";
+    VBox nodo() {
+        return contenedor;
     }
 
-    @Override
-    public TextField busqueda() {
+    /** La sucursal que se está viendo (para que las demás vistas sigan en la misma). */
+    Sucursal sucursal() {
+        return sucursal.getValue();
+    }
+
+    TextField busqueda() {
         return barra.campoBusqueda();
     }
 
-    @Override
-    public boolean cambiosPendientes() {
+    boolean cambiosPendientes() {
         return filas.stream().anyMatch(Editable::modificado);
     }
 
-    @Override
-    public void descartarCambios() {
+    void descartarCambios() {
         filas.forEach(Editable::descartar);
         tabla.redibujar();
         actualizarCambios();
     }
 
-    @Override
-    protected Node construir() {
-        VBox pagina = Ui.pagina("Mínimos y máximos",
-                "Por sucursal. Al llegar al mínimo, la sucursal pide sola lo que falta para el máximo. "
-                        + "Con el máximo en 0 el producto queda sin control (no se piden órdenes).");
+    private void construir() {
+        Label ayuda = Ui.texto("Al llegar al mínimo, la sucursal pide sola lo que le falta para su máximo. "
+                + "Con el máximo en 0 el producto se vende, pero no se pide solo.", "campo-ayuda");
 
         barra = new BarraHerramientas();
         sucursal = new ComboBox<>();
@@ -184,7 +191,6 @@ public class LimitesPagina extends Pagina {
         copiar.setTooltip(new javafx.scene.control.Tooltip(
                 "Llena estos mínimos y máximos con los de otra sucursal; revisas y guardas."));
         copiar.setOnAction(e -> copiarDeOtra());
-        barra.agregar(copiar);
         barra.buscador("Buscar producto");
         filtro = barra.filtro("Mostrar", new ComboBox<>(FXCollections.observableArrayList(Filtro.values())), Filtro.TODOS,
                 f -> f.texto);
@@ -196,95 +202,50 @@ public class LimitesPagina extends Pagina {
         tabla.producto("Producto", e -> e.fila.producto().nombre(), e -> Formatos.codigos(e.fila.producto(), true), e -> e.fila.producto().categoria())
                 .flexible(240);
         tabla.cantidad("Existencia", e -> e.fila.existencia(), Editable::unidad).ancho(130);
-        editable("Mínimo", e -> e.minimo, "Al llegar aquí se pide reabastecimiento.");
+        editable("Mínimo", e -> e.minimo, "Al llegar aquí, la sucursal pide lo que le falta.");
         editable("Máximo", e -> e.maximo, "Se pide lo que falta para llegar aquí. En 0: sin control.");
         TableColumn<Editable, Editable> estado = new TableColumn<>("Reposición");
         estado.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(f.getValue()));
         estado.setSortable(false);
-        estado.setPrefWidth(230);
         estado.setCellFactory(c -> new CeldaReposicion());
-        tabla.tabla().getColumns().add(estado);
+        tabla.agregar(estado).ancho(230).minimo(210);
         tabla.marcar("modificada", Editable::modificado);
         tabla.setVacio(new EstadoVacio("mdi2t-tune-vertical", "Esta sucursal aún no tiene productos.",
-                "Aparecen aquí en cuanto se le surten (no todas las sucursales venden lo mismo)."));
+                "Elige cuáles va a vender; ahí mismo les pones su mínimo y su máximo.")
+                .accion("Asignar productos", "mdi2p-plus", () -> alAsignar.accept(sucursal.getValue())));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar));
 
         barraCambios = new BarraCambios(this::confirmarDescartar, this::guardar);
         VBox panel = Ui.panelTabla(barra, tabla);
         VBox.setVgrow(panel, Priority.ALWAYS);
-        VBox contenedor = new VBox(12, panel, barraCambios);
+        ayuda.setMaxWidth(Double.MAX_VALUE);
+        HBox arriba = new HBox(16, ayuda, copiar);
+        arriba.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(ayuda, Priority.ALWAYS);
+        copiar.setMinWidth(Region.USE_PREF_SIZE);
+        contenedor.getChildren().addAll(arriba, panel, barraCambios);
         contenedor.setAlignment(Pos.TOP_CENTER);
-        pagina.getChildren().add(contenedor);
-        return Ui.ajustable(pagina, contenedor, 320);
     }
 
-    /** Columna con un campo numérico y su unidad; el campo se crea una vez por celda. */
+    /** Columna con un campo numérico y su unidad. */
     private void editable(String titulo, Function<Editable, StringProperty> propiedad, String ayuda) {
         TableColumn<Editable, Editable> c = new TableColumn<>(titulo);
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(f.getValue()));
-        c.setPrefWidth(160);
-        c.setMinWidth(150);
         c.setSortable(false);
         c.getProperties().put("ayuda", ayuda);
         TablaDatos.exportarColumna(c, e -> {
             String v = propiedad.apply(e).get();
             return v == null || v.isBlank() ? "" : v + " " + Cantidades.unidadCaptura(e.unidad());
         });
-        c.setCellFactory(col -> new TableCell<>() {
-            private final TextField campo = new TextField();
-            private final Label unidad = new Label();
-            private final HBox caja = new HBox(6, campo, unidad);
-            private final ChangeListener<String> alEscribir = (o, x, y) -> marcar();
-            private StringProperty ligada;
-            private Editable actual;
-
-            {
-                Campos.soloNumeros(campo, 0);
-                campo.getStyleClass().add("campo-celda");
-                campo.setPrefColumnCount(6);
-                campo.setPromptText("0");
-                unidad.getStyleClass().add("unidad-campo");
-                unidad.setMinWidth(34);
-                caja.setAlignment(Pos.CENTER_LEFT);
-                campo.textProperty().addListener(alEscribir);
-            }
-
-            private void marcar() {
-                if (actual == null) {
-                    return;
-                }
-                campo.pseudoClassStateChanged(MODIFICADO, actual.modificado());
-                campo.pseudoClassStateChanged(Styles.STATE_DANGER, actual.reposicion() == Reposicion.REVISAR);
-                if (getTableRow() != null) {
-                    getTableRow().pseudoClassStateChanged(MODIFICADA, actual.modificado());
-                }
-                actualizarCambios();
-            }
-
-            @Override
-            protected void updateItem(Editable item, boolean vacio) {
-                super.updateItem(item, vacio);
-                if (ligada != null) {
-                    campo.textProperty().unbindBidirectional(ligada);
-                    ligada = null;
-                }
-                actual = null;
-                campo.pseudoClassStateChanged(MODIFICADO, false);
-                campo.pseudoClassStateChanged(Styles.STATE_DANGER, false);
-                if (vacio || item == null) {
-                    setGraphic(null);
-                    return;
-                }
-                ligada = propiedad.apply(item);
-                campo.textProperty().bindBidirectional(ligada);
-                campo.setAccessibleText(titulo + " de " + item.fila.producto().nombre());
-                unidad.setText(Cantidades.unidadCaptura(item.unidad()));
-                actual = item;
-                marcar();
-                setGraphic(caja);
-            }
-        });
-        tabla.tabla().getColumns().add(c);
+        c.setCellFactory(col -> new CeldaCantidad<>(propiedad, Editable::unidad,
+                e -> titulo + " de " + e.fila.producto().nombre(), e -> actualizarCambios(), (celda, e) -> {
+                    celda.campo().pseudoClassStateChanged(MODIFICADO, e.modificado());
+                    celda.campo().pseudoClassStateChanged(Styles.STATE_DANGER, e.reposicion() == Reposicion.REVISAR);
+                    if (celda.getTableRow() != null) {
+                        celda.getTableRow().pseudoClassStateChanged(MODIFICADA, e.modificado());
+                    }
+                }));
+        tabla.agregar(c).ancho(182).minimo(176);
     }
 
     /** Estado de reposición que cambia mientras se escribe (escucha los dos campos de su fila). */
@@ -374,10 +335,11 @@ public class LimitesPagina extends Pagina {
     private static final double ANCHO_BARRA = 80;
     private static final javafx.css.PseudoClass BAJO = javafx.css.PseudoClass.getPseudoClass("bajo");
 
-    @Override
-    public void alMostrar() {
+    /** Recarga la vista. {@code preferida}: la sucursal que se venía viendo en otra vista, o null. */
+    void mostrar(Sucursal preferida) {
         Cargador.ejecutar(() -> a.admin().sucursales().activas(), activas -> {
-            Sucursal actual = sucursal.getValue();
+            // Con cambios sin guardar no se mueve de sucursal: se perderían.
+            Sucursal actual = preferida == null || cambiosPendientes() ? sucursal.getValue() : preferida;
             revirtiendo = true;
             sucursal.setItems(FXCollections.observableArrayList(activas));
             Sucursal elegida = actual == null ? (activas.isEmpty() ? null : activas.getFirst())
@@ -388,7 +350,7 @@ public class LimitesPagina extends Pagina {
             if (!cambiosPendientes()) {
                 cargar();
             }
-        }, e -> tabla.error("No se pudieron cargar las sucursales.", AdminContexto.mensaje(e), this::alMostrar));
+        }, e -> tabla.error("No se pudieron cargar las sucursales.", AdminContexto.mensaje(e), () -> mostrar(preferida)));
     }
 
     private void cambiarSucursal(Sucursal antes, Sucursal ahora) {
@@ -419,8 +381,13 @@ public class LimitesPagina extends Pagina {
      */
     private void copiarDeOtra() {
         Sucursal destino = sucursalCargada;
-        if (destino == null || filas.isEmpty()) {
-            a.avisos().info("Elige primero una sucursal que ya tenga productos.");
+        if (destino == null) {
+            a.avisos().info("Elige primero la sucursal.");
+            return;
+        }
+        if (filas.isEmpty()) {
+            // Todavía no tiene productos: lo que hace falta es asignárselos (ahí también se copian).
+            alAsignar.accept(destino);
             return;
         }
         List<Sucursal> otras = sucursal.getItems().stream().filter(x -> !x.id().equals(destino.id())).toList();
@@ -462,10 +429,18 @@ public class LimitesPagina extends Pagina {
                 filtrar();
                 actualizarCambios();
                 if (copiados == 0) {
-                    a.avisos().info(de.nombre() + " no tiene límites en los productos de " + destino.nombre() + ".");
+                    a.avisos().info(de.nombre() + " no tiene mínimos ni máximos en los productos de "
+                            + destino.nombre() + ".");
                 } else {
-                    a.avisos().exito(Texto.plural(copiados, "producto", "productos") + " con los límites de "
+                    a.avisos().exito(Texto.plural(copiados, "producto", "productos") + " con los mínimos y máximos de "
                             + de.nombre() + ". Revisa y guarda.");
+                }
+                java.util.Set<String> suyos = new java.util.HashSet<>();
+                filas.forEach(e -> suyos.add(e.fila.producto().id()));
+                long faltan = lista.stream().filter(f -> !suyos.contains(f.producto().id())).count();
+                if (faltan > 0) {
+                    a.avisos().conAccion(de.nombre() + " vende " + Texto.plural(faltan, "producto", "productos") + " que "
+                            + destino.nombre() + " todavía no tiene.", "Asignar productos", () -> alAsignar.accept(destino));
                 }
             }, e -> a.avisos().error(AdminContexto.mensaje(e)));
         };
@@ -507,7 +482,8 @@ public class LimitesPagina extends Pagina {
                     case MODIFICADOS -> e.modificado();
                 });
         long sinControl = filas.stream().filter(e -> e.reposicion() == Reposicion.SIN_CONTROL).count();
-        barra.exportar(tabla, "Minimos y maximos");        barra.setResultados(Texto.plural(tabla.total(), "producto", "productos") + " · " + sinControl + " sin control");
+        barra.exportar(tabla, "Minimos y maximos");
+        barra.setResultados(Texto.plural(tabla.total(), "producto", "productos") + " · " + sinControl + " sin control");
     }
 
     private void actualizarCambios() {
@@ -543,7 +519,7 @@ public class LimitesPagina extends Pagina {
                     + s.nombre() + " · Folio " + g.folio());
             if (g.ordenesGeneradas() > 0) {
                 a.avisos().conAccion(Texto.plural(g.ordenesGeneradas(), "producto ya está", "productos ya están")
-                        + " en su mínimo: se generaron sus órdenes de reabastecimiento.", "Ver órdenes",
+                        + " en su mínimo: se generaron sus órdenes de reabasto.", "Ver órdenes",
                         () -> a.irA().accept("ordenes"));
             }
             a.refrescarContadores().run();

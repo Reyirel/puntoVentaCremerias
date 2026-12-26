@@ -25,4 +25,15 @@ class CantidadesTest {
         assertEquals("1250", Cantidades.aCaptura(Unidad.KG, new BigDecimal("1.250")));
         assertEquals("g", Cantidades.unidadCaptura(Unidad.KG));
     }
+
+    @Test
+    void alEscribirGramosSeVeCuantosKilosSon() {
+        assertEquals("g = 5 kg", Cantidades.unidadCaptura(Unidad.KG, "5000"));
+        assertEquals("g = 1.25 kg", Cantidades.unidadCaptura(Unidad.KG, "1250"));
+        assertEquals("g", Cantidades.unidadCaptura(Unidad.KG, "250")); // menos de un kilo no hace falta
+        assertEquals("g", Cantidades.unidadCaptura(Unidad.KG, ""));
+        assertEquals("g", Cantidades.unidadCaptura(Unidad.KG, null));
+        assertEquals("pzas", Cantidades.unidadCaptura(Unidad.PZA, "5000"));
+        assertEquals("pzas", Cantidades.unidadCaptura(null, "12")); // todavía no se elige el producto
+    }
 }

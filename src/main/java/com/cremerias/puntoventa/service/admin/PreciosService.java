@@ -14,6 +14,7 @@ import com.cremerias.puntoventa.repository.ProductoRepository;
 import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
+import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Ids;
 
 import java.math.BigDecimal;
@@ -394,7 +395,8 @@ public class PreciosService {
     }
 
     public static String vigencia(ReglaPrecio r) {
-        return "desde " + r.vigenteDesde() + (r.vigenteHasta() == null ? "" : " hasta " + r.vigenteHasta());
+        return "desde el " + EnPalabras.fecha(r.vigenteDesde())
+                + (r.vigenteHasta() == null ? "" : " hasta el " + EnPalabras.fecha(r.vigenteHasta()));
     }
 
     public static String valor(Escala e) {

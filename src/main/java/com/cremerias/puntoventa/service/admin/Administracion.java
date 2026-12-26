@@ -25,6 +25,7 @@ public class Administracion {
     private final NominaService nomina;
     private final AlertaService alertas;
     private final BitacoraService bitacora;
+    private final PuestaEnMarchaService puestaEnMarcha;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
         this.sucursales = new SucursalService(database, dispositivoId);
@@ -45,6 +46,7 @@ public class Administracion {
         this.nomina = new NominaService(database, dispositivoId);
         this.alertas = new AlertaService(database, reloj, dispositivoId);
         this.bitacora = new BitacoraService(database);
+        this.puestaEnMarcha = new PuestaEnMarchaService(database);
     }
 
     public SucursalService sucursales() {
@@ -113,5 +115,9 @@ public class Administracion {
 
     public BitacoraService bitacora() {
         return bitacora;
+    }
+
+    public PuestaEnMarchaService puestaEnMarcha() {
+        return puestaEnMarcha;
     }
 }
