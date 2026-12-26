@@ -224,8 +224,8 @@ final class DialogoCompra {
         scroll.setFitToWidth(true);
         scroll.setPrefViewportHeight(250);
         scroll.getStyleClass().add("scroll-surtido");
-        Label vacio = Ui.texto("Agrega los productos de la nota: elige el producto y la presentación en que llegó, "
-                + "y presiona «Agregar». Luego escribe lo pagado, lo bonificado (si te regalaron algo) y el costo.",
+        Label vacio = Ui.texto("Escanea o escribe cada producto de la nota y pulsa «Agregar». Después pon cuánto llegó "
+                + "y cuánto costó.",
                 "campo-ayuda");
 
         Label total = Ui.texto("$0.00", "surtido-total");
@@ -269,11 +269,11 @@ final class DialogoCompra {
         regalo.valorProperty().addListener((o, x, y) -> recalcular[0].run());
         redibujar[0] = () -> {
             grid.getChildren().clear();
-            String[] titulos = {"Producto", "Pagado", "Bonificado", "Costo unitario", "Importe", ""};
+            String[] titulos = {"Producto", "Pagado", "Regalado", "Costo unitario", "Importe", ""};
             for (int i = 0; i < titulos.length; i++) {
                 Label t = new Label(titulos[i]);
                 t.getStyleClass().add("grid-surtido-encabezado");
-                if ("Bonificado".equals(titulos[i])) {
+                if ("Regalado".equals(titulos[i])) {
                     t.setTooltip(new Tooltip("Lo que el proveedor te regaló. Déjalo vacío si no hubo regalo."));
                 }
                 grid.add(t, i, 0);

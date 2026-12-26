@@ -15,7 +15,7 @@ import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.Errores;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
-import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
+import com.cremerias.puntoventa.ui.componentes.Pestanas;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.util.Cantidades;
@@ -25,6 +25,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -67,10 +68,13 @@ public class ProductosVista {
     private final BarraHerramientas barra = new BarraHerramientas();
     private final ComboBox<Estado> estado;
     private final TablaDatos<Fila> tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
-    private final ResumenMetricas.Metrica metricaProductos;
-    private final ResumenMetricas.Metrica metricaOfertar;
-    private final ResumenMetricas.Metrica metricaMinimo;
-    private final ResumenMetricas.Metrica metricaAgotados;
+    /** Pestañas con su número: reemplazan las tarjetas de arriba y el filtro desplegable. */
+    private final Pestanas pestanas = new Pestanas();
+    private final ToggleButton pestanaTodos;
+    private final ToggleButton pestanaOfertar;
+    private final ToggleButton pestanaMinimo;
+    private final ToggleButton pestanaAgotados;
+    private final ToggleButton pestanaSinSurtir;
     /** Productos que llevan su plazo sin venderse (avisos para el supervisor), por id. */
     private Map<String, SinVenta> paraOfertar = Map.of();
 
@@ -85,22 +89,21 @@ public class ProductosVista {
         // Sin botón «Actualizar»: se vuelve a leer sola cada 20 segundos mientras está a la vista.
         com.cremerias.puntoventa.ui.admin.RutasPagina.refrescarSolo(pagina, () -> actualizar(false));
 
-        ResumenMetricas resumen = new ResumenMetricas();
-        metricaProductos = resumen.agregar("Productos").principal();
-        metricaOfertar = resumen.agregar("Se venden poco");
-        metricaMinimo = resumen.agregar("En su mínimo");
-        metricaAgotados = resumen.agregar("Agotados");
+        pestanaTodos = pestanas.agregar("Todos");
+        pestanaMinimo = pestanas.agregar("En su mínimo");
+        pestanaAgotados = pestanas.agregar("Agotados");
+        pestanaOfertar = pestanas.agregar("Se venden poco");
+        pestanaSinSurtir = pestanas.agregar("Aún sin surtir");
 
         barra.buscador("Buscar por nombre, clave o código");
-        estado = barra.filtro("Estado", new ComboBox<>(FXCollections.observableArrayList(Estado.values())), Estado.TODOS,
-                e -> e.texto);
+        estado = new ComboBox<>(FXCollections.observableArrayList(Estado.values()));
         estado.setValue(Estado.TODOS);
         barra.setAlCambiar(this::filtrar);
-        // Tocar una tarjeta muestra solo esos productos (un clic en lugar de abrir el filtro).
-        metricaProductos.alPulsar("Ver todos los productos", () -> estado.setValue(Estado.TODOS));
-        metricaOfertar.alPulsar("Ver solo los que se venden poco", () -> estado.setValue(Estado.OFERTAR));
-        metricaMinimo.alPulsar("Ver solo los productos en su mínimo", () -> estado.setValue(Estado.EN_MINIMO));
-        metricaAgotados.alPulsar("Ver solo los productos agotados", () -> estado.setValue(Estado.AGOTADOS));
+        pestanas.seleccionProperty().addListener((o, x, y) -> {
+            estado.setValue(y == pestanaOfertar ? Estado.OFERTAR : y == pestanaMinimo ? Estado.EN_MINIMO
+                    : y == pestanaAgotados ? Estado.AGOTADOS : y == pestanaSinSurtir ? Estado.SIN_SURTIR : Estado.TODOS);
+            filtrar();
+        });
 
         tabla.setClave(f -> f.producto().id());
         tabla.producto("Producto", f -> f.producto().nombre(), ProductosVista::detalle, f -> f.producto().categoria()).flexible(260);
@@ -117,7 +120,7 @@ public class ProductosVista {
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar));
 
         VBox panel = Ui.panelTabla(barra, tabla);
-        pagina.getChildren().addAll(resumen, panel);
+        pagina.getChildren().addAll(pestanas, panel);
         raiz = Ui.ajustable(pagina, panel, 300);
     }
 
@@ -149,12 +152,14 @@ public class ProductosVista {
             tabla.setDatos(d.filas());
             long enMinimo = d.filas().stream().filter(Fila::enMinimo).count();
             long agotados = d.filas().stream().filter(Fila::agotado).count();
-            metricaProductos.setValor(d.filas().size());
-            metricaOfertar.setValor(paraOfertar.size())
-                    .setContexto(paraOfertar.isEmpty() ? "Todo se está vendiendo" : "Conviene ofrecerlos")
-                    .setTono(paraOfertar.isEmpty() ? null : Etiqueta.Tono.AVISO);
-            metricaMinimo.setValor(enMinimo).setTono(enMinimo > 0 ? Etiqueta.Tono.AVISO : null);
-            metricaAgotados.setValor(agotados).setTono(agotados > 0 ? Etiqueta.Tono.PELIGRO : null);
+            long sinSurtir = d.filas().stream().filter(f -> !f.surtido()).count();
+            Pestanas.setContador(pestanaTodos, d.filas().size(), false);
+            Pestanas.setContador(pestanaMinimo, (int) enMinimo, true);
+            Pestanas.setContador(pestanaAgotados, (int) agotados, true);
+            Pestanas.setContador(pestanaOfertar, paraOfertar.size(), true);
+            Pestanas.setContador(pestanaSinSurtir, (int) sinSurtir, false);
+            pestanaSinSurtir.setVisible(sinSurtir > 0);
+            pestanaSinSurtir.setManaged(sinSurtir > 0);
             filtrar();
         }, e -> tabla.error("No se pudieron cargar los productos.", Errores.mensaje(e), this::actualizar));
     }

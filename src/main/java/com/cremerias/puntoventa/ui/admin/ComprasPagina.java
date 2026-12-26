@@ -181,7 +181,7 @@ public class ComprasPagina extends Pagina {
         compras.texto("Proveedor", CompraService.Resumen::proveedor).flexible(180);
         var columnaLineas = compras.numero("Productos", CompraService.Resumen::lineas, String::valueOf).ancho(96);
         compras.dinero("Total", CompraService.Resumen::totalCentavos).ancho(124);
-        var columnaBonificacion = compras.etiqueta("Bonificación", c -> c.conBonificacion() ? c.politica().nombre() : null,
+        var columnaBonificacion = compras.etiqueta("Mercancía regalada", c -> c.conBonificacion() ? c.politica().nombre() : null,
                 t -> t == null ? null : "Con bonificación", t -> Etiqueta.Tono.INFO).ancho(150);
         compras.texto("Registró", CompraService.Resumen::usuario).ancho(170).oculta();
         var columnaAcciones = compras.acciones(

@@ -374,8 +374,7 @@ final class DialogoSurtido {
         scroll.setFitToWidth(true);
         scroll.setPrefViewportHeight(260);
         scroll.getStyleClass().add("scroll-surtido");
-        Label vacio = Ui.texto("Escanea los productos que vas a enviar (cada lectura suma uno; la caja suma sus piezas), "
-                + "o elige el producto, escribe la cantidad y presiona «Agregar» o Enter.", "campo-ayuda");
+        Label vacio = Ui.texto("Escanea cada producto que vas a enviar, o búscalo por nombre, pon la cantidad y pulsa Enter.", "campo-ayuda");
 
         // Sin margen y sin precio anterior no hay de dónde sacar el precio: se dice una vez, con la salida.
         HBox avisoPrecios = Formulario.nota("mdi2t-tag-off-outline", "", "aviso");

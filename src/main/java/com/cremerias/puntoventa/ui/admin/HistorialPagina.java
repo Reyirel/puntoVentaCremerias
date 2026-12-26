@@ -59,7 +59,7 @@ public class HistorialPagina extends Pagina {
         TIPOS.put("CSU", "Surtidos cancelados");
         TIPOS.put("DVS", "Devoluciones de sucursal");
         TIPOS.put("AJU", "Ajustes de inventario");
-        TIPOS.put("TRA", "Transformaciones");
+        TIPOS.put("TRA", "Productos convertidos");
         TIPOS.put("MER", "Mermas");
         TIPOS.put("CRT", "Cortes de caja");
         TIPOS.put("CAN", "Ventas canceladas");

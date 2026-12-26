@@ -133,7 +133,7 @@ final class Formatos {
                     return "Compra";
                 }
                 case "TRA" -> {
-                    return "Transformación";
+                    return "Producto convertido";
                 }
                 case "DVS" -> {
                     return "Devolución de sucursal";

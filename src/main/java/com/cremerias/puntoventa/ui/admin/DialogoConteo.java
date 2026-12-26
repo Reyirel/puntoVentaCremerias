@@ -252,7 +252,7 @@ final class DialogoConteo {
         scroll.setPrefViewportHeight(260);
         scroll.getStyleClass().add("scroll-surtido");
         d.setContenido(Formulario.campo("Dónde cuentas", lugar), captura, vacio, scroll, resumen,
-                Formulario.opcional("Acta o referencia del conteo", documento));
+                Formulario.opcional("Nota", documento));
         redibujar.run();
 
         Runnable aplicar = () -> {
@@ -299,7 +299,7 @@ final class DialogoConteo {
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.separarBotones();
-        d.agregarBoton("Aplicar diferencias", "mdi2c-check", aplicar, "accent");
+        d.agregarBoton("Guardar conteo", "mdi2c-check", aplicar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(escaner);
         d.vigilarCambios(documento);

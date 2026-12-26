@@ -16,8 +16,6 @@ import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
-import javafx.scene.control.MenuButton;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -216,23 +214,14 @@ public class IndicadoresVista {
 
         Button hoyBtn = acceso("Hoy", () -> fijarRango(hoy, hoy));
         Button semana = acceso("Esta semana", () -> fijarRango(hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), hoy));
-        Button anterior = acceso("Mes anterior", () -> {
-            YearMonth m = YearMonth.from(hoy).minusMonths(1);
-            fijarMes(m.getYear(), m.getMonthValue());
-        });
-        Button esteMes = acceso("Este mes", () -> fijarMes(hoy.getYear(), hoy.getMonthValue()));
 
-        // Los accesos van en un solo botón «Periodo»: con la sucursal y el mes a la vista no cabían.
-        MenuButton periodo = new MenuButton("Periodo", new FontIcon("mdi2c-calendar-range"));
-        periodo.getStyleClass().add("boton-periodo");
-        periodo.setAccessibleText("Elegir un periodo");
-        periodo.setTooltip(new javafx.scene.control.Tooltip("Hoy, esta semana, este mes o el mes anterior"));
-        periodo.setMinWidth(Region.USE_PREF_SIZE);
-        for (Button b : List.of(hoyBtn, semana, esteMes, anterior)) {
-            MenuItem item = new MenuItem(b.getText());
-            item.setOnAction(e -> b.fire());
-            periodo.getItems().add(item);
+        // «Este mes» y «Mes anterior» ya se eligen con el mes: solo quedan a la vista «Hoy» y «Esta semana».
+        for (Button b : List.of(hoyBtn, semana)) {
+            b.getStyleClass().setAll("button", "flat");
+            b.setMinWidth(Region.USE_PREF_SIZE);
         }
+        HBox periodo = new HBox(4, hoyBtn, semana);
+        periodo.setAlignment(Pos.CENTER_LEFT);
         HBox fila = new HBox(8, modo, comboMes, comboAnio, rango, new Region(), periodo);
         HBox.setHgrow(fila.getChildren().get(4), Priority.ALWAYS);
         fila.setAlignment(Pos.CENTER_LEFT);
@@ -312,7 +301,7 @@ public class IndicadoresVista {
     }
 
     private Node construirTarjetas() {
-        tarjetaVenta = new Tarjeta("Venta neta").principal();
+        tarjetaVenta = new Tarjeta("Lo vendido").principal();
         tarjetaUtilidad = new Tarjeta("Ganancia de lo vendido");
         tarjetaMargen = new Tarjeta("Ganancia en %");
         tarjetaMeta = new Tarjeta("Avance de la meta del mes");
@@ -389,16 +378,16 @@ public class IndicadoresVista {
     private Node construirDetalle() {
         grupoVentas = new Grupo("Tickets y clientes");
         grupoVentas.agregar("tickets", "Número de tickets");
-        grupoVentas.agregar("ticket", "Ticket promedio");
-        grupoVentas.agregar("articulos", "Artículos por ticket");
-        grupoVentas.agregar("articulo", "Valor promedio del artículo");
+        grupoVentas.agregar("ticket", "Gasto promedio por ticket");
+        grupoVentas.agregar("articulos", "Productos por ticket");
+        grupoVentas.agregar("articulo", "Precio promedio por producto");
         grupoVentas.agregar("clientes", "Clientes por día");
         grupoVentas.agregar("empleado", "Clientes por empleado al día");
         grupoVentas.agregar("mayor", "Horas de mayor venta");
         grupoVentas.agregar("menor", "Horas de menor venta");
 
         grupoKilos = new Grupo("Kilos vendidos");
-        grupoKilos.agregar("kilos", "Kilos vendidos (gramaje neto)");
+        grupoKilos.agregar("kilos", "Kilos vendidos");
         grupoKilos.agregar("meta", "Meta de kilos del mes");
         grupoKilos.agregar("diferencia", "Diferencia contra la meta");
         marcas = new VBox(6);
@@ -503,7 +492,7 @@ public class IndicadoresVista {
         Diseno.recortarRedondeado(panelTabla, Diseno.RADIO_PANEL);
 
         zonaComparacion = new StackPane(graficaSucursales);
-        VBox panelGrafica = new VBox(cabeceraPanel("Venta neta por sucursal"), zonaComparacion);
+        VBox panelGrafica = new VBox(cabeceraPanel("Lo vendido por sucursal"), zonaComparacion);
         panelGrafica.getStyleClass().add("panel");
         zonaComparacion.setPadding(new Insets(0, 16, 8, 4));
         Label titulo = new Label("Comparación por sucursal");
@@ -875,7 +864,7 @@ public class IndicadoresVista {
                         .ayuda("Con ella se calculan el avance, la meta diaria y lo que falta."),
                 Formulario.seccionSeparada("Otras metas", "Opcionales. Las que dejes vacías no suman en el avance total.",
                         Formulario.fila(Formulario.opcional("Kilos vendidos", campoKilos),
-                                Formulario.opcional("Artículos por ticket", campoArticulos)),
+                                Formulario.opcional("Productos por ticket", campoArticulos)),
                         Formulario.opcional("Ganancia (%)", Formulario.conUnidad(campoUtilidad, "%"))));
         Runnable guardar = () -> {
             long venta = campoVenta.centavosOCero();

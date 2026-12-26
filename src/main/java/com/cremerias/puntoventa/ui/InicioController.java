@@ -58,6 +58,9 @@ public class InicioController {
      * Abajo, siempre a la vista: letra más grande, los atajos del teclado, la versión (para decirla cuando se
      * pide ayuda) y la hora. La barra de arriba queda solo para dónde estás, la conexión y tu usuario.
      */
+    private static final String FILTRO_F1 = "cremerias.filtroF1";
+    private static final String ATAJOS_ACTUALES = "cremerias.atajosF1";
+
     private boolean esAdministrador() {
         return navegador.contexto().sesionActual().obtener()
                 .map(x -> x.usuario().rol() == Rol.ADMINISTRADOR).orElse(false);
@@ -98,14 +101,32 @@ public class InicioController {
         nueva.managedProperty().bind(nueva.visibleProperty());
         barraInferior.getChildren().setAll(botonLetra(), atajos, espacio, nueva, version, separadorInferior(), hora);
         revisarVersionNueva(nueva);
+        // La ventana es la misma para todas las sesiones: el filtro se pone una sola vez y pregunta quién está
+        // dentro al pulsar F1. Antes quedaba pegado tras una sesión de administrador y en la caja del supervisor
+        // F1 abría «Atajos» en lugar de «Buscar».
         barraInferior.sceneProperty().addListener((o, a, escena) -> {
-            if (escena != null && conF1) {
+            if (escena != null && !escena.getProperties().containsKey(FILTRO_F1)) {
+                escena.getProperties().put(FILTRO_F1, Boolean.TRUE);
                 escena.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
-                    if (e.getCode() == javafx.scene.input.KeyCode.F1) {
+                    if (e.getCode() == javafx.scene.input.KeyCode.F1
+                            && escena.getProperties().get(ATAJOS_ACTUALES) instanceof java.util.function.BooleanSupplier mostrar
+                            && mostrar.getAsBoolean()) {
                         e.consume();
-                        mostrarAtajos();
                     }
                 });
+            }
+            if (escena != null) {
+                if (conF1) {
+                    escena.getProperties().put(ATAJOS_ACTUALES, (java.util.function.BooleanSupplier) () -> {
+                        if (!esAdministrador()) {
+                            return false;
+                        }
+                        mostrarAtajos();
+                        return true;
+                    });
+                } else {
+                    escena.getProperties().remove(ATAJOS_ACTUALES);
+                }
             }
         });
     }

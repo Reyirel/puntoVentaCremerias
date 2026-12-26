@@ -64,7 +64,7 @@ public final class DialogoCorte {
         if (r.numeroDevoluciones() > 0) {
             resumen.getChildren().addAll(
                     texto("Devoluciones", r.numeroDevoluciones() + "  (" + Dinero.formatear(r.totalDevuelto()) + ")"),
-                    fila("Venta neta", r.ventaNeta(), true));
+                    fila("Vendido menos devoluciones", r.ventaNeta(), true));
         }
         resumen.setPrefWidth(320);
         resumen.setMinWidth(300);
@@ -82,8 +82,10 @@ public final class DialogoCorte {
         TextField[] notasRef = new TextField[1];
         Runnable recalcular = () -> {
             long total = 0;
+            boolean empezo = false;
             for (int i = 0; i < DENOMINACIONES.length; i++) {
                 String t = campos.get(i).getText();
+                empezo |= t != null && !t.isBlank();
                 long piezas = t == null || t.isBlank() ? 0 : Long.parseLong(t);
                 long sub = piezas * DENOMINACIONES[i];
                 subtotales.get(i).setText(piezas == 0 ? "—" : Dinero.formatear(sub));
@@ -91,13 +93,17 @@ public final class DialogoCorte {
             }
             totalContado.setText(Dinero.formatear(total));
             long dif = total - r.efectivoEsperado();
-            diferencia.setText(dif == 0 ? "Cuadra exacto" : (dif < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(dif)));
-            diferencia.pseudoClassStateChanged(FALTANTE, dif < 0);
-            diferencia.pseudoClassStateChanged(SOBRANTE, dif > 0);
+            // Antes de contar nada no se dice «Faltan…» en rojo ni se exige el motivo: asustaba al cajero.
+            boolean mostrarDif = empezo || r.efectivoEsperado() == 0;
+            diferencia.setText(!mostrarDif ? "Escribe cuántos billetes y monedas de cada uno hay en el cajón"
+                    : dif == 0 ? "Cuadra exacto" : (dif < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(dif)));
+            diferencia.pseudoClassStateChanged(FALTANTE, mostrarDif && dif < 0);
+            diferencia.pseudoClassStateChanged(SOBRANTE, mostrarDif && dif > 0);
             totalContado.setUserData(total);
             if (notasRef[0] != null) {
-                notasRef[0].setPromptText(dif == 0 ? "Notas del cierre (opcional)"
-                        : "¿Por qué " + (dif < 0 ? "falta" : "sobra") + " dinero? (obligatorio)");
+                boolean pedir = mostrarDif && dif != 0;
+                notasRef[0].setPromptText(pedir ? "¿Por qué " + (dif < 0 ? "falta" : "sobra") + " dinero? (obligatorio)"
+                        : "Notas del cierre (opcional)");
             }
         };
 

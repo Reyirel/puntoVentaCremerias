@@ -105,7 +105,7 @@ final class DialogoCantidad {
         Runnable actualizar = () -> {
             error.setVisible(false);
             vistaPrevia.setText(cantidad.get()
-                    .map(c -> producto.unidad().formatear(c) + (granel ? "" : " pzas") + "  ·  "
+                    .map(c -> producto.unidad().formatear(c) + (granel ? "" : c.compareTo(BigDecimal.ONE) == 0 ? " pza" : " pzas") + "  ·  "
                             + Dinero.formatear(producto.importe(c)))
                     .orElse(" "));
         };

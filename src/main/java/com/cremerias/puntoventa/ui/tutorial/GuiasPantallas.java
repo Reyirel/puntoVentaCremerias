@@ -188,19 +188,20 @@ public final class GuiasPantallas {
                                             + "le da otro porcentaje solo a ese.")))),
 
             Map.entry("almacen", new Guia("Inventario del almacén",
-                    "Aquí ves cuánta mercancía hay en el almacén y cuánto vale. Cada compra entra como un lote "
+                    "Aquí ves cuánta mercancía hay en el almacén y cuánto vale. Cada compra entra por separado, "
                             + "con su costo y su fecha.",
                     List.of(e("mdi2c-cart-arrow-down", "Entra una compra"),
-                            e("mdi2l-layers-outline", "Se guarda como lote"),
+                            e("mdi2l-layers-outline", "Se guarda con su fecha"),
                             e("mdi2t-truck-delivery-outline", "Al surtir sale el más viejo"),
                             e("mdi2w-warehouse", "Aquí ves lo que queda")),
                     List.of(
                             p("mdi2w-warehouse", "Cuánto hay de cada producto",
-                                    "La tabla muestra la existencia y su valor al costo. Busca un producto escribiendo "
+                                    "La tabla muestra cuánto hay y lo que costó. Arriba, las pestañas «Con existencia» "
+                                            + "y «Agotados» dicen cuántos hay de cada uno. Busca un producto escribiendo "
                                             + "su nombre o escaneándolo."),
-                            p("mdi2l-layers-outline", "«Ver lotes»",
-                                    "Muestra cada entrada por separado, con su costo y la fecha en que llegó. Al surtir "
-                                            + "siempre sale primero el lote más antiguo, para que nada se eche a perder."),
+                            p("mdi2l-layers-outline", "«Ver entradas»",
+                                    "Muestra cada compra por separado, con su costo y la fecha en que llegó. Al surtir "
+                                            + "siempre sale primero lo más antiguo, para que nada se eche a perder."),
                             p("mdi2c-cart-arrow-down", "«Nueva compra»",
                                     "Atajo para registrar mercancía que llegó del proveedor. Es lo mismo que en Compras."),
                             p("mdi2c-clipboard-edit-outline", "«Ajustar»",
@@ -222,7 +223,7 @@ public final class GuiasPantallas {
                                     "Escanea o busca cada producto y escribe cuántos llegaron y a qué costo. Si viene en "
                                             + "caja, elige la presentación «Caja» y el sistema cuenta las piezas."),
                             p("mdi2g-gift-outline", "Mercancía de regalo",
-                                    "Si el proveedor te regaló piezas, escríbelas en «Bonificado». Ahí mismo eliges si el "
+                                    "Si el proveedor te regaló piezas, escríbelas en «Regalado». Ahí mismo eliges si el "
                                             + "costo se reparte entre todo lo que llegó o si lo regalado entra a costo cero."),
                             p("mdi2k-keyboard-return", "«Devolver al proveedor»",
                                     "Si algo llegó mal, regístralo aquí: sale del almacén y queda anotado con su motivo.")))),
@@ -241,7 +242,7 @@ public final class GuiasPantallas {
                             p("mdi2b-barcode-scan", "«Conteo con escáner»",
                                     "Para contar todo de una vez: escanea pieza por pieza lo que hay en el anaquel y al "
                                             + "final el sistema hace solo los ajustes de lo que no coincidió."),
-                            p("mdi2s-swap-horizontal", "Transformaciones",
+                            p("mdi2s-swap-horizontal", "Convertir productos",
                                     "Cuando un producto se convierte en otro (por ejemplo un queso en bloque que se "
                                             + "rebana), registra cuánto sale de uno y cuánto entra del otro."),
                             p("mdi2a-alert-outline", "Existencias negativas",
@@ -602,8 +603,8 @@ public final class GuiasPantallas {
                             e("mdi2c-chart-line", "Lees los números")),
                     List.of(
                             p("mdi2c-calendar-range", "Elige el periodo y la sucursal",
-                                    "Elige el mes, el año o un rango de fechas. En «Periodo» están los atajos: hoy, esta "
-                                            + "semana, este mes o el anterior. Al principio eliges qué sucursal ver."),
+                                    "Elige el mes, el año o un rango de fechas. A la derecha están «Hoy» y «Esta "
+                                            + "semana» para verlos de un clic. Al principio eliges qué sucursal ver."),
                             p("mdi2c-chart-line", "Las tarjetas de arriba",
                                     "Cuánto se vendió, cuánto se ganó (la venta menos lo que costó) y cómo vas contra la "
                                             + "meta. Más abajo, «Lo que te queda» ya descuenta gastos, nómina y mermas."),
@@ -681,7 +682,7 @@ public final class GuiasPantallas {
                                             + "de guardar te dice en cuánto queda la existencia."),
                             p("mdi2b-barcode-scan", "«Conteo con escáner»",
                                     "Escanea todo lo que hay en el anaquel; al final el sistema ajusta solo las diferencias."),
-                            p("mdi2s-swap-horizontal", "Transformaciones",
+                            p("mdi2s-swap-horizontal", "Convertir productos",
                                     "Cuando un producto se convierte en otro (un queso que se rebana), registra cuánto "
                                             + "sale de uno y cuánto entra del otro.")))),
 
@@ -708,9 +709,10 @@ public final class GuiasPantallas {
                     List.of(
                             p("mdi2m-magnify", "Busca",
                                     "Escribe el nombre o escanea el producto."),
-                            p("mdi2f-filter-outline", "Filtra por estado",
-                                    "«En mínimo»: se están acabando y el sistema ya los pidió al almacén. «Agotados»: ya no "
-                                            + "hay. «Se venden poco»: llevan tiempo sin venderse, conviene ofrecerlos."),
+                            p("mdi2f-filter-outline", "Las pestañas",
+                                    "Cada una dice cuántos hay. «En su mínimo»: se están acabando y el sistema ya los pidió "
+                                            + "al almacén. «Agotados»: ya no hay. «Se venden poco»: llevan tiempo sin "
+                                            + "venderse, conviene ofrecerlos."),
                             p("mdi2i-information-outline", "Solo consulta",
                                     "Aquí no se cambia nada: la existencia baja con cada venta y sube con cada surtido del "
                                             + "almacén.")))),
@@ -721,8 +723,8 @@ public final class GuiasPantallas {
                             e("mdi2c-chart-line", "Lees los números")),
                     List.of(
                             p("mdi2c-calendar-range", "Elige el periodo",
-                                    "Elige el mes, el año o un rango de fechas. En «Periodo» están los atajos: hoy, esta "
-                                            + "semana, este mes o el anterior."),
+                                    "Elige el mes, el año o un rango de fechas. A la derecha están «Hoy» y «Esta "
+                                            + "semana» para verlos de un clic."),
                             p("mdi2c-chart-line", "Las tarjetas",
                                     "Cuánto vendió tu tienda, en cuántos tickets y cómo va contra su meta del mes."),
                             p("mdi2c-chart-bar", "Las gráficas",

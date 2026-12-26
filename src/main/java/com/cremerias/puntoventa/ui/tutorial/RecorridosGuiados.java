@@ -170,10 +170,10 @@ public final class RecorridosGuiados {
                     "Filtra por fecha", Destino.ver(boton("Periodo")),
                     "No se puede borrar", Destino.ver(tabla()))),
             Map.entry("ajustes", Map.of(
-                    "Transformaciones", Destino.ver(texto("Transformaciones")),
+                    "Convertir productos", Destino.ver(texto("Convertir productos")),
                     "Existencias negativas", Destino.ver(texto("Existencias negativas")))),
             Map.entry("sup.ajustes", Map.of(
-                    "Transformaciones", Destino.ver(texto("Transformaciones")))),
+                    "Convertir productos", Destino.ver(texto("Convertir productos")))),
             Map.entry("sup.recepcion", Map.of(
                     "Elige el surtido", Destino.hacer(boton("Recibir"),
                             "Pulsa «Recibir» en el surtido que llegó. Te enseño cómo se confirma.",
@@ -192,7 +192,7 @@ public final class RecorridosGuiados {
                     "Confirma", OMITIR)),
             Map.entry("sup.productos", Map.of(
                     "Busca", Destino.ver(indicacion("Buscar")),
-                    "Filtra por estado", Destino.ver(indicacion("Filtrar por estado")),
+                    "Las pestañas", Destino.ver(clase("pestanas")),
                     "Solo consulta", Destino.ver(tabla()))),
             Map.entry("sup.cortes", Map.of(
                     "Faltante o sobrante", Destino.ver(texto("Diferencia")),

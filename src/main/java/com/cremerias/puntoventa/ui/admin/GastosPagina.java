@@ -179,6 +179,14 @@ public class GastosPagina extends Pagina {
     }
 
     /** Los gastos fijos del mes pasado que faltan en este, para registrarlos de un clic (se puede quitar alguno). */
+    /** Lo que normalmente es cada categoría: la renta y los seguros se pagan igual cada mes; la luz cambia. */
+    static TipoGasto tipoPara(CategoriaGasto c) {
+        return switch (c) {
+            case RENTA, INTERNET, SEGURO_LOCAL, IMSS_INFONAVIT, IMPUESTO_NOMINA -> TipoGasto.FIJO;
+            default -> TipoGasto.VARIABLE;
+        };
+    }
+
     private void repetirFijos() {
         Sucursal s = sucursal.getValue();
         YearMonth m = mes.getValue();
@@ -279,11 +287,38 @@ public class GastosPagina extends Pagina {
         Formulario.Campo campoConcepto = Formulario.campo("Concepto", concepto);
         Formulario.Campo campoMonto = Formulario.campo("Monto", monto);
         Formulario.Campo campoTipo = Formulario.campo("Tipo", tipoGasto)
-                .ayuda("Fijo: se repite igual cada periodo. Variable: cambia.");
+                .ayuda("Se elige solo con la categoría. Fijo: se paga igual cada mes (renta). Variable: cambia (luz).");
         concepto.textProperty().addListener((o, x, y) -> campoConcepto.setError(null));
         monto.textProperty().addListener((o, x, y) -> campoMonto.setError(null));
-        d.setContenido(Formulario.fila(Formulario.campo("Fecha", fecha), campoTipo),
-                Formulario.campo("Categoría", categoria), campoConcepto, campoMonto, Formulario.opcional("Nota", nota));
+        if (nuevoGasto) {
+            // Menos que escribir: la categoría ya dice si es fijo y el concepto sale solo («Renta de diciembre»).
+            String[] puesto = {null};
+            Runnable proponer = () -> {
+                CategoriaGasto c = categoria.getValue();
+                if (c == null) {
+                    return;
+                }
+                tipoGasto.setValor(tipoPara(c));
+                LocalDate dia = fecha.getValue() == null ? LocalDate.now() : fecha.getValue();
+                String propuesto = c.nombre() + " de " + dia.getMonth().getDisplayName(java.time.format.TextStyle.FULL,
+                        java.util.Locale.forLanguageTag("es-MX"));
+                String actual = concepto.getText() == null ? "" : concepto.getText();
+                if (actual.isBlank() || actual.equals(puesto[0])) {
+                    concepto.setText(propuesto);
+                    puesto[0] = propuesto;
+                }
+                var ultimo = a.admin().gastos().listar(a.usuario(), s.id(), java.time.YearMonth.from(dia).minusMonths(1))
+                        .stream().filter(x -> x.categoria() == c && x.montoCentavos() > 0)
+                        .max(java.util.Comparator.comparing(x -> x.fecha() == null ? Instant.EPOCH : x.fecha()));
+                campoMonto.ayuda(ultimo.map(x -> "El mes pasado fue de " + Dinero.formatear(x.montoCentavos()) + ".")
+                        .orElse(""));
+            };
+            categoria.valueProperty().addListener((o, x, y) -> proponer.run());
+            fecha.valueProperty().addListener((o, x, y) -> proponer.run());
+            proponer.run();
+        }
+        d.setContenido(Formulario.fila(Formulario.campo("Fecha", fecha), Formulario.campo("Categoría", categoria)),
+                campoTipo, campoConcepto, campoMonto, Formulario.opcional("Nota", nota));
         boolean[] duplicadoAvisado = {false};
         java.util.function.Consumer<Boolean> guardarYSeguir = otro -> {
             boolean valido = true;

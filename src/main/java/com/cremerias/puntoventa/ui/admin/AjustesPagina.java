@@ -127,7 +127,7 @@ public class AjustesPagina extends Pagina {
                 "Corrige existencias con su motivo o convierte un producto en otro.", conteo, principal);
         Pestanas pestanas = new Pestanas();
         pestanaAjustes = pestanas.agregar("Ajustes");
-        pestanaTransformaciones = pestanas.agregar("Transformaciones");
+        pestanaTransformaciones = pestanas.agregar("Convertir productos");
         pestanaNegativos = pestanas.agregar("Existencias negativas");
 
         desde = new DatePicker(LocalDate.now().minusDays(29));
@@ -160,7 +160,7 @@ public class AjustesPagina extends Pagina {
                 barraTransformaciones.agregar(periodo);
             }
             principal.setVisible(!pestanaNegativos.isSelected());
-            principal.setText(pestanaTransformaciones.isSelected() ? "Nueva transformación" : "Nuevo ajuste");
+            principal.setText(pestanaTransformaciones.isSelected() ? "Convertir un producto" : "Nuevo ajuste");
         });
         barraAjustes.agregar(periodo);
         if (fija != null) {
@@ -260,6 +260,9 @@ public class AjustesPagina extends Pagina {
         lugar.setMaxWidth(Double.MAX_VALUE);
         lugar.setValue(ubicacionFija != null ? ubicacionFija : ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
         Formulario.Campo campoLugar = Formulario.campo("Ubicación", lugar);
+        // Con un solo lugar posible (el supervisor en su tienda) no hay nada que elegir: no se muestra.
+        campoLugar.setVisible(ubicaciones.size() > 1);
+        campoLugar.setManaged(ubicaciones.size() > 1);
         ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(productos);
         producto.setMaxWidth(Double.MAX_VALUE);
         producto.setId("ajuste-producto");
@@ -296,6 +299,8 @@ public class AjustesPagina extends Pagina {
         TextField documento = new TextField();
         documento.setPromptText("Ej. Acta de conteo 12, nota de cortesía 45");
         Formulario.Campo campoDocumento = Formulario.campo("Documento de referencia", documento);
+        // Solo se ve cuando el motivo lo pide; el resto de las veces solo estorbaba.
+        campoDocumento.managedProperty().bind(campoDocumento.visibleProperty());
         TextField nota = new TextField();
         nota.setId("ajuste-nota");
         nota.setPromptText("Qué pasó");
@@ -312,6 +317,7 @@ public class AjustesPagina extends Pagina {
                 direccion.setValor(m.signo() > 0 ? Direccion.ENTRA : Direccion.SALE);
             }
             campoDocumento.setOpcional(m == null || !m.pideDocumento());
+            campoDocumento.setVisible(m != null && m.pideDocumento());
             campoNota.setOpcional(m != AjusteService.Motivo.CORRECCION && m != AjusteService.Motivo.OTRO);
             ProductoCatalogo p = SelectorProducto.valor(producto);
             unidad.setUnidad(p == null ? null : p.unidad());
@@ -359,9 +365,7 @@ public class AjustesPagina extends Pagina {
         cargarExistencia.run();
 
         d.setContenido(Formulario.fila(campoLugar, Formulario.campo("Motivo", motivo)), campoProducto,
-                Formulario.fila(campoDireccion, campoCantidad), resumen, campoDocumento, campoNota,
-                Formulario.nota("mdi2i-information-outline", "Lo que sale se toma de lo más antiguo; lo que entra, "
-                        + "como lo más reciente. Un ajuste no reemplaza una compra, un surtido ni una devolución.", null));
+                Formulario.fila(campoDireccion, campoCantidad), resumen, campoDocumento, campoNota);
         Runnable guardar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             AjusteService.Motivo m = motivo.getValue();
@@ -427,8 +431,8 @@ public class AjustesPagina extends Pagina {
                 (t, v) -> Dinero.formatear(v) + Formatos.porUnidad(t.unidadDestino())).numero().ancho(140);
         transformaciones.texto("Registró", TransformacionService.Transformacion::usuario).ancho(170).oculta();
         transformaciones.setVacio(new EstadoVacio("mdi2s-swap-horizontal", "No hay transformaciones en estas fechas.",
-                "Convierte un producto en otro (p. ej. queso entero en paquetes) con «Nueva transformación».")
-                .accion("Nueva transformación", "mdi2p-plus", this::transformar));
+                "Convierte un producto en otro (p. ej. queso entero en paquetes) con «Convertir un producto».")
+                .accion("Convertir un producto", "mdi2p-plus", this::transformar));
         transformaciones.setSinResultados(EstadoVacio.sinResultados("No encontramos transformaciones con esa búsqueda.",
                 barraTransformaciones::limpiar));
         VBox panel = Ui.panelTabla(barraTransformaciones, transformaciones);
@@ -452,7 +456,7 @@ public class AjustesPagina extends Pagina {
     }
 
     private void transformar() {
-        Dialogo d = new Dialogo("Nueva transformación",
+        Dialogo d = new Dialogo("Convertir un producto",
                 "El producto de origen sale de sus lotes y el nuevo entra con todo su costo; la merma queda registrada.",
                 "mdi2s-swap-horizontal", Dialogo.Tono.ACENTO);
         d.setPrefWidth(660);

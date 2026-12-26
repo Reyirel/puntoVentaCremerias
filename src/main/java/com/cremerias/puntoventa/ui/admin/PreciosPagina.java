@@ -491,17 +491,35 @@ public class PreciosPagina extends Pagina {
         alCambiarAlcance.run();
         vista.run();
 
+        // Como en «Nuevo producto»: a la vista solo cliente, porcentaje y a qué productos. Lo que casi nunca
+        // cambia (cómo se calcula, sucursal, fechas y notas) va en «Más opciones», abierto si ya trae algo.
+        VBox masOpciones = new VBox(14,
+                Formulario.seccionSeparada("Cómo se calcula", null, tipo),
+                Formulario.seccionSeparada("Dónde y desde cuándo",
+                        "Si una sucursal tiene su propia ganancia, le gana a la de todas.",
+                        Formulario.campo("Sucursal", sucursal), Formulario.fila(campoDesde, conFin), campoHasta,
+                        Formulario.opcional("Notas", notas)));
+        boolean abiertas = tipo.getValor() != ReglaPrecio.Tipo.RECARGO_COSTO || sucursal.getValue() != TODAS
+                || conFin.isSelected() || !notas.getText().isBlank();
+        masOpciones.setVisible(abiertas);
+        masOpciones.setManaged(abiertas);
+        Button verMas = Ui.boton("", abiertas ? "mdi2c-chevron-up" : "mdi2c-chevron-down", "flat");
+        Runnable textoVerMas = () -> verMas.setText(masOpciones.isVisible() ? "Ocultar más opciones"
+                : "Más opciones: cómo se calcula, sucursal y fechas");
+        textoVerMas.run();
+        verMas.setOnAction(x -> {
+            boolean ver = !masOpciones.isVisible();
+            masOpciones.setVisible(ver);
+            masOpciones.setManaged(ver);
+            verMas.setGraphic(new org.kordamp.ikonli.javafx.FontIcon(ver ? "mdi2c-chevron-up" : "mdi2c-chevron-down"));
+            textoVerMas.run();
+        });
         d.setContenido(
-                Formulario.seccion("Cliente y porcentaje", null, new VBox(6, canal, ayudaCanal), tipo,
-                        campoPorcentaje, resumen),
-                Formulario.seccionSeparada("A qué aplica",
-                        "Si a un producto le tocan varias, gana la más particular: la suya, luego la de su categoría y al "
-                                + "final la de todos. La de una sucursal le gana a la de todas.",
-                        alcance, campoCategoria, campoProducto, campoPresentacion,
-                        Formulario.campo("Sucursal", sucursal)),
-                Formulario.seccionSeparada("Vigencia", "Para cambiar un porcentaje desde una fecha, termina la ganancia "
-                                + "actual y crea otra: así queda el historial.",
-                        Formulario.fila(campoDesde, conFin), campoHasta, Formulario.opcional("Notas", notas)));
+                Formulario.seccion("Para quién y cuánto", null, new VBox(6, canal, ayudaCanal), campoPorcentaje, resumen),
+                Formulario.seccionSeparada("A qué productos",
+                        "Si a un producto le tocan varias, gana la más particular: la suya, luego la de su categoría.",
+                        alcance, campoCategoria, campoProducto, campoPresentacion),
+                verMas, masOpciones);
 
         Runnable guardar = () -> {
             Optional<BigDecimal> pct = decimal(porcentaje.getText());

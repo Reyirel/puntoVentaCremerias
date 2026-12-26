@@ -3454,6 +3454,14 @@ HBox:con-pendientes .accion-texto {
     -fx-background-color: -aviso-suave;
 }
 
+/* Recién llegaron productos para ofertar: se resalta unos segundos en lugar de un aviso que tape «Cobrar». */
+.aviso-ofertar.recien {
+    -fx-background-color: -aviso-suave;
+    -fx-border-color: -aviso;
+    -fx-border-width: 2.5;
+    -fx-effect: dropshadow(gaussian, -aviso, 10, 0.2, 0, 0);
+}
+
 .aviso-ofertar-icono {
     -fx-background-color: -aviso-suave;
     -fx-background-radius: 8;
@@ -4700,4 +4708,23 @@ HBox:con-pendientes .accion-texto {
 
 .button.boton-barra-inferior.version-nueva .ikonli-font-icon {
     -fx-icon-color: -acento-texto;
+}
+
+/* «Ventas del turno» en la caja: el mismo encabezado naranja que el resto de las tablas. */
+.tabla-ventas > .column-header-background {
+    -fx-background-color: -acento;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6 6 0 0;
+}
+
+.tabla-ventas > .column-header-background .column-header,
+.tabla-ventas > .column-header-background > .filler {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-size: 40px;
+}
+
+.tabla-ventas .column-header .label {
+    -fx-font-family: "Inter SemiBold";
+    -fx-text-fill: -texto-inverso;
 }

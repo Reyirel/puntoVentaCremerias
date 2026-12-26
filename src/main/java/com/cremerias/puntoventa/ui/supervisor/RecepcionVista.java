@@ -17,7 +17,6 @@ import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
-import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Ids;
 import javafx.css.PseudoClass;
@@ -140,7 +139,7 @@ public class RecepcionVista {
             int invalidas = 0;
             for (int i = 0; i < p.lineas().size(); i++) {
                 RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
-                Optional<BigDecimal> llego = Cantidades.desdeCaptura(l.unidad(), campos.get(i).getText());
+                Optional<BigDecimal> llego = leer(l.unidad(), campos.get(i).getText());
                 BigDecimal dif = llego.map(x -> l.enviada().subtract(x)).orElse(null);
                 boolean invalida = llego.isEmpty() || llego.get().compareTo(l.enviada()) > 0;
                 campos.get(i).pseudoClassStateChanged(ERROR, invalida);
@@ -173,8 +172,8 @@ public class RecepcionVista {
             nombre.getStyleClass().add("celda-principal");
             nombre.setWrapText(true);
             Label enviada = new Label(Cantidades.formatear(l.unidad(), l.enviada()));
-            TextField llego = new TextField(Cantidades.aCaptura(l.unidad(), l.enviada()));
-            Campos.soloNumeros(llego, 0);
+            TextField llego = new TextField(escribir(l.unidad(), l.enviada()));
+            Campos.soloNumeros(llego, l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? 3 : 0);
             llego.setPrefColumnCount(6);
             llego.setAlignment(Pos.CENTER_RIGHT);
             llego.getStyleClass().add("recepcion-llego");
@@ -186,7 +185,9 @@ public class RecepcionVista {
                     javafx.application.Platform.runLater(llego::selectAll);
                 }
             });
-            HBox celda = new HBox(6, llego, new UnidadCaptura(llego, l.unidad()));
+            Label unidadLlego = new Label(l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kg" : "pzas");
+            unidadLlego.getStyleClass().add("unidad-campo");
+            HBox celda = new HBox(6, llego, unidadLlego);
             celda.setAlignment(Pos.CENTER_LEFT);
             Label diferencia = Etiqueta.de("Completo", Etiqueta.Tono.EXITO);
             var motivo = new javafx.scene.control.ComboBox<>(javafx.collections.FXCollections.observableArrayList(
@@ -257,7 +258,7 @@ public class RecepcionVista {
                     continue;
                 }
                 destino = i;
-                BigDecimal actual = Cantidades.desdeCaptura(l.unidad(), campos.get(i).getText()).orElse(BigDecimal.ZERO);
+                BigDecimal actual = leer(l.unidad(), campos.get(i).getText()).orElse(BigDecimal.ZERO);
                 if (actual.compareTo(l.enviada()) < 0) {
                     break;
                 }
@@ -267,9 +268,9 @@ public class RecepcionVista {
                 return;
             }
             RecepcionSurtidoService.LineaEnviada l = p.lineas().get(destino);
-            BigDecimal total = Cantidades.desdeCaptura(l.unidad(), campos.get(destino).getText()).orElse(BigDecimal.ZERO)
+            BigDecimal total = leer(l.unidad(), campos.get(destino).getText()).orElse(BigDecimal.ZERO)
                     .add(leida.cantidadBase());
-            campos.get(destino).setText(Cantidades.aCaptura(l.unidad(), total));
+            campos.get(destino).setText(escribir(l.unidad(), total));
             lectura.setText("✓ " + l.producto() + " · van " + Cantidades.formatear(l.unidad(), total) + " de "
                     + Cantidades.formatear(l.unidad(), l.enviada()));
         });
@@ -284,7 +285,7 @@ public class RecepcionVista {
             List<RecepcionSurtidoService.LineaRecibida> lineas = new ArrayList<>();
             for (int i = 0; i < p.lineas().size(); i++) {
                 RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
-                Optional<BigDecimal> llego = Cantidades.desdeCaptura(l.unidad(), campos.get(i).getText());
+                Optional<BigDecimal> llego = leer(l.unidad(), campos.get(i).getText());
                 if (llego.isEmpty() || llego.get().compareTo(l.enviada()) > 0) {
                     d.mostrarError("Revisa lo que llegó de " + l.producto() + ": no puede ser más de lo enviado.");
                     campos.get(i).requestFocus();
@@ -355,5 +356,31 @@ public class RecepcionVista {
 
     private static String faltantes(int faltan) {
         return faltan == 1 ? "Falta 1 producto." : "Faltan " + faltan + " productos.";
+    }
+
+    /**
+     * Aquí lo de granel se escribe en kilos, igual que se ve en «Enviado» (42.5 kg), y no en gramos como en
+     * el resto: al recibir se compara contra lo enviado y escribir 42500 confundía.
+     */
+    private static String escribir(com.cremerias.puntoventa.model.Unidad unidad, BigDecimal cantidad) {
+        if (unidad != com.cremerias.puntoventa.model.Unidad.KG) {
+            return Cantidades.aCaptura(unidad, cantidad);
+        }
+        return cantidad.setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    private static Optional<BigDecimal> leer(com.cremerias.puntoventa.model.Unidad unidad, String texto) {
+        if (unidad != com.cremerias.puntoventa.model.Unidad.KG) {
+            return Cantidades.desdeCaptura(unidad, texto);
+        }
+        if (texto == null || texto.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            BigDecimal kilos = new BigDecimal(texto.replace(",", "").strip());
+            return kilos.signum() < 0 ? Optional.empty() : Optional.of(kilos.setScale(3, java.math.RoundingMode.HALF_UP));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
     }
 }
