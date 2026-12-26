@@ -283,6 +283,43 @@ class SincronizacionModulosTest {
         assertEquals(66500, sucursal.admin.credito().saldo(matriz.id()));
     }
 
+    /** Lo de más llega a la sede y su decisión regresa a la tienda; las fotos suben, pero no bajan a las demás cajas. */
+    @Test
+    void loQueLlegoDeMasLoDecideLaSedeDesdeOtraCaja() throws Exception {
+        Caja almacen = new Caja("almacen");
+        Caja sucursal = new Caja("sucursal");
+        var queso = almacen.admin.productos().listar().stream().filter(p -> p.nombre().equals("Queso Oaxaca"))
+                .findFirst().orElseThrow();
+        Sucursal matriz = almacen.admin.sucursales().listar().getFirst();
+        String surtidoId = almacen.admin.surtidos().registrarConOrdenes(matriz, SurtidoService.FormaPago.EFECTIVO,
+                List.of(new SurtidoService.Linea(queso, new BigDecimal("5"), Map.of(queso.principal().id(), 21000L))), null,
+                new com.cremerias.puntoventa.service.admin.LlegadaSurtidoService.Encargados("Rosa", "Toño"),
+                almacen.administrador, List.of()).resumen().id();
+        almacen.sincronizar(); // la primera vez confirma que la nube ya tiene las tablas nuevas
+        almacen.sincronizar();
+        sucursal.sincronizar();
+        assertEquals("Toño", sucursal.admin.llegadas().encargados(surtidoId).llevo());
+
+        String renglon = sucursal.admin.recepciones().porRecibir(surtidoId).lineas().getFirst().surtidoDetalleId();
+        sucursal.admin.recepciones().recibir(Ids.nuevo(), surtidoId, List.of(new RecepcionSurtidoService.LineaRecibida(renglon,
+                new BigDecimal("5"))), null, List.of(new com.cremerias.puntoventa.service.admin.LlegadaSurtidoService.DeMas(
+                queso.id(), BigDecimal.ONE)), List.of("Zm90bw=="), sucursal.supervisor);
+        sucursal.sincronizar();
+        almacen.sincronizar();
+
+        assertEquals(1, nube.filas("fotos_surtido"));
+        assertEquals(0, almacen.contar("SELECT COUNT(*) FROM fotos_surtido"));
+        var x = almacen.admin.llegadas().sobrantes(true, almacen.administrador).getFirst();
+        almacen.admin.llegadas().aclarar(x, matriz, queso, com.cremerias.puntoventa.service.admin.LlegadaSurtidoService
+                .Decision.SE_QUEDA, null, almacen.administrador);
+        almacen.sincronizar();
+        sucursal.sincronizar();
+
+        assertEquals(RecepcionSurtidoService.Estado.ACLARADO, sucursal.admin.recepciones().estado(surtidoId));
+        assertEquals(0, almacen.existencia("Queso Oaxaca").compareTo(sucursal.existencia("Queso Oaxaca")));
+        assertEquals(0, sucursal.contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL"));
+    }
+
     /**
      * Surtido pendiente de recepción entre equipos: la bodega surte, la sucursal confirma desde su caja
      * con un faltante, la bodega lo ve al sincronizar (no antes) y su aclaración llega a la sucursal una vez.
@@ -389,7 +426,8 @@ class SincronizacionModulosTest {
                 "categorias", "productos", "presentaciones", "turnos_caja", "ventas", "limites_sucursal",
                 "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia", "metas_sucursal", "horarios", "bloqueos_acceso",
                 "configuracion_general", "alertas_sucursal", "gastos", "nomina_semanal", "reglas_precio",
-                "escalas_precio", "proveedores", "devoluciones_venta");
+                "escalas_precio", "proveedores", "devoluciones_venta", "surtido_encargados", "sobrantes_surtido",
+                "fotos_surtido");
 
         private final Map<String, LinkedHashMap<String, ObjectNode>> tablas = new HashMap<>();
         private Instant reloj = Instant.now().minusSeconds(3600);

@@ -3,6 +3,7 @@ package com.cremerias.puntoventa.ui.admin;
 import atlantafx.base.controls.ToggleSwitch;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.service.admin.LlegadaSurtidoService;
 import com.cremerias.puntoventa.service.admin.RecepcionSurtidoService;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
@@ -99,7 +100,7 @@ public class SurtidosPagina extends Pagina {
         tiendas.setOnAction(e -> DialogoTraslado.mostrar(a, this::cargar));
         diferencias = Ui.secundario("Lo que no llegó bien", "mdi2a-alert-circle-outline");
         // Solo aparece cuando una sucursal recibió de menos o algo dañado: si no hay nada, no estorba.
-        diferencias.setTooltip(new javafx.scene.control.Tooltip("Lo que las sucursales recibieron de menos o dañado"));
+        diferencias.setTooltip(new javafx.scene.control.Tooltip("Lo que las sucursales recibieron de menos, dañado o de más"));
         diferencias.managedProperty().bind(diferencias.visibleProperty());
         diferencias.setVisible(false);
         diferencias.setOnAction(e -> diferencias());
@@ -167,6 +168,8 @@ public class SurtidosPagina extends Pagina {
                 Accion.<SurtidoService.Resumen>menu("mdi2p-printer-outline", s -> "Ticket para imprimir", this::ticket),
                 Accion.<SurtidoService.Resumen>menu("mdi2q-qrcode", s -> "QR del pedido (para el chofer)", this::qrPedido)
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
+                Accion.<SurtidoService.Resumen>menu("mdi2a-account-switch-outline", s -> "Quién lo preparó y quién lo llevó",
+                        s -> EncargadosSurtido.editar(a, s, this::cargar)),
                 Accion.<SurtidoService.Resumen>menu("mdi2r-repeat", s -> "Surtir lo mismo otra vez",
                         s -> DialogoSurtido.repetir(a, s, this::cargar))
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
@@ -275,7 +278,7 @@ public class SurtidosPagina extends Pagina {
         carga.cargar(() -> {
             List<SurtidoService.Resumen> lista = a.admin().surtidos().listar(d, h, s.id());
             return new Carga(lista, a.admin().recepciones().estados(lista.stream().map(SurtidoService.Resumen::id).toList()),
-                    a.admin().recepciones().diferencias(true, a.usuario()).size());
+                    a.admin().llegadas().porAclarar(a.usuario()));
         }, carga -> {
             List<SurtidoService.Resumen> lista = carga.lista();
             estados = carga.estados();
@@ -365,6 +368,16 @@ public class SurtidosPagina extends Pagina {
         }
         detalle.setAcciones(acciones.toArray(Node[]::new));
         cargaDetalle.cargar(() -> a.admin().surtidos().detalle(s.id()), d -> {
+            if (d.encargados().preparo() != null) {
+                cifras.getChildren().add(PanelDetalle.dato("Lo preparó", d.encargados().preparo()));
+            }
+            if (d.encargados().llevo() != null) {
+                cifras.getChildren().add(PanelDetalle.dato(enCamino ? "Lo lleva" : "Lo llevó", d.encargados().llevo()));
+            }
+            if (!enCamino && estado != RecepcionSurtidoService.Estado.CANCELADO) {
+                cifras.getChildren().add(com.cremerias.puntoventa.ui.componentes.FotosSurtido.botonVer(a.ctx(), a.dialogos(), a.usuario(),
+                        s.id(), s.folio()));
+            }
             List<Node> filas = new ArrayList<>();
             for (SurtidoService.DetalleLinea l : d.lineas()) {
                 String precios = l.precios().entrySet().stream()
@@ -427,7 +440,7 @@ public class SurtidosPagina extends Pagina {
 
     /** Diferencias que reportaron las sucursales al recibir; el administrador decide qué pasó. */
     private void diferencias() {
-        Dialogo d = new Dialogo("Diferencias de entrega", "Lo que la sucursal dijo que no llegó o llegó dañado, al recibir el surtido.",
+        Dialogo d = new Dialogo("Lo que no llegó bien", "Lo que la tienda anotó al recibir. Decide qué pasó con cada cosa.",
                 "mdi2a-alert-circle-outline", Dialogo.Tono.ADVERTENCIA);
         d.setPrefWidth(1060);
         TablaDatos<RecepcionSurtidoService.Diferencia> lista = new TablaDatos<>(Diseno.Densidad.NORMAL);
@@ -459,17 +472,107 @@ public class SurtidosPagina extends Pagina {
         }).ancho(130).minimo(130);
         lista.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay diferencias de entrega.",
                 "Cuando una sucursal reciba menos de lo enviado, aparecerá aquí.").compacto());
-        lista.tabla().setPrefHeight(320);
-        lista.cargando("Cargando diferencias…");
-        Cargador.ejecutar(() -> a.admin().recepciones().diferencias(false, a.usuario()), lista::setDatos,
-                e -> lista.error("No se pudieron cargar las diferencias.", AdminContexto.mensaje(e), null));
+        lista.tabla().setPrefHeight(260);
+        // Si solo hubo de más, la tabla vacía de lo que faltó estorba.
+        boolean[] hayDeMenos = {true};
+        VBox deMas = new VBox();
+        deMas.managedProperty().bind(deMas.visibleProperty());
+        deMas.setVisible(false);
         VBox panel = new VBox(lista.tabla());
+        VBox deMenos = Formulario.seccion("No llegó o llegó dañado", null, panel);
+        deMenos.managedProperty().bind(deMenos.visibleProperty());
+        Runnable acomodar = () -> deMenos.setVisible(hayDeMenos[0] || !deMas.isVisible());
+        lista.cargando("Cargando diferencias…");
+        Cargador.ejecutar(() -> a.admin().recepciones().diferencias(false, a.usuario()), x -> {
+                    lista.setDatos(x);
+                    hayDeMenos[0] = !x.isEmpty();
+                    acomodar.run();
+                },
+                e -> lista.error("No se pudieron cargar las diferencias.", AdminContexto.mensaje(e), null));
         panel.getStyleClass().add("panel-tabla");
         Diseno.recortarRedondeado(panel, Diseno.RADIO_PANEL);
-        d.setContenido(panel);
+        d.setContenido(deMas, deMenos);
+        Cargador.ejecutar(() -> a.admin().llegadas().sobrantes(false, a.usuario()), x -> {
+            if (!x.isEmpty()) {
+                deMas.getChildren().setAll(deMas(x, d));
+                deMas.setVisible(true);
+                acomodar.run();
+            }
+        }, e -> d.mostrarError("No se pudo cargar lo que llegó de más: " + AdminContexto.mensaje(e)));
         d.agregarBoton("Cerrar", null, d::cerrar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(d::cerrar);
+        a.dialogos().mostrar(d);
+    }
+
+    private Node deMas(List<LlegadaSurtidoService.Sobrante> sobrantes, Dialogo d) {
+        List<Node> filas = new ArrayList<>();
+        for (LlegadaSurtidoService.Sobrante x : sobrantes) {
+            Node lado;
+            if (x.aclarado()) {
+                lado = Etiqueta.simple(x.decision().nombre(), Etiqueta.Tono.NEUTRO);
+            } else {
+                Button decidir = Ui.boton("Decidir", "mdi2c-check-decagram-outline", "accent", "small");
+                decidir.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                decidir.setOnAction(e -> decidir(x, () -> {
+                    d.cerrar();
+                    diferencias();
+                }));
+                lado = decidir;
+            }
+            filas.add(PanelDetalle.filaLista(x.producto(), x.surtidoFolio() + " · " + x.sucursal() + " · "
+                            + (x.noVenia() ? "No venía en el surtido" : "Llegó de más"),
+                    Cantidades.formatear(x.unidad(), x.cantidad()), lado));
+        }
+        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(PanelDetalle.lista(filas));
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setPrefViewportHeight(Math.min(200, 58.0 * filas.size()));
+        return Formulario.seccion("Llegó de más o no venía", null, scroll);
+    }
+
+    private void decidir(LlegadaSurtidoService.Sobrante x, Runnable despues) {
+        Dialogo d = new Dialogo("¿Qué se hace con esto?", x.surtidoFolio() + " · " + x.sucursal() + " · " + x.producto() + " · "
+                + Cantidades.formatear(x.unidad(), x.cantidad()), "mdi2c-check-decagram-outline", Dialogo.Tono.ACENTO);
+        d.setPrefWidth(580);
+        Segmentado<LlegadaSurtidoService.Decision> decision = new Segmentado<>();
+        for (LlegadaSurtidoService.Decision y : LlegadaSurtidoService.Decision.values()) {
+            decision.opcion(y, y.nombre());
+        }
+        String seQueda = "Sale del almacén y entra a la tienda con el precio que ya tiene ahí."
+                + (x.credito() ? " Se le carga a su crédito." : "");
+        Label ayuda = Ui.texto(seQueda, "campo-ayuda");
+        ayuda.setWrapText(true);
+        decision.valorProperty().addListener((o, v, y) -> {
+            d.limpiarError();
+            ayuda.setText(y == LlegadaSurtidoService.Decision.SE_QUEDA ? seQueda
+                    : "Dile a la tienda que lo regrese. En el sistema nunca salió del almacén: no se mueve nada.");
+        });
+        TextField nota = new TextField();
+        nota.setPromptText("Ej. Se cargó por error en lugar de la crema");
+        d.setContenido(new VBox(6, decision, ayuda), com.cremerias.puntoventa.ui.componentes.FotosSurtido.botonVer(a.ctx(),
+                a.dialogos(), a.usuario(), x.surtidoId(), x.surtidoFolio()), Formulario.opcional("Nota", nota));
+        Runnable guardar = () -> {
+            LlegadaSurtidoService.Decision elegida = decision.getValor();
+            String texto = nota.getText();
+            a.guardar(d, elegida == LlegadaSurtidoService.Decision.SE_QUEDA ? x.producto() + " ya está en " + x.sucursal()
+                    : "Queda anotado que regresa al almacén", () -> {
+                var producto = a.admin().productos().listar().stream().filter(p -> p.id().equals(x.productoId())).findFirst()
+                        .orElseThrow(() -> new IllegalStateException("Ese producto ya no está en el catálogo."));
+                var tienda = a.admin().sucursales().listar().stream().filter(s -> s.id().equals(x.sucursalId())).findFirst()
+                        .orElseThrow(() -> new IllegalStateException("Esa sucursal ya no existe."));
+                a.admin().llegadas().aclarar(x, tienda, producto, elegida, texto, a.usuario());
+                return null;
+            }, () -> {
+                cargar();
+                despues.run();
+            });
+        };
+        d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(guardar);
+        d.vigilarCambios(decision, nota);
         a.dialogos().mostrar(d);
     }
 
@@ -500,6 +603,8 @@ public class SurtidosPagina extends Pagina {
         TextField nota = new TextField();
         nota.setPromptText(danado ? "Ej. Se rompió la caja en el camino" : "Ej. Se quedó en la camioneta");
         d.setContenido(Formulario.campo("¿Qué pasó?", new VBox(6, decision, ayuda)), new VBox(6, acreditar, ayudaCredito),
+                com.cremerias.puntoventa.ui.componentes.FotosSurtido.botonVer(a.ctx(), a.dialogos(), a.usuario(),
+                        dif.surtidoId(), dif.surtidoFolio()),
                 Formulario.opcional("Nota", nota));
         String aclaracionId = Ids.nuevo();
         Runnable guardar = () -> {

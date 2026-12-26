@@ -133,7 +133,8 @@ class Bajada {
     private List<String> lasQueEstan() {
         java.time.Instant limite = java.time.Instant.now().minus(VOLVER_A_BUSCAR);
         noEstan.values().removeIf(desde -> desde.isBefore(limite));
-        return TablasNube.ORDEN.stream().filter(t -> !noEstan.containsKey(t)).toList();
+        return TablasNube.ORDEN.stream().filter(t -> !noEstan.containsKey(t) && !TablasNube.SOLO_SUBEN.containsKey(t))
+                .toList();
     }
 
     private static String laQueFalta(ErrorNube e, List<String> pedidas) {

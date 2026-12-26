@@ -105,7 +105,8 @@ public class SurtidoService {
     public record PrecioInterno(long importeCentavos, ReglaPrecio regla) {
     }
 
-    public record Detalle(Resumen resumen, List<DetalleLinea> lineas, String notas, long saldoCredito) {
+    public record Detalle(Resumen resumen, List<DetalleLinea> lineas, String notas, long saldoCredito,
+                          LlegadaSurtidoService.Encargados encargados) {
     }
 
     private final Database database;
@@ -286,11 +287,18 @@ public class SurtidoService {
     /** Registra el surtido y aprueba, ligadas a él, las órdenes de reabastecimiento que atiende. */
     public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
                                        Usuario quien, List<String> ordenIds) {
+        return registrarConOrdenes(sucursal, formaPago, lineas, notas, null, quien, ordenIds);
+    }
+
+    /** También anota quién lo preparó y quién lo lleva, si se dijo. */
+    public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
+                                       LlegadaSurtidoService.Encargados encargados, Usuario quien, List<String> ordenIds) {
         validar(sucursal, lineas);
         Permisos.exigirAdministrador(quien, "surtir sucursales");
         String surtidoId = Ids.nuevo();
         database.enTransaccion(c -> {
             registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of());
+            LlegadaSurtidoService.guardarEncargados(c, surtidoId, encargados, quien);
             return null;
         });
         return detalle(surtidoId);
@@ -508,7 +516,8 @@ public class SurtidoService {
                     }
                 }
             }
-            return new Detalle(resumen, lineas, notas, CreditoService.saldo(c, sucursalId));
+            return new Detalle(resumen, lineas, notas, CreditoService.saldo(c, sucursalId),
+                    LlegadaSurtidoService.encargados(c, surtidoId));
         });
     }
 

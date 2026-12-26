@@ -39,7 +39,7 @@ import java.util.stream.Stream;
  *   <li>Con el lector, un código que es de un solo producto lo elige sin abrir la lista.</li>
  * </ul>
  */
-final class SelectorProducto {
+public final class SelectorProducto {
 
     /** Todos los productos entre los que se busca (en {@code combo.getProperties()}). */
     private static final String TODOS = "selector.todos";
@@ -50,7 +50,7 @@ final class SelectorProducto {
     private SelectorProducto() {
     }
 
-    static ComboBox<ProductoCatalogo> crear(List<ProductoCatalogo> productos) {
+    public static ComboBox<ProductoCatalogo> crear(List<ProductoCatalogo> productos) {
         List<ProductoCatalogo> todos = new ArrayList<>(productos);
         ComboBox<ProductoCatalogo> combo = new ComboBox<>(FXCollections.observableArrayList(todos));
         combo.getProperties().put(TODOS, todos);
@@ -179,7 +179,7 @@ final class SelectorProducto {
     }
 
     /** Producto elegido, o el que se entiende de lo escrito (que entonces queda elegido). */
-    static ProductoCatalogo valor(ComboBox<ProductoCatalogo> combo) {
+    public static ProductoCatalogo valor(ComboBox<ProductoCatalogo> combo) {
         if (combo.getValue() == null) {
             String texto = combo.getEditor().getText();
             ProductoCatalogo escrito = buscar(todos(combo), texto);
@@ -229,12 +229,12 @@ final class SelectorProducto {
 
     /** Qué decir cuando falta el producto: no es lo mismo no haber escrito nada que escribir algo que tienen varios. */
     /** Hay algo elegido o escrito que todavía no se agrega a la lista: no se debe perder al registrar. */
-    static boolean pendiente(ComboBox<ProductoCatalogo> combo) {
+    public static boolean pendiente(ComboBox<ProductoCatalogo> combo) {
         String texto = combo.getEditor().getText();
         return combo.getValue() != null || texto != null && !texto.isBlank();
     }
 
-    static String falta(ComboBox<ProductoCatalogo> combo) {
+    public static String falta(ComboBox<ProductoCatalogo> combo) {
         return falta(todos(combo), combo.getEditor().getText());
     }
 

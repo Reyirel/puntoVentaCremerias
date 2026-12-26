@@ -794,6 +794,12 @@ final class DialogoSurtido {
         pago.valorProperty().addListener((o, x, y) -> recalcular[0].run());
         TextField notas = new TextField();
         notas.setPromptText("Notas para el ticket (opcional)");
+        // Si algo llega mal, así se sabe a quién preguntarle.
+        EncargadosSurtido encargados = new EncargadosSurtido(a.admin().llegadas().nombres(),
+                new com.cremerias.puntoventa.service.admin.LlegadaSurtidoService.Encargados(null, null));
+        HBox.setHgrow(encargados.preparo, Priority.ALWAYS);
+        HBox.setHgrow(encargados.llevo, Priority.ALWAYS);
+        HBox filaEncargados = new HBox(8, encargados.preparo, encargados.llevo);
 
         // Llena de un clic lo que la sucursal tiene en su mínimo, hasta su máximo (sin pasar de lo que hay en el almacén).
         // Solo aparece cuando sirve: una sucursal elegida con productos en su mínimo (antes era un botón gris sin explicación).
@@ -950,7 +956,7 @@ final class DialogoSurtido {
         VBox bloqueCaptura = new VBox(6, filaEscaner, ultimaLectura, captura, errorCaptura);
         bloqueCaptura.getStyleClass().add("surtido-captura");
         definirMargen.setOnAction(e -> DialogoMargen.mostrar(a, recalcular[0]));
-        VBox izquierda = new VBox(12, cabecera, bloqueCaptura, vacio, avisoPrecios, scroll, notas);
+        VBox izquierda = new VBox(12, cabecera, bloqueCaptura, vacio, avisoPrecios, scroll, filaEncargados, notas);
         HBox.setHgrow(izquierda, Priority.ALWAYS);
         izquierda.setMinWidth(0);
         List<javafx.scene.Node> contenido = new ArrayList<>();
@@ -1066,6 +1072,7 @@ final class DialogoSurtido {
             SurtidoService.FormaPago forma = pago.getValor() == Pago.CREDITO ? SurtidoService.FormaPago.CREDITO
                     : SurtidoService.FormaPago.EFECTIVO;
             String textoNotas = notas.getText();
+            var quienes = encargados.valor();
             // Se aprueban solo las órdenes cuyo producto sigue en el surtido; las demás quedan pendientes.
             java.util.Set<String> surtidos = new java.util.HashSet<>();
             enviar.forEach(l -> surtidos.add(l.producto.id()));
@@ -1088,7 +1095,8 @@ final class DialogoSurtido {
                 hayRutas[0] = !a.admin().sucursales().rutas().isEmpty();
                 estrenando[0] = a.admin().puestaEnMarcha().revisar().sinSurtir().stream()
                         .anyMatch(s -> s.id().equals(destino.id()));
-                return a.admin().surtidos().registrarConOrdenes(destino, forma, datos, textoNotas, a.usuario(), ordenIds);
+                return a.admin().surtidos().registrarConOrdenes(destino, forma, datos, textoNotas, quienes, a.usuario(),
+                        ordenIds);
             }, detalle -> {
                 d.cerrar();
                 a.avisos().exito((!aprobando ? "Surtido registrado" : ordenIds.size() > 1 ? ordenIds.size()
@@ -1115,7 +1123,7 @@ final class DialogoSurtido {
         d.agregarBoton("Surtir", "mdi2t-truck-delivery-outline", surtir, "accent", "large");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(sucursalFija == null ? sucursal : escaner);
-        d.vigilarCambios(sucursal, pago, notas);
+        d.vigilarCambios(sucursal, pago, notas, encargados.preparo.getEditor(), encargados.llevo.getEditor());
         a.dialogos().mostrar(d);
     }
 

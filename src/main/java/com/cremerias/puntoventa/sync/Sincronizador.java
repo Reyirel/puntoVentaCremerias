@@ -217,6 +217,19 @@ public class Sincronizador implements AutoCloseable {
         return Apartados.apartar(nube, dispositivoId, tipo, clave);
     }
 
+    /** Las fotos de un surtido que se recibió en otra computadora; vacío si esta caja no usa la nube. */
+    public java.util.List<String> fotosSurtido(String surtidoId) throws java.io.IOException, ErrorNube {
+        java.util.List<String> fotos = new java.util.ArrayList<>();
+        if (nube != null) {
+            var p = new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("p_surtido", surtidoId);
+            var r = nube.rpc("ver_fotos_surtido", p);
+            if (r != null) {
+                r.forEach(f -> fotos.add(f.asText()));
+            }
+        }
+        return fotos;
+    }
+
     /** Fuerza una revisión inmediata (ej. después de guardar algo). */
     public void revisarAhora() {
         ejecutor.execute(this::revisar);

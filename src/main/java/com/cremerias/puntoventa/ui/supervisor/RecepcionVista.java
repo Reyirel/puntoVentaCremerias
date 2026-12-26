@@ -2,7 +2,11 @@ package com.cremerias.puntoventa.ui.supervisor;
 
 import com.cremerias.puntoventa.AppContext;
 import com.cremerias.puntoventa.model.Usuario;
+import com.cremerias.puntoventa.model.ProductoCatalogo;
+import com.cremerias.puntoventa.service.admin.LlegadaSurtidoService;
 import com.cremerias.puntoventa.service.admin.RecepcionSurtidoService;
+import com.cremerias.puntoventa.ui.admin.SelectorProducto;
+import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
 import com.cremerias.puntoventa.sync.Apartados;
 import com.cremerias.puntoventa.ui.Navegador;
 import com.cremerias.puntoventa.ui.admin.Ui;
@@ -67,7 +71,7 @@ public class RecepcionVista {
         this.alCambiar = alCambiar;
 
         VBox pagina = Ui.pagina("Recepción de surtidos", sucursalId == null ? "Tu usuario no tiene una sucursal asignada."
-                : "Confirma lo que llegó del almacén. Si algo faltó o llegó dañado, escribe lo que llegó bien y marca por qué: el administrador lo aclara.");
+                : "Confirma lo que llegó del almacén. Si algo faltó, llegó dañado o vino de más, anótalo: el administrador lo aclara.");
         tabla.setClave(RecepcionSurtidoService.PorRecibir::surtidoId);
         tabla.fecha("Enviado", RecepcionSurtidoService.PorRecibir::fecha, FECHA).ancho(150);
         tabla.dosLineas("Surtido", RecepcionSurtidoService.PorRecibir::folio,
@@ -122,8 +126,9 @@ public class RecepcionVista {
     }
 
     private void recibir(RecepcionSurtidoService.PorRecibir p) {
-        Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Escribe lo que llegó en buen estado de cada producto. Ya viene lleno con "
-                + "lo enviado: cámbialo solo si falta algo.", "mdi2t-truck-check-outline", Dialogo.Tono.ACENTO);
+        String trajo = ctx.admin().llegadas().encargados(p.surtidoId()).llevo();
+        Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Ya viene lleno con lo enviado: cambia solo lo que no llegó igual."
+                + (trajo == null ? "" : " Lo trae " + trajo + "."), "mdi2t-truck-check-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(960);
         String recepcionId = Ids.nuevo();
         GridPane grid = new GridPane(14, 8);
@@ -146,15 +151,19 @@ public class RecepcionVista {
         // Lo que no llegó en buen estado: si no llegó o llegó dañado (la central lo ve al aclarar).
         List<javafx.scene.control.ComboBox<RecepcionSurtidoService.Motivo>> motivos = new ArrayList<>();
         Label resumen = new Label("Llegó completo.");
+        // Lo que no venía en el surtido: producto → cuánto llegó. No entra a la existencia; decide la sede.
+        java.util.Map<com.cremerias.puntoventa.model.ProductoCatalogo, BigDecimal> noVenia = new java.util.LinkedHashMap<>();
+        List<String> fotos = new ArrayList<>();
         Button[] botonConfirmar = new Button[1];
         Runnable recalcular = () -> {
             int faltan = 0;
             int invalidas = 0;
+            int sobran = noVenia.size();
             for (int i = 0; i < p.lineas().size(); i++) {
                 RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
                 Optional<BigDecimal> llego = leer(l.unidad(), campos.get(i).getText());
                 BigDecimal dif = llego.map(x -> l.enviada().subtract(x)).orElse(null);
-                boolean invalida = llego.isEmpty() || llego.get().compareTo(l.enviada()) > 0;
+                boolean invalida = llego.isEmpty();
                 campos.get(i).pseudoClassStateChanged(ERROR, invalida);
                 Label etiqueta = diferencias.get(i);
                 var motivo = motivos.get(i);
@@ -163,9 +172,12 @@ public class RecepcionVista {
                 boolean danado = motivo.getValue() == RecepcionSurtidoService.Motivo.DANADO;
                 if (invalida) {
                     invalidas++;
-                    Etiqueta.aplicar(etiqueta, llego.isEmpty() ? "Escribe cuánto llegó" : "Más de lo enviado", Etiqueta.Tono.PELIGRO);
+                    Etiqueta.aplicar(etiqueta, "Escribe cuánto llegó", Etiqueta.Tono.PELIGRO);
                 } else if (dif.signum() == 0) {
                     Etiqueta.aplicar(etiqueta, "Completo", Etiqueta.Tono.EXITO);
+                } else if (dif.signum() < 0) {
+                    sobran++;
+                    Etiqueta.aplicar(etiqueta, "Sobran " + Cantidades.formatear(l.unidad(), dif.negate()), Etiqueta.Tono.INFO);
                 } else {
                     faltan++;
                     Etiqueta.aplicar(etiqueta, danado ? "Dañado: " + Cantidades.formatear(l.unidad(), dif)
@@ -173,11 +185,12 @@ public class RecepcionVista {
                 }
             }
             if (botonConfirmar[0] != null) {
-                botonConfirmar[0].setText(invalidas > 0 || faltan == 0 ? "Llegó completo" : "Confirmar con diferencias");
+                botonConfirmar[0].setText(invalidas > 0 || faltan + sobran == 0 ? "Llegó completo" : "Confirmar con diferencias");
             }
-            resumen.setText(invalidas > 0 ? "Revisa las cantidades marcadas: lo que llegó no puede ser más de lo enviado."
-                    : faltan == 0 ? "Llegó completo." : faltantes(faltan) + " Indica si no llegó o llegó dañado. Solo entra a "
-                    + "tu existencia lo que llegó bien; el resto se le avisa al administrador para que lo aclare.");
+            resumen.setText(invalidas > 0 ? "Escribe cuánto llegó en los productos marcados. Si no llegó nada, pon 0."
+                    : faltan + sobran == 0 ? "Llegó completo." : (faltan == 0 ? "" : faltantes(faltan)
+                    + " Indica si no llegó o llegó dañado. ") + (sobran == 0 ? "" : "Aparta lo que llegó de más y no lo vendas "
+                    + "todavía. ") + "La sede principal lo verá y decidirá.");
         };
         int fila = 1;
         for (RecepcionSurtidoService.LineaEnviada l : p.lineas()) {
@@ -226,6 +239,8 @@ public class RecepcionVista {
         escaner.setPromptText("Escanea cada pieza que llegó y Enter  (12*código suma doce)");
         escaner.setAccessibleText("Escáner de la recepción");
         HBox.setHgrow(escaner, Priority.ALWAYS);
+        Runnable[] dibujarNoVenia = new Runnable[1];
+        java.util.function.BooleanSupplier[] agregarNoVenia = new java.util.function.BooleanSupplier[1];
         Label lectura = new Label();
         lectura.getStyleClass().add("campo-ayuda");
         lectura.setWrapText(true);
@@ -271,7 +286,9 @@ public class RecepcionVista {
                 }
             }
             if (suyos.isEmpty()) {
-                lectura.setText("✗ " + leida.producto().nombre() + " no viene en este surtido: apártalo y avisa al almacén.");
+                noVenia.merge(leida.producto(), leida.cantidadBase(), BigDecimal::add);
+                dibujarNoVenia[0].run();
+                lectura.setText("! " + leida.producto().nombre() + " no venía en este surtido: quedó anotado abajo. Apártalo.");
                 return;
             }
             List<BigDecimal> enviadas = suyos.stream().map(i -> p.lineas().get(i).enviada()).toList();
@@ -288,28 +305,39 @@ public class RecepcionVista {
                     + Cantidades.formatear(l.unidad(), quedan.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) + " de "
                     + Cantidades.formatear(l.unidad(), enviadas.stream().reduce(BigDecimal.ZERO, BigDecimal::add)));
         });
+        VBox bloqueNoVenia = bloqueNoVenia(d, p, catalogo, noVenia, campos, dibujarNoVenia, recalcular, agregarNoVenia);
         TextField notas = new TextField();
         notas.setPromptText("Ej. La caja de crema venía golpeada");
         resumen.setWrapText(true);
         resumen.getStyleClass().add("campo-ayuda");
-        d.setContenido(verificar, bloqueEscaner, scroll, resumen, Formulario.opcional("Notas", notas));
+        d.setContenido(verificar, bloqueEscaner, scroll, bloqueNoVenia, resumen,
+                Formulario.opcional("Fotos", com.cremerias.puntoventa.ui.componentes.FotosSurtido.agregar(d, fotos)),
+                Formulario.opcional("Notas", notas));
         recalcular.run();
 
         Runnable confirmar = () -> {
+            if (!agregarNoVenia[0].getAsBoolean()) {
+                return; // ahí mismo dice qué falta
+            }
             List<RecepcionSurtidoService.LineaRecibida> lineas = new ArrayList<>();
+            List<LlegadaSurtidoService.DeMas> deMas = new ArrayList<>();
+            noVenia.forEach((producto, cantidad) -> deMas.add(new LlegadaSurtidoService.DeMas(producto.id(), cantidad)));
             for (int i = 0; i < p.lineas().size(); i++) {
                 RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
                 Optional<BigDecimal> llego = leer(l.unidad(), campos.get(i).getText());
-                if (llego.isEmpty() || llego.get().compareTo(l.enviada()) > 0) {
-                    d.mostrarError("Revisa lo que llegó de " + l.producto() + ": no puede ser más de lo enviado.");
+                if (llego.isEmpty()) {
+                    d.mostrarError("Escribe cuánto llegó de " + l.producto() + ". Si no llegó nada, pon 0.");
                     campos.get(i).requestFocus();
                     return;
                 }
-                lineas.add(new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), llego.get(), motivos.get(i).getValue()));
+                if (llego.get().compareTo(l.enviada()) > 0) {
+                    deMas.add(new LlegadaSurtidoService.DeMas(l.productoId(), llego.get().subtract(l.enviada())));
+                }
+                lineas.add(new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), llego.get().min(l.enviada()), motivos.get(i).getValue()));
             }
             String texto = notas.getText();
             Runnable registrar = () -> d.enviar(() -> ctx.admin().recepciones().recibir(recepcionId, p.surtidoId(), lineas,
-                    texto, supervisor), folio -> {
+                    texto, deMas, List.copyOf(fotos), supervisor), folio -> {
                 d.cerrar();
                 avisos.exito("Surtido " + p.folio() + " recibido");
                 ctx.catalogo().recargar();
@@ -353,6 +381,102 @@ public class RecepcionVista {
     }
 
     /** Sin internet no se puede saber si otra computadora ya lo recibió: se pregunta antes de seguir. */
+    /** Lo que llegó y no estaba en el surtido: un botón que abre la captura y la lista de lo anotado. */
+    private VBox bloqueNoVenia(Dialogo d, RecepcionSurtidoService.PorRecibir p, List<ProductoCatalogo> catalogo,
+                               java.util.Map<ProductoCatalogo, BigDecimal> noVenia, List<TextField> campos, Runnable[] dibujar,
+                               Runnable recalcular, java.util.function.BooleanSupplier[] agregarPendiente) {
+        javafx.scene.control.ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(catalogo);
+        producto.setId("no-venia-producto");
+        producto.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(producto, Priority.ALWAYS);
+        TextField cantidad = new TextField();
+        cantidad.setId("no-venia-cantidad");
+        cantidad.setPromptText("¿Cuánto llegó?");
+        cantidad.setPrefColumnCount(9);
+        Campos.soloNumeros(cantidad, 3);
+        Label unidad = new Label();
+        unidad.getStyleClass().add("unidad-campo");
+        producto.valueProperty().addListener((o, x, y) -> unidad.setText(y == null ? ""
+                : y.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kg" : "pzas"));
+        Button agregar = Ui.boton("Agregar", "mdi2p-plus");
+        agregar.setMinWidth(Region.USE_PREF_SIZE);
+        Label error = new Label();
+        error.getStyleClass().add("campo-error");
+        error.managedProperty().bind(error.visibleProperty());
+        error.setVisible(false);
+        HBox fila = new HBox(8, producto, cantidad, unidad, agregar);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        VBox captura = new VBox(4, fila, error);
+        captura.managedProperty().bind(captura.visibleProperty());
+        captura.setVisible(false);
+        Button abrir = Ui.boton("Llegó algo que no venía", "mdi2p-package-variant-closed-plus", "small");
+        abrir.managedProperty().bind(abrir.visibleProperty());
+        abrir.setOnAction(e -> {
+            abrir.setVisible(false);
+            captura.setVisible(true);
+            producto.requestFocus();
+        });
+        VBox lista = new VBox(4);
+        lista.managedProperty().bind(lista.visibleProperty());
+        dibujar[0] = () -> {
+            lista.getChildren().clear();
+            noVenia.forEach((x, cuanto) -> {
+                Button quitar = Ui.boton(null, "mdi2t-trash-can-outline", "flat", "boton-icono", "danger");
+                quitar.setAccessibleText("Quitar " + x.nombre());
+                quitar.setOnAction(e -> {
+                    noVenia.remove(x);
+                    dibujar[0].run();
+                });
+                lista.getChildren().add(PanelDetalle.filaLista(x.nombre(), "No venía en el surtido",
+                        Cantidades.formatear(x.unidad(), cuanto), quitar));
+            });
+            lista.setVisible(!noVenia.isEmpty());
+            if (!noVenia.isEmpty()) {
+                d.marcarCambios();
+            }
+            recalcular.run();
+        };
+        agregarPendiente[0] = () -> {
+            String escrito = cantidad.getText();
+            if (!SelectorProducto.pendiente(producto) && (escrito == null || escrito.isBlank())) {
+                return true;
+            }
+            ProductoCatalogo x = SelectorProducto.valor(producto);
+            Optional<BigDecimal> cuanto = x == null ? Optional.empty() : leer(x.unidad(), escrito).filter(c -> c.signum() > 0);
+            int renglon = -1;
+            for (int i = 0; x != null && i < p.lineas().size(); i++) {
+                if (p.lineas().get(i).productoId().equals(x.id())) {
+                    renglon = i;
+                }
+            }
+            String problema = x == null ? SelectorProducto.falta(producto)
+                    : renglon >= 0 ? x.nombre() + " sí viene en el surtido: escribe arriba todo lo que llegó."
+                    : cuanto.isEmpty() ? "Escribe cuánto llegó de " + x.nombre() + "." : null;
+            error.setText(problema == null ? "" : problema);
+            error.setVisible(problema != null);
+            if (problema != null) {
+                if (renglon >= 0) {
+                    producto.getEditor().clear();
+                    producto.setValue(null);
+                    cantidad.clear();
+                    campos.get(renglon).requestFocus();
+                }
+                return false;
+            }
+            noVenia.merge(x, cuanto.get(), BigDecimal::add);
+            producto.getEditor().clear();
+            producto.setValue(null);
+            cantidad.clear();
+            dibujar[0].run();
+            producto.requestFocus();
+            return true;
+        };
+        agregar.setOnAction(e -> agregarPendiente[0].getAsBoolean());
+        cantidad.setOnAction(e -> agregarPendiente[0].getAsBoolean());
+        lista.setVisible(false);
+        return new VBox(8, abrir, captura, lista);
+    }
+
     private void confirmarSinConexion(RecepcionSurtidoService.PorRecibir p, Runnable registrar) {
         Dialogo c = new Dialogo("¿Recibir sin internet?", "Surtido " + p.folio(), "mdi2w-wifi-off", Dialogo.Tono.ADVERTENCIA);
         c.setPrefWidth(500);
@@ -394,7 +518,7 @@ public class RecepcionVista {
             return Optional.empty();
         }
         try {
-            BigDecimal kilos = new BigDecimal(texto.replace(",", "").strip());
+            BigDecimal kilos = new BigDecimal(texto.replace(",", ".").strip());
             return kilos.signum() < 0 ? Optional.empty() : Optional.of(kilos.setScale(3, java.math.RoundingMode.HALF_UP));
         } catch (NumberFormatException e) {
             return Optional.empty();

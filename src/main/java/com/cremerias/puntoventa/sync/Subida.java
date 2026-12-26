@@ -97,8 +97,9 @@ class Subida {
                 outbox.marcarError(c, p.id(), "La tabla " + p.tabla() + " no se sincroniza con la nube");
                 continue;
             }
-            if (TablasNube.QUIZA_NO_ESTAN.contains(p.tabla())
-                    && config.obtener(c, Bajada.PREFIJO_EXISTE + p.tabla()).isEmpty()) {
+            String testigo = TablasNube.SOLO_SUBEN.getOrDefault(p.tabla(), p.tabla());
+            if (TablasNube.QUIZA_NO_ESTAN.contains(testigo)
+                    && config.obtener(c, Bajada.PREFIJO_EXISTE + testigo).isEmpty()) {
                 // La nube aún no la tiene: espera su turno sin gastar intentos ni detener a los demás.
                 outbox.devolver(c, List.of(p.id()));
                 continue;

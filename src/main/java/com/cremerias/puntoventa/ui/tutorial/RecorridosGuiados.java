@@ -178,7 +178,7 @@ public final class RecorridosGuiados {
                                     "Escanea cada producto que bajas del camión (o los códigos que te enseña el teléfono "
                                             + "del chofer). El sistema va contando y te dice si está completo."),
                             mira(clase("recepcion-llego"), "mdi2a-alert-outline", "Si algo faltó o se dañó",
-                                    "Ya viene lo enviado: cámbialo solo si llegó menos y marca por qué, «No llegó» o "
+                                    "Ya viene lo enviado: cámbialo solo si no llegó igual. Si faltó, marca por qué: «No llegó» o "
                                             + "«Llegó dañado». El administrador recibe el aviso para aclararlo."),
                             mira(boton("Llegó completo"), "mdi2c-check-circle-outline", "Confirma",
                                     "Si todo llegó bien, pulsa aquí. Con faltantes, este mismo botón dice «Confirmar "
@@ -186,6 +186,8 @@ public final class RecorridosGuiados {
                             cerrarPractica("Llegó completo")),
                     "«Verificar con escáner»", OMITIR,
                     "Si algo faltó o se dañó", OMITIR,
+                    "Si llegó de más o algo equivocado", OMITIR,
+                    "Fotos", OMITIR,
                     "Confirma", OMITIR)),
             Map.entry("sup.productos", Map.of(
                     "Busca", Destino.ver(indicacion("Buscar")),

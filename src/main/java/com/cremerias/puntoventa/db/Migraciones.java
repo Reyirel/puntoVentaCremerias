@@ -56,7 +56,8 @@ public class Migraciones {
             "V22__motivo_de_diferencia_en_recepcion.sql",
             "V23__indices_de_existencias.sql",
             "V24__cambiar_precio_en_tienda.sql",
-            "V25__comisiones_por_ganancia.sql"
+            "V25__comisiones_por_ganancia.sql",
+            "V26__llegada_de_surtidos.sql"
     );
 
     /**

@@ -19,6 +19,7 @@ final class TablasNube {
             "devoluciones_proveedor", "devolucion_proveedor_detalle", "ajustes_inventario", "transformaciones",
             "devoluciones_venta", "devolucion_venta_detalle", "devoluciones_sucursal", "devolucion_sucursal_detalle",
             "recepciones_surtido", "recepcion_surtido_detalle", "aclaraciones_surtido", "cancelaciones_surtido",
+            "surtido_encargados", "sobrantes_surtido", "fotos_surtido",
             "limites_sucursal", "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia",
             "metas_sucursal", "gastos", "nomina_semanal", "horarios", "bloqueos_acceso", "configuracion_general",
             "alertas_sucursal", "bitacora", "sesiones", "bitacora_accesos");
@@ -27,7 +28,14 @@ final class TablasNube {
      * Tablas que la nube quizá todavía no tiene, porque su migración se aplica aparte. Mientras no existan, lo demás
      * se sincroniza igual y lo de estas se queda en la cola, sin contar como error.
      */
-    static final java.util.Set<String> QUIZA_NO_ESTAN = java.util.Set.of("comisiones_ganancia");
+    static final java.util.Set<String> QUIZA_NO_ESTAN = java.util.Set.of("comisiones_ganancia", "surtido_encargados",
+            "sobrantes_surtido");
+
+    /**
+     * Suben pero no bajan: pesan mucho para tenerlas en todas las cajas y se piden al abrirlas. Llegan a la nube en la
+     * misma migración que otra tabla, y con ella se sabe si ya están.
+     */
+    static final Map<String, String> SOLO_SUBEN = Map.of("fotos_surtido", "sobrantes_surtido");
 
     static final String CREDENCIALES = "usuarios_credenciales";
 

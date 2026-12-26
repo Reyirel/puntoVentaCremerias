@@ -289,8 +289,11 @@ public final class GuiasPantallas {
                                     "Al pulsar «Surtir» sale el ticket y un código QR que el chofer escanea con su "
                                             + "teléfono. Si se te pasó, búscalo aquí: está en el menú ⋯ de su renglón."),
                             p("mdi2s-storefront-outline", "La sucursal lo recibe",
-                                    "Mientras no lo reciben, dice «Por recibir». Si llegó algo de menos o dañado, aparece "
-                                            + "en «Lo que no llegó bien» (el botón sale solo cuando hay algo) para que lo aclares.")))),
+                                    "Mientras no lo reciben, dice «Por recibir». Si llegó algo de menos o dañado, o de más, "
+                                            + "aparece en «Lo que no llegó bien» (el botón sale solo cuando hay algo) para que decidas."),
+                            p("mdi2a-account-switch-outline", "Quién lo preparó y quién lo llevó",
+                                    "Se anota al surtir, abajo de los productos. Si se te pasó, está en el menú ⋯ del surtido. "
+                                            + "Al tocar un surtido también ves las fotos que tomó la tienda.")))),
 
             Map.entry("ordenes", new Guia("Pedidos de sucursales",
                     "Cuando un producto llega a su mínimo en una sucursal, el sistema pide solo lo que le "
@@ -716,8 +719,14 @@ public final class GuiasPantallas {
                             p("mdi2a-alert-outline", "Si algo faltó o se dañó",
                                     "Escribe cuánto llegó bien y marca por qué: «No llegó» o «Llegó "
                                             + "dañado». El administrador recibe el aviso para aclararlo."),
+                            p("mdi2p-package-variant-closed-plus", "Si llegó de más o algo equivocado",
+                                    "Escribe todo lo que llegó, aunque sea más. Si es un producto que no venía, usa «Llegó algo "
+                                            + "que no venía». Apártalo y no lo vendas hasta que la sede decida."),
+                            p("mdi2c-camera-plus-outline", "Fotos",
+                                    "Puedes agregar hasta 3 fotos, por ejemplo de una caja golpeada. Pásalas a la "
+                                            + "computadora por WhatsApp o cable."),
                             p("mdi2c-check-circle-outline", "Confirma",
-                                    "Si todo llegó bien, pulsa «Llegó completo». Si anotaste faltantes, "
+                                    "Si todo llegó bien, pulsa «Llegó completo». Si anotaste algo distinto, "
                                             + "ese mismo botón dice «Confirmar con diferencias».")))),
 
             Map.entry("sup.devoluciones", new Guia("Devoluciones",

@@ -395,7 +395,7 @@ public class AdminController implements ConMenuLateral {
                 contexto.admin().productos().revisarTemporadas();
                 sinVentaGuardado = contexto.admin().alertas().productosSinVenta().size();
                 inventarioGuardado = contexto.ctx().reconciliacion().negativos(contexto.usuario()).size()
-                        + contexto.admin().recepciones().diferencias(true, contexto.usuario()).size();
+                        + contexto.admin().llegadas().porAclarar(contexto.usuario());
                 pesadosEn = ahora;
             }
             return new Conteos(contexto.admin().ordenes().contarPendientes(),

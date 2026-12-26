@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-n";
+    static final String EDICION = "2026-12-26-o";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -38,7 +38,8 @@ final class Novedades {
         Novedad fondo = new Novedad("mdi2c-cash-multiple", "Di con cuánto empiezas",
                 "Al abrir tu turno escribes el dinero que hay para dar cambio. La siguiente vez ya sale escrito.");
         if (rol == Rol.SUPERVISOR) {
-            return List.of(fondo, corte, new Novedad("mdi2s-storefront-outline", "Las existencias las corrige la sede",
+            return List.of(new Novedad("mdi2t-truck-check-outline", "Recibir: también lo que llegó de más",
+                    "Anota lo que sobró o lo que no venía, y agrega fotos si algo llegó mal. La sede principal decide."), fondo, corte, new Novedad("mdi2s-storefront-outline", "Las existencias las corrige la sede",
                     "Si algo no cuadra o se echó a perder, avisa a la sede principal. Tú vendes, recibes, devuelves y "
                             + "haces cortes."), entrar, coma, buscar, deshacer);
         }
@@ -46,6 +47,9 @@ final class Novedades {
             return List.of(fondo, corte, entrar, coma, buscar, deshacer);
         }
         return List.of(
+                new Novedad("mdi2t-truck-check-outline", "Lo que llega de más ya no se pierde",
+                        "La tienda anota lo que sobró o vino equivocado y manda fotos; tú decides si se queda o regresa. Y al "
+                                + "surtir puedes anotar quién lo preparó y quién lo lleva."),
                 new Novedad("mdi2p-percent-outline", "Comisiones por ganancia",
                         "En «Comisiones», elige el tipo «Por ganancia»: pagas un porcentaje de lo que se gana, en todo o en "
                                 + "una categoría."),

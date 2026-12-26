@@ -173,6 +173,12 @@ public final class TicketTexto {
         out.agregar("Destino:  " + r.sucursal());
         out.agregar("Pago:     " + r.formaPago().nombre());
         out.agregar("Surtió:   " + r.usuario());
+        if (d.encargados().preparo() != null) {
+            out.agregar("Preparó:  " + d.encargados().preparo());
+        }
+        if (d.encargados().llevo() != null) {
+            out.agregar("Lo lleva: " + d.encargados().llevo());
+        }
         if (r.ordenFolio() != null) {
             out.agregar("Orden:    " + r.ordenFolio());
         }

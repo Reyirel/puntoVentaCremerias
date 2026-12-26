@@ -209,7 +209,7 @@ public class AvisosPagina extends Pagina {
         carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
                 a.admin().alertas().productosSinVenta(), a.admin().sucursales().tiendas(),
                 a.ctx().reconciliacion().negativos(a.usuario()).size(),
-                a.admin().recepciones().diferencias(true, a.usuario()).size(),
+                a.admin().llegadas().porAclarar(a.usuario()),
                 a.admin().completar().contarSinCodigo(), a.admin().completar().contarSinCategoria(),
                 a.admin().completar().contarSinCosto(),
                 new com.cremerias.puntoventa.service.admin.QueComprarService(a.ctx().database())
@@ -280,8 +280,8 @@ public class AvisosPagina extends Pagina {
                     "pedidos de mercancía de las sucursales"), "Surtir", () -> a.irA().accept("ordenes")));
         }
         if (p.diferencias() > 0) {
-            t.add(new Tarea(Grupo.URGENTE, p.diferencias(), palabra(p.diferencias(), "surtido llegó incompleto",
-                    "surtidos llegaron incompletos"), "Aclarar", () -> a.irA().accept("surtidos")));
+            t.add(new Tarea(Grupo.URGENTE, p.diferencias(), palabra(p.diferencias(), "cosa no llegó bien en un surtido",
+                    "cosas no llegaron bien en los surtidos"), "Aclarar", () -> a.irA().accept("surtidos")));
         }
         if (p.negativos() > 0) {
             t.add(new Tarea(Grupo.URGENTE, p.negativos(), palabra(p.negativos(), "producto se vendió de más: hay que contarlo",

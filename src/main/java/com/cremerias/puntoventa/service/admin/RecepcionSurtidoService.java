@@ -174,8 +174,12 @@ public class RecepcionSurtidoService {
                     return existe(c, "SELECT 1 FROM surtidos WHERE id = ? AND requiere_recepcion = 0", surtidoId)
                             ? Estado.RECIBIDO : Estado.ENVIADO;
                 }
+                if (existe(c, "SELECT 1 FROM sobrantes_surtido WHERE surtido_id = ? AND decision IS NULL", surtidoId)) {
+                    return Estado.CON_DIFERENCIA;
+                }
                 if (rs.getInt(1) == 0) {
-                    return Estado.RECIBIDO;
+                    return existe(c, "SELECT 1 FROM sobrantes_surtido WHERE surtido_id = ?", surtidoId)
+                            ? Estado.ACLARADO : Estado.RECIBIDO;
                 }
                 return rs.getInt(3) >= rs.getInt(2) ? Estado.ACLARADO : Estado.CON_DIFERENCIA;
             }
@@ -214,7 +218,7 @@ public class RecepcionSurtidoService {
         return database.con(c -> porRecibir(c, surtidoId));
     }
 
-    private PorRecibir porRecibir(Connection c, String surtidoId) throws SQLException {
+    PorRecibir porRecibir(Connection c, String surtidoId) throws SQLException {
         String folio;
         Instant fecha;
         String sucursalId;
@@ -261,102 +265,112 @@ public class RecepcionSurtidoService {
      * lote de la sucursal y queda pendiente de aclarar. Devuelve el folio.
      */
     public String recibir(String recepcionId, String surtidoId, List<LineaRecibida> lineas, String notas, Usuario quien) {
-        return database.enTransaccion(c -> {
-            Optional<String> ya = folio(c, "recepciones_surtido", recepcionId);
-            if (ya.isPresent()) {
-                return ya.get();
+        return recibir(recepcionId, surtidoId, lineas, notas, List.of(), List.of(), quien);
+    }
+
+    /** Además de lo enviado, lo que llegó de más o no venía (la sede decide qué se hace) y las fotos. */
+    public String recibir(String recepcionId, String surtidoId, List<LineaRecibida> lineas, String notas,
+                          List<LlegadaSurtidoService.DeMas> deMas, List<String> fotos, Usuario quien) {
+        return database.enTransaccion(c -> recibir(c, recepcionId, surtidoId, lineas, notas, deMas, fotos, quien));
+    }
+
+    String recibir(Connection c, String recepcionId, String surtidoId, List<LineaRecibida> lineas, String notas,
+                   List<LlegadaSurtidoService.DeMas> deMas, List<String> fotos, Usuario quien) throws SQLException {
+        Optional<String> ya = folio(c, "recepciones_surtido", recepcionId);
+        if (ya.isPresent()) {
+            return ya.get();
+        }
+        PorRecibir surtido = porRecibir(c, surtidoId);
+        Permisos.exigirSupervisorOAdministrador(quien, surtido.sucursalId(), "confirmar la recepción de un surtido");
+        Estado estado = estado(c, surtidoId);
+        if (estado == Estado.CANCELADO) {
+            throw new IllegalStateException("El surtido " + surtido.folio() + " se canceló.");
+        }
+        if (estado != Estado.ENVIADO) {
+            throw new IllegalStateException("La recepción del surtido " + surtido.folio() + " ya se registró.");
+        }
+        Map<String, BigDecimal> recibido = new HashMap<>();
+        Map<String, Motivo> motivos = new HashMap<>();
+        for (LineaRecibida l : lineas) {
+            recibido.put(l.surtidoDetalleId(), l.recibida());
+            if (l.motivo() != null) {
+                motivos.put(l.surtidoDetalleId(), l.motivo());
             }
-            PorRecibir surtido = porRecibir(c, surtidoId);
-            Permisos.exigirSupervisorOAdministrador(quien, surtido.sucursalId(), "confirmar la recepción de un surtido");
-            Estado estado = estado(c, surtidoId);
-            if (estado == Estado.CANCELADO) {
-                throw new IllegalStateException("El surtido " + surtido.folio() + " se canceló.");
+        }
+        String folio = bitacora.siguienteFolio(c, AccionBitacora.RECEPCION_SURTIDO.prefijo(), dispositivoId);
+        List<String> diferencias = new ArrayList<>();
+        java.util.Set<String> pendientesDeRevisar = new java.util.LinkedHashSet<>();
+        List<Object[]> detalle = new ArrayList<>();
+        for (LineaEnviada e : surtido.lineas()) {
+            BigDecimal llego = recibido.get(e.surtidoDetalleId());
+            if (llego == null) {
+                throw new IllegalArgumentException("Indica cuánto llegó de " + e.producto() + ".");
             }
-            if (estado != Estado.ENVIADO) {
-                throw new IllegalStateException("La recepción del surtido " + surtido.folio() + " ya se registró.");
+            llego = e.unidad().normalizar(llego);
+            if (llego.signum() < 0) {
+                throw new IllegalArgumentException("Lo recibido de " + e.producto() + " no puede ser negativo.");
             }
-            Map<String, BigDecimal> recibido = new HashMap<>();
-            Map<String, Motivo> motivos = new HashMap<>();
-            for (LineaRecibida l : lineas) {
-                recibido.put(l.surtidoDetalleId(), l.recibida());
-                if (l.motivo() != null) {
-                    motivos.put(l.surtidoDetalleId(), l.motivo());
-                }
+            if (llego.compareTo(e.enviada()) > 0) {
+                throw new IllegalArgumentException("De " + e.producto() + " se enviaron "
+                        + Cantidades.formatear(e.unidad(), e.enviada()) + ": lo que llegó de más se anota aparte.");
             }
-            String folio = bitacora.siguienteFolio(c, AccionBitacora.RECEPCION_SURTIDO.prefijo(), dispositivoId);
-            List<String> diferencias = new ArrayList<>();
-            java.util.Set<String> pendientesDeRevisar = new java.util.LinkedHashSet<>();
-            List<Object[]> detalle = new ArrayList<>();
-            for (LineaEnviada e : surtido.lineas()) {
-                BigDecimal llego = recibido.get(e.surtidoDetalleId());
-                if (llego == null) {
-                    throw new IllegalArgumentException("Indica cuánto llegó de " + e.producto() + ".");
+            BigDecimal diferencia = e.enviada().subtract(llego);
+            Motivo motivo = diferencia.signum() > 0 ? motivos.getOrDefault(e.surtidoDetalleId(), Motivo.NO_LLEGO) : null;
+            if (diferencia.signum() > 0) {
+                if (diferencia.compareTo(e.existenciaLote()) > 0) {
+                    throw new IllegalStateException("De " + e.producto() + " ya se vendió parte de lo surtido: no pueden"
+                            + " faltar " + Cantidades.formatear(e.unidad(), diferencia) + ".");
                 }
-                llego = e.unidad().normalizar(llego);
-                if (llego.signum() < 0) {
-                    throw new IllegalArgumentException("Lo recibido de " + e.producto() + " no puede ser negativo.");
-                }
-                if (llego.compareTo(e.enviada()) > 0) {
-                    throw new IllegalArgumentException("De " + e.producto() + " se enviaron "
-                            + Cantidades.formatear(e.unidad(), e.enviada()) + ": si llegó de más, regístralo como ajuste.");
-                }
-                BigDecimal diferencia = e.enviada().subtract(llego);
-                Motivo motivo = diferencia.signum() > 0 ? motivos.getOrDefault(e.surtidoDetalleId(), Motivo.NO_LLEGO) : null;
-                if (diferencia.signum() > 0) {
-                    if (diferencia.compareTo(e.existenciaLote()) > 0) {
-                        throw new IllegalStateException("De " + e.producto() + " ya se vendió parte de lo surtido: no pueden"
-                                + " faltar " + Cantidades.formatear(e.unidad(), diferencia) + ".");
-                    }
-                    inventario.registrar(c, e.productoId(), surtido.sucursalId(), e.loteId(), "DIFERENCIA_SURTIDO",
-                            diferencia.negate(), recepcionId, quien.id(), (motivo == Motivo.DANADO ? "Llegó dañado en el surtido "
-                                    : "No llegó en el surtido ") + surtido.folio());
-                    pendientesDeRevisar.add(e.productoId());
-                    diferencias.add(e.producto() + (motivo == Motivo.DANADO ? " llegaron dañados " : " faltan ")
-                            + Cantidades.formatear(e.unidad(), diferencia));
-                }
-                detalle.add(new Object[]{e, llego, diferencia, motivo});
+                inventario.registrar(c, e.productoId(), surtido.sucursalId(), e.loteId(), "DIFERENCIA_SURTIDO",
+                        diferencia.negate(), recepcionId, quien.id(), (motivo == Motivo.DANADO ? "Llegó dañado en el surtido "
+                                : "No llegó en el surtido ") + surtido.folio());
+                pendientesDeRevisar.add(e.productoId());
+                diferencias.add(e.producto() + (motivo == Motivo.DANADO ? " llegaron dañados " : " faltan ")
+                        + Cantidades.formatear(e.unidad(), diferencia));
             }
+            detalle.add(new Object[]{e, llego, diferencia, motivo});
+        }
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO recepciones_surtido (id, folio, surtido_id, sucursal_id, con_diferencia, notas, usuario_id,
+                                                 fecha)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""")) {
+            ps.setString(1, recepcionId);
+            ps.setString(2, folio);
+            ps.setString(3, surtidoId);
+            ps.setString(4, surtido.sucursalId());
+            ps.setInt(5, diferencias.isEmpty() ? 0 : 1);
+            ps.setString(6, notas == null || notas.isBlank() ? null : notas.strip());
+            ps.setString(7, quien.id());
+            ps.setString(8, Tiempo.ahora());
+            ps.executeUpdate();
+        }
+        for (Object[] x : detalle) {
+            LineaEnviada e = (LineaEnviada) x[0];
             try (PreparedStatement ps = c.prepareStatement("""
-                    INSERT INTO recepciones_surtido (id, folio, surtido_id, sucursal_id, con_diferencia, notas, usuario_id,
-                                                     fecha)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""")) {
-                ps.setString(1, recepcionId);
-                ps.setString(2, folio);
-                ps.setString(3, surtidoId);
-                ps.setString(4, surtido.sucursalId());
-                ps.setInt(5, diferencias.isEmpty() ? 0 : 1);
-                ps.setString(6, notas == null || notas.isBlank() ? null : notas.strip());
-                ps.setString(7, quien.id());
-                ps.setString(8, Tiempo.ahora());
+                    INSERT INTO recepcion_surtido_detalle (id, recepcion_id, surtido_detalle_id, producto_id, lote_id,
+                                                           cantidad_enviada, cantidad_recibida, diferencia, motivo)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                ps.setString(1, Ids.nuevo());
+                ps.setString(2, recepcionId);
+                ps.setString(3, e.surtidoDetalleId());
+                ps.setString(4, e.productoId());
+                ps.setString(5, e.loteId());
+                ps.setBigDecimal(6, e.enviada());
+                ps.setBigDecimal(7, (BigDecimal) x[1]);
+                ps.setBigDecimal(8, (BigDecimal) x[2]);
+                ps.setString(9, x[3] == null ? null : ((Motivo) x[3]).name());
                 ps.executeUpdate();
             }
-            for (Object[] x : detalle) {
-                LineaEnviada e = (LineaEnviada) x[0];
-                try (PreparedStatement ps = c.prepareStatement("""
-                        INSERT INTO recepcion_surtido_detalle (id, recepcion_id, surtido_detalle_id, producto_id, lote_id,
-                                                               cantidad_enviada, cantidad_recibida, diferencia, motivo)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
-                    ps.setString(1, Ids.nuevo());
-                    ps.setString(2, recepcionId);
-                    ps.setString(3, e.surtidoDetalleId());
-                    ps.setString(4, e.productoId());
-                    ps.setString(5, e.loteId());
-                    ps.setBigDecimal(6, e.enviada());
-                    ps.setBigDecimal(7, (BigDecimal) x[1]);
-                    ps.setBigDecimal(8, (BigDecimal) x[2]);
-                    ps.setString(9, x[3] == null ? null : ((Motivo) x[3]).name());
-                    ps.executeUpdate();
-                }
-            }
-            // Lo que no llegó (o llegó dañado) se quita de la sucursal: si eso la deja en su mínimo, se vuelve a pedir.
-            for (String productoId : pendientesDeRevisar) {
-                reabastecimiento.revisar(c, surtido.sucursalId(), productoId, quien, dispositivoId);
-            }
-            return bitacora.registrar(c, AccionBitacora.RECEPCION_SURTIDO, quien, dispositivoId, "recepciones_surtido",
-                    recepcionId, surtido.sucursal() + " recibió el surtido " + surtido.folio()
-                            + (diferencias.isEmpty() ? " completo" : " con diferencias: " + String.join(", ", diferencias)),
-                    folio);
-        });
+        }
+        // Lo que no llegó (o llegó dañado) se quita de la sucursal: si eso la deja en su mínimo, se vuelve a pedir.
+        for (String productoId : pendientesDeRevisar) {
+            reabastecimiento.revisar(c, surtido.sucursalId(), productoId, quien, dispositivoId);
+        }
+        diferencias.addAll(LlegadaSurtidoService.guardar(c, recepcionId, surtido, deMas, fotos, quien));
+        return bitacora.registrar(c, AccionBitacora.RECEPCION_SURTIDO, quien, dispositivoId, "recepciones_surtido",
+                recepcionId, surtido.sucursal() + " recibió el surtido " + surtido.folio()
+                        + (diferencias.isEmpty() ? " completo" : " con diferencias: " + String.join(", ", diferencias)),
+                folio);
     }
 
     // ================================================================== diferencias

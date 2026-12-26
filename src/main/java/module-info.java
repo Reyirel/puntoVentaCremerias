@@ -3,6 +3,7 @@ module com.cremerias.puntoventa {
     requires javafx.fxml;
     requires java.sql;
     requires java.net.http;
+    requires java.desktop;
 
     requires atlantafx.base;
     requires org.kordamp.ikonli.core;

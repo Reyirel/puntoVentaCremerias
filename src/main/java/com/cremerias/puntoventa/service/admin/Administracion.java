@@ -30,6 +30,7 @@ public class Administracion {
     private final HistoriaProductoService historia;
     private final PrecioEnTiendaService precioEnTienda;
     private final TrasladoService traslados;
+    private final LlegadaSurtidoService llegadas;
     private final ConteoService conteos;
     private final AsistenciaService asistencia;
 
@@ -57,6 +58,7 @@ public class Administracion {
         this.historia = new HistoriaProductoService(database);
         this.precioEnTienda = new PrecioEnTiendaService(database, dispositivoId);
         this.traslados = new TrasladoService(database, devolucionesSucursal, surtidos);
+        this.llegadas = new LlegadaSurtidoService(database, dispositivoId, surtidos, recepciones);
         this.conteos = new ConteoService(database, reloj, dispositivoId);
         this.asistencia = new AsistenciaService(database, reloj);
     }
@@ -85,6 +87,10 @@ public class Administracion {
     }
 
     /** Mandar mercancía de una tienda a otra. */
+    public LlegadaSurtidoService llegadas() {
+        return llegadas;
+    }
+
     public TrasladoService traslados() {
         return traslados;
     }
