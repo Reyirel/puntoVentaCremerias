@@ -31,6 +31,7 @@ public class Administracion {
     private final PrecioEnTiendaService precioEnTienda;
     private final TrasladoService traslados;
     private final ConteoService conteos;
+    private final AsistenciaService asistencia;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
         this.sucursales = new SucursalService(database, dispositivoId);
@@ -57,6 +58,7 @@ public class Administracion {
         this.precioEnTienda = new PrecioEnTiendaService(database, dispositivoId);
         this.traslados = new TrasladoService(database, devolucionesSucursal, surtidos);
         this.conteos = new ConteoService(database, reloj, dispositivoId);
+        this.asistencia = new AsistenciaService(database, reloj);
     }
 
     public SucursalService sucursales() {
@@ -90,6 +92,11 @@ public class Administracion {
     /** Qué toca contar hoy en cada lugar. */
     public ConteoService conteos() {
         return conteos;
+    }
+
+    /** A qué hora entró y salió cada quien. */
+    public AsistenciaService asistencia() {
+        return asistencia;
     }
 
     public ProductoAdminService productos() {

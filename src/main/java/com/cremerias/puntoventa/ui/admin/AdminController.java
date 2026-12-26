@@ -135,6 +135,9 @@ public class AdminController implements ConMenuLateral {
                 "tiendas, cremerías, canal de precios");
         opcion("usuarios", "Usuarios y horarios", "mdi2a-account-group-outline", UsuariosPagina::new,
                 "personal, empleados, cajeros, supervisores, roles, contraseñas, accesos");
+        junto("usuarios", "usuarios", "Usuarios y horarios", null, "");
+        junto("usuarios", "asistencia", "Entradas y retardos", AsistenciaPagina::new,
+                "asistencia, faltas, puntualidad, llegó tarde, checador, días trabajados");
         opcion("cajas", "Estado de las cajas", "mdi2m-monitor-dashboard", EstadoCajasPagina::new,
                 "internet, conexión, computadoras, sin actualizar, versión");
         opcion("historial", "Historial", "mdi2h-history", HistorialPagina::new,

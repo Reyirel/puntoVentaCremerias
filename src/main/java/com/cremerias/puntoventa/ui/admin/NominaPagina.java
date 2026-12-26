@@ -4,6 +4,7 @@ import com.cremerias.puntoventa.model.Nomina;
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Usuario;
+import com.cremerias.puntoventa.service.admin.AsistenciaService;
 import com.cremerias.puntoventa.service.admin.NominaService;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
@@ -286,7 +287,7 @@ public class NominaPagina extends Pagina {
         List<Usuario> empleados = empleadosDeSucursal(s.id()).stream().filter(Usuario::activo).toList();
         List<LocalDate> semanas = NominaService.semanasDelMes(mes.getValue());
         Dialogo d = new Dialogo("Capturar la semana", Formatos.sucursal(s), "mdi2t-table-edit", Dialogo.Tono.ACENTO);
-        d.setPrefWidth(680);
+        d.setPrefWidth(800);
         if (empleados.isEmpty() || semanas.isEmpty()) {
             d.setContenido(Ui.texto("Esta sucursal no tiene empleados activos: dalos de alta en Usuarios y horarios.", "campo-ayuda"));
             d.agregarBoton("Cerrar", null, d::cerrar, "accent");
@@ -299,7 +300,7 @@ public class NominaPagina extends Pagina {
         semana.setValue(semanaDeHoy(semanas));
 
         javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane(12, 8);
-        for (double ancho : new double[]{200, 150, 150, 100}) {
+        for (double ancho : new double[]{180, 124, 116, 84, 164}) {
             javafx.scene.layout.ColumnConstraints col = new javafx.scene.layout.ColumnConstraints();
             col.setPrefWidth(ancho);
             col.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
@@ -307,11 +308,12 @@ public class NominaPagina extends Pagina {
         }
         grid.getColumnConstraints().getFirst().setMinWidth(150);
         grid.getColumnConstraints().getFirst().setHgrow(javafx.scene.layout.Priority.ALWAYS);
-        String[] titulos = {"Empleado", "Salario", "Comida", "Total"};
+        String[] titulos = {"Empleado", "Salario", "Comida", "Total", ""};
         for (int i = 0; i < titulos.length; i++) {
             grid.add(Ui.texto(titulos[i], "grid-surtido-encabezado"), i, 0);
         }
         java.util.Map<Usuario, CampoDinero[]> campos = new java.util.LinkedHashMap<>();
+        java.util.Map<Usuario, DiasDeLaSemana> dias = new java.util.HashMap<>();
         Label totalSemana = new Label("$0.00");
         Runnable sumarTodo = () -> totalSemana.setText(Dinero.formatear(campos.values().stream()
                 .mapToLong(c -> c[0].centavosOCero() + c[1].centavosOCero()).sum()));
@@ -330,7 +332,9 @@ public class NominaPagina extends Pagina {
             com.textProperty().addListener((o, x, y) -> sumar.run());
             Label nombre = Ui.texto(u.nombreCompleto(), "celda-principal");
             Label rol = Ui.texto(u.rol() == Rol.SUPERVISOR ? "Supervisor" : "Cajero", "celda-secundaria");
-            grid.addRow(r++, new VBox(1, nombre, rol), sal, com, total);
+            DiasDeLaSemana susDias = new DiasDeLaSemana(sal);
+            grid.addRow(r++, new VBox(1, nombre, rol, susDias.texto), sal, com, total, susDias.descontar);
+            dias.put(u, susDias);
             campos.put(u, new CampoDinero[]{sal, com});
         }
         Label origen = Ui.texto("", "campo-ayuda");
@@ -340,12 +344,18 @@ public class NominaPagina extends Pagina {
             if (sem == null) {
                 return;
             }
+            java.util.Map<LocalDate, java.util.Map<String, AsistenciaService.Persona>> entradas = new java.util.HashMap<>();
+            java.util.function.BiFunction<LocalDate, String, AsistenciaService.Persona> deLaSemana = (lunes, id) ->
+                    entradas.computeIfAbsent(lunes, k -> a.admin().asistencia().personas(a.usuario(), s.id(), k, k.plusDays(6))
+                            .stream().collect(java.util.stream.Collectors.toMap(AsistenciaService.Persona::usuarioId, p -> p)))
+                            .get(id);
             int yaCapturados = 0;
             int copiados = 0;
             for (var e : campos.entrySet()) {
                 Optional<Nomina> ya = a.admin().nomina().capturada(a.usuario(), s.id(), e.getKey().id(), sem);
-                Optional<Nomina> base = ya.isPresent() ? ya
-                        : a.admin().nomina().capturada(a.usuario(), s.id(), e.getKey().id(), sem.minusWeeks(1));
+                String id = e.getKey().id();
+                Optional<Nomina> base = ya.isPresent() ? ya : a.admin().nomina().propuesta(a.usuario(), s.id(), id, sem,
+                        lunes -> deLaSemana.apply(lunes, id) != null && deLaSemana.apply(lunes, id).faltas() > 0);
                 if (ya.isPresent()) {
                     yaCapturados++;
                 } else if (base.isPresent()) {
@@ -354,11 +364,12 @@ public class NominaPagina extends Pagina {
                 // En blanco si nunca se le ha pagado: un 0 escrito estorba al teclear.
                 poner(e.getValue()[0], base.map(Nomina::salarioCentavos).orElse(0L));
                 poner(e.getValue()[1], base.map(Nomina::comidaCentavos).orElse(0L));
+                dias.get(e.getKey()).poner(deLaSemana.apply(sem, id), ya.isPresent());
             }
             String texto = (yaCapturados > 0 ? Texto.plural(yaCapturados, "empleado ya estaba capturado", "empleados ya estaban capturados")
                     + " (al guardar se reemplaza). " : "")
                     + (copiados > 0 ? Texto.plural(copiados, "renglón viene", "renglones vienen")
-                    + " con lo de la semana anterior: corrige lo que cambió. " : "")
+                    + " con su último sueldo completo: corrige lo que cambió. " : "")
                     + "Lo que dejes en blanco no se guarda.";
             origen.setText(texto);
         };
@@ -366,7 +377,7 @@ public class NominaPagina extends Pagina {
         precargar.run();
         javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(grid);
         scroll.setFitToWidth(true);
-        scroll.setPrefViewportHeight(Math.min(360, 48.0 * empleados.size() + 40));
+        scroll.setPrefViewportHeight(Math.min(360, 62.0 * empleados.size() + 40));
         d.setContenido(Formulario.campo("Semana", semana), origen, scroll, Formulario.resumen("Total de la semana", totalSemana));
 
         Runnable guardar = () -> {
@@ -391,6 +402,59 @@ public class NominaPagina extends Pagina {
         d.setFocoInicial(campos.values().iterator().next()[0]);
         d.vigilarCambios(semana, grid);
         a.dialogos().mostrar(d);
+    }
+
+    /**
+     * Lo que trabajó en la semana, junto a su sueldo. Las faltas no se descuentan solas: pudo ser un permiso, una
+     * incapacidad o que otra persona dejó abierta su sesión. Quien paga decide.
+     */
+    private static final class DiasDeLaSemana {
+
+        private final Label texto = Ui.texto("", "celda-secundaria");
+        private final Button descontar = Ui.secundario("", null);
+        private final CampoDinero sueldo;
+        private int tocaban;
+        private int faltas;
+        /** El sueldo sin descuento, mientras está descontado. */
+        private Long completo;
+
+        DiasDeLaSemana(CampoDinero sueldo) {
+            this.sueldo = sueldo;
+            texto.managedProperty().bind(texto.visibleProperty());
+            descontar.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            descontar.setOnAction(e -> alternar());
+            sueldo.textProperty().addListener((o, x, y) -> descontar.setDisable(completo == null && sueldo.centavosOCero() == 0));
+        }
+
+        void poner(AsistenciaService.Persona p, boolean yaPagada) {
+            tocaban = p == null ? 0 : p.diasDeTrabajo();
+            faltas = p == null ? 0 : p.faltas();
+            completo = null;
+            texto.setVisible(p != null && (p.vino() > 0 || faltas > 0));
+            texto.setText(p == null ? "" : "Vino " + Texto.plural(p.vino(), "día", "días")
+                    + (faltas == 0 ? "" : " · faltó " + faltas + " de " + tocaban));
+            // Lo que ya se pagó pudo guardarse con el descuento hecho: no se descuenta dos veces.
+            descontar.setVisible(faltas > 0 && !yaPagada);
+            descontar.setDisable(sueldo.centavosOCero() == 0);
+            rotular();
+        }
+
+        private void alternar() {
+            if (completo == null) {
+                completo = sueldo.centavosOCero();
+                sueldo.setCentavos(AsistenciaService.sinFaltas(completo, tocaban, faltas));
+            } else {
+                long antes = completo;
+                completo = null;
+                sueldo.setCentavos(antes);
+            }
+            rotular();
+        }
+
+        private void rotular() {
+            descontar.setText(completo != null ? "Pagar completo"
+                    : "Descontar " + Texto.plural(faltas, "falta", "faltas"));
+        }
     }
 
     private static void poner(CampoDinero campo, long centavos) {

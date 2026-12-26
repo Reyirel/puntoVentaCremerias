@@ -25,6 +25,9 @@ import java.util.Optional;
  */
 public class NominaService {
 
+    /** Hasta dónde se busca su último sueldo completo. */
+    public static final int SEMANAS_ATRAS = 8;
+
     private final Database database;
     private final String dispositivoId;
     private final NominaRepository nomina = new NominaRepository();
@@ -83,6 +86,25 @@ public class NominaService {
                     quien, dispositivoId, "nomina_semanal", sucursalId, "Semana del " + EnPalabras.fecha(semanaInicio) + ": "
                             + Dinero.formatear(salarioCentavos + comidaCentavos));
         });
+    }
+
+    /**
+     * Con qué empezar a llenar la semana: lo último que se le pagó sin haberle descontado faltas. Si solo hay semanas
+     * con faltas, la más reciente.
+     *
+     * @param conFaltas si en la semana que empieza ese lunes faltó
+     */
+    public Optional<Nomina> propuesta(Usuario quien, String sucursalId, String usuarioId, LocalDate semana,
+                                      java.util.function.Predicate<LocalDate> conFaltas) {
+        Optional<Nomina> ultima = Optional.empty();
+        for (int i = 1; i <= SEMANAS_ATRAS; i++) {
+            Optional<Nomina> n = capturada(quien, sucursalId, usuarioId, semana.minusWeeks(i));
+            if (n.isPresent() && !conFaltas.test(semana.minusWeeks(i))) {
+                return n;
+            }
+            ultima = ultima.isPresent() ? ultima : n;
+        }
+        return ultima;
     }
 
     private static void validarAdmin(Usuario quien) {

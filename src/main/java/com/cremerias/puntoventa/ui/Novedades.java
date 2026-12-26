@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-l";
+    static final String EDICION = "2026-12-26-m";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -46,6 +46,9 @@ final class Novedades {
             return List.of(fondo, corte, entrar, coma, buscar, deshacer);
         }
         return List.of(
+                new Novedad("mdi2a-account-clock-outline", "Quién llegó tarde y quién faltó",
+                        "En «Usuarios y horarios», pestaña «Entradas y retardos». Y al capturar la nómina ves cuántos días "
+                                + "vino cada quien; si faltó, puedes descontarlo con un botón."),
                 new Novedad("mdi2c-clipboard-check-outline", "Qué contar hoy",
                         "En Inicio: diez productos al día por lugar, los que más conviene revisar. También se imprime la hoja."),
                 new Novedad("mdi2s-swap-horizontal", "De una tienda a otra",

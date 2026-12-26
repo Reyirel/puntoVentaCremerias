@@ -588,6 +588,26 @@ public final class GuiasPantallas {
                                     "Créalo en una caja conectada («Al día») y en segundos podrá entrar en cualquier "
                                             + "computadora.")))),
 
+            Map.entry("asistencia", new Guia("Entradas y retardos",
+                    "Aquí ves quién llegó tarde, quién faltó y cuántos días trabajó cada quien. Nadie lo escribe: sale de "
+                            + "la hora en que entran y salen del sistema.",
+                    List.of(e("mdi2c-clock-edit-outline", "Le pones su horario"),
+                            e("mdi2l-login", "Entra al sistema cada día"),
+                            e("mdi2a-account-clock-outline", "Aquí ves si llegó a tiempo"),
+                            e("mdi2a-account-cash-outline", "Lo usas al pagar la semana")),
+                    List.of(
+                            p("mdi2c-calendar-range", "Elige las fechas",
+                                    "Empieza en los últimos 7 días. También puedes ver una sola sucursal."),
+                            p("mdi2c-calendar-text-outline", "Día por día",
+                                    "Toca a una persona: ves a qué hora llegó y se fue cada día."),
+                            p("mdi2c-clock-alert-outline", "Sin horario",
+                                    "Si no tiene horario solo se sabe qué días vino, no si llegó tarde o faltó."),
+                            p("mdi2a-account-key-outline", "Cada quien con su usuario",
+                                    "Si alguien trabaja con la sesión de otra persona, aquí va a salir que faltó."),
+                            p("mdi2s-store-off-outline", "«Nadie entró ese día»",
+                                    "Si en la sucursal no entró nadie (día festivo, tienda cerrada o una caja que no ha "
+                                            + "mandado sus datos), no se cuenta como falta.")))),
+
             Map.entry("nomina", new Guia("Nómina",
                     "Aquí anotas el pago de cada empleado por semana (de lunes a domingo): su salario y "
                             + "su comida.",
@@ -600,8 +620,11 @@ public final class GuiasPantallas {
                                     "Están arriba de la lista, que muestra lo que ya se capturó en ese "
                                             + "mes."),
                             p("mdi2t-table-edit", "«Capturar la semana»",
-                                    "Sale una tabla con todos los empleados y lo de su semana anterior ya "
+                                    "Sale una tabla con todos los empleados y su último sueldo ya "
                                             + "escrito: cambia lo que haga falta y pulsa «Guardar la semana»."),
+                            p("mdi2a-account-clock-outline", "«Descontar falta»",
+                                    "Junto a cada quien dice cuántos días vino. Si faltó, este botón le quita esos días "
+                                            + "al sueldo. No se descuenta solo: tú decides."),
                             p("mdi2a-account-outline", "«Solo un empleado»",
                                     "Para una sola persona: elige su semana y escribe su salario y su "
                                             + "comida.")))),
