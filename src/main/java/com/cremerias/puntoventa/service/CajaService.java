@@ -87,6 +87,33 @@ public class CajaService {
         log.info("{} de efectivo por {}: {}", tipo, Dinero.formatear(monto), concepto);
     }
 
+    /** Con cuánto se empezó la última vez en esta caja: casi siempre es lo mismo, así solo se confirma. */
+    public long ultimoFondo() {
+        return database.con(c -> turnos.ultimoFondo(c, dispositivoId));
+    }
+
+    /**
+     * Anota el dinero para dar cambio con el que empieza el turno. Una sola vez y solo quien abrió el turno: si se
+     * pudiera cambiar después, serviría para tapar un faltante.
+     */
+    public Turno anotarFondo(Turno turno, long fondo, Usuario quien) {
+        if (fondo <= 0) {
+            throw new IllegalArgumentException("Escribe con cuánto empiezas.");
+        }
+        if (!turno.usuarioId().equals(quien.id())) {
+            throw new IllegalStateException("El fondo lo anota quien abrió el turno.");
+        }
+        return database.enTransaccion(c -> {
+            turnos.exigirAbierto(c, turno.id());
+            if (!turnos.anotarFondo(c, turno.id(), fondo)) {
+                throw new IllegalStateException("El fondo de este turno ya estaba anotado.");
+            }
+            bitacora.registrar(c, AccionBitacora.MOVIMIENTO_CAJA, quien, dispositivoId, "turnos_caja", turno.id(),
+                    "Fondo inicial de " + Dinero.formatear(fondo) + " en " + turno.dispositivoNombre());
+            return turnos.abiertoPorId(c, turno.id()).orElseThrow();
+        });
+    }
+
     public ResumenTurno resumen(Turno turno) {
         return database.con(c -> turnos.resumen(c, turno));
     }

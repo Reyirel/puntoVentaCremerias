@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-j";
+    static final String EDICION = "2026-12-26-k";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -35,15 +35,26 @@ final class Novedades {
                 "Quien ya entró en esta computadora sale en la lista: tocas tu nombre y solo pones tu contraseña.");
         Novedad corte = new Novedad("mdi2c-calculator-variant-outline", "El corte es solo contar",
                 "Cuentas los billetes y monedas del cajón y listo. La sede principal revisa si cuadra.");
+        Novedad fondo = new Novedad("mdi2c-cash-multiple", "Di con cuánto empiezas",
+                "Al abrir tu turno escribes el dinero que hay para dar cambio. La siguiente vez ya sale escrito.");
         if (rol == Rol.SUPERVISOR) {
-            return List.of(corte, new Novedad("mdi2s-storefront-outline", "Las existencias las corrige la sede",
+            return List.of(fondo, corte, new Novedad("mdi2s-storefront-outline", "Las existencias las corrige la sede",
                     "Si algo no cuadra o se echó a perder, avisa a la sede principal. Tú vendes, recibes, devuelves y "
                             + "haces cortes."), entrar, coma, buscar, deshacer);
         }
         if (rol != Rol.ADMINISTRADOR) {
-            return List.of(corte, entrar, coma, buscar, deshacer);
+            return List.of(fondo, corte, entrar, coma, buscar, deshacer);
         }
-        return List.of(entrar, coma,
+        return List.of(
+                new Novedad("mdi2c-cash-plus", "Cuánto ganas en cada venta",
+                        "En «Ventas» cada ticket dice su ganancia, y «Con pérdida» junta los que se cobraron abajo del "
+                                + "costo. Por producto está en «Productos por sucursal», en «Ventas y rotación»."),
+                new Novedad("mdi2c-cash-minus", "Pagos a proveedores con su compra",
+                        "Al pagar con dinero de la caja se dice a quién y qué nota. En «Compras», «Pagos en caja» te avisa "
+                                + "si un pago no tiene compra."),
+                new Novedad("mdi2c-cash-multiple", "Las cajas dicen con cuánto empiezan",
+                        "Al abrir el turno se anota el dinero para dar cambio, y ya cuenta en el corte."),
+                entrar, coma,
                 new Novedad("mdi2s-shield-check-outline", "Las sucursales pueden menos",
                         "Corregir existencias, convertir productos y ver la ganancia es solo tuyo. En su corte cuentan "
                                 + "sin saber cuánto debe haber; la diferencia la ves tú en «Cortes de caja»."),

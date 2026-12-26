@@ -157,11 +157,12 @@ public class InventarioSucursalService {
 
     /**
      * Fila de {@link #listar} con lo que además necesita el administrador: costo promedio y valor
-     * del inventario al costo, lo vendido en el periodo, y última venta/días sin venta.
+     * del inventario al costo, lo vendido en el periodo, y última venta/días sin venta. La ganancia es nula si no
+     * se vendió o si algo de lo vendido entró sin costo.
      */
     public record FilaDetallada(Sucursal sucursal, Fila fila, EstadoInventario estado, long costoPromedioCentavos,
                                 long valorInventarioCentavos, BigDecimal cantidadVendida, long importeVendidoCentavos,
-                                Instant ultimaVenta, Long diasSinVenta) {
+                                Instant ultimaVenta, Long diasSinVenta, Long gananciaCentavos) {
     }
 
     /** Un movimiento de inventario de un producto en una sucursal, para el detalle del administrador. */
@@ -186,6 +187,7 @@ public class InventarioSucursalService {
                         Math.round(l.existencia().doubleValue() * l.costoUnitarioCentavos()), Long::sum);
             }
             Map<String, VentaProducto> vendido = vendidoPorProducto(c, sucursal.id(), inicio, fin);
+            Map<String, Long> costoVendido = costoVendidoPorProducto(c, sucursal.id(), inicio, fin);
             Map<String, Instant> ultimaVenta = ultimaVentaPorProducto(c, sucursal.id());
             Set<String> conOrdenPendiente = conOrdenPendiente(c, sucursal.id());
 
@@ -204,7 +206,8 @@ public class InventarioSucursalService {
                                 : EstadoInventario.EN_MINIMO)
                         : EstadoInventario.OK;
                 filas.add(new FilaDetallada(sucursal, f, estado, costoPromedio, valorInventario, v.cantidad(),
-                        v.importeCentavos(), ultima, dias));
+                        v.importeCentavos(), ultima, dias,
+                        costoVendido.containsKey(id) ? v.importeCentavos() - costoVendido.get(id) : null));
             }
             return filas;
         });
@@ -259,6 +262,40 @@ public class InventarioSucursalService {
                 Map<String, VentaProducto> mapa = new HashMap<>();
                 while (rs.next()) {
                     mapa.put(rs.getString(1), new VentaProducto(decimal(rs.getDouble(2)), rs.getLong(3)));
+                }
+                return mapa;
+            }
+        }
+    }
+
+    /** Lo que costó lo vendido de cada producto, ya sin lo que regresó en buen estado. */
+    private static Map<String, Long> costoVendidoPorProducto(Connection c, String sucursalId, Instant desde,
+                                                             Instant hastaExclusivo) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT x.producto_id, SUM(x.costo), MIN(x.con_costo) FROM (
+                    SELECT m.producto_id, ROUND(-m.cantidad * l.costo_unitario_centavos) AS costo,
+                           l.costo_unitario_centavos > 0 AS con_costo
+                    FROM ventas v
+                    JOIN movimientos_inventario m ON m.referencia_id = v.id AND m.tipo = 'VENTA'
+                    JOIN lotes l ON l.id = m.lote_id
+                    WHERE v.sucursal_id = ?1 AND v.estado = 'COMPLETADA' AND v.fecha >= ?2 AND v.fecha < ?3
+                    UNION ALL
+                    SELECT m.producto_id, ROUND(-m.cantidad * l.costo_unitario_centavos), 1
+                    FROM ventas v
+                    JOIN devoluciones_venta d ON d.venta_id = v.id
+                    JOIN movimientos_inventario m ON m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'
+                    JOIN lotes l ON l.id = m.lote_id
+                    WHERE v.sucursal_id = ?1 AND v.estado = 'COMPLETADA' AND v.fecha >= ?2 AND v.fecha < ?3
+                ) x GROUP BY x.producto_id""")) {
+            ps.setString(1, sucursalId);
+            ps.setString(2, Tiempo.formatear(desde));
+            ps.setString(3, Tiempo.formatear(hastaExclusivo));
+            try (ResultSet rs = ps.executeQuery()) {
+                Map<String, Long> mapa = new HashMap<>();
+                while (rs.next()) {
+                    if (rs.getInt(3) == 1) {
+                        mapa.put(rs.getString(1), rs.getLong(2));
+                    }
                 }
                 return mapa;
             }

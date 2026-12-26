@@ -28,6 +28,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -423,6 +424,112 @@ public class CompraService {
                 }
             }
         });
+    }
+
+    /** Cómo va un pago hecho con dinero de la caja contra la compra de esa nota. */
+    public enum EstadoPago {
+        CUADRA("Cuadra con su compra"), FALTA("Pago parcial"), DE_MAS("Se pagó de más"),
+        SIN_COMPRA("Sin compra registrada"), SIN_NOTA("Sin número de nota");
+
+        private final String nombre;
+
+        EstadoPago(String nombre) {
+            this.nombre = nombre;
+        }
+
+        public String nombre() {
+            return nombre;
+        }
+    }
+
+    /**
+     * Retiro de una caja para pagarle a un proveedor.
+     *
+     * @param compraFolio      compra con esa nota de ese proveedor; nulo si no hay
+     * @param diferenciaCentavos todo lo pagado de esa nota menos lo que dice la compra
+     */
+    public record PagoEnCaja(String id, java.time.Instant fecha, String sucursal, String cajero, String autorizo,
+                             long montoCentavos, String proveedor, String nota, String compraFolio,
+                             long diferenciaCentavos, EstadoPago estado) {
+    }
+
+    /** Pagos a proveedores que salieron de las cajas en el periodo, comparados con sus compras. */
+    public List<PagoEnCaja> pagosEnCaja(LocalDate desde, LocalDate hasta, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "revisar los pagos a proveedores");
+        ZoneId zona = ZoneId.systemDefault();
+        java.time.Instant inicio = desde.atStartOfDay(zona).toInstant();
+        java.time.Instant fin = hasta.plusDays(1).atStartOfDay(zona).toInstant();
+        return database.con(c -> {
+            // Una nota puede traer varias compras (llegó en partes): se suma.
+            Map<String, Long> comprado = new java.util.HashMap<>();
+            Map<String, String> folios = new java.util.HashMap<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT v.nombre, k.documento, k.total_centavos, k.folio FROM compras k
+                    JOIN proveedores v ON v.id = k.proveedor_id WHERE k.documento IS NOT NULL ORDER BY k.fecha""");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String clave = claveNota(rs.getString(1), rs.getString(2));
+                    comprado.merge(clave, rs.getLong(3), Long::sum);
+                    folios.merge(clave, rs.getString(4), (a, b) -> a + ", " + b);
+                }
+            }
+            record Retiro(String id, java.time.Instant fecha, String sucursal, String cajero, String autorizo, long monto,
+                          com.cremerias.puntoventa.model.PagoProveedor pago) {
+            }
+            List<Retiro> retiros = new ArrayList<>();
+            Map<String, Long> pagado = new java.util.HashMap<>();
+            // Sin límite de fechas: una nota se puede pagar en varios días.
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT m.id, m.fecha, COALESCE(s.nombre, '—'), COALESCE(u.nombre_completo, '—'), q.nombre_completo,
+                           m.monto_centavos, m.concepto
+                    FROM movimientos_caja m
+                    JOIN turnos_caja t ON t.id = m.turno_id
+                    LEFT JOIN sucursales s ON s.id = t.sucursal_id
+                    LEFT JOIN usuarios u ON u.id = m.usuario_id
+                    LEFT JOIN usuarios q ON q.id = m.autorizado_por
+                    WHERE m.tipo = 'RETIRO' AND m.concepto LIKE ? ORDER BY m.fecha DESC""")) {
+                ps.setString(1, com.cremerias.puntoventa.model.PagoProveedor.CONCEPTO + "%");
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        var pago = com.cremerias.puntoventa.model.PagoProveedor.leer(rs.getString(7));
+                        if (pago == null) {
+                            continue;
+                        }
+                        Retiro r = new Retiro(rs.getString(1), Tiempo.leer(rs.getString(2)), rs.getString(3),
+                                rs.getString(4), rs.getString(5), rs.getLong(6), pago);
+                        retiros.add(r);
+                        if (pago.nota() != null) {
+                            pagado.merge(claveNota(pago.proveedor(), pago.nota()), r.monto(), Long::sum);
+                        }
+                    }
+                }
+            }
+            List<PagoEnCaja> lista = new ArrayList<>();
+            for (Retiro r : retiros) {
+                if (r.fecha().isBefore(inicio) || !r.fecha().isBefore(fin)) {
+                    continue;
+                }
+                String clave = claveNota(r.pago().proveedor(), r.pago().nota());
+                Long total = r.pago().nota() == null ? null : comprado.get(clave);
+                long diferencia = total == null ? 0 : pagado.get(clave) - total;
+                EstadoPago estado = r.pago().nota() == null ? EstadoPago.SIN_NOTA
+                        : total == null ? EstadoPago.SIN_COMPRA
+                        : diferencia == 0 ? EstadoPago.CUADRA : diferencia < 0 ? EstadoPago.FALTA : EstadoPago.DE_MAS;
+                lista.add(new PagoEnCaja(r.id(), r.fecha(), r.sucursal(), r.cajero(), r.autorizo(), r.monto(),
+                        r.pago().proveedor(), r.pago().nota(), total == null ? null : folios.get(clave), diferencia, estado));
+            }
+            return lista;
+        });
+    }
+
+    /** «Lala» con la nota «A-12» es lo mismo que «LALA» con «a 12». */
+    private static String claveNota(String proveedor, String nota) {
+        return soloLetras(proveedor) + "|" + soloLetras(nota);
+    }
+
+    private static String soloLetras(String t) {
+        return t == null ? "" : java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
+                .replaceAll("[^A-Za-z0-9]", "").toLowerCase(java.util.Locale.ROOT);
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.caja;
 
+import com.cremerias.puntoventa.model.PagoProveedor;
 import com.cremerias.puntoventa.service.CajaService.TipoMovimiento;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
@@ -7,6 +8,7 @@ import com.cremerias.puntoventa.ui.componentes.Dialogos;
 import com.cremerias.puntoventa.util.Dinero;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
@@ -27,7 +29,8 @@ final class DialogoMovimientoCaja {
     private DialogoMovimientoCaja() {
     }
 
-    static void mostrar(Dialogos dialogos, long efectivoDisponible, boolean ciego, Resultado alAceptar) {
+    static void mostrar(Dialogos dialogos, long efectivoDisponible, boolean ciego, java.util.List<String> proveedores,
+                        Resultado alAceptar) {
         Dialogo d = new Dialogo("Entrada / retiro de efectivo",
                 ciego ? "Queda anotado para tu corte." : "Efectivo en caja: " + Dinero.formatear(efectivoDisponible), "mdi2s-swap-horizontal",
                 Dialogo.Tono.ACENTO);
@@ -55,10 +58,25 @@ final class DialogoMovimientoCaja {
         ComboBox<String> concepto = new ComboBox<>();
         concepto.setEditable(true);
         concepto.setMaxWidth(Double.MAX_VALUE);
-        concepto.getItems().addAll("Retiro parcial de efectivo", "Pago a proveedor", "Compra de insumos",
+        concepto.getItems().addAll("Retiro parcial de efectivo", PagoProveedor.CONCEPTO, "Compra de insumos",
                 "Cambio / morralla", "Gastos del local");
         concepto.setPromptText("Concepto");
         concepto.getStyleClass().add("campo-grande");
+
+        // Al pagarle a un proveedor se dice a cuál: así la sede ve si el pago tiene su compra.
+        ComboBox<String> proveedor = new ComboBox<>();
+        proveedor.setEditable(true);
+        proveedor.setMaxWidth(Double.MAX_VALUE);
+        proveedor.getItems().addAll(proveedores);
+        proveedor.setPromptText("Elige o escribe quién es");
+        proveedor.setId("pago-proveedor");
+        TextField numeroNota = new TextField();
+        numeroNota.setPromptText("Ej. 4521 (opcional)");
+        numeroNota.setId("pago-nota");
+        VBox pago = new VBox(8, etiqueta("¿A quién le pagas?"), proveedor, etiqueta("Número de su nota o factura"), numeroNota);
+        pago.visibleProperty().bind(retiro.selectedProperty().and(concepto.getEditor().textProperty()
+                .isEqualTo(PagoProveedor.CONCEPTO)));
+        pago.managedProperty().bind(pago.visibleProperty());
 
         Label nota = new Label("Los retiros requieren autorización de un supervisor.");
         nota.getStyleClass().add("texto-ayuda");
@@ -70,7 +88,7 @@ final class DialogoMovimientoCaja {
 
         d.setContenido(new HBox(entrada, retiro),
                 new VBox(8, etiqueta("Monto"), monto),
-                new VBox(8, etiqueta("Concepto"), concepto),
+                new VBox(8, etiqueta("Concepto"), concepto), pago,
                 nota, error);
 
         Runnable aceptar = () -> {
@@ -101,6 +119,16 @@ final class DialogoMovimientoCaja {
                 error.setVisible(true);
                 concepto.requestFocus();
                 return;
+            }
+            if (pago.isVisible()) {
+                PagoProveedor datos = PagoProveedor.de(proveedor.getEditor().getText(), numeroNota.getText());
+                if (datos.proveedor() == null) {
+                    error.setText("Escribe a qué proveedor le pagas.");
+                    error.setVisible(true);
+                    proveedor.requestFocus();
+                    return;
+                }
+                texto = datos.concepto();
             }
             d.cerrar();
             alAceptar.aceptar(retiro.isSelected() ? TipoMovimiento.RETIRO : TipoMovimiento.ENTRADA, valor, texto.strip());

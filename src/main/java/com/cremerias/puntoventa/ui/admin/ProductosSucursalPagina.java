@@ -242,6 +242,11 @@ public class ProductosSucursalPagina extends Pagina {
                 .ancho(120).ayuda("Cantidad vendida en el periodo elegido.").columna());
         columnasVentas.add(secundaria(tabla.dinero("Importe vendido", FilaDetallada::importeVendidoCentavos).ancho(140)
                 .columna()));
+        columnasVentas.add(tabla.formato("Ganancia", f -> f.gananciaCentavos() == null ? Long.MIN_VALUE : f.gananciaCentavos(),
+                        (f, v) -> f.gananciaCentavos() != null ? Dinero.formatear(v)
+                                : f.importeVendidoCentavos() == 0 ? "—" : "Sin costo")
+                .numero().ancho(120).ayuda("Lo vendido en el periodo menos lo que costó. No descuenta gastos ni sueldos.")
+                .columna());
         columnasVentas.add(secundaria(tabla.fecha("Última venta", FilaDetallada::ultimaVenta, Formatos.FECHA).ancho(124)
                 .columna()));
         columnasVentas.add(tabla.formato("Días sin vender", f -> f.diasSinVenta() == null ? Long.MAX_VALUE : f.diasSinVenta(),

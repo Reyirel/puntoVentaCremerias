@@ -126,6 +126,32 @@ public class TurnoRepository {
         return id;
     }
 
+    /** Fondo del último turno que tuvo uno en esta caja; 0 si nunca. */
+    public long ultimoFondo(Connection c, String dispositivoId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT fondo_inicial_centavos FROM turnos_caja
+                WHERE dispositivo_id = ? AND fondo_inicial_centavos > 0 ORDER BY abierto_en DESC LIMIT 1""")) {
+            ps.setString(1, dispositivoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        }
+    }
+
+    /**
+     * Pone el fondo si aún no tiene. {@code estado = estado} hace que el cambio suba a la nube de una vez: el
+     * disparador de la base solo mira las columnas del cierre.
+     */
+    public boolean anotarFondo(Connection c, String turnoId, long fondo) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE turnos_caja SET fondo_inicial_centavos = ?, estado = estado
+                WHERE id = ? AND estado = 'ABIERTO' AND fondo_inicial_centavos = 0""")) {
+            ps.setLong(1, fondo);
+            ps.setString(2, turnoId);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
     public void registrarMovimiento(Connection c, String turnoId, String tipo, long monto, String concepto,
                                     String usuarioId, String autorizadoPor) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""

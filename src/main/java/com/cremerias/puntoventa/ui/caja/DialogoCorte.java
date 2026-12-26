@@ -48,8 +48,8 @@ public final class DialogoCorte {
         VBox resumen = new VBox(8);
         resumen.getStyleClass().add("corte-resumen");
         if (ciego) {
-            Label cuenta = new Label("Cuenta todo el efectivo del cajón. Si empezaste con dinero para dar cambio "
-                    + "y no lo anotaste en «Efectivo» (F6), dilo en las notas.");
+            Label cuenta = new Label("Cuenta todo el efectivo del cajón, también el dinero para dar cambio con el "
+                    + "que empezaste.");
             cuenta.setWrapText(true);
             cuenta.getStyleClass().add("texto-ayuda");
             resumen.getChildren().addAll(titulo("Tu turno"), cuenta, new Spacer(8),

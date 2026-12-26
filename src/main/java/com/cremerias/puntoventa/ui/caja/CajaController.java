@@ -1538,11 +1538,24 @@ public class CajaController {
     }
 
     private void movimientoCaja() {
+        boolean sinTurno = turno == null;
         if (!cajaAbierta()) {
             return;
         }
+        if (sinTurno) {
+            // Primero se contesta con cuánto se empieza: de ahí sale el efectivo que se puede retirar.
+            Platform.runLater(() -> dialogos.cuandoNoHayaAbiertos(this::pedirMovimiento));
+        } else {
+            pedirMovimiento();
+        }
+    }
+
+    private void pedirMovimiento() {
+        if (turno == null) {
+            return;
+        }
         long disponible = ctx.caja().resumen(turno).efectivoEsperado();
-        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), (tipo, monto, concepto) -> {
+        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), proveedoresActivos(), (tipo, monto, concepto) -> {
             if (tipo == TipoMovimiento.RETIRO) {
                 autorizar("retiro de " + Dinero.formatear(monto),
                         autorizador -> registrarMovimiento(tipo, monto, concepto, autorizador));
@@ -1550,6 +1563,12 @@ public class CajaController {
                 registrarMovimiento(tipo, monto, concepto, null);
             }
         });
+    }
+
+    private List<String> proveedoresActivos() {
+        return ctx.admin().compras().proveedores().stream()
+                .filter(com.cremerias.puntoventa.service.admin.CompraService.Proveedor::activo)
+                .map(com.cremerias.puntoventa.service.admin.CompraService.Proveedor::nombre).toList();
     }
 
     private void registrarMovimiento(TipoMovimiento tipo, long monto, String concepto, Usuario autorizador) {
@@ -1708,7 +1727,7 @@ public class CajaController {
         }
     }
 
-    /** El turno se abre solo (el cajero al entrar, el supervisor al vender): no se captura fondo inicial. */
+    /** El turno se abre solo (el cajero al entrar, el supervisor al vender) y pregunta con cuánto se empieza. */
     private void abrirTurno() {
         try {
             turno = ctx.caja().abrir(sesion, 0);
@@ -1719,6 +1738,32 @@ public class CajaController {
         }
         ctx.sincronizador().revisarAhora();
         iniciarTurno();
+        Turno recien = turno;
+        // Después de lo que se esté abriendo (el cobro, un retiro): así la pregunta queda encima y se contesta primero.
+        Platform.runLater(() -> preguntarFondo(recien));
+    }
+
+    private void preguntarFondo(Turno recien) {
+        if (turno == null || !turno.id().equals(recien.id())) {
+            return;
+        }
+        DialogoFondo.mostrar(dialogos, ctx.caja().ultimoFondo(), fondo -> {
+            try {
+                Turno conFondo = ctx.caja().anotarFondo(recien, fondo, sesion.usuario());
+                if (turno != null && turno.id().equals(conFondo.id())) {
+                    turno = conFondo;
+                }
+            } catch (RuntimeException e) {
+                log.error("No se pudo anotar el fondo", e);
+                avisos.error("No se pudo anotar el fondo: " + mensaje(e));
+                return;
+            }
+            ctx.sincronizador().revisarAhora();
+            avisos.exito("Empiezas con " + Dinero.formatear(fondo) + " para dar cambio.");
+            if (!dialogos.hayAbierto()) {
+                enfocarBusqueda();
+            }
+        });
     }
 
     private void iniciarTurno() {

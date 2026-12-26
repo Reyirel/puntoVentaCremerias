@@ -50,15 +50,15 @@ public final class GuiasPantallas {
     private static final Guia CAJA = new Guia("Caja",
             "Aquí se cobra. Cada venta es: agregar los productos, cobrar y entregar el ticket. "
                     + "Todo se hace con el lector de códigos y unas cuantas teclas, sin necesidad del ratón.",
-            List.of(e("mdi2l-login", "Entras: tu turno se abre solo"),
+            List.of(e("mdi2l-login", "Entras y dices con cuánto cambio empiezas"),
                     e("mdi2b-barcode-scan", "Escanea cada producto"),
                     e("mdi2c-cash-register", "Cobra con F12"),
                     e("mdi2r-receipt", "Entrega el ticket"),
                     e("mdi2c-calculator-variant-outline", "Al final haz tu corte (F9)")),
             List.of(
                     p("mdi2l-login", "Tu turno se abre solo",
-                            "Al entrar (o con tu primera venta, si eres supervisor) tu turno se abre solo. Arriba lo ves; todo lo "
-                                    + "que cobres queda a tu nombre hasta que hagas tu corte."),
+                            "Al entrar (o con tu primera venta, si eres supervisor) tu turno se abre solo y te pregunta con cuánto "
+                                    + "dinero para dar cambio empiezas. Todo lo que cobres queda a tu nombre hasta tu corte."),
                     p("mdi2b-barcode-scan", "Agrega los productos",
                             "Escanea el código de barras y el producto se agrega solo. Si no tiene código, escribe "
                                     + "su nombre en el buscador (F1), elígelo con las flechas ↑ ↓ y pulsa Enter. "
@@ -76,7 +76,7 @@ public final class GuiasPantallas {
                             "F3 guarda la venta en espera para atender a otro cliente. F4 la recupera para terminarla."),
                     p("mdi2k-keyboard-outline", "Los demás botones y sus teclas",
                             "F5: tus ventas, para reimprimir un ticket o cancelar una ya cobrada (pide autorización). F6: "
-                                    + "meter o sacar efectivo. F7: devolución, con el número del ticket. F8: quita la venta "
+                                    + "meter o sacar efectivo, o pagarle a un proveedor. F7: devolución, con el número del ticket. F8: quita la venta "
                                     + "que llevas sin cobrar."),
                     p("mdi2c-calculator-variant-outline", "Al terminar: tu corte (F9)",
                             "Cuenta todo el efectivo del cajón y escríbelo. Si pasó algo, anótalo ahí mismo. Con eso se "
@@ -528,6 +528,8 @@ public final class GuiasPantallas {
                                     "Escribe el folio del ticket, el nombre del cajero o la forma de pago."),
                             p("mdi2c-close-circle-outline", "«Solo canceladas»",
                                     "Muestra solo las ventas que se cancelaron, para revisar quién lo hizo y por qué."),
+                            p("mdi2t-trending-down", "«Con pérdida»",
+                                    "Las ventas donde se cobró menos de lo que costó. En «Ganancia» ves cuánto dejó cada ticket."),
                             p("mdi2r-receipt", "«Ver ticket»",
                                     "Abre el ticket completo de la venta: qué se vendió, cuánto y cómo pagaron. Puedes "
                                             + "volver a imprimirlo."),

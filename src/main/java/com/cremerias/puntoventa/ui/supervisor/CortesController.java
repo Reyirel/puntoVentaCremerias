@@ -348,7 +348,8 @@ public class CortesController {
             VBox vendido = dato(Dinero.formatear(r.totalVentas()), numero
                     + (sinEfectivo > 0 ? " · " + Dinero.formatear(sinEfectivo) + " sin efectivo" : ""), false);
             columna = poner(fila, columna, vendido, 34, false);
-            columna = poner(fila, columna, dato(Dinero.formatear(r.efectivoEsperado()), "debe haber en el cajón", true), 22, false);
+            columna = poner(fila, columna, dato(Dinero.formatear(r.efectivoEsperado()), t.fondoInicialCentavos() == 0
+                    ? "debe haber en el cajón" : "con " + Dinero.formatear(t.fondoInicialCentavos()) + " de cambio", true), 22, false);
         } else {
             columna = poner(fila, columna, dato(numero, null, false), 24, false);
         }

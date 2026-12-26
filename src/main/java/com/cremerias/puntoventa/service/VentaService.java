@@ -428,7 +428,17 @@ public class VentaService {
     /** Una venta en la consulta de ventas (todas las cajas, por periodo). */
     public record Registro(String id, String folio, java.time.Instant fecha, String sucursal, String cajero,
                            BigDecimal articulos, long totalCentavos, String metodos, boolean cancelada,
-                           String motivoCancelacion, long devueltoCentavos) {
+                           String motivoCancelacion, long devueltoCentavos, Long costoCentavos) {
+
+        /** Lo que se ganó con la venta; nulo si no se puede saber (cancelada, sin costo o quien ve no es la sede). */
+        public Long gananciaCentavos() {
+            return cancelada || costoCentavos == null ? null : netoCentavos() - costoCentavos;
+        }
+
+        /** Se cobró menos de lo que costó. */
+        public boolean conPerdida() {
+            return gananciaCentavos() != null && gananciaCentavos() < 0;
+        }
 
         /** Lo que de verdad quedó de la venta. */
         public long netoCentavos() {
@@ -452,7 +462,11 @@ public class VentaService {
             Permisos.exigirAlcance(quien, sucursalId, "ver las ventas");
         }
         java.time.ZoneId zona = java.time.ZoneId.systemDefault();
+        boolean conCosto = quien.rol() == com.cremerias.puntoventa.model.Rol.ADMINISTRADOR;
         return database.con(c -> {
+            Map<String, Long> costos = conCosto ? costoPorVenta(c,
+                    Tiempo.formatear(desde.atStartOfDay(zona).toInstant()),
+                    Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant())) : Map.of();
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT v.id, v.folio, v.fecha, COALESCE(s.nombre, '—'), COALESCE(u.nombre_completo, '—'),
                            v.articulos, v.total_centavos, v.estado, v.motivo_cancelacion,
@@ -474,12 +488,47 @@ public class VentaService {
                         lista.add(new Registro(rs.getString(1), rs.getString(2), Tiempo.leer(rs.getString(3)),
                                 rs.getString(4), rs.getString(5), BigDecimal.valueOf(rs.getDouble(6)),
                                 rs.getLong(7), metodos(rs.getString(10)), "CANCELADA".equals(rs.getString(8)),
-                                rs.getString(9), rs.getLong(11)));
+                                rs.getString(9), rs.getLong(11), costos.get(rs.getString(1))));
                     }
                     return lista;
                 }
             }
         });
+    }
+
+    /**
+     * Lo que costó la mercancía de cada venta del periodo, según la entrada de la que salió, menos lo que regresó en
+     * buen estado. No trae las ventas con algún producto sin costo: su ganancia saldría inflada.
+     */
+    private static Map<String, Long> costoPorVenta(Connection c, String desde, String hasta) throws SQLException {
+        Map<String, Long> costos = new HashMap<>();
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT x.venta_id, SUM(x.costo), MIN(x.con_costo) FROM (
+                    SELECT v.id AS venta_id, ROUND(-m.cantidad * l.costo_unitario_centavos) AS costo,
+                           l.costo_unitario_centavos > 0 AS con_costo
+                    FROM ventas v
+                    JOIN movimientos_inventario m ON m.referencia_id = v.id AND m.tipo = 'VENTA'
+                    JOIN lotes l ON l.id = m.lote_id
+                    WHERE v.fecha >= ?1 AND v.fecha < ?2
+                    UNION ALL
+                    SELECT v.id, ROUND(-m.cantidad * l.costo_unitario_centavos), 1
+                    FROM ventas v
+                    JOIN devoluciones_venta d ON d.venta_id = v.id
+                    JOIN movimientos_inventario m ON m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'
+                    JOIN lotes l ON l.id = m.lote_id
+                    WHERE v.fecha >= ?1 AND v.fecha < ?2
+                ) x GROUP BY x.venta_id""")) {
+            ps.setString(1, desde);
+            ps.setString(2, hasta);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if (rs.getInt(3) == 1) {
+                        costos.put(rs.getString(1), rs.getLong(2));
+                    }
+                }
+            }
+        }
+        return costos;
     }
 
     private static String metodos(String lista) {

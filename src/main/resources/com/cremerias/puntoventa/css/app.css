@@ -1474,6 +1474,12 @@
     -fx-background-color: -borde-sutil, -aviso, -acento-suave;
 }
 
+/* Venta que se cobró abajo de lo que costó */
+.tabla-datos .table-row-cell:con-perdida {
+    -fx-background-color: -borde-sutil, -peligro, -peligro-suave;
+    -fx-background-insets: 0, 0 0 1 0, 0 0 1 3;
+}
+
 .tabla-datos .table-row-cell:atenuada > .table-cell {
     -fx-opacity: 0.62;
 }

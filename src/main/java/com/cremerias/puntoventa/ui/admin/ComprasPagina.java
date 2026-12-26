@@ -72,6 +72,9 @@ public class ComprasPagina extends Pagina {
     private TablaDatos<CompraService.Proveedor> proveedores;
     private BarraHerramientas barraDevoluciones;
     private TablaDatos<CompraService.DevolucionResumen> devoluciones;
+    private ToggleButton pestanaPagos;
+    private BarraHerramientas barraPagos;
+    private TablaDatos<CompraService.PagoEnCaja> pagos;
 
     public ComprasPagina(AdminContexto a) {
         super(a);
@@ -85,7 +88,8 @@ public class ComprasPagina extends Pagina {
     @Override
     public TextField busqueda() {
         BarraHerramientas barra = pestanaCompras.isSelected() ? barraCompras
-                : pestanaProveedores.isSelected() ? barraProveedores : barraDevoluciones;
+                : pestanaProveedores.isSelected() ? barraProveedores : pestanaPagos.isSelected() ? barraPagos
+                : barraDevoluciones;
         return barra.campoBusqueda();
     }
 
@@ -107,6 +111,7 @@ public class ComprasPagina extends Pagina {
         Pestanas pestanas = new Pestanas();
         pestanaCompras = pestanas.agregar("Compras");
         pestanaProveedores = pestanas.agregar("Proveedores");
+        pestanaPagos = pestanas.agregar("Pagos en caja");
         pestanaDevoluciones = pestanas.agregar("Devoluciones a proveedor");
 
         desde = new DatePicker(LocalDate.now().minusDays(29));
@@ -120,17 +125,22 @@ public class ComprasPagina extends Pagina {
         VBox vistaCompras = construirCompras();
         VBox vistaProveedores = construirProveedores();
         VBox vistaDevoluciones = construirDevoluciones();
+        VBox vistaPagos = construirPagos();
         StackPane zona = new StackPane(vistaCompras);
         pestanas.seleccionProperty().addListener((o, x, y) -> {
             zona.getChildren().setAll(pestanaCompras.isSelected() ? vistaCompras
-                    : pestanaProveedores.isSelected() ? vistaProveedores : vistaDevoluciones);
-            // Las fechas se comparten entre compras y devoluciones.
+                    : pestanaProveedores.isSelected() ? vistaProveedores : pestanaPagos.isSelected() ? vistaPagos
+                    : vistaDevoluciones);
+            // Las fechas se comparten entre compras, pagos y devoluciones.
             HBox periodo = periodo();
             if (pestanaCompras.isSelected()) {
                 barraCompras.agregar(periodo);
             } else if (pestanaDevoluciones.isSelected()) {
                 barraDevoluciones.agregar(periodo);
+            } else if (pestanaPagos.isSelected()) {
+                barraPagos.agregar(periodo);
             }
+            principal.setVisible(!pestanaPagos.isSelected());
             principal.setText(pestanaProveedores.isSelected() ? "Nuevo proveedor"
                     : pestanaDevoluciones.isSelected() ? "Devolver a proveedor" : "Nueva compra");
         });
@@ -333,6 +343,47 @@ public class ComprasPagina extends Pagina {
                         () -> a.admin().compras().cambiarActivoProveedor(p, activar, a.usuario()), this::cargar));
     }
 
+    // ------------------------------------------------------------------ pagos con dinero de la caja
+
+    private VBox construirPagos() {
+        barraPagos = new BarraHerramientas();
+        barraPagos.buscador("Buscar proveedor, nota o sucursal");
+        barraPagos.setAlCambiar(this::filtrarPagos);
+        pagos = new TablaDatos<>(Diseno.Densidad.NORMAL);
+        pagos.setClave(CompraService.PagoEnCaja::id);
+        pagos.fecha("Fecha", CompraService.PagoEnCaja::fecha, Formatos.FECHA_HORA).ancho(142);
+        pagos.dosLineas("Proveedor", p -> p.proveedor() == null ? "No dijeron a quién" : p.proveedor(),
+                p -> p.nota() == null ? null : "Nota " + p.nota()).flexible(180);
+        pagos.dosLineas("Salió de", CompraService.PagoEnCaja::sucursal, p -> p.cajero()
+                + (p.autorizo() == null ? "" : " · autorizó " + p.autorizo())).flexible(200);
+        pagos.dinero("Pagado", CompraService.PagoEnCaja::montoCentavos).ancho(110);
+        pagos.etiqueta("¿Tiene su compra?", CompraService.PagoEnCaja::estado, CompraService.EstadoPago::nombre,
+                e -> switch (e) {
+                    case CUADRA -> Etiqueta.Tono.EXITO;
+                    case SIN_COMPRA, DE_MAS -> Etiqueta.Tono.PELIGRO;
+                    case FALTA, SIN_NOTA -> Etiqueta.Tono.AVISO;
+                }).ancho(184);
+        pagos.textoLargo("Detalle", p -> p.compraFolio() == null ? "" : p.compraFolio()
+                + (p.diferenciaCentavos() == 0 ? "" : p.diferenciaCentavos() < 0
+                ? " · faltan " + Dinero.formatear(-p.diferenciaCentavos())
+                : " · sobran " + Dinero.formatear(p.diferenciaCentavos()))).ancho(190);
+        pagos.setVacio(new EstadoVacio("mdi2c-cash-minus", "No hay pagos con dinero de la caja en estas fechas.",
+                "Salen aquí cuando en una caja hacen un retiro con el concepto «Pago a proveedor»."));
+        pagos.setSinResultados(EstadoVacio.sinResultados("No encontramos pagos con esa búsqueda.", barraPagos::limpiar));
+        VBox panel = Ui.panelTabla(barraPagos, pagos);
+        VBox.setVgrow(panel, Priority.ALWAYS);
+        return new VBox(panel);
+    }
+
+    private void filtrarPagos() {
+        String t = barraPagos.busqueda();
+        pagos.setFiltro(p -> Texto.contiene(t, p.proveedor(), p.nota(), p.sucursal(), p.cajero(), p.compraFolio(),
+                p.estado().nombre()));
+        barraPagos.exportar(pagos, "Pagos a proveedores en caja");
+        barraPagos.setResultados(Texto.plural(pagos.mostrados(), "pago", "pagos") + " · "
+                + Dinero.formatear(pagos.visibles().stream().mapToLong(CompraService.PagoEnCaja::montoCentavos).sum()));
+    }
+
     // ------------------------------------------------------------------ devoluciones a proveedor
 
     private VBox construirDevoluciones() {
@@ -495,7 +546,7 @@ public class ComprasPagina extends Pagina {
     // ------------------------------------------------------------------ carga
 
     private record Datos(List<CompraService.Resumen> compras, List<CompraService.Proveedor> proveedores,
-                         List<CompraService.DevolucionResumen> devoluciones) {
+                         List<CompraService.DevolucionResumen> devoluciones, List<CompraService.PagoEnCaja> pagos) {
     }
 
     @Override
@@ -530,7 +581,7 @@ public class ComprasPagina extends Pagina {
         }
         compras.cargando("Cargando compras…");
         carga.cargar(() -> new Datos(a.admin().compras().listar(d, h, null), a.admin().compras().proveedores(),
-                a.admin().compras().devolucionesProveedor(d, h)), datos -> {
+                a.admin().compras().devolucionesProveedor(d, h), a.admin().compras().pagosEnCaja(d, h, a.usuario())), datos -> {
             CompraService.Proveedor elegido = filtroProveedor.getValue();
             List<CompraService.Proveedor> opciones = new ArrayList<>();
             opciones.add(TODOS);
@@ -541,6 +592,11 @@ public class ComprasPagina extends Pagina {
             compras.setDatos(datos.compras());
             proveedores.setDatos(datos.proveedores());
             devoluciones.setDatos(datos.devoluciones());
+            pagos.setDatos(datos.pagos());
+            Pestanas.setContador(pestanaPagos, (int) datos.pagos().stream()
+                    .filter(p -> p.estado() == CompraService.EstadoPago.SIN_COMPRA
+                            || p.estado() == CompraService.EstadoPago.DE_MAS).count(), true);
+            filtrarPagos();
             long devuelto = datos.devoluciones().stream().mapToLong(CompraService.DevolucionResumen::costoCentavos).sum();
             long porDefinir = datos.devoluciones().stream()
                     .filter(x -> x.tratamiento() == CompraService.Tratamiento.POR_DEFINIR).count();
