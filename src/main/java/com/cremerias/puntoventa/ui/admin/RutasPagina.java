@@ -414,7 +414,7 @@ public class RutasPagina extends Pagina {
             long sinSenal = lista.stream().filter(j -> j.enRuta()
                     && (j.ultimaUbicacion() == null || Duration.between(j.ultimaUbicacion(), Instant.now()).toMinutes() > 30))
                     .count();
-            enRuta.setValor(String.valueOf(ahora))
+            enRuta.setValor(ahora)
                     .setContexto(ahora == 0 ? "Ningún camión en la calle" : sinSenal > 0
                             ? Texto.plural(sinSenal, "sin ubicación reciente", "sin ubicación reciente") : "Todos con ubicación")
                     .setTono(sinSenal > 0 ? Etiqueta.Tono.AVISO : null);
@@ -426,7 +426,7 @@ public class RutasPagina extends Pagina {
             long criticos = lista.stream().filter(j -> "FALLA_CRITICA".equals(j.chequeoResultado())).count();
             long fallas = lista.stream().filter(j -> "CON_FALLAS".equals(j.chequeoResultado())).count();
             long sin = lista.stream().filter(j -> j.chequeoResultado() == null).count();
-            chequeos.setValor(String.valueOf(lista.size() - criticos - fallas - sin) + " bien")
+            chequeos.setValor(Texto.numero(lista.size() - criticos - fallas - sin) + " bien")
                     .setContexto(criticos + fallas + sin == 0 ? (lista.isEmpty() ? "—" : "Todos bien")
                             : String.join(", ", new ArrayList<>(List.of(
                                     criticos > 0 ? criticos + " con falla crítica" : "",
@@ -702,11 +702,11 @@ public class RutasPagina extends Pagina {
             int d = dias.getValue() == null ? 7 : dias.getValue().dias;
             carga.cargar(() -> RutasDatos.pedidos(nube(), d), lista -> {
                 tabla.setDatos(lista);
-                enAlmacen.setValor(String.valueOf(lista.stream().filter(p -> p.ruta() == null && p.recibido() == null).count()));
-                enCamino.setValor(String.valueOf(lista.stream().filter(p -> p.ruta() != null && p.recibido() == null).count()));
-                recibidos.setValor(String.valueOf(lista.stream().filter(p -> p.recibido() != null).count()));
+                enAlmacen.setValor(lista.stream().filter(p -> p.ruta() == null && p.recibido() == null).count());
+                enCamino.setValor(lista.stream().filter(p -> p.ruta() != null && p.recibido() == null).count());
+                recibidos.setValor(lista.stream().filter(p -> p.recibido() != null).count());
                 long dif = lista.stream().filter(Pedido::conDiferencia).count();
-                conDiferencias.setValor(String.valueOf(dif)).setTono(dif > 0 ? Etiqueta.Tono.PELIGRO : null)
+                conDiferencias.setValor(dif).setTono(dif > 0 ? Etiqueta.Tono.PELIGRO : null)
                         .setContexto(dif > 0 ? "Revísalas en Surtidos › Diferencias" : "Todo llegó completo");
                 filtrar();
             }, e -> tabla.error("No se pudieron consultar los pedidos.", ConexionNube.explicar(e), this::cargar));
@@ -759,8 +759,8 @@ public class RutasPagina extends Pagina {
             VBox.setVgrow(panel, Priority.ALWAYS);
             nodo = new VBox(Diseno.ESPACIO_M,
                     Formulario.nota("mdi2i-information-outline", "Cada ruta es como una sucursal sobre ruedas: tiene su "
-                            + "inventario y sus folios. Para que su teléfono entre, crea en Usuarios una persona cuya "
-                            + "sucursal sea la ruta y dale su cuenta con el botón del globo.", "info"),
+                            + "inventario y sus folios. Para que su teléfono entre, ponle correo y contraseña con el "
+                            + "celular de su renglón.", "info"),
                     panel);
             return nodo;
         }
@@ -937,7 +937,7 @@ public class RutasPagina extends Pagina {
                 return true;
             }, x -> {
                 d.cerrar();
-                a.avisos().exito(nueva ? "Ruta «" + nom + "» creada. Ahora crea en Usuarios la cuenta de su teléfono."
+                a.avisos().exito(nueva ? "Ruta «" + nom + "» creada. Ahora ponle correo y contraseña con el celular de su renglón."
                         : "Ruta guardada.");
                 rutas.cargar();
             });

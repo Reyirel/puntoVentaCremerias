@@ -9,6 +9,7 @@ import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
+import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
@@ -111,17 +112,37 @@ final class DialogoCompra {
      * almacén (Compras y el inventario del almacén la usan); sin proveedores, pide agregar uno.
      */
     static void abrir(AdminContexto a, Runnable alTerminar) {
+        abrir(a, List.of(), alTerminar);
+    }
+
+    /** Compra con un producto ya puesto en la lista: solo falta escribir cuánto llegó y a qué costo. */
+    static void abrir(AdminContexto a, ProductoCatalogo producto, Runnable alTerminar) {
+        abrir(a, List.of(producto), alTerminar);
+    }
+
+    static void abrir(AdminContexto a, List<ProductoCatalogo> iniciales, Runnable alTerminar) {
+        abrir(a, iniciales, true, alTerminar);
+    }
+
+    /** Desde un surtido a medias: al registrar se vuelve a él, así que no hace falta decir qué sigue. */
+    static void desdeSurtido(AdminContexto a, List<ProductoCatalogo> iniciales, Runnable alTerminar) {
+        abrir(a, iniciales, false, alTerminar);
+    }
+
+    private static void abrir(AdminContexto a, List<ProductoCatalogo> iniciales, boolean decirQueSigue,
+                              Runnable alTerminar) {
         Cargador.ejecutar(() -> new Object[]{a.admin().compras().proveedores(), a.admin().compras().politica()},
                 datos -> {
                     @SuppressWarnings("unchecked")
                     List<CompraService.Proveedor> lista = (List<CompraService.Proveedor>) datos[0];
                     // Sin proveedores también se abre: el primero se da de alta con «Nuevo» junto al campo.
-                    mostrar(a, lista, (CompraService.PoliticaBonificacion) datos[1], alTerminar);
+                    mostrar(a, lista, (CompraService.PoliticaBonificacion) datos[1], iniciales, decirQueSigue, alTerminar);
                 }, e -> a.avisos().error("No se pudo abrir la compra: " + AdminContexto.mensaje(e)));
     }
 
-    static void mostrar(AdminContexto a, List<CompraService.Proveedor> proveedores, CompraService.PoliticaBonificacion politica,
-                        Runnable alTerminar) {
+    private static void mostrar(AdminContexto a, List<CompraService.Proveedor> proveedores,
+                                CompraService.PoliticaBonificacion politica, List<ProductoCatalogo> iniciales,
+                                boolean decirQueSigue, Runnable alTerminar) {
         // El id se genera al abrir: si «Registrar» se manda dos veces, la compra no se duplica.
         String compraId = Ids.nuevo();
         Dialogo d = new Dialogo("Nueva compra", "La mercancía entra al almacén como lotes nuevos con el costo de la compra.",
@@ -141,6 +162,7 @@ final class DialogoCompra {
         proveedor.setMaxWidth(Double.MAX_VALUE);
         // Proveedor nuevo sin salir de la compra.
         Button proveedorNuevo = Ui.secundario("Nuevo", "mdi2p-plus");
+        proveedorNuevo.setMinWidth(Region.USE_PREF_SIZE);
         proveedorNuevo.setTooltip(new javafx.scene.control.Tooltip("Dar de alta un proveedor sin salir de la compra"));
         proveedorNuevo.setOnAction(x -> proveedor(a, null, () -> {
             List<CompraService.Proveedor> antes = List.copyOf(proveedor.getItems());
@@ -157,6 +179,8 @@ final class DialogoCompra {
         Formulario.Campo campoProveedor = Formulario.campo("Proveedor", proveedorConBoton);
         if (proveedor.getItems().isEmpty()) {
             campoProveedor.ayuda("Todavía no hay proveedores: pulsa «Nuevo» para dar de alta el primero.");
+        } else if (proveedor.getItems().size() == 1) {
+            proveedor.setValue(proveedor.getItems().getFirst()); // con uno solo no hay nada que elegir
         }
         TextField documento = new TextField();
         documento.setPromptText("Ej. Factura A-1234");
@@ -171,11 +195,12 @@ final class DialogoCompra {
         selector.setPrefWidth(380);
         selector.setId("compra-producto");
         ComboBox<Presentacion> presentacionNueva = new ComboBox<>();
-        presentacionNueva.setConverter(Combos.de(p -> p.granel() ? p.nombre() + " (por kilo)"
-                : p.nombre() + " (" + Cantidades.formatear(Unidad.PZA, p.factor()) + ")"));
+        presentacionNueva.setConverter(Combos.de(p -> Formatos.presentacion(p,
+                selector.getValue() == null ? Unidad.PZA : selector.getValue().unidad())));
         presentacionNueva.setVisible(false);
         presentacionNueva.setManaged(false);
         Button agregar = Ui.boton("Agregar", "mdi2p-plus", "accent");
+        agregar.setMinWidth(Region.USE_PREF_SIZE);
         Label errorCaptura = new Label();
         errorCaptura.getStyleClass().add("campo-error");
         errorCaptura.setGraphic(new FontIcon("mdi2a-alert-circle-outline"));
@@ -185,33 +210,39 @@ final class DialogoCompra {
         List<Linea> lineas = new ArrayList<>();
         GridPane grid = new GridPane(12, 8);
         grid.getStyleClass().add("grid-surtido");
-        for (double ancho : new double[]{250, 130, 130, 130, 110, 36}) {
+        for (double ancho : new double[]{220, 124, 124, 130, 104, 36}) {
             ColumnConstraints col = new ColumnConstraints();
             col.setPrefWidth(ancho);
             col.setMinWidth(Region.USE_PREF_SIZE);
             grid.getColumnConstraints().add(col);
         }
+        grid.getColumnConstraints().getFirst().setMinWidth(150); // que quepa sin barra horizontal
         grid.getColumnConstraints().getFirst().setHgrow(Priority.ALWAYS);
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setPrefViewportHeight(250);
         scroll.getStyleClass().add("scroll-surtido");
         Label vacio = Ui.texto("Agrega los productos de la nota: elige el producto y la presentación en que llegó, "
-                + "y presiona «Agregar». Luego escribe lo pagado, lo bonificado y el costo.", "campo-ayuda");
+                + "y presiona «Agregar». Luego escribe lo pagado, lo bonificado (si te regalaron algo) y el costo.",
+                "campo-ayuda");
 
         Label total = Ui.texto("$0.00", "surtido-total");
         Label numProductos = Ui.texto("Sin productos", "surtido-detalle");
-        Label textoPolitica = Ui.texto(politica.nombre() + ".", "surtido-detalle");
-        Label ayudaPolitica = Ui.texto(politica == CompraService.PoliticaBonificacion.PRORRATEAR
-                ? "Lo que el proveedor te regala baja el costo de cada pieza: lo pagado se reparte entre todo "
-                        + "lo que llegó. No tienes que hacer nada aquí; se cambia en la página Compras."
-                : "Lo que el proveedor te regala entra aparte con costo $0; lo pagado conserva su costo. "
-                        + "No tienes que hacer nada aquí; se cambia en la página Compras.", "campo-ayuda");
+        // Cómo se cuenta lo que regaló el proveedor: solo aparece si hubo regalo, y empieza en lo que se
+        // eligió la última vez.
+        Segmentado<CompraService.PoliticaBonificacion> regalo = new Segmentado<>();
+        regalo.opcion(CompraService.PoliticaBonificacion.PRORRATEAR, "Repartir el costo");
+        regalo.opcion(CompraService.PoliticaBonificacion.COSTO_CERO, "Costo cero");
+        regalo.setValor(politica);
+        Label ayudaRegalo = Ui.texto("", "campo-ayuda");
+        VBox bloqueRegalo = new VBox(8, new Separator(), Ui.texto("¿Cómo se cuenta lo regalado?", "surtido-etiqueta"),
+                regalo, ayudaRegalo);
+        bloqueRegalo.managedProperty().bind(bloqueRegalo.visibleProperty());
         VBox resumen = new VBox(8, Ui.texto("Total a pagar al proveedor", "surtido-etiqueta"), total, numProductos,
-                new Separator(), Ui.texto("Mercancía de regalo (bonificada)", "surtido-etiqueta"), textoPolitica, ayudaPolitica);
+                bloqueRegalo);
         resumen.getStyleClass().add("surtido-resumen");
-        resumen.setPrefWidth(250);
-        resumen.setMinWidth(230);
+        resumen.setPrefWidth(276);
+        resumen.setMinWidth(276);
 
         Runnable[] recalcular = new Runnable[1];
         Runnable[] redibujar = new Runnable[1];
@@ -222,18 +253,27 @@ final class DialogoCompra {
                 suma += importe;
                 l.importe.setText(Dinero.formatear(importe));
                 l.pagada.pseudoClassStateChanged(ERROR, l.pagada().signum() <= 0 && l.bonificada().signum() <= 0);
-                l.entra.setText(entra(l, politica));
+                l.entra.setText(entra(l, regalo.getValor()));
             }
+            bloqueRegalo.setVisible(lineas.stream().anyMatch(l -> l.bonificada().signum() > 0));
+            ayudaRegalo.setText((regalo.getValor() == CompraService.PoliticaBonificacion.PRORRATEAR
+                    ? "Lo pagado se reparte entre todo lo que llegó, así que el costo sale más bajo."
+                    : "Lo regalado entra aparte con costo $0; lo pagado conserva su costo.")
+                    + " Así queda para tus siguientes compras.");
             total.setText(Dinero.formatear(suma));
             numProductos.setText(lineas.isEmpty() ? "Sin productos" : lineas.size() == 1 ? "1 producto"
                     : lineas.size() + " productos");
         };
+        regalo.valorProperty().addListener((o, x, y) -> recalcular[0].run());
         redibujar[0] = () -> {
             grid.getChildren().clear();
             String[] titulos = {"Producto", "Pagado", "Bonificado", "Costo unitario", "Importe", ""};
             for (int i = 0; i < titulos.length; i++) {
                 Label t = new Label(titulos[i]);
                 t.getStyleClass().add("grid-surtido-encabezado");
+                if ("Bonificado".equals(titulos[i])) {
+                    t.setTooltip(new Tooltip("Lo que el proveedor te regaló. Déjalo vacío si no hubo regalo."));
+                }
                 grid.add(t, i, 0);
             }
             int r = 1;
@@ -248,9 +288,7 @@ final class DialogoCompra {
                 });
                 Label nombre = Ui.texto(l.producto.nombre(), "celda-principal");
                 Label presentacion = Ui.texto(l.presentacion == null ? Formatos.seVende(l.producto.unidad())
-                        : l.presentacion.granel() ? l.presentacion.nombre() + " · por kilo"
-                        : l.presentacion.nombre() + " de " + Cantidades.formatear(Unidad.PZA, l.presentacion.factor()),
-                        "celda-secundaria");
+                        : Formatos.presentacion(l.presentacion, l.producto.unidad()), "celda-secundaria");
                 l.importe.getStyleClass().setAll("celda-principal");
                 l.entra.getStyleClass().setAll("celda-secundaria");
                 l.entra.setWrapText(true);
@@ -264,23 +302,7 @@ final class DialogoCompra {
             recalcular[0].run();
         };
 
-        Runnable accionAgregar = () -> {
-            errorCaptura.setVisible(false);
-            ProductoCatalogo p = SelectorProducto.valor(selector);
-            if (p == null) {
-                errorCaptura.setText("Elige un producto de la lista.");
-                errorCaptura.setVisible(true);
-                selector.requestFocus();
-                return;
-            }
-            Presentacion pr = presentacionNueva.isVisible() ? presentacionNueva.getValue() : null;
-            boolean repetida = lineas.stream().anyMatch(l -> l.producto.id().equals(p.id())
-                    && (l.presentacion == null ? pr == null : pr != null && l.presentacion.id().equals(pr.id())));
-            if (repetida) {
-                errorCaptura.setText(p.nombre() + " ya está en la compra en esa presentación: cambia su cantidad abajo.");
-                errorCaptura.setVisible(true);
-                return;
-            }
+        java.util.function.BiFunction<ProductoCatalogo, Presentacion, Linea> agregarLinea = (p, pr) -> {
             Linea l = new Linea(p, pr);
             for (TextField campo : List.of(l.pagada, l.bonificada)) {
                 Campos.soloNumeros(campo, l.porPeso() ? 3 : 0);
@@ -309,6 +331,26 @@ final class DialogoCompra {
                 l.costo.setTooltip(new Tooltip("Propuesto: el costo de la última compra. Cámbialo si subió o bajó."));
             });
             lineas.add(l);
+            return l;
+        };
+        Runnable accionAgregar = () -> {
+            errorCaptura.setVisible(false);
+            ProductoCatalogo p = SelectorProducto.valor(selector);
+            if (p == null) {
+                errorCaptura.setText(SelectorProducto.falta(selector));
+                errorCaptura.setVisible(true);
+                selector.requestFocus();
+                return;
+            }
+            Presentacion pr = presentacionNueva.isVisible() ? presentacionNueva.getValue() : null;
+            boolean repetida = lineas.stream().anyMatch(l -> l.producto.id().equals(p.id())
+                    && (l.presentacion == null ? pr == null : pr != null && l.presentacion.id().equals(pr.id())));
+            if (repetida) {
+                errorCaptura.setText(p.nombre() + " ya está en la compra en esa presentación: cambia su cantidad abajo.");
+                errorCaptura.setVisible(true);
+                return;
+            }
+            Linea l = agregarLinea.apply(p, pr);
             d.marcarCambios();
             redibujar[0].run();
             selector.getEditor().clear();
@@ -331,11 +373,18 @@ final class DialogoCompra {
             }
             // Con el lector la presentación ya se sabe por el código: se agrega directo y se pasa a la cantidad.
             if (escaneada != null) {
-                Platform.runLater(accionAgregar);
+                Platform.runLater(() -> {
+                    if (selector.getValue() != null) {
+                        accionAgregar.run();
+                    }
+                });
             }
         });
+        // Enter con la lista abierta: ya eligió el producto (o dice por qué no). Si viene en varias
+        // presentaciones, primero se confirma cuál.
         selector.getEditor().setOnAction(e -> {
-            if (SelectorProducto.valor(selector) != null && !presentacionNueva.isVisible()) {
+            boolean escrito = !selector.getEditor().getText().isBlank();
+            if (SelectorProducto.valor(selector) == null ? escrito : !presentacionNueva.isVisible()) {
                 accionAgregar.run();
             }
         });
@@ -344,20 +393,15 @@ final class DialogoCompra {
         notas.setPromptText("Notas de la compra (opcional)");
         // Producto que todavía no existe: se da de alta aquí mismo y queda elegido.
         Button productoNuevo = Ui.secundario("Producto nuevo", "mdi2p-plus-box-outline");
+        productoNuevo.setMinWidth(Region.USE_PREF_SIZE);
         productoNuevo.setTooltip(new javafx.scene.control.Tooltip("Dar de alta un producto sin salir de la compra"));
         productoNuevo.setOnAction(x -> {
-            String escrito = selector.getEditor().getText() == null ? "" : selector.getEditor().getText().strip();
-            DialogoProducto.nuevoDesdeCompra(a, escrito.matches("\\d{6,14}") ? escrito : null, () -> {
-                @SuppressWarnings("unchecked")
-                javafx.collections.ObservableList<ProductoCatalogo> fuente = (javafx.collections.ObservableList<ProductoCatalogo>)
-                        ((javafx.collections.transformation.FilteredList<ProductoCatalogo>) selector.getItems()).getSource();
+            // Lo que se escribió sin encontrarlo ya es su nombre (o su código de barras).
+            DialogoProducto.nuevoSinSalir(a, selector.getValue() == null ? selector.getEditor().getText() : null, () -> {
+                List<ProductoCatalogo> yaEstaban = SelectorProducto.todos(selector);
                 a.admin().productos().listar().stream().filter(ProductoCatalogo::activo)
-                        .filter(n -> fuente.stream().noneMatch(v -> v.id().equals(n.id())))
-                        .findFirst().ifPresent(n -> {
-                            fuente.add(n);
-                            selector.setValue(n);
-                            selector.getEditor().setText(n.nombre());
-                        });
+                        .filter(n -> yaEstaban.stream().noneMatch(v -> v.id().equals(n.id())))
+                        .findFirst().ifPresent(n -> SelectorProducto.agregarYElegir(selector, n));
             });
         });
         HBox captura = new HBox(8, selector, presentacionNueva, agregar, productoNuevo);
@@ -369,6 +413,12 @@ final class DialogoCompra {
         HBox.setHgrow(izquierda, Priority.ALWAYS);
         izquierda.setMinWidth(0);
         d.setContenido(new HBox(20, izquierda, resumen));
+        for (ProductoCatalogo p : iniciales) {
+            // La misma presentación que propone el selector: la principal, si se vende en varias.
+            List<Presentacion> activas = p.presentaciones().stream().filter(Presentacion::activo).toList();
+            agregarLinea.apply(p, activas.size() <= 1 ? null
+                    : activas.contains(p.principal()) ? p.principal() : activas.getFirst());
+        }
         redibujar[0].run();
 
         Runnable registrar = () -> {
@@ -398,16 +448,29 @@ final class DialogoCompra {
             String textoNotas = notas.getText();
             List<CompraService.Linea> datos = lineas.stream().map(l -> new CompraService.Linea(l.producto, l.presentacion,
                     l.pagada(), l.bonificada(), l.costo.centavosOCero())).toList();
-            d.enviar(() -> a.admin().compras().registrar(compraId, elegido, doc, fecha, datos, textoNotas, a.usuario()),
+            CompraService.PoliticaBonificacion comoSeCuenta = bloqueRegalo.isVisible() ? regalo.getValor() : null;
+            d.enviar(() -> {
+                        if (comoSeCuenta != null && comoSeCuenta != a.admin().compras().politica()) {
+                            a.admin().compras().cambiarPolitica(comoSeCuenta, a.usuario());
+                        }
+                        return a.admin().compras().registrar(compraId, elegido, doc, fecha, datos, textoNotas, a.usuario());
+                    },
                     detalle -> {
                         d.cerrar();
                         a.avisos().exito("Compra registrada · Folio " + detalle.resumen().folio() + " · "
                                 + Dinero.formatear(detalle.resumen().totalCentavos()));
                         a.refrescarContadores().run();
                         alTerminar.run();
+                        if (decirQueSigue) {
+                            SiguientePaso.trasCompra(a, datos.stream().map(l -> l.producto().id())
+                                    .collect(java.util.stream.Collectors.toSet()));
+                        }
                     });
         };
-        proveedor.valueProperty().addListener((o, x, y) -> campoProveedor.setError(null));
+        proveedor.valueProperty().addListener((o, x, y) -> {
+            campoProveedor.setError(null);
+            campoProveedor.ayuda(null);
+        });
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.separarBotones();
         d.agregarBoton("Registrar compra", "mdi2c-check", registrar, "accent", "large");
@@ -417,8 +480,15 @@ final class DialogoCompra {
         d.setAlConfirmar(() -> {
             javafx.scene.Node foco = d.getScene() == null ? null : d.getScene().getFocusOwner();
             if (foco == selector.getEditor() || foco == selector || foco == presentacionNueva || foco == agregar) {
-                if (SelectorProducto.valor(selector) != null) {
+                boolean yaElegido = selector.getValue() != null;
+                if (SelectorProducto.valor(selector) == null) {
+                    if (!selector.getEditor().getText().isBlank()) {
+                        accionAgregar.run(); // dice qué falta
+                    }
+                } else if (yaElegido || !presentacionNueva.isVisible()) {
                     accionAgregar.run();
+                } else {
+                    presentacionNueva.requestFocus();
                 }
                 return;
             }
@@ -438,7 +508,8 @@ final class DialogoCompra {
             }
             selector.requestFocus();
         });
-        d.setFocoInicial(proveedor.getItems().isEmpty() ? selector : proveedor);
+        d.setFocoInicial(!proveedor.getItems().isEmpty() && proveedor.getValue() == null ? proveedor
+                : lineas.isEmpty() ? selector : lineas.getFirst().pagada);
         d.vigilarCambios(proveedor, documento, fechaDocumento, notas);
         a.dialogos().mostrar(d);
     }

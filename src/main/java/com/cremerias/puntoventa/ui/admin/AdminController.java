@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.ui.Navegador;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.MenuLateral;
+import com.cremerias.puntoventa.ui.tutorial.GuiaPantalla;
 import javafx.application.Platform;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -21,8 +22,9 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Panel del administrador (almacén central). Menú lateral agrupado por tipo de trabajo; cada
- * página se crea una sola vez (conserva filtros, selección y posición) y se recarga al mostrarse.
+ * Panel del administrador (almacén central). El menú lateral va en el orden en que se hace el trabajo:
+ * sucursales y su gente, productos, almacén y al final las cuentas. Cada página se crea una sola vez
+ * (conserva filtros, selección y posición) y se recarga al mostrarse.
  * Los avisos y órdenes pendientes se revisan cada 30 s fuera del hilo de la interfaz.
  *
  * <p>Atajos del panel (no llegan a la caja): Ctrl+F busca en la página y F5 la recarga.
@@ -69,37 +71,71 @@ public class AdminController implements ConMenuLateral {
         contexto = new AdminContexto(navegador, navegador.contexto(), navegador.contexto().admin(), sesion.usuario(),
                 navegador.dialogos(), navegador.avisos(), this::recalcularAvisos, this::ir);
 
-        opcion("avisos", "Avisos", "mdi2b-bell-outline", AvisosPagina::new);
+        // Lo último es con qué otras palabras se encuentra cada pantalla en «Ir a…» (Ctrl+K).
+        opcion("avisos", "Avisos", "mdi2b-bell-outline", AvisosPagina::new,
+                "primeros pasos, qué sigue, pendientes, productos sin venta, accesos bloqueados");
+        menu.grupo("Sucursales y personal");
+        opcion("sucursales", "Sucursales", "mdi2s-storefront-outline", SucursalesPagina::new,
+                "tiendas, cremerías, canal de precios");
+        opcion("usuarios", "Usuarios y horarios", "mdi2a-account-group-outline", UsuariosPagina::new,
+                "personal, empleados, cajeros, supervisores, roles, contraseñas, accesos");
+        opcion("cajas", "Estado de las cajas", "mdi2m-monitor-dashboard", EstadoCajasPagina::new,
+                "internet, conexión, computadoras, sin actualizar, versión");
+        menu.grupo("Productos");
+        opcion("productos", "Productos", "mdi2p-package-variant-closed", ProductosPagina::new,
+                "catálogo, categorías, presentaciones, códigos de barras, temporada, dónde se vende");
+        opcion("precios", "Precios y márgenes", "mdi2p-percent-outline", PreciosPagina::new,
+                "ganancia, utilidad, canales, mayoreo, descuentos");
+        opcion("productos-sucursal", "Productos por sucursal", "mdi2v-view-list-outline", ProductosSucursalPagina::new,
+                "existencias de una sucursal, límites, rotación");
         menu.grupo("Almacén");
-        opcion("productos", "Productos", "mdi2p-package-variant-closed", ProductosPagina::new);
-        opcion("precios", "Precios y márgenes", "mdi2p-percent-outline", PreciosPagina::new);
-        opcion("almacen", "Inventario", "mdi2w-warehouse", AlmacenPagina::new);
-        opcion("compras", "Compras", "mdi2c-cart-arrow-down", ComprasPagina::new);
-        opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new);
-        opcion("surtidos", "Surtidos", "mdi2t-truck-delivery-outline", SurtidosPagina::new);
-        opcion("ordenes", "Órdenes de reabasto", "mdi2c-clipboard-list-outline", OrdenesPagina::new);
-        menu.grupo("Sucursales");
-        opcion("sucursales", "Sucursales", "mdi2s-storefront-outline", SucursalesPagina::new);
-        opcion("productos-sucursal", "Productos por sucursal", "mdi2v-view-list-outline", ProductosSucursalPagina::new);
-        opcion("limites", "Mínimos y máximos", "mdi2t-tune-vertical", LimitesPagina::new);
-        opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", DevolucionesPagina::new);
-        opcion("cajas", "Estado de las cajas", "mdi2m-monitor-dashboard", EstadoCajasPagina::new);
+        opcion("compras", "Compras", "mdi2c-cart-arrow-down", ComprasPagina::new,
+                "mercancía nueva, entradas al almacén, costos");
+        opcion("almacen", "Inventario", "mdi2w-warehouse", AlmacenPagina::new,
+                "existencias del almacén, lotes");
+        opcion("ordenes", "Órdenes de reabasto", "mdi2c-clipboard-list-outline", OrdenesPagina::new,
+                "pedidos de las sucursales, faltantes, por surtir");
+        opcion("surtidos", "Surtidos", "mdi2t-truck-delivery-outline", SurtidosPagina::new,
+                "envíos, mandar mercancía, código QR, recepción");
+        opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", DevolucionesPagina::new,
+                "reembolsos, cambios, regresar mercancía al almacén");
+        opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
+                "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
         menu.grupo("Rutas");
-        opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new);
-        opcion("distribuidores", "Distribuidores", "mdi2a-account-hard-hat-outline", DistribuidoresPagina::new);
-        opcion("descargas", "Descarga choferes", "mdi2c-cellphone-arrow-down", DescargaChoferesPagina::new);
+        opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new,
+                "choferes, cargas, celular del chofer");
+        opcion("distribuidores", "Distribuidores", "mdi2a-account-hard-hat-outline", DistribuidoresPagina::new,
+                "choferes, encargados, almacenistas, PIN");
+        opcion("descargas", "Descarga choferes", "mdi2c-cellphone-arrow-down", DescargaChoferesPagina::new,
+                "aplicación del teléfono, celular, instalar");
         menu.grupo("Finanzas");
-        opcion("ventas", "Ventas", "mdi2r-receipt-text-outline", VentasPagina::new);
-        opcion("credito", "Crédito", "mdi2c-credit-card-clock-outline", CreditoPagina::new);
-        opcion("gastos", "Gastos", "mdi2c-cash-minus", GastosPagina::new);
-        opcion("cortes", "Cortes de caja", "mdi2c-calculator-variant-outline", CortesPagina::new);
-        menu.grupo("Personal");
-        opcion("usuarios", "Usuarios y horarios", "mdi2a-account-group-outline", UsuariosPagina::new);
-        opcion("nomina", "Nómina", "mdi2a-account-cash-outline", NominaPagina::new);
-        opcion("comisiones", "Comisiones", "mdi2h-hand-coin-outline", ComisionesPagina::new);
+        opcion("ventas", "Ventas", "mdi2r-receipt-text-outline", VentasPagina::new,
+                "tickets, canceladas");
+        opcion("cortes", "Cortes de caja", "mdi2c-calculator-variant-outline", CortesPagina::new,
+                "turnos, cajas abiertas, efectivo, sobrantes, faltantes, diferencias");
+        opcion("gastos", "Gastos", "mdi2c-cash-minus", GastosPagina::new,
+                "renta, luz, pagos");
+        opcion("credito", "Crédito", "mdi2c-credit-card-clock-outline", CreditoPagina::new,
+                "adeudos, abonos, deudas de las sucursales");
+        opcion("nomina", "Nómina", "mdi2a-account-cash-outline", NominaPagina::new,
+                "sueldos, salarios, comida, semanas");
+        opcion("comisiones", "Comisiones", "mdi2h-hand-coin-outline", ComisionesPagina::new,
+                "reglas, premios por vender");
         menu.grupo("Análisis");
-        opcion("indicadores", "Indicadores", "mdi2c-chart-line", IndicadoresPagina::new);
-        opcion("historial", "Historial", "mdi2h-history", HistorialPagina::new);
+        opcion("indicadores", "Indicadores", "mdi2c-chart-line", IndicadoresPagina::new,
+                "metas, utilidad, ganancias, gráficas, comparación, KPI");
+        opcion("historial", "Historial", "mdi2h-history", HistorialPagina::new,
+                "movimientos, quién lo hizo, bitácora");
+
+        // Lo que más se hace, para llegar directo desde «Ir a…».
+        atajo("Nueva sucursal", "sucursales#nueva");
+        atajo("Nuevo usuario", "usuarios#nuevo");
+        atajo("Nuevo producto", "productos#nuevo");
+        atajo("Asignar productos a una sucursal", "productos-sucursal#asignar");
+        atajo("Mínimos y máximos", "productos-sucursal#limites");
+        atajo("Nueva compra", "compras#nueva");
+        atajo("Proveedores", "compras#proveedores");
+        atajo("Nuevo surtido", "surtidos#nuevo");
 
         boolean preferencia = navegador.contexto().preferencias().menuCompacto();
         menu.compactoProperty().set(preferencia);
@@ -146,9 +182,15 @@ public class AdminController implements ConMenuLateral {
         ajusteAutomatico = false;
     }
 
-    private void opcion(String clave, String titulo, String icono, Function<AdminContexto, Pagina> fabrica) {
+    private void opcion(String clave, String titulo, String icono, Function<AdminContexto, Pagina> fabrica,
+                        String otrasPalabras) {
         opciones.put(clave, new Opcion(clave, fabrica));
         menu.opcion(clave, titulo, icono, () -> ir(clave));
+        menu.setPalabras(clave, otrasPalabras);
+    }
+
+    private void atajo(String texto, String destino) {
+        menu.atajo(destino.substring(0, destino.indexOf('#')), texto, () -> ir(destino));
     }
 
     private void atajos(KeyEvent e) {
@@ -169,10 +211,19 @@ public class AdminController implements ConMenuLateral {
         }
     }
 
-    /** Muestra una sección; si la actual tiene cambios sin guardar, pregunta antes de salir. */
-    private void ir(String clave) {
+    /**
+     * Muestra una página; si la actual tiene cambios sin guardar, pregunta antes de salir. El destino puede
+     * decir además qué abrir en ella: {@code "usuarios#nuevo"} (ver {@link Pagina#abrir}).
+     */
+    private void ir(String destino) {
+        int corte = destino.indexOf('#');
+        String clave = corte < 0 ? destino : destino.substring(0, corte);
+        String seccion = corte < 0 ? null : destino.substring(corte + 1);
         if (clave.equals(actual)) {
             menu.seleccionar(clave);
+            if (seccion != null) {
+                paginas.get(clave).abrir(seccion);
+            }
             return;
         }
         Pagina saliente = actual == null ? null : paginas.get(actual);
@@ -182,21 +233,26 @@ public class AdminController implements ConMenuLateral {
                     "Tienes cambios sin guardar en " + saliente.titulo() + ". Si sales ahora, se descartan.",
                     "Descartar y salir", true, () -> {
                         saliente.descartarCambios();
-                        cambiarA(clave);
+                        cambiarA(clave, seccion);
                     });
             return;
         }
-        cambiarA(clave);
+        cambiarA(clave, seccion);
     }
 
-    private void cambiarA(String clave) {
+    private void cambiarA(String clave, String seccion) {
         Opcion opcion = opciones.get(clave);
         actual = clave;
         menu.seleccionar(clave);
         Pagina pagina = paginas.computeIfAbsent(clave, k -> opcion.fabrica().apply(contexto));
         contenido.getChildren().setAll(pagina.vista());
         mostrar(pagina);
-        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar(clave);
+        if (seccion == null) {
+            GuiaPantalla.entrar(pagina.claveGuia(clave));
+        } else {
+            pagina.abrir(seccion);
+            GuiaPantalla.situar(pagina.claveGuia(clave));
+        }
     }
 
     private void mostrar(Pagina pagina) {
@@ -215,9 +271,13 @@ public class AdminController implements ConMenuLateral {
     private volatile int sinVentaGuardado;
     private volatile int inventarioGuardado;
 
+    /** El administrador acaba de hacer algo: las órdenes que resulten de eso no son noticia para él. */
+    private boolean accionPropia;
+
     /** Recalcula todo al momento: lo usan las páginas cuando el administrador resuelve algo. */
     private void recalcularAvisos() {
         pesadosEn = 0;
+        accionPropia = true;
         actualizarContadores();
     }
 
@@ -229,6 +289,8 @@ public class AdminController implements ConMenuLateral {
             return;
         }
         contando = true;
+        boolean propia = accionPropia;
+        accionPropia = false;
         conteos.cargar(() -> {
             // Órdenes y bloqueos se cuentan siempre (son los avisos urgentes y cuestan poco). Lo que
             // recorre todo el inventario se recalcula a lo más cada 2 minutos.
@@ -255,8 +317,9 @@ public class AdminController implements ConMenuLateral {
             }
             menu.setContador("ordenes", c.ordenes());
             menu.setContador("avisos", c.ordenes() + c.bloqueos() + c.sinVenta() + c.inventario());
-            if (ordenesAnteriores >= 0 && c.ordenes() > ordenesAnteriores) {
-                contexto.avisos().conAccion("Llegó una nueva orden de reabastecimiento.", "Ver", () -> ir("ordenes"));
+            if (ordenesAnteriores >= 0 && c.ordenes() > ordenesAnteriores && !propia && !accionPropia) {
+                contexto.avisos().conAccion("Una sucursal llegó a su mínimo y pidió mercancía.", "Ver órdenes",
+                        () -> ir("ordenes"));
             }
             ordenesAnteriores = c.ordenes();
             if (bloqueosAnteriores >= 0 && c.bloqueos() > bloqueosAnteriores) {

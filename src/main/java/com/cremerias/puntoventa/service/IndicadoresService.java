@@ -11,6 +11,7 @@ import com.cremerias.puntoventa.service.admin.CreditoService;
 import com.cremerias.puntoventa.service.admin.GastoService;
 import com.cremerias.puntoventa.service.admin.NominaService;
 import com.cremerias.puntoventa.util.Dinero;
+import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Masa;
 
 import java.math.BigDecimal;
@@ -405,7 +406,7 @@ public class IndicadoresService {
         return database.enTransaccion(c -> {
             indicadores.guardarMeta(c, sucursalId, anio, mes, metaCentavos, kilosGramos, articulosTicket, utilidadPct);
             return bitacora.registrar(c, AccionBitacora.META_MENSUAL_ACTUALIZADA, quien, dispositivoId,
-                    "metas_sucursal", sucursalId, "Meta de " + mes + "/" + anio + ": " + Dinero.formatear(metaCentavos));
+                    "metas_sucursal", sucursalId, "Meta de " + EnPalabras.mes(anio, mes) + ": " + Dinero.formatear(metaCentavos));
         });
     }
 

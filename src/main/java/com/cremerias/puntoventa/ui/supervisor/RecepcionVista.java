@@ -17,6 +17,7 @@ import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
+import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Ids;
 import javafx.css.PseudoClass;
@@ -40,7 +41,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Surtidos que la bodega envió a la sucursal del supervisor y que falta confirmar. Se captura lo
+ * Surtidos que el almacén envió a la sucursal del supervisor y que falta confirmar. Se captura lo
  * que llegó de cada producto; si falta algo, sale de la sucursal y el administrador lo aclara.
  */
 public class RecepcionVista {
@@ -67,7 +68,7 @@ public class RecepcionVista {
         this.alCambiar = alCambiar;
 
         VBox pagina = Ui.pagina("Recepción de surtidos", sucursalId == null ? "Tu usuario no tiene una sucursal asignada."
-                : "Confirma lo que llegó de la bodega. Si algo faltó o llegó dañado, escribe lo que llegó bien y marca por qué: el administrador lo aclara.");
+                : "Confirma lo que llegó del almacén. Si algo faltó o llegó dañado, escribe lo que llegó bien y marca por qué: el administrador lo aclara.");
         tabla.setClave(RecepcionSurtidoService.PorRecibir::surtidoId);
         tabla.fecha("Enviado", RecepcionSurtidoService.PorRecibir::fecha, FECHA).ancho(150);
         tabla.dosLineas("Surtido", RecepcionSurtidoService.PorRecibir::folio,
@@ -83,7 +84,7 @@ public class RecepcionVista {
         }).ancho(140).minimo(140);
         tabla.setAlActivar(this::recibir);
         tabla.setVacio(new EstadoVacio("mdi2t-truck-check-outline", "No hay surtidos por recibir.",
-                "Cuando la bodega te envíe mercancía, confírmala aquí al llegar.").tono("exito"));
+                "Cuando el almacén te envíe mercancía, confírmala aquí al llegar.").tono("exito"));
         VBox panel = Ui.panelTabla(null, tabla);
         pagina.getChildren().add(panel);
         raiz = Ui.ajustable(pagina, panel, 260);
@@ -164,7 +165,7 @@ public class RecepcionVista {
             }
             resumen.setText(invalidas > 0 ? "Revisa las cantidades marcadas: lo que llegó no puede ser más de lo enviado."
                     : faltan == 0 ? "Llegó completo." : faltantes(faltan) + " Indica si no llegó o llegó dañado. Solo entra a "
-                    + "tu existencia lo que llegó bien; el resto se le avisa a la central para que decida qué pasó.");
+                    + "tu existencia lo que llegó bien; el resto se le avisa al administrador para que lo aclare.");
         };
         int fila = 1;
         for (RecepcionSurtidoService.LineaEnviada l : p.lineas()) {
@@ -185,9 +186,7 @@ public class RecepcionVista {
                     javafx.application.Platform.runLater(llego::selectAll);
                 }
             });
-            Label unidad = new Label(Cantidades.unidadCaptura(l.unidad()));
-            unidad.getStyleClass().add("unidad-campo");
-            HBox celda = new HBox(6, llego, unidad);
+            HBox celda = new HBox(6, llego, new UnidadCaptura(llego, l.unidad()));
             celda.setAlignment(Pos.CENTER_LEFT);
             Label diferencia = Etiqueta.de("Completo", Etiqueta.Tono.EXITO);
             var motivo = new javafx.scene.control.ComboBox<>(javafx.collections.FXCollections.observableArrayList(

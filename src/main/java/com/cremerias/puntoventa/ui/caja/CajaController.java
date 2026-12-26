@@ -105,16 +105,21 @@ public class CajaController {
     public static final EventType<Event> VENTA_REGISTRADA = new EventType<>(Event.ANY, "VENTA_REGISTRADA");
     private static final PseudoClass RESALTADA = PseudoClass.getPseudoClass("resaltada");
     private static final PseudoClass COMPACTA = PseudoClass.getPseudoClass("compacta");
+    private static final PseudoClass BAJA = PseudoClass.getPseudoClass("baja");
+    /** Medidas normales de la columna de acciones (app.css): margen, separación, «Cobrar» y «Último agregado». */
+    private static final double MARGEN = 20;
+    private static final double SEPARACION = 14;
+    private static final double ALTO_COBRAR = 124;
+    private static final double ALTO_ULTIMO = 84;
     /** Por debajo de este ancho la cuenta usa letra más chica para no recortar «Total a pagar». */
     private static final double ANCHO_CUENTA_COMPACTA = 760;
     /** "3*" o "3*7501000..." multiplica la cantidad del siguiente producto. */
     private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:\\.\\d{1,3})?)\\s*\\*\\s*(.*)$");
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final int MAX_RESULTADOS = 40;
-    private static final String[] TOOLTIPS_ACCIONES = {"Cambiar cantidad o peso del producto seleccionado",
-            "Quitar el producto seleccionado", "Pausar la venta para atender a otro cliente",
-            "Retomar una venta en espera", "Ventas del turno: reimprimir, cancelar o devolver (F7: devolución de otro ticket)",
-            "Entrada o retiro de efectivo", "Cancelar la venta en curso", "Corte de caja y cierre del turno"};
+    /** Botón de la columna de acciones; su tecla hace lo mismo. */
+    private record Accion(String texto, String icono, String tecla, String ayuda, Runnable hacer) {
+    }
 
     private final Navegador navegador;
     private final AppContext ctx;
@@ -148,6 +153,7 @@ public class CajaController {
     @FXML private Label etiquetaTotal;
     @FXML private Label etiquetaArticulos;
     @FXML private Label etiquetaRenglones;
+    @FXML private VBox lateral;
     @FXML private VBox tarjetaUltimo;
     @FXML private Label ultimoNombre;
     @FXML private Label ultimoDetalle;
@@ -166,6 +172,8 @@ public class CajaController {
     private Set<String> avisados;
     /** Si la vista ya se mostró una vez (el catálogo se cargó al crearla). */
     private boolean mostrada;
+    /** Ya se agregó algo en esta venta (la tarjeta se muestra solo si cabe). */
+    private boolean hayUltimo;
 
     public CajaController(Navegador navegador) {
         this.navegador = navegador;
@@ -187,6 +195,11 @@ public class CajaController {
 
         tarjetaUltimo.setVisible(false);
         tarjetaUltimo.managedProperty().bind(tarjetaUltimo.visibleProperty());
+        // Nunca más alta que su lugar: si no, se salían de la ventana el encabezado, la cuenta y «Cobrar».
+        raiz.setMinHeight(0);
+        raiz.heightProperty().addListener((o, a, b) -> Platform.runLater(this::acomodarAlto));
+        avisoOfertar.heightProperty().addListener((o, a, b) -> Platform.runLater(this::acomodarAlto));
+        avisoOfertar.visibleProperty().addListener((o, a, b) -> acomodarAlto());
         multiplicador.setVisible(false);
         multiplicador.managedProperty().bind(multiplicador.visibleProperty());
         avisoOfertar.setVisible(false);
@@ -276,6 +289,7 @@ public class CajaController {
                 Label detalle = new Label(descripcionCorta(p));
                 detalle.getStyleClass().add("celda-producto-detalle");
                 VBox textos = new VBox(2, nombre, detalle);
+                textos.setAlignment(Pos.CENTER_LEFT);
                 textos.setMinWidth(0);
                 HBox fila = new HBox(10, IconoCategoria.crear(p.categoria(), p.nombre(), 32), textos);
                 fila.setAlignment(Pos.CENTER_LEFT);
@@ -554,6 +568,7 @@ public class CajaController {
             Label detalle = new Label(descripcionCorta(p));
             detalle.getStyleClass().add("resultado-detalle");
             VBox textos = new VBox(2, nombre, detalle);
+            textos.setAlignment(Pos.CENTER_LEFT);
 
             Label precio = new Label(Dinero.formatear(p.precioCentavos()));
             precio.getStyleClass().add("resultado-precio");
@@ -615,46 +630,53 @@ public class CajaController {
     }
 
     private void construirAcciones() {
-        Object[][] acciones = {
-                {"Cantidad", "mdi2n-numeric", "F2", (Runnable) this::editarCantidadSeleccionada},
-                {"Quitar", "mdi2t-trash-can-outline", "Supr", (Runnable) this::quitarSeleccionada},
-                {"En espera", "mdi2p-pause-circle-outline", "F3", (Runnable) this::ponerEnEspera},
-                {"Recuperar", "mdi2p-playlist-play", "F4", (Runnable) this::recuperarEspera},
-                {"Ventas", "mdi2h-history", "F5", (Runnable) this::verVentasTurno},
-                {"Efectivo", "mdi2s-swap-horizontal", "F6", (Runnable) this::movimientoCaja},
-                {"Cancelar", "mdi2c-cart-remove", "F8", (Runnable) this::cancelarVenta},
-                {"Corte", "mdi2c-calculator-variant-outline", "F9", (Runnable) this::corteCaja},
-        };
+        List<Accion> acciones = List.of(
+                new Accion("Cantidad", "mdi2n-numeric", "F2", "Cambiar cantidad o peso del producto seleccionado",
+                        this::editarCantidadSeleccionada),
+                new Accion("Quitar", "mdi2t-trash-can-outline", "Supr", "Quitar el producto seleccionado",
+                        this::quitarSeleccionada),
+                new Accion("En espera", "mdi2p-pause-circle-outline", "F3", "Pausar la venta para atender a otro cliente",
+                        this::ponerEnEspera),
+                new Accion("Recuperar", "mdi2p-playlist-play", "F4", "Retomar una venta en espera", this::recuperarEspera),
+                new Accion("Ventas", "mdi2h-history", "F5", "Ventas del turno: reimprimir, cancelar o devolver",
+                        this::verVentasTurno),
+                new Accion("Devolución", "mdi2k-keyboard-return", "F7", "Un cliente regresa algo: se busca con su ticket",
+                        this::devolucion),
+                new Accion("Efectivo", "mdi2s-swap-horizontal", "F6", "Entrada o retiro de efectivo", this::movimientoCaja),
+                new Accion("Cancelar", "mdi2c-cart-remove", "F8", "Cancelar la venta en curso", this::cancelarVenta),
+                new Accion("Corte", "mdi2c-calculator-variant-outline", "F9", "Corte de caja y cierre del turno",
+                        this::corteCaja));
         ColumnConstraints mitad = new ColumnConstraints();
         mitad.setPercentWidth(50);
         gridAcciones.getColumnConstraints().setAll(mitad, mitad);
-        for (int i = 0; i < acciones.length; i++) {
-            Object[] a = acciones[i];
-            Label texto = new Label((String) a[0]);
+        for (int i = 0; i < acciones.size(); i++) {
+            Accion a = acciones.get(i);
+            Label texto = new Label(a.texto());
             texto.getStyleClass().add("accion-texto");
             texto.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            Label tecla = new Label((String) a[2]);
+            Label tecla = new Label(a.tecla());
             tecla.getStyleClass().add("kbd");
             tecla.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            HBox contenido = new HBox(10, new FontIcon((String) a[1]), texto, new Spacer(), tecla);
+            HBox contenido = new HBox(10, new FontIcon(a.icono()), texto, new Spacer(), tecla);
             contenido.setAlignment(Pos.CENTER_LEFT);
             Button boton = new Button(null, contenido);
             boton.getStyleClass().add("boton-accion");
-            if ("F8".equals(a[2])) {
+            boton.setId("accion-" + a.tecla());
+            if ("F8".equals(a.tecla())) {
                 boton.getStyleClass().add("accion-peligro");
             }
             boton.setMaxWidth(Double.MAX_VALUE);
             boton.setFocusTraversable(false);
-            boton.setTooltip(new Tooltip(TOOLTIPS_ACCIONES[i]));
+            boton.setTooltip(new Tooltip(a.ayuda()));
             // El texto va dentro del gráfico: sin esto un lector de pantalla no sabría qué botón es.
-            boton.setAccessibleText(a[0] + " (" + a[2] + "): " + TOOLTIPS_ACCIONES[i]);
-            Runnable accion = (Runnable) a[3];
-            boton.setOnAction(e -> accion.run());
+            boton.setAccessibleText(a.texto() + " (" + a.tecla() + "): " + a.ayuda());
+            boton.setOnAction(e -> a.hacer().run());
             contenido.prefWidthProperty().bind(boton.widthProperty().subtract(28));
-            if ("F4".equals(a[2])) {
+            if ("F4".equals(a.tecla())) {
                 textoRecuperar = texto;
             }
-            gridAcciones.add(boton, i % 2, i / 2);
+            // El corte cierra el turno: va al final y a todo lo ancho.
+            gridAcciones.add(boton, i % 2, i / 2, i == acciones.size() - 1 ? 2 : 1, 1);
         }
     }
 
@@ -1005,15 +1027,34 @@ public class CajaController {
                 : piezas + "  ×  " + Dinero.formatear(producto.precioCentavos())
                         + (producto.unidad() == Unidad.KG ? " /kg" : ""));
         ultimoImporte.setText("+" + Dinero.formatear(importe));
-        if (!tarjetaUltimo.isVisible()) {
-            tarjetaUltimo.setVisible(true);
-        }
+        hayUltimo = true;
+        acomodarAlto();
         Animations.fadeInRight(tarjetaUltimo, Duration.millis(260)).playFromStart();
     }
 
     private void ocultarUltimo() {
-        tarjetaUltimo.setVisible(false);
-        tarjetaUltimo.managedProperty().bind(tarjetaUltimo.visibleProperty());
+        hayUltimo = false;
+        acomodarAlto();
+    }
+
+    /**
+     * En una pantalla baja no cabe toda la columna de acciones. Primero cede «Último agregado» (es el renglón
+     * que queda resaltado en la venta) y, si todavía falta, se aprietan los márgenes: la cuenta y «Cobrar»
+     * siempre se ven completos.
+     */
+    private void acomodarAlto() {
+        double alto = raiz.getHeight();
+        if (alto <= 0) {
+            return;
+        }
+        double necesita = 2 * MARGEN + ALTO_COBRAR;
+        for (Node n : lateral.getChildren()) {
+            if (n != tarjetaUltimo && n != botonCobrar && n.isManaged()) {
+                necesita += n.minHeight(-1) + SEPARACION;
+            }
+        }
+        tarjetaUltimo.setVisible(hayUltimo && necesita + ALTO_ULTIMO + SEPARACION <= alto);
+        raiz.pseudoClassStateChanged(BAJA, necesita > alto);
     }
 
     // =====================================================================
@@ -1273,7 +1314,8 @@ public class CajaController {
             mostrarUltimo(ultima.producto(), ultima.getCantidad(), ultima.getImporte(), ultima.getPrecioCaja());
         }
         if (faltantes > 0) {
-            avisos.advertencia(faltantes + " producto(s) ya no están disponibles y no se agregaron.");
+            avisos.advertencia(faltantes == 1 ? "1 producto ya no está disponible y no se agregó."
+                    : faltantes + " productos ya no están disponibles y no se agregaron.");
         }
         int sinExistencia = VentaService.faltantes(renglonesCarrito(), this::existenciaActual).size();
         if (sinExistencia > 0) {
@@ -1314,25 +1356,31 @@ public class CajaController {
     // Devoluciones de clientes
     // =====================================================================
 
-    /** F7: devolución de un ticket de esta sucursal (de este turno o de días anteriores), por su folio. */
-    private void devolucion() {
+    /**
+     * F7: devolución de un ticket de esta sucursal (de este turno o de días anteriores), por el número de
+     * su folio. También la abre el supervisor desde «Devoluciones».
+     */
+    public void devolucion() {
         if (!cajaAbierta()) {
             return;
         }
-        DialogoTexto.mostrar(dialogos, "Devolución", "Escribe el folio del ticket que trae el cliente.",
-                "mdi2k-keyboard-return", "Folio del ticket", "Ej. VTA-0001-000123", true, "Buscar", folio -> {
-                    Optional<DevolucionService.VentaDevolvible> venta;
+        List<DevolucionService.VentaDevolvible> tickets = new ArrayList<>();
+        DialogoTexto.mostrar(dialogos, "Devolución",
+                "Escribe el folio del ticket que trae el cliente. Basta el número del final: de «…-000123», 123.",
+                "mdi2k-keyboard-return", "Folio del ticket", "Ej. 123", true, "Buscar", folio -> {
                     try {
-                        venta = ctx.devoluciones().buscarVenta(folio.strip(), sesion.usuario().sucursalId());
+                        tickets.clear();
+                        tickets.addAll(ctx.devoluciones().buscarVentas(folio, sesion.usuario().sucursalId()));
                     } catch (RuntimeException e) {
-                        avisos.error(mensaje(e));
-                        return;
+                        return mensaje(e);
                     }
-                    if (venta.isEmpty()) {
-                        avisos.advertencia("No encontramos el ticket " + folio.strip() + " en esta sucursal.");
-                        return;
+                    return tickets.isEmpty() ? "No encontramos el ticket " + folio + " en esta sucursal." : null;
+                }, folio -> {
+                    if (tickets.size() == 1) {
+                        abrirDevolucion(tickets.getFirst(), () -> { });
+                    } else {
+                        DialogoElegirTicket.mostrar(dialogos, tickets, t -> abrirDevolucion(t, () -> { }));
                     }
-                    abrirDevolucion(venta.get(), () -> { });
                 });
     }
 
@@ -1435,8 +1483,8 @@ public class CajaController {
         }
         actualizarInfoTurno();
         ctx.sincronizador().revisarAhora();
-        avisos.exito((tipo == TipoMovimiento.RETIRO ? "Retiro" : "Entrada") + " de " + Dinero.formatear(monto)
-                + " registrado.");
+        avisos.exito(tipo == TipoMovimiento.RETIRO ? "Retiro de " + Dinero.formatear(monto) + " registrado."
+                : "Entrada de " + Dinero.formatear(monto) + " registrada.");
     }
 
     private void corteCaja() {

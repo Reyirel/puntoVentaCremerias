@@ -25,6 +25,7 @@ import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
+import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import javafx.collections.FXCollections;
@@ -177,7 +178,7 @@ public class PreciosPagina extends Pagina {
             }
         });
         VBox pagina = Ui.pagina("Precios y márgenes",
-                "Porcentajes que convierten el costo en precio por canal y precios por volumen, con vigencia.", nuevo);
+                "Cuánto le ganas a lo que compras: de aquí sale el precio de cada producto al surtirlo.", nuevo);
 
         Pestanas pestanas = new Pestanas();
         pestanaReglas = pestanas.agregar("Márgenes por canal");
@@ -225,11 +226,11 @@ public class PreciosPagina extends Pagina {
         reglas.setClave(ReglaPrecio::id);
         reglas.etiqueta("Canal", ReglaPrecio::canal, ReglaPrecio.Canal::nombre, PreciosPagina::tono).ancho(170);
         reglas.dosLineas("Aplica a", this::alcance, r -> donde(r.sucursalId())).flexible(220);
-        reglas.dosLineas("Porcentaje", PreciosService::porcentaje, PreciosPagina::equivalente).ancho(210)
+        reglas.dosLineas("Porcentaje", PreciosService::porcentaje, PreciosPagina::equivalente).ancho(200)
                 .orden(Comparator.comparing((String s) -> s));
         reglas.dosLineas("Vigencia", r -> "Desde " + Formatos.FECHA_CORTA.format(r.vigenteDesde()),
                 r -> r.vigenteHasta() == null ? "Sin fecha final" : "Hasta " + Formatos.FECHA_CORTA.format(r.vigenteHasta()))
-                .ancho(150);
+                .ancho(168).minimo(168);
         reglas.etiqueta("Estado", this::situacion, s -> s.texto, s -> s.tono).ancho(120);
         reglas.texto("Folio", ReglaPrecio::folio).ancho(130).clase("columna-tenue").oculta();
         reglas.acciones(
@@ -263,10 +264,10 @@ public class PreciosPagina extends Pagina {
         return Situacion.de(r.activo(), r.vigenteDesde(), r.vigenteHasta());
     }
 
-    private static String equivalente(ReglaPrecio r) {
+    static String equivalente(ReglaPrecio r) {
         return r.tipo() == ReglaPrecio.Tipo.RECARGO_COSTO
-                ? "Deja " + texto(r.margenEquivalente()) + " % de margen sobre el precio"
-                : "Equivale a " + texto(r.recargoEquivalente()) + " % sobre el costo";
+                ? "Deja " + texto(r.margenEquivalente()) + " % de margen"
+                : "Es " + texto(r.recargoEquivalente()) + " % sobre el costo";
     }
 
     private static String texto(BigDecimal valor) {
@@ -305,7 +306,7 @@ public class PreciosPagina extends Pagina {
                 && (t.isEmpty() || Texto.contiene(alcance(r), t) || Texto.contiene(donde(r.sucursalId()), t)
                 || Texto.contiene(r.folio(), t) || Texto.contiene(r.notas(), t)));
         barraReglas.exportar(reglas, "Margenes");        barraReglas.setResultados(reglas.mostrados() == reglas.total() ? Texto.plural(reglas.total(), "regla", "reglas")
-                : reglas.mostrados() + " de " + Texto.plural(reglas.total(), "regla", "reglas"));
+                : Texto.numero(reglas.mostrados()) + " de " + Texto.plural(reglas.total(), "regla", "reglas"));
     }
 
     private void actualizarMetricas(List<ReglaPrecio> lista) {
@@ -494,8 +495,8 @@ public class PreciosPagina extends Pagina {
                 Formulario.seccion("Canal y porcentaje", null, new VBox(6, canal, ayudaCanal), tipo,
                         campoPorcentaje, resumen),
                 Formulario.seccionSeparada("A qué aplica",
-                        "La regla más específica gana: presentación, luego producto, categoría y la general. "
-                                + "Con sucursal gana sobre la misma sin sucursal.",
+                        "Si a un producto le tocan varias, gana la más particular: la suya, luego la de su categoría y al "
+                                + "final la de todos. La de una sucursal le gana a la de todas.",
                         alcance, campoCategoria, campoProducto, campoPresentacion,
                         Formulario.campo("Sucursal", sucursal)),
                 Formulario.seccionSeparada("Vigencia", "Para cambiar un porcentaje desde una fecha, termina la regla "
@@ -511,7 +512,7 @@ public class PreciosPagina extends Pagina {
             }
             ProductoCatalogo p = SelectorProducto.valor(producto);
             if ("PRODUCTO".equals(alcance.getValor()) && p == null) {
-                campoProducto.setError("Elige el producto.");
+                campoProducto.setError(SelectorProducto.falta(producto));
                 valido = false;
             }
             if ("CATEGORIA".equals(alcance.getValor()) && categoria.getValue() == null) {
@@ -565,18 +566,20 @@ public class PreciosPagina extends Pagina {
 
         escalas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         escalas.setClave(Escala::id);
-        escalas.dosLineas("Producto", e -> nombreProducto(e.productoId()), this::presentacionEscala).flexible(220);
+        escalas.dosLineas("Producto", e -> nombreProducto(e.productoId()), this::presentacionEscala).flexible(190);
         escalas.etiqueta("Nivel", Escala::nivel, Escala.Nivel::nombre,
-                n -> n == Escala.Nivel.SUPER_MAYOREO ? Etiqueta.Tono.ACENTO : Etiqueta.Tono.INFO).ancho(140);
-        escalas.cantidad("Desde", Escala::cantidadMinima, e -> unidad(e.productoId())).ancho(120)
+                n -> n == Escala.Nivel.SUPER_MAYOREO ? Etiqueta.Tono.ACENTO : Etiqueta.Tono.INFO).ancho(134);
+        escalas.cantidad("Desde", Escala::cantidadMinima, e -> unidad(e.productoId())).ancho(92)
                 .ayuda("Cantidad mínima de la venta, en unidades del producto (una caja de 12 cuenta 12 piezas).");
-        escalas.texto("Precio", PreciosService::valor).ancho(190);
-        escalas.texto("Sucursal", e -> donde(e.sucursalId())).ancho(190);
+        escalas.texto("Precio", PreciosService::valor).ancho(160);
+        escalas.dosLineas("Sucursal", e -> e.sucursalId() == null || !sucursales.containsKey(e.sucursalId())
+                ? donde(e.sucursalId()) : sucursales.get(e.sucursalId()).nombre(), e -> e.sucursalId() == null
+                || !sucursales.containsKey(e.sucursalId()) ? null : sucursales.get(e.sucursalId()).codigo()).flexible(170);
         escalas.dosLineas("Vigencia", e -> "Desde " + Formatos.FECHA_CORTA.format(e.vigenteDesde()),
                 e -> e.vigenteHasta() == null ? "Sin fecha final" : "Hasta " + Formatos.FECHA_CORTA.format(e.vigenteHasta()))
-                .ancho(150);
+                .ancho(160).minimo(160);
         escalas.etiqueta("Estado", e -> Situacion.de(e.activo(), e.vigenteDesde(), e.vigenteHasta()), s -> s.texto,
-                s -> s.tono).ancho(120);
+                s -> s.tono).ancho(112);
         escalas.acciones(Accion.<Escala>boton("mdi2c-cancel", "Desactivar", this::desactivarEscala)
                 .si(Escala::activo).peligrosa());
         escalas.marcar("atenuada", e -> !Situacion.de(e.activo(), e.vigenteDesde(), e.vigenteHasta()).visible(Mostrar.VIGENTES));
@@ -587,8 +590,8 @@ public class PreciosPagina extends Pagina {
         VBox panel = Ui.panelTabla(barraEscalas, escalas);
         VBox.setVgrow(panel, Priority.ALWAYS);
         HBox nota = Formulario.nota("mdi2i-information-outline",
-                "La caja suma lo que lleva el cliente de cada producto (en piezas o kilos) y aplica el nivel que alcanza. "
-                        + "Nunca cobra más que el precio de menudeo; los tickets ya cobrados no cambian.", null);
+                "La caja suma lo que lleva el cliente de cada producto y le aplica el nivel que alcanza. Nunca cobra más "
+                        + "que el precio de menudeo.", null);
         return new VBox(Diseno.ESPACIO_M, nota, panel);
     }
 
@@ -618,7 +621,7 @@ public class PreciosPagina extends Pagina {
                 || Texto.contiene(presentacionEscala(e), t) || Texto.contiene(donde(e.sucursalId()), t)));
         barraEscalas.exportar(escalas, "Mayoreo");        barraEscalas.setResultados(escalas.mostrados() == escalas.total()
                 ? Texto.plural(escalas.total(), "escala", "escalas")
-                : escalas.mostrados() + " de " + Texto.plural(escalas.total(), "escala", "escalas"));
+                : Texto.numero(escalas.mostrados()) + " de " + Texto.plural(escalas.total(), "escala", "escalas"));
     }
 
     private void desactivarEscala(Escala e) {
@@ -649,12 +652,9 @@ public class PreciosPagina extends Pagina {
         Campos.soloNumeros(minima, 0);
         minima.setAlignment(Pos.CENTER_RIGHT);
         minima.setPromptText("Ej. 6");
-        Label unidadMinima = new Label("pzas");
-        unidadMinima.getStyleClass().add("unidad-campo");
-        HBox filaMinima = new HBox(8, minima, unidadMinima);
-        filaMinima.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(minima, Priority.ALWAYS);
-        Formulario.Campo campoMinima = Formulario.campo("Desde (cantidad en la venta)", filaMinima)
+        UnidadCaptura unidadMinima = new UnidadCaptura(minima, null);
+        Formulario.Campo campoMinima = Formulario.campo("Desde (cantidad en la venta)",
+                        Formulario.conUnidad(minima, unidadMinima))
                 .ayuda("Se cuenta en unidades del producto: una caja de 12 cuenta como 12 piezas.");
         Segmentado<Escala.Tipo> tipo = new Segmentado<Escala.Tipo>()
                 .opcion(Escala.Tipo.DESCUENTO_PCT, "Descuento %").opcion(Escala.Tipo.PRECIO_FIJO, "Precio fijo");
@@ -693,7 +693,7 @@ public class PreciosPagina extends Pagina {
             opciones.add(todas);
             if (p != null) {
                 p.presentaciones().stream().filter(Presentacion::activo).forEach(opciones::add);
-                unidadMinima.setText(Cantidades.unidadCaptura(p.unidad()));
+                unidadMinima.setUnidad(p.unidad());
                 minima.setPromptText(p.unidad() == Unidad.KG ? "Ej. 5000" : "Ej. 6");
                 List<Escala> suyas = escalas.datos().stream()
                         .filter(e -> e.productoId().equals(p.id()) && e.activo()).toList();
@@ -732,7 +732,7 @@ public class PreciosPagina extends Pagina {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             boolean valido = true;
             if (p == null) {
-                campoProducto.setError("Elige el producto.");
+                campoProducto.setError(SelectorProducto.falta(producto));
                 valido = false;
             }
             Optional<BigDecimal> cantidad = p == null ? Optional.empty() : Cantidades.desdeCaptura(p.unidad(), minima.getText())
@@ -801,20 +801,22 @@ public class PreciosPagina extends Pagina {
 
         lista = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         lista.setClave(f -> f.producto().id());
-        lista.producto("Producto", f -> f.producto().nombre(), f -> Formatos.codigos(f.producto(), true), f -> f.producto().categoria()).flexible(220);
+        lista.producto("Producto", f -> f.producto().nombre(), f -> f.producto().clave() == null || f.producto().clave().isBlank()
+                ? f.producto().categoria() : "Clave " + f.producto().clave() + " · " + f.producto().categoria(),
+                f -> f.producto().categoria()).flexible(220);
         lista.formato("Costo", PreciosService.FilaLista::costoBaseCentavos,
                         (f, v) -> v == 0 ? "Sin costo" : Dinero.formatear(v) + Formatos.porUnidad(f.producto().unidad()))
-                .numero().ancho(140)
+                .numero().ancho(124)
                 .ayuda("Costo del lote del almacén que sale primero (o del último lote si no hay existencia).");
         lista.dosLineas("Regla", f -> f.regla() == null ? "Sin regla" : PreciosService.porcentaje(f.regla()),
-                f -> f.regla() == null ? sinRegla() : f.regla().folio()).ancho(200);
+                f -> f.regla() == null ? sinRegla() : alcance(f.regla())).ancho(176);
         lista.textoLargo("Precio por presentación", f -> f.precios().isEmpty() ? "—" : f.precios().entrySet().stream()
                 .map(e -> e.getKey().nombre() + " " + Dinero.formatear(e.getValue()))
                 .collect(Collectors.joining(" · "))).flexible(240);
         lista.formato("Utilidad", PreciosPagina::utilidad, (f, v) -> v == null ? "—" : Dinero.formatear(v)
                         + Formatos.porUnidad(f.producto().unidad()))
-                .numero().ancho(130).ayuda("Precio menos costo por unidad del producto, con la presentación principal.");
-        lista.formato("Margen", PreciosPagina::margen, (f, v) -> v == null ? "—" : texto(v) + " %").numero().ancho(96)
+                .numero().ancho(116).ayuda("Precio menos costo por unidad del producto, con la presentación principal.");
+        lista.formato("Margen", PreciosPagina::margen, (f, v) -> v == null ? "—" : texto(v) + " %").numero().ancho(86)
                 .ayuda("Utilidad entre precio: la parte del precio que queda de ganancia.");
         lista.acciones(Accion.<PreciosService.FilaLista>boton("mdi2p-percent-outline", "Margen de este producto",
                 this::margenDeProducto));
@@ -879,7 +881,7 @@ public class PreciosPagina extends Pagina {
         String t = barraLista.busqueda();
         lista.setFiltro(f -> AlmacenPagina.coincide(f.producto(), t) || Texto.contiene(f.producto().categoria(), t));
         barraLista.exportar(lista, "Lista de precios");        barraLista.setResultados(lista.mostrados() == lista.total() ? Texto.plural(lista.total(), "producto", "productos")
-                : lista.mostrados() + " de " + Texto.plural(lista.total(), "producto", "productos"));
+                : Texto.numero(lista.mostrados()) + " de " + Texto.plural(lista.total(), "producto", "productos"));
     }
 
     // ------------------------------------------------------------------ carga

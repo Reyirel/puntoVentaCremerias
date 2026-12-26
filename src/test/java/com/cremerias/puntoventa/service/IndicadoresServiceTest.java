@@ -150,7 +150,7 @@ class IndicadoresServiceTest {
         Producto bolillo = catalogo.buscar("bolillo", 1).getFirst();
         Ticket t = ventas.registrar(List.of(new VentaService.Renglon(bolillo, new BigDecimal("10"))),
                 List.of(new Pago(MetodoPago.EFECTIVO, 3000, null)), sesionCajero, turno);
-        String detalle = devoluciones.buscarVenta(t.folio(), matriz).orElseThrow().renglones().getFirst().ventaDetalleId();
+        String detalle = devoluciones.buscarVentas(t.folio(), matriz).getFirst().renglones().getFirst().ventaDetalleId();
         devoluciones.registrar(Ids.nuevo(), t.ventaId(), List.of(
                         new DevolucionService.LineaDevolucion(detalle, new BigDecimal("4"), DevolucionService.EstadoProducto.VENDIBLE),
                         new DevolucionService.LineaDevolucion(detalle, BigDecimal.ONE, DevolucionService.EstadoProducto.DANADO)),

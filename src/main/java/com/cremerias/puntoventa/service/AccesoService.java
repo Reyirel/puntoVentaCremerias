@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.model.HorarioDia;
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
+import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
 import org.slf4j.Logger;
@@ -118,7 +119,8 @@ public class AccesoService {
             }
             long dias = semana.stream().filter(HorarioDia::labora).count();
             return bitacora.registrar(c, AccionBitacora.HORARIO_ACTUALIZADO, quien, dispositivoId, "usuarios",
-                    empleado.id(), "Horario de " + empleado.nombreCompleto() + ": " + dias + " días laborables");
+                    empleado.id(), "Horario de " + empleado.nombreCompleto() + ": "
+                            + EnPalabras.plural(dias, "día laborable", "días laborables"));
         });
     }
 

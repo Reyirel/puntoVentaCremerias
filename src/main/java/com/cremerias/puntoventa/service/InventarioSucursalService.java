@@ -38,15 +38,18 @@ public class InventarioSucursalService {
     public record Precio(Presentacion presentacion, long precioCentavos) {
     }
 
+    /**
+     * @param surtido si ya le llegó alguna vez; un producto recién asignado no está agotado: está por surtirse
+     */
     public record Fila(ProductoCatalogo producto, BigDecimal existencia, BigDecimal minimo, BigDecimal maximo,
-                       List<Precio> precios) {
+                       List<Precio> precios, boolean surtido) {
 
         public boolean agotado() {
-            return existencia.signum() <= 0;
+            return surtido && existencia.signum() <= 0;
         }
 
         public boolean enMinimo() {
-            return !agotado() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
+            return surtido && !agotado() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
         }
 
         /** Con mínimo y máximo, ya llegó a su mínimo o se agotó. */
@@ -77,8 +80,8 @@ public class InventarioSucursalService {
     }
 
     /**
-     * Productos activos de la sucursal: los que ya se le surtieron (tienen lote) o ya tienen
-     * mínimo/máximo capturado, igual que en «Mínimos y máximos» del administrador.
+     * Productos activos de la sucursal: los que ya se le surtieron (tienen lote) o se le asignaron
+     * con su mínimo y máximo, igual que en «Mínimos y máximos» del administrador.
      */
     public List<Fila> listar(String sucursalId) {
         return database.con(c -> {
@@ -106,7 +109,7 @@ public class InventarioSucursalService {
                 }
                 BigDecimal[] l = limites.getOrDefault(p.id(), new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
                 filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3)), l[0], l[1],
-                        List.copyOf(preciosProducto)));
+                        List.copyOf(preciosProducto), suyos != null));
             }
             return filas;
         });
@@ -114,7 +117,8 @@ public class InventarioSucursalService {
 
     /**
      * Productos con mínimo y máximo que ya llegaron a su mínimo, los agotados primero. Lo que queda
-     * se sigue vendiendo; es el aviso para que el supervisor vea el reabastecimiento.
+     * se sigue vendiendo; es el aviso para que el supervisor vea el reabastecimiento. Los que apenas se
+     * le asignaron y nunca le han llegado no cuentan: no bajaron, están por surtirse.
      */
     public List<Bajo> enMinimo(String sucursalId) {
         return database.con(c -> {
@@ -128,6 +132,8 @@ public class InventarioSucursalService {
                     JOIN productos p ON p.id = l.producto_id AND p.eliminado_en IS NULL AND p.activo = 1
                     LEFT JOIN v_existencias e ON e.producto_id = l.producto_id AND e.sucursal_id = l.sucursal_id
                     WHERE l.sucursal_id = ? AND l.maximo > 0 AND COALESCE(e.existencia, 0) <= l.minimo
+                      AND EXISTS (SELECT 1 FROM lotes x
+                                  WHERE x.sucursal_id = l.sucursal_id AND x.producto_id = l.producto_id)
                     ORDER BY COALESCE(e.existencia, 0) > 0, p.nombre""")) {
                 ps.setString(1, sucursalId);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -143,7 +149,7 @@ public class InventarioSucursalService {
     }
 
     /** Estado de reabasto de un producto en la sucursal, para el panel de solo lectura del administrador. */
-    public enum EstadoInventario { AGOTADO, EN_MINIMO, POR_REABASTECER, OK }
+    public enum EstadoInventario { SIN_SURTIR, AGOTADO, EN_MINIMO, POR_REABASTECER, OK }
 
     /** Cuánto se vendió de un producto en el periodo filtrado (cantidad e importe). */
     private record VentaProducto(BigDecimal cantidad, long importeCentavos) {
@@ -192,7 +198,8 @@ public class InventarioSucursalService {
                 VentaProducto v = vendido.getOrDefault(id, new VentaProducto(BigDecimal.ZERO, 0));
                 Instant ultima = ultimaVenta.get(id);
                 Long dias = ultima == null ? null : ChronoUnit.DAYS.between(ultima, ahora);
-                EstadoInventario estado = f.agotado() ? EstadoInventario.AGOTADO
+                EstadoInventario estado = !f.surtido() ? EstadoInventario.SIN_SURTIR
+                        : f.agotado() ? EstadoInventario.AGOTADO
                         : f.porReabastecer() ? (conOrdenPendiente.contains(id) ? EstadoInventario.POR_REABASTECER
                                 : EstadoInventario.EN_MINIMO)
                         : EstadoInventario.OK;

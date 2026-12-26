@@ -16,10 +16,10 @@ import com.cremerias.puntoventa.ui.componentes.MaestroDetalle;
 import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
 import com.cremerias.puntoventa.ui.componentes.Pestanas;
 import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
-import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
+import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
@@ -32,7 +32,6 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -46,8 +45,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Compras a proveedores (entran al almacén por lotes con su costo), proveedores, devoluciones a
- * proveedor y la política con la que se valúa la mercancía bonificada.
+ * Compras a proveedores (entran al almacén por lotes con su costo), proveedores y devoluciones a
+ * proveedor. Cómo se cuenta lo que regala el proveedor se elige en la compra misma ({@link DialogoCompra}).
  */
 public class ComprasPagina extends Pagina {
 
@@ -69,8 +68,6 @@ public class ComprasPagina extends Pagina {
     private ResumenMetricas.Metrica metricaCompras;
     private ResumenMetricas.Metrica metricaBonificadas;
     private ResumenMetricas.Metrica metricaDevuelto;
-    private Segmentado<CompraService.PoliticaBonificacion> politica;
-    private boolean cambiandoPolitica;
     private PanelDetalle detalle;
     private MaestroDetalle maestro;
     private BarraHerramientas barraProveedores;
@@ -197,7 +194,7 @@ public class ComprasPagina extends Pagina {
                 }),
                 Accion.<CompraService.Resumen>menu("mdi2k-keyboard-return", c -> "Devolver al proveedor", this::devolver));
         compras.setVacio(new EstadoVacio("mdi2c-cart-outline", "No hay compras en estas fechas.",
-                "Registra la mercancía que llega de tus proveedores con «Nueva compra».")
+                "Aquí queda la mercancía que llega de tus proveedores.")
                 .accion("Nueva compra", "mdi2p-plus", this::nuevaCompra));
         compras.setSinResultados(EstadoVacio.sinResultados("No encontramos compras con estos filtros.", barraCompras::limpiar));
         compras.setAlActivar(c -> {
@@ -222,34 +219,8 @@ public class ComprasPagina extends Pagina {
             columnaAcciones.columna().setVisible(!reducida);
         });
 
-        politica = new Segmentado<>();
-        for (CompraService.PoliticaBonificacion p : CompraService.PoliticaBonificacion.values()) {
-            politica.opcion(p, p == CompraService.PoliticaBonificacion.PRORRATEAR ? "Repartir el costo" : "Costo cero");
-        }
-        politica.setValor(null);
-        politica.valorProperty().addListener((o, antes, ahora) -> cambiarPolitica(antes, ahora));
-        Tooltip.install(politica, new Tooltip("Repartir: el costo pagado se divide entre todo lo recibido.\n"
-                + "Costo cero: lo regalado entra en un lote aparte sin costo."));
-        Label etiquetaPolitica = Ui.texto("Mercancía bonificada (regalada por el proveedor):", "etiqueta-filtro");
-        HBox filaPolitica = new HBox(10, etiquetaPolitica, politica);
-        filaPolitica.setAlignment(Pos.CENTER_LEFT);
         VBox.setVgrow(maestro, Priority.ALWAYS);
-        return new VBox(Diseno.ESPACIO_L, resumen, filaPolitica, maestro);
-    }
-
-    private void cambiarPolitica(CompraService.PoliticaBonificacion antes, CompraService.PoliticaBonificacion ahora) {
-        if (cambiandoPolitica || antes == null || ahora == null || antes == ahora) {
-            return;
-        }
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Cambiar cómo se valúa lo bonificado?",
-                "Desde ahora: " + ahora.nombre().toLowerCase() + ". Las compras ya registradas conservan sus costos; "
-                        + "el cambio aplica a las siguientes.", "Cambiar",
-                false, () -> a.enFondo("Política de bonificación actualizada",
-                        () -> a.admin().compras().cambiarPolitica(ahora, a.usuario()), this::cargar));
-        // Si no se confirma, el control vuelve a mostrar la política vigente al recargar.
-        cambiandoPolitica = true;
-        politica.setValor(antes);
-        cambiandoPolitica = false;
+        return new VBox(Diseno.ESPACIO_L, resumen, maestro);
     }
 
     private void filtrarCompras() {
@@ -261,17 +232,16 @@ public class ComprasPagina extends Pagina {
         List<CompraService.Resumen> visibles = compras.visibles();
         metricaTotal.setValor(Dinero.formatear(visibles.stream().mapToLong(CompraService.Resumen::totalCentavos).sum()))
                 .setContexto(periodoTexto());
-        metricaCompras.setValor(String.valueOf(visibles.size()))
+        metricaCompras.setValor(visibles.size())
                 .setContexto(Texto.plural(visibles.stream().mapToInt(CompraService.Resumen::lineas).sum(), "línea", "líneas"));
         long conBonificacion = visibles.stream().filter(CompraService.Resumen::conBonificacion).count();
-        metricaBonificadas.setValor(String.valueOf(conBonificacion)).setContexto("Compras con mercancía regalada");
+        metricaBonificadas.setValor(conBonificacion).setContexto("Compras con mercancía regalada");
         barraCompras.exportar(compras, "Compras");        barraCompras.setResultados(compras.mostrados() == compras.total() ? Texto.plural(compras.total(), "compra", "compras")
-                : compras.mostrados() + " de " + Texto.plural(compras.total(), "compra", "compras"));
+                : Texto.numero(compras.mostrados()) + " de " + Texto.plural(compras.total(), "compra", "compras"));
     }
 
     private String periodoTexto() {
-        return desde.getValue() == null || hasta.getValue() == null ? ""
-                : Formatos.FECHA_CORTA.format(desde.getValue()) + " – " + Formatos.FECHA_CORTA.format(hasta.getValue());
+        return Formatos.periodo(desde.getValue(), hasta.getValue());
     }
 
     private void mostrarDetalle(CompraService.Resumen c) {
@@ -407,7 +377,7 @@ public class ComprasPagina extends Pagina {
     /** Regresa mercancía al proveedor; {@code compra} la liga a una compra (sale de sus lotes). */
     private void devolver(CompraService.Resumen compra) {
         List<CompraService.Proveedor> lista = proveedores.datos().stream().filter(CompraService.Proveedor::activo).toList();
-        Dialogo d = new Dialogo("Devolver a proveedor", compra == null ? "La mercancía sale del almacén al costo de sus lotes."
+        Dialogo d = new Dialogo("Devolver a proveedor", compra == null ? "Al registrarla sale del almacén, de los lotes más antiguos y a su costo."
                 : "De la compra " + compra.folio() + " · " + compra.proveedor(), "mdi2k-keyboard-return", Dialogo.Tono.ADVERTENCIA);
         d.setPrefWidth(640);
         String devolucionId = Ids.nuevo();
@@ -429,12 +399,10 @@ public class ComprasPagina extends Pagina {
         cantidad.setPrefColumnCount(7);
         cantidad.setAlignment(Pos.CENTER_RIGHT);
         cantidad.setPromptText("Cantidad");
-        Label unidad = new Label("pzas");
-        unidad.getStyleClass().add("unidad-campo");
-        producto.valueProperty().addListener((o, x, p) -> unidad.setText(p == null ? "pzas" : Cantidades.unidadCaptura(p.unidad())));
+        UnidadCaptura unidad = new UnidadCaptura(cantidad, null);
+        producto.valueProperty().addListener((o, x, p) -> unidad.setUnidad(p == null ? null : p.unidad()));
         Button agregar = Ui.boton("Agregar", "mdi2p-plus");
         agregar.setMinWidth(Region.USE_PREF_SIZE);
-        unidad.setMinWidth(Region.USE_PREF_SIZE);
         HBox captura = new HBox(8, producto, cantidad, unidad, agregar);
         captura.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(producto, Priority.ALWAYS);
@@ -464,7 +432,7 @@ public class ComprasPagina extends Pagina {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             BigDecimal c = p == null ? null : DialogoCompra.base(p, cantidad.getText()).orElse(null);
             if (p == null || c == null) {
-                errorCaptura.setText(p == null ? "Elige el producto." : "Escribe la cantidad.");
+                errorCaptura.setText(p == null ? SelectorProducto.falta(producto) : "Escribe la cantidad.");
                 errorCaptura.setVisible(true);
                 return;
             }
@@ -493,13 +461,12 @@ public class ComprasPagina extends Pagina {
 
         d.setContenido(campoProveedor,
                 Formulario.seccionSeparada("Qué se regresa", compra == null
-                                ? "Sale de los lotes más antiguos del almacén." : "Sale de los lotes de esa compra.",
+                                ? null : "Al registrarla sale del almacén, de los lotes de esa compra.",
                         captura, errorCaptura, listaLineas),
                 Formulario.seccionSeparada("Motivo y compensación",
                         "La compensación se acuerda con el proveedor; si aún no se sabe, queda «Por definir».",
                         campoMotivo, Formulario.fila(Formulario.campo("Compensación", tratamiento),
-                                Formulario.opcional("Comprobante", evidencia))),
-                Formulario.nota("mdi2a-alert-outline", "La mercancía sale del inventario del almacén al registrar.", "aviso"));
+                                Formulario.opcional("Comprobante", evidencia))));
         Runnable guardar = () -> {
             boolean valido = true;
             if (proveedor.getValue() == null) {
@@ -536,12 +503,22 @@ public class ComprasPagina extends Pagina {
     // ------------------------------------------------------------------ carga
 
     private record Datos(List<CompraService.Resumen> compras, List<CompraService.Proveedor> proveedores,
-                         List<CompraService.DevolucionResumen> devoluciones, CompraService.PoliticaBonificacion politica) {
+                         List<CompraService.DevolucionResumen> devoluciones) {
     }
 
     @Override
     public void alMostrar() {
         cargar();
+    }
+
+    /** {@code "nueva"} registra una compra; {@code "proveedores"} abre su pestaña. */
+    @Override
+    public void abrir(String seccion) {
+        if ("nueva".equals(seccion)) {
+            nuevaCompra();
+        } else if ("proveedores".equals(seccion)) {
+            pestanaProveedores.setSelected(true);
+        }
     }
 
     private void cargar() {
@@ -556,7 +533,7 @@ public class ComprasPagina extends Pagina {
         }
         compras.cargando("Cargando compras…");
         carga.cargar(() -> new Datos(a.admin().compras().listar(d, h, null), a.admin().compras().proveedores(),
-                a.admin().compras().devolucionesProveedor(d, h), a.admin().compras().politica()), datos -> {
+                a.admin().compras().devolucionesProveedor(d, h)), datos -> {
             CompraService.Proveedor elegido = filtroProveedor.getValue();
             List<CompraService.Proveedor> opciones = new ArrayList<>();
             opciones.add(TODOS);
@@ -564,9 +541,6 @@ public class ComprasPagina extends Pagina {
             filtroProveedor.setItems(FXCollections.observableArrayList(opciones));
             filtroProveedor.setValue(elegido == null || elegido.id() == null ? TODOS : opciones.stream()
                     .filter(p -> Objects.equals(p.id(), elegido.id())).findFirst().orElse(TODOS));
-            cambiandoPolitica = true;
-            politica.setValor(datos.politica());
-            cambiandoPolitica = false;
             compras.setDatos(datos.compras());
             proveedores.setDatos(datos.proveedores());
             devoluciones.setDatos(datos.devoluciones());

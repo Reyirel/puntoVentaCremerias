@@ -20,7 +20,6 @@ import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
@@ -39,7 +38,7 @@ public class SupervisorController implements ConMenuLateral {
     private final Navegador navegador;
     private final Sesion sesion;
     private final MenuLateral menu;
-    private Parent vistaCaja;
+    private Navegador.Vista<CajaController> vistaCaja;
     private Navegador.Vista<CortesController> vistaCortes;
     private ProductosVista vistaProductos;
     private IndicadoresVista vistaIndicadores;
@@ -71,24 +70,33 @@ public class SupervisorController implements ConMenuLateral {
     private void initialize() {
         menu.opcion("caja", "Caja", "mdi2c-cash-register", this::onCaja);
         menu.setDetalle("caja", "Vender y cobrar", false);
+        menu.setPalabras("caja", "vender, cobrar, retiros de efectivo, tickets del turno");
         menu.opcion("cortes", "Cortes de caja", "mdi2c-calculator-variant-outline", this::onCortes);
         menu.setDetalle("cortes", "De tu sucursal", false);
+        menu.setPalabras("cortes", "turnos, cajas abiertas, efectivo, sobrantes, faltantes, diferencias");
         menu.opcion("recepcion", "Recepción", "mdi2t-truck-check-outline", this::onRecepcion);
         menu.setDetalle("recepcion", "Surtidos que llegan", false);
+        menu.setPalabras("recepcion", "surtidos, recibir mercancía, código QR");
         menu.opcion("ajustes", "Ajustes", "mdi2c-clipboard-edit-outline", this::onAjustes);
         menu.setDetalle("ajustes", "Inventario de tu sucursal", false);
+        menu.setPalabras("ajustes", "inventario, mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad");
         menu.opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", this::onDevoluciones);
         menu.setDetalle("devoluciones", "De tus clientes", false);
+        menu.setPalabras("devoluciones", "reembolsos, cambios");
+        menu.atajo("devoluciones", "Devolución de un cliente", this::devolverEnCaja);
         menu.opcion("productos", "Productos", "mdi2p-package-variant-closed", this::onProductos);
         menu.setDetalle("productos", "Existencias y precios", false);
+        menu.setPalabras("productos", "existencias, precios, mínimos y máximos, agotados");
         menu.opcion("indicadores", "Indicadores", "mdi2c-chart-line", this::onIndicadores);
         menu.setDetalle("indicadores", "De tu sucursal", false);
+        menu.setPalabras("indicadores", "metas, ventas, utilidad, gráficas, KPI");
         menu.opcion("accesos", "Accesos", "mdi2a-account-lock-outline", this::onAccesos);
         menu.setDetalle("accesos", "Bloqueados por horario", false);
+        menu.setPalabras("accesos", "horarios, bloqueados, dar acceso");
 
         // En la caja los avisos quedan arriba del botón de cobrar; en las demás vistas, en la esquina.
         contenido.getChildren().addListener((ListChangeListener<Node>) c ->
-                navegador.avisos().setMargenInferior(vistaCaja != null && contenido.getChildren().contains(vistaCaja)
+                navegador.avisos().setMargenInferior(vistaCaja != null && contenido.getChildren().contains(vistaCaja.nodo())
                         ? 160 : 24));
         // Al cobrar en la caja se revisa enseguida si algún producto llegó a su mínimo.
         contenido.addEventHandler(CajaController.VENTA_REGISTRADA, e -> actualizarContador());
@@ -117,9 +125,9 @@ public class SupervisorController implements ConMenuLateral {
         menu.seleccionar("caja");
         com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.caja");
         if (vistaCaja == null) {
-            vistaCaja = navegador.cargar("caja-view.fxml");
+            vistaCaja = navegador.cargarVista("caja-view.fxml");
         }
-        contenido.getChildren().setAll(vistaCaja);
+        contenido.getChildren().setAll(vistaCaja.nodo());
         actualizarContador();
     }
 
@@ -170,9 +178,15 @@ public class SupervisorController implements ConMenuLateral {
         menu.seleccionar("devoluciones");
         com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.devoluciones");
         if (paginaDevoluciones == null) {
-            paginaDevoluciones = new DevolucionesPagina(contextoSucursal(), sucursal());
+            // La de un cliente se hace sobre su ticket, en la caja: el botón lleva ahí con la ventana abierta.
+            paginaDevoluciones = new DevolucionesPagina(contextoSucursal(), sucursal(), this::devolverEnCaja);
         }
         mostrar(paginaDevoluciones);
+    }
+
+    private void devolverEnCaja() {
+        onCaja();
+        vistaCaja.controlador().devolucion();
     }
 
     private void mostrar(Pagina pagina) {
@@ -245,7 +259,7 @@ public class SupervisorController implements ConMenuLateral {
             menu.setContador("accesos", c.bloqueos());
             menu.setContador("recepcion", c.porRecibir());
             menu.setDetalle("recepcion", c.porRecibir() == 0 ? "Surtidos que llegan"
-                    : c.porRecibir() == 1 ? "1 surtido por confirmar" : c.porRecibir() + " surtidos por confirmar",
+                    : c.porRecibir() == 1 ? "1 surtido por recibir" : c.porRecibir() + " por recibir",
                     c.porRecibir() > 0);
             if (bloqueosAnteriores >= 0 && c.bloqueos() > bloqueosAnteriores) {
                 navegador.avisos().conAccion("Un empleado de tu sucursal tiene el acceso bloqueado.", "Ver",
@@ -284,11 +298,11 @@ public class SupervisorController implements ConMenuLateral {
         if (primeraVez) {
             mensaje = nuevos.size() == 1
                     ? "«" + nuevos.getFirst().nombre() + "» está en su mínimo: " + detalle(nuevos.getFirst())
-                    : "Hay " + nuevos.size() + " productos en su mínimo. Ve tomando el reabastecimiento.";
+                    : "Hay " + nuevos.size() + " productos en su mínimo. Revisa cuáles ya se pidieron al almacén.";
         } else {
             mensaje = nuevos.size() == 1
                     ? "«" + nuevos.getFirst().nombre() + "» llegó a su mínimo: " + detalle(nuevos.getFirst())
-                    : nuevos.size() + " productos llegaron a su mínimo. Ve tomando el reabastecimiento.";
+                    : nuevos.size() + " productos llegaron a su mínimo. Revisa cuáles ya se pidieron al almacén.";
         }
         navegador.avisos().conAccion(mensaje, "Ver", this::onProductos);
     }
@@ -298,7 +312,7 @@ public class SupervisorController implements ConMenuLateral {
         String queda = b.agotado() ? "ya no queda" : "quedan " + Cantidades.formatear(b.unidad(), b.existencia());
         String orden = b.ordenPendiente() != null
                 ? " Ya se le pidió al administrador (" + b.ordenPendiente() + ")."
-                : " Pide el reabastecimiento al administrador.";
+                : " Pídeselo al administrador.";
         return queda + " (mínimo " + Cantidades.formatear(b.unidad(), b.minimo()) + ")." + orden;
     }
 }

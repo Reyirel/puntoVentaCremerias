@@ -102,7 +102,7 @@ public class AlmacenPagina extends Pagina {
     @Override
     protected Node construir() {
         Button registrar = Ui.principal("Nueva compra", "mdi2c-cart-arrow-down");
-        registrar.setOnAction(e -> nuevaCompra());
+        registrar.setOnAction(e -> DialogoCompra.abrir(a, this::cargar));
         VBox pagina = Ui.pagina("Inventario del almacén",
                 "Existencias por lote, valuadas al costo. Al surtir sale primero el lote más antiguo.", registrar);
 
@@ -137,7 +137,8 @@ public class AlmacenPagina extends Pagina {
                 .ayuda("Existencia de cada lote por su costo.");
         var columnaEstado = tabla.etiqueta("Estado", this::situacion, s -> s.texto, s -> s.tono).ancho(130);
         var columnaAcciones = tabla.acciones(
-                Accion.<AlmacenService.Existencia>boton("mdi2c-cart-arrow-down", "Nueva compra", e -> nuevaCompra()),
+                Accion.<AlmacenService.Existencia>boton("mdi2c-cart-arrow-down", "Comprar este producto",
+                        e -> DialogoCompra.abrir(a, e.producto(), this::cargar)).si(e -> e.producto().activo()),
                 Accion.<AlmacenService.Existencia>boton("mdi2l-layers-outline", "Ver lotes", e -> lotes(e.producto())),
                 Accion.<AlmacenService.Existencia>menu("mdi2c-clipboard-edit-outline", e -> "Ajustar existencia",
                         e -> ajustar(e.producto())));
@@ -216,9 +217,9 @@ public class AlmacenPagina extends Pagina {
         long agotados = lista.stream().filter(e -> e.producto().activo() && e.existencia().signum() <= 0).count();
         metricaValor.setValor(Dinero.formatear(valor)).setContexto("Al costo · " + Texto.plural(lotes, "lote", "lotes")
                 + " con existencia");
-        metricaConExistencia.setValor(String.valueOf(conExistencia))
+        metricaConExistencia.setValor(conExistencia)
                 .setContexto("De " + Texto.plural(activos, "producto activo", "productos activos"));
-        metricaAgotados.setValor(String.valueOf(agotados))
+        metricaAgotados.setValor(agotados)
                 .setContexto(agotados == 0 ? "Todos los activos tienen existencia" : "Activos sin existencia en el almacén")
                 .setTono(agotados > 0 ? Etiqueta.Tono.PELIGRO : null);
     }
@@ -238,7 +239,7 @@ public class AlmacenPagina extends Pagina {
         long valor = tabla.visibles().stream().mapToLong(AlmacenService.Existencia::valorCentavos).sum();
         barra.exportar(tabla, "Inventario");        barra.setResultados(tabla.mostrados() == tabla.total()
                 ? Texto.plural(tabla.total(), "producto", "productos")
-                : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "producto", "productos")
+                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "producto", "productos")
                 + " · " + Dinero.formatear(valor));
     }
 
@@ -300,8 +301,9 @@ public class AlmacenPagina extends Pagina {
         VBox movimientos = PanelDetalle.seccion("Últimos movimientos", Ui.texto("Cargando movimientos…", "texto-secundario"));
         detalle.setContenido(existencia, datos, presentaciones, lotes, movimientos);
 
-        Button compra = Ui.principal("Nueva compra", "mdi2c-cart-arrow-down");
-        compra.setOnAction(x -> nuevaCompra());
+        Button compra = Ui.principal("Comprar este producto", "mdi2c-cart-arrow-down");
+        compra.setOnAction(x -> DialogoCompra.abrir(a, p, this::cargar));
+        compra.setDisable(!p.activo());
         Button verLotes = Ui.secundario("Ver lotes", "mdi2l-layers-outline");
         verLotes.setOnAction(x -> lotes(p));
         Button ajuste = Ui.boton("Ajustar", "mdi2c-clipboard-edit-outline", "flat");
@@ -364,11 +366,6 @@ public class AlmacenPagina extends Pagina {
     }
 
     // ------------------------------------------------------------------ acciones
-
-    /** La mercancía entra al almacén solo por compras: quedan ligadas a su proveedor y su documento. */
-    private void nuevaCompra() {
-        DialogoCompra.abrir(a, this::cargar);
-    }
 
     private void lotes(ProductoCatalogo producto) {
         Dialogo d = new Dialogo("Lotes de " + producto.nombre(),

@@ -1,0 +1,170 @@
+package com.cremerias.puntoventa.ui.admin;
+
+import atlantafx.base.controls.ToggleSwitch;
+import com.cremerias.puntoventa.model.ProductoCatalogo;
+import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.service.DevolucionService;
+import com.cremerias.puntoventa.service.admin.DevolucionSucursalService;
+import com.cremerias.puntoventa.ui.componentes.Campos;
+import com.cremerias.puntoventa.ui.componentes.Cargador;
+import com.cremerias.puntoventa.ui.componentes.Dialogo;
+import com.cremerias.puntoventa.ui.componentes.Formulario;
+import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
+import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
+import com.cremerias.puntoventa.util.Cantidades;
+import com.cremerias.puntoventa.util.Ids;
+import javafx.collections.FXCollections;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Una sucursal regresa mercancía: lo vendible vuelve al almacén y se le acredita su precio interno. */
+final class DialogoDevolucionSucursal {
+
+    private record Datos(List<Sucursal> sucursales, List<ProductoCatalogo> productos) {
+    }
+
+    private DialogoDevolucionSucursal() {
+    }
+
+    static void mostrar(AdminContexto a, Runnable alGuardar) {
+        Cargador.ejecutar(() -> new Datos(a.admin().sucursales().activas(),
+                a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList()), datos -> {
+            if (datos.sucursales().isEmpty()) {
+                a.avisos().conAccion("Todavía no hay sucursales.", "Nueva sucursal",
+                        () -> a.irA().accept("sucursales#nueva"));
+                return;
+            }
+            abrir(a, datos, alGuardar);
+        }, e -> a.avisos().error("No se pudo abrir la devolución: " + AdminContexto.mensaje(e)));
+    }
+
+    private static void abrir(AdminContexto a, Datos datos, Runnable alGuardar) {
+        Dialogo d = new Dialogo("Devolución de una sucursal",
+                "Lo vendible regresa al almacén; lo dañado o caducado solo sale de la sucursal.", "mdi2k-keyboard-return",
+                Dialogo.Tono.ACENTO);
+        d.setPrefWidth(680);
+        String devolucionId = Ids.nuevo();
+        ComboBox<Sucursal> origen = new ComboBox<>(FXCollections.observableArrayList(datos.sucursales()));
+        origen.setConverter(Combos.sucursal());
+        origen.setMaxWidth(Double.MAX_VALUE);
+        origen.setPromptText("Elige la sucursal");
+        if (datos.sucursales().size() == 1) {
+            origen.setValue(datos.sucursales().getFirst()); // no hay otra que elegir
+        }
+        Formulario.Campo campoOrigen = Formulario.campo("Sucursal que devuelve", origen);
+        ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(datos.productos());
+        producto.setMaxWidth(Double.MAX_VALUE);
+        TextField cantidad = new TextField();
+        Campos.soloNumeros(cantidad, 0);
+        cantidad.setPrefColumnCount(6);
+        cantidad.setAlignment(Pos.CENTER_RIGHT);
+        cantidad.setPromptText("Cantidad");
+        UnidadCaptura unidad = new UnidadCaptura(cantidad, null);
+        producto.valueProperty().addListener((o, x, p) -> unidad.setUnidad(p == null ? null : p.unidad()));
+        ComboBox<DevolucionService.EstadoProducto> estado = new ComboBox<>(FXCollections.observableArrayList(
+                DevolucionService.EstadoProducto.values()));
+        estado.setConverter(Combos.de(DevolucionService.EstadoProducto::corto));
+        estado.setValue(DevolucionService.EstadoProducto.VENDIBLE);
+        estado.setPrefWidth(150);
+        Button agregar = Ui.boton("Agregar", "mdi2p-plus");
+        agregar.setMinWidth(Region.USE_PREF_SIZE);
+        HBox detalleCaptura = new HBox(8, cantidad, unidad, estado, agregar);
+        detalleCaptura.setAlignment(Pos.CENTER_LEFT);
+        VBox captura = new VBox(8, producto, detalleCaptura);
+        Label error = Ui.texto("", "campo-error");
+        error.managedProperty().bind(error.visibleProperty());
+        error.setVisible(false);
+
+        List<DevolucionSucursalService.Linea> lineas = new ArrayList<>();
+        VBox lista = new VBox(4);
+        Runnable[] dibujar = new Runnable[1];
+        dibujar[0] = () -> {
+            lista.getChildren().clear();
+            for (DevolucionSucursalService.Linea l : lineas) {
+                Button quitar = Ui.boton(null, "mdi2t-trash-can-outline", "flat", "boton-icono", "danger");
+                quitar.setAccessibleText("Quitar " + l.producto().nombre());
+                quitar.setOnAction(e -> {
+                    lineas.remove(l);
+                    dibujar[0].run();
+                });
+                lista.getChildren().add(PanelDetalle.filaLista(l.producto().nombre(), l.estado().nombre(),
+                        Cantidades.formatear(l.producto().unidad(), l.cantidad()), quitar));
+            }
+            if (lineas.isEmpty()) {
+                lista.getChildren().add(Ui.texto("Agrega lo que regresa la sucursal.", "campo-ayuda"));
+            }
+        };
+        dibujar[0].run();
+        Runnable accionAgregar = () -> {
+            ProductoCatalogo p = SelectorProducto.valor(producto);
+            BigDecimal c = p == null ? null : DialogoCompra.base(p, cantidad.getText()).orElse(null);
+            if (p == null || c == null) {
+                error.setText(p == null ? SelectorProducto.falta(producto) : "Escribe la cantidad.");
+                error.setVisible(true);
+                return;
+            }
+            error.setVisible(false);
+            d.limpiarError();
+            lineas.add(new DevolucionSucursalService.Linea(p, c, estado.getValue()));
+            producto.getEditor().clear();
+            producto.setValue(null);
+            cantidad.clear();
+            d.marcarCambios();
+            dibujar[0].run();
+        };
+        agregar.setOnAction(e -> accionAgregar.run());
+        cantidad.setOnAction(e -> accionAgregar.run());
+
+        TextField motivo = new TextField();
+        motivo.setPromptText("Ej. No se vendió, cerca de caducar");
+        Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
+        motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
+        ToggleSwitch acreditar = new ToggleSwitch("Descontarle a la sucursal lo que devuelve");
+        acreditar.setSelected(true);
+        d.setContenido(campoOrigen, Formulario.seccionSeparada("Qué regresa", "Sale de los lotes más antiguos de la sucursal.",
+                        captura, error, lista), campoMotivo,
+                new VBox(6, acreditar, Ui.texto("Con una nota de crédito, su saldo baja lo que se le cobró por esa mercancía "
+                        + "(precio interno). Nunca deja el saldo en negativo.", "campo-ayuda")));
+        Runnable guardar = () -> {
+            boolean valido = true;
+            if (origen.getValue() == null) {
+                campoOrigen.setError("Elige la sucursal.");
+                valido = false;
+            }
+            if (motivo.getText() == null || motivo.getText().isBlank()) {
+                campoMotivo.setError("Escribe por qué se devuelve.");
+                valido = false;
+            }
+            if (lineas.isEmpty()) {
+                d.mostrarError("Agrega al menos un producto.");
+                valido = false;
+            }
+            if (!valido) {
+                return;
+            }
+            Sucursal s = origen.getValue();
+            String m = motivo.getText();
+            boolean conNota = acreditar.isSelected();
+            List<DevolucionSucursalService.Linea> registradas = List.copyOf(lineas);
+            a.guardar(d, "Devolución de " + s.nombre() + " registrada", () -> a.admin().devolucionesSucursal().registrar(
+                    devolucionId, s, registradas, m, conNota, a.usuario()), alGuardar);
+        };
+        origen.valueProperty().addListener((o, x, y) -> campoOrigen.setError(null));
+        d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        d.agregarBoton("Registrar devolución", "mdi2c-check", guardar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setFocoInicial(origen.getValue() == null ? origen : producto);
+        d.vigilarCambios(origen, motivo, acreditar);
+        a.dialogos().mostrar(d);
+    }
+}

@@ -3,6 +3,7 @@ package com.cremerias.puntoventa.ui.admin;
 import com.cremerias.puntoventa.model.ReglaPrecio;
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.service.admin.PuestaEnMarchaService.Avance;
 import com.cremerias.puntoventa.service.admin.UsuarioService;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
@@ -25,7 +26,13 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /** Alta, edición, habilitación y borrado de sucursales. */
 public class SucursalesPagina extends Pagina {
@@ -34,8 +41,13 @@ public class SucursalesPagina extends Pagina {
     private record Contexto(long saldoCredito, List<UsuarioService.Fila> empleados, ReglaPrecio.Canal canal) {
     }
 
+    private record Datos(List<Sucursal> sucursales, List<Avance> avances) {
+    }
+
     private final Cargador carga = new Cargador();
     private final Cargador cargaDetalle = new Cargador();
+    /** Qué tiene ya cada sucursal para vender; no trae rutas ni deshabilitadas. */
+    private final Map<String, Avance> avances = new HashMap<>();
     private BarraHerramientas barra;
     private TablaDatos<Sucursal> tabla;
     private PanelDetalle detalle;
@@ -59,7 +71,7 @@ public class SucursalesPagina extends Pagina {
     protected Node construir() {
         Button nueva = Ui.principal("Nueva sucursal", "mdi2p-plus");
         nueva.setOnAction(e -> formulario(null));
-        VBox pagina = Ui.pagina("Sucursales", "Tiendas que surte el almacén. El código las distingue aunque tengan el mismo nombre.",
+        VBox pagina = Ui.pagina("Sucursales", "Las tiendas que surte el almacén y qué le falta a cada una para empezar a vender.",
                 nueva);
 
         barra = new BarraHerramientas();
@@ -72,7 +84,9 @@ public class SucursalesPagina extends Pagina {
                 ? "Sin dirección" : s.direccion()).flexible(300);
         tabla.texto("Código", Sucursal::codigo).ancho(130).clase("columna-fuerte")
                 .ayuda("Aparece en los folios de venta de sus cajas.");
-        tabla.texto("Teléfono", s -> s.telefono() == null || s.telefono().isBlank() ? "—" : s.telefono()).ancho(160);
+        tabla.texto("Teléfono", s -> s.telefono() == null || s.telefono().isBlank() ? "—" : s.telefono()).ancho(150);
+        var columnaMarcha = tabla.etiqueta("Para vender", this::marcha, m -> m.texto, m -> m.tono).ancho(200)
+                .ayuda("Lo primero que le falta: su personal, sus productos o su mercancía. Abre la sucursal para hacerlo.");
         var columnaEstado = tabla.etiqueta("Estado", s -> s.activo() ? 0 : 1, v -> v == 0 ? "Activa" : "Deshabilitada",
                 v -> v == 0 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(150);
         var columnaAcciones = tabla.acciones(
@@ -101,6 +115,7 @@ public class SucursalesPagina extends Pagina {
         maestro.setAlCerrar(() -> tabla.tabla().requestFocus());
         maestro.setAnchoCompleto(tabla.anchoNecesario());
         maestro.tablaReducidaProperty().addListener((o, x, reducida) -> {
+            columnaMarcha.columna().setVisible(!reducida);
             columnaEstado.columna().setVisible(!reducida);
             columnaAcciones.columna().setVisible(!reducida);
         });
@@ -113,10 +128,23 @@ public class SucursalesPagina extends Pagina {
         cargar();
     }
 
+    @Override
+    public void abrir(String seccion) {
+        if ("nueva".equals(seccion)) {
+            formulario(null);
+        }
+    }
+
+    private MarchaSucursal marcha(Sucursal s) {
+        return MarchaSucursal.de(avances.get(s.id()));
+    }
+
     private void cargar() {
         tabla.cargando("Cargando sucursales…");
-        carga.cargar(() -> a.admin().sucursales().listar(), lista -> {
-            tabla.setDatos(lista);
+        carga.cargar(() -> new Datos(a.admin().sucursales().listar(), a.admin().puestaEnMarcha().revisar().sucursales()), datos -> {
+            avances.clear();
+            datos.avances().forEach(x -> avances.put(x.sucursal().id(), x));
+            tabla.setDatos(datos.sucursales());
             filtrar();
             if (maestro.estaAbierto()) {
                 if (tabla.seleccionado() != null) {
@@ -133,7 +161,8 @@ public class SucursalesPagina extends Pagina {
         tabla.setFiltro(s -> t.isEmpty() || Texto.contiene(s.nombre(), t) || Texto.contiene(s.codigo(), t)
                 || Texto.contiene(s.direccion(), t));
         long activas = tabla.datos().stream().filter(Sucursal::activo).count();
-        barra.exportar(tabla, "Sucursales");        barra.setResultados(Texto.plural(tabla.total(), "sucursal", "sucursales") + " · " + activas
+        barra.exportar(tabla, "Sucursales");
+        barra.setResultados(Texto.plural(tabla.total(), "sucursal", "sucursales") + " · " + activas
                 + (activas == 1 ? " activa" : " activas"));
     }
 
@@ -144,10 +173,13 @@ public class SucursalesPagina extends Pagina {
                 PanelDetalle.dato("Dirección", s.direccion()),
                 PanelDetalle.dato("Teléfono", s.telefono()));
         VBox operacion = PanelDetalle.seccion("Operación", Ui.texto("Cargando…", "texto-secundario"));
-        Label id = new Label(s.id());
-        id.getStyleClass().add("texto-id");
-        id.setWrapText(true);
-        detalle.setContenido(datos, operacion, PanelDetalle.seccion("Identificador interno", id));
+        List<Node> secciones = new ArrayList<>();
+        Avance avance = avances.get(s.id());
+        if (avance != null && !avance.lista()) {
+            secciones.add(PanelDetalle.seccion("Para que empiece a vender", MarchaSucursal.pasos(a, avance, this::cargar)));
+        }
+        secciones.addAll(List.of(datos, operacion));
+        detalle.setContenido(secciones.toArray(Node[]::new));
 
         Button editar = Ui.principal("Editar", "mdi2p-pencil-outline");
         editar.setOnAction(e -> formulario(s));
@@ -218,7 +250,7 @@ public class SucursalesPagina extends Pagina {
     private void formulario(Sucursal s) {
         boolean nueva = s == null;
         Dialogo d = new Dialogo(nueva ? "Nueva sucursal" : "Editar sucursal",
-                nueva ? "Cada cambio queda en el historial con su folio." : s.nombre(),
+                nueva ? "Con el nombre basta; lo demás lo puedes completar después." : s.nombre(),
                 "mdi2s-storefront-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
         TextField codigo = new TextField(nueva ? "" : s.codigo());
@@ -228,12 +260,26 @@ public class SucursalesPagina extends Pagina {
         TextField direccion = new TextField(nueva || s.direccion() == null ? "" : s.direccion());
         direccion.setPromptText("Calle, número y colonia");
         TextField telefono = new TextField(nueva || s.telefono() == null ? "" : s.telefono());
-        Formulario.Campo campoCodigo = Formulario.campo("Código", codigo)
-                .ayuda("Aparece en los folios de venta de sus cajas (ej. NORTE-1987-000001).");
+        Formulario.Campo campoCodigo = Formulario.campo("Código corto", codigo)
+                .ayuda("Letras o números, sin espacios. Sale en sus tickets: NORTE-1987-000001.");
         Formulario.Campo campoNombre = Formulario.campo("Nombre", nombre);
         codigo.textProperty().addListener((o, x, y) -> campoCodigo.setError(null));
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
-        d.setContenido(Formulario.fila(campoCodigo, campoNombre),
+        if (nueva) {
+            // El código se propone a partir del nombre mientras no lo escriban a mano.
+            boolean[] sugerido = {true};
+            codigo.textProperty().addListener((o, x, y) -> {
+                if (codigo.isFocused()) {
+                    sugerido[0] = y == null || y.isBlank();
+                }
+            });
+            nombre.textProperty().addListener((o, x, y) -> {
+                if (sugerido[0]) {
+                    codigo.setText(sugerirCodigo(y, tabla.datos().stream().map(Sucursal::codigo).toList()));
+                }
+            });
+        }
+        d.setContenido(Formulario.fila(campoNombre, campoCodigo),
                 Formulario.opcional("Dirección", direccion), Formulario.opcional("Teléfono", telefono));
         Runnable guardar = () -> {
             boolean valido = true;
@@ -248,17 +294,42 @@ public class SucursalesPagina extends Pagina {
             if (!valido) {
                 return;
             }
+            String codigoTexto = codigo.getText().strip();
             a.guardar(d, (nueva ? "Sucursal creada: " : "Sucursal actualizada: ") + nombre.getText().strip(),
-                    () -> a.admin().sucursales().guardar(nueva ? null : s.id(), codigo.getText(), nombre.getText(),
-                            direccion.getText(), telefono.getText(), a.usuario()), this::cargar);
+                    () -> a.admin().sucursales().guardar(nueva ? null : s.id(), codigoTexto, nombre.getText(),
+                            direccion.getText(), telefono.getText(), a.usuario()), () -> {
+                        cargar();
+                        if (nueva) {
+                            a.admin().sucursales().activas().stream().filter(x -> x.codigo().equalsIgnoreCase(codigoTexto))
+                                    .findFirst().ifPresent(x -> SiguientePaso.trasSucursal(a, x));
+                        }
+                    });
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton(nueva ? "Crear sucursal" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
-        d.setFocoInicial(nueva ? codigo : nombre);
+        d.setFocoInicial(nombre);
         d.vigilarCambios(codigo, nombre, direccion, telefono);
         a.dialogos().mostrar(d);
+    }
+
+    /** Palabras que se repiten en los nombres y no distinguen a una sucursal de otra. */
+    private static final Set<String> GENERICAS = Set.of("CREMERIA", "CREMERIAS", "SUCURSAL", "TIENDA", "ABARROTES",
+            "LA", "EL", "LAS", "LOS", "DE", "DEL", "SAN", "SANTA");
+
+    /** Lo que distingue al nombre: «Cremería La Esperanza» → «ESPERANZA» (o «ESPERANZA2» si ya se usa). */
+    static String sugerirCodigo(String nombre, List<String> usados) {
+        String[] palabras = Texto.normalizar(nombre).toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9 ]", " ").strip()
+                .split("\\s+");
+        String elegida = Arrays.stream(palabras).filter(p -> p.length() > 1 && !GENERICAS.contains(p)).findFirst()
+                .orElse(palabras[0]);
+        String base = elegida.substring(0, Math.min(10, elegida.length()));
+        String codigo = base;
+        for (int n = 2; !base.isEmpty() && usados.contains(codigo); n++) {
+            codigo = base + n;
+        }
+        return codigo;
     }
 
     /** Deshabilitar es reversible y conserva todo; se explica qué deja de pasar. */

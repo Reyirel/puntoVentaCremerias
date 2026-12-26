@@ -34,12 +34,8 @@ public final class Formulario {
             getStyleClass().add("campo");
             etiqueta = new Label(texto);
             etiqueta.getStyleClass().add("campo-etiqueta");
-            if (opcional) {
-                Label o = new Label(" (opcional)");
-                o.getStyleClass().add("opcional");
-                etiqueta.setGraphic(o);
-                etiqueta.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
-            }
+            etiqueta.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
+            setOpcional(opcional);
             Node objetivo = control instanceof HBox h && !h.getChildren().isEmpty() ? h.getChildren().getFirst() : control;
             etiqueta.setLabelFor(objetivo);
             ayuda.getStyleClass().add("campo-ayuda");
@@ -49,10 +45,21 @@ public final class Formulario {
             error.setGraphic(new FontIcon("mdi2a-alert-circle-outline"));
             error.managedProperty().bind(error.visibleProperty());
             error.setVisible(false);
-            if (control instanceof Region r) {
+            if (control instanceof Region r && !(control instanceof Segmentado<?>)) {
                 r.setMaxWidth(Double.MAX_VALUE);
             }
             getChildren().addAll(etiqueta, control, ayuda, error);
+        }
+
+        /** Pone o quita «(opcional)»: hay campos que solo son obligatorios según lo que se elija en otro. */
+        public final void setOpcional(boolean opcional) {
+            if (!opcional) {
+                etiqueta.setGraphic(null);
+            } else if (etiqueta.getGraphic() == null) {
+                Label o = new Label(" (opcional)");
+                o.getStyleClass().add("opcional");
+                etiqueta.setGraphic(o);
+            }
         }
 
         public Campo ayuda(String texto) {
@@ -147,11 +154,25 @@ public final class Formulario {
         return h;
     }
 
+    /** Cantidad de un producto con su unidad; en lo de granel, los gramos escritos y cuántos kilos son. */
+    public static HBox conUnidad(javafx.scene.control.TextField campo, com.cremerias.puntoventa.model.Unidad unidad) {
+        return conUnidad(campo, new UnidadCaptura(campo, unidad));
+    }
+
+    public static HBox conUnidad(javafx.scene.control.TextField campo, UnidadCaptura unidad) {
+        HBox h = new HBox(8, campo, unidad);
+        h.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(campo, Priority.ALWAYS);
+        campo.setMaxWidth(Double.MAX_VALUE);
+        return h;
+    }
+
     /** Nota que explica la consecuencia de una acción (afecta inventario, genera un envío...). */
     public static HBox nota(String icono, String texto, String tono) {
         Label l = new Label(texto);
         l.setWrapText(true);
         l.setMinWidth(0);
+        l.setMinHeight(Region.USE_PREF_SIZE); // en ventanas bajas se encoge la tabla, no la explicación
         HBox.setHgrow(l, Priority.ALWAYS);
         HBox h = new HBox(10, new FontIcon(icono), l);
         h.getStyleClass().add("nota-consecuencia");

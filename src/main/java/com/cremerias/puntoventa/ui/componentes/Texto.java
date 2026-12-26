@@ -1,5 +1,7 @@
 package com.cremerias.puntoventa.ui.componentes;
 
+import com.cremerias.puntoventa.util.EnPalabras;
+
 import java.text.Collator;
 import java.text.Normalizer;
 import java.util.Comparator;
@@ -49,8 +51,13 @@ public final class Texto {
         return texto == null || texto.isEmpty() ? texto : texto.substring(0, 1).toUpperCase(ES) + texto.substring(1);
     }
 
+    /** "1,278": los conteos grandes se leen mejor con el separador de miles. */
+    public static String numero(long n) {
+        return EnPalabras.numero(n);
+    }
+
     /** "1 producto" / "3 productos". */
     public static String plural(long n, String singular, String plural) {
-        return String.format(ES, "%,d", n) + " " + (n == 1 ? singular : plural);
+        return EnPalabras.plural(n, singular, plural);
     }
 }

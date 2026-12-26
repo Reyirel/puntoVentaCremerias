@@ -82,7 +82,7 @@
 
     <!-- ============ Turno, acciones y cobro ============ -->
     <right>
-        <VBox styleClass="caja-lateral" spacing="14" prefWidth="400" minWidth="360">
+        <VBox fx:id="lateral" styleClass="caja-lateral" spacing="14" prefWidth="400" minWidth="360">
             <!-- A la altura del buscador -->
             <VBox styleClass="info-turno" spacing="4">
                 <HBox alignment="CENTER_LEFT" spacing="8">

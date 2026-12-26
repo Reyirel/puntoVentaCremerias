@@ -308,9 +308,15 @@
     -fx-background-color: -superficie-hover;
 }
 
-.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected {
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected,
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .opcion-producto:filled:focused {
     -fx-background-color: -acento-suave;
     -fx-text-fill: -texto;
+}
+
+/* Buscador de productos sin coincidencias: lo dice en la misma lista. */
+.combo-box-popup > .list-view > .placeholder > .campo-ayuda {
+    -fx-padding: 12;
 }
 
 /* ---------- Casillas y opciones ---------- */
@@ -1580,10 +1586,16 @@
     -fx-background-color: -neutro-suave;
     -fx-background-radius: 24;
     -fx-min-width: 48;
-    -fx-min-height: 48;
+    -fx-min-height: 0;
+    -fx-pref-height: 48;
     -fx-max-width: 48;
     -fx-max-height: 48;
     -fx-alignment: center;
+}
+
+/* Dentro de una tabla el mensaje ya va centrado: el aire de sobra solo taparía el encabezado. */
+.tabla-datos .placeholder .estado-vacio {
+    -fx-padding: 8 24 8 24;
 }
 
 .estado-vacio-icono .ikonli-font-icon {
@@ -2192,9 +2204,10 @@
     -fx-font-size: 13px;
 }
 
+/* Transparente: el blanco lo pone la ventana, y así no tapa sus esquinas redondeadas si no lleva botones. */
 .scroll-dialogo,
 .scroll-dialogo > .viewport {
-    -fx-background-color: -superficie;
+    -fx-background-color: transparent;
 }
 
 /* Ticket */
@@ -3191,6 +3204,37 @@
     -fx-font-size: 64px;
 }
 
+/* Ventana baja (CajaController.acomodarAlto): se aprieta todo para que la cuenta y «Cobrar» no se salgan. */
+.caja:baja .caja-principal {
+    -fx-padding: 12 14 12 20;
+    -fx-spacing: 10;
+}
+
+.caja:baja .caja-lateral {
+    -fx-padding: 12 20 12 6;
+    -fx-spacing: 8;
+}
+
+.caja:baja .tarjeta-total {
+    -fx-min-height: 96;
+    -fx-pref-height: 96;
+    -fx-padding: 6 28 6 24;
+}
+
+.caja:baja .boton-cobrar {
+    -fx-min-height: 96;
+    -fx-pref-height: 96;
+}
+
+.caja:baja .total-monto {
+    -fx-font-size: 60px;
+}
+
+.caja:baja .aviso-ofertar {
+    -fx-min-height: 50;
+    -fx-padding: 6 14 6 14;
+}
+
 .total-renglones {
     -fx-text-fill: rgba(255, 255, 255, 0.82);
     -fx-font-size: 13px;
@@ -3267,7 +3311,8 @@
 
 .boton-accion {
     -fx-pref-height: 50;
-    -fx-min-height: 50;
+    /* En pantallas bajitas se encogen un poco para que «Cobrar» siempre se vea completo. */
+    -fx-min-height: 38;
     -fx-background-radius: 8px, 7px;
     -fx-alignment: center-left;
     -fx-padding: 6 12 6 12;
@@ -3322,6 +3367,7 @@ HBox:con-pendientes .accion-texto {
     -fx-alignment: center-left;
     -fx-cursor: hand;
     -fx-pref-height: -1;
+    -fx-min-height: 62; /* dos renglones: el mínimo general de los botones lo aplastaba */
 }
 
 .aviso-ofertar:hover {

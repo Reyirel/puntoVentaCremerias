@@ -154,6 +154,7 @@ public class CortesController {
                 "Todas las cajas tienen su corte hecho.").tono("exito").compacto();
         VBox panelSinAbiertas = new VBox(sinAbiertas);
         panelSinAbiertas.getStyleClass().add("panel");
+        panelSinAbiertas.setAlignment(Pos.CENTER);
         panelSinAbiertas.managedProperty().bind(panelSinAbiertas.visibleProperty());
         tarjetasAbiertas.managedProperty().bind(tarjetasAbiertas.visibleProperty());
         sinAbiertas = panelSinAbiertas;
@@ -173,21 +174,19 @@ public class CortesController {
         tablaCortes = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tablaCortes.setClave(c -> c.turno().id());
         tablaCortes.dosLineas("Caja", c -> c.turno().dispositivoNombre(),
-                c -> esAdministrador ? nombresSucursal.getOrDefault(c.turno().sucursalId(), "") : null).ancho(150);
-        // Quién hizo el corte va debajo del cajero solo si fue otra persona (casi siempre es el mismo).
-        tablaCortes.dosLineas("Cajero", c -> c.turno().usuarioNombre(),
-                c -> c.cerradoPor() == null || c.cerradoPor().equals(c.turno().usuarioNombre()) ? null : "Corte: " + c.cerradoPor())
-                .flexible(140);
-        tablaCortes.formato("Horario", c -> c.turno().abiertoEn(),
-                (c, v) -> HORA.format(v.atZone(ZoneId.systemDefault())) + " – " + HORA.format(c.cerradoEn().atZone(ZoneId.systemDefault())))
-                .ancho(132);
+                c -> esAdministrador ? nombresSucursal.getOrDefault(c.turno().sucursalId(), "") : null).ancho(186);
+        // Quién hizo el corte va junto al horario solo si fue otra persona (casi siempre es el mismo).
+        tablaCortes.dosLineas("Cajero y horario", c -> c.turno().usuarioNombre(), c -> horario(c)
+                + (c.cerradoPor() == null || c.cerradoPor().equals(c.turno().usuarioNombre()) ? "" : " · cortó " + c.cerradoPor()))
+                .flexible(200);
+        tablaCortes.formato("Horario", c -> c.turno().abiertoEn(), (c, v) -> horario(c)).ancho(132).oculta();
         tablaCortes.numero("Tickets", CorteRealizado::numeroVentas, String::valueOf).ancho(80).oculta();
         tablaCortes.dinero("Vendido", CorteRealizado::totalVendido).ancho(98);
         tablaCortes.dinero("Esperado", CorteRealizado::efectivoEsperado).ancho(98).ayuda("Efectivo que debía haber en el cajón.");
         tablaCortes.dinero("Contado", CorteRealizado::efectivoContado).ancho(98);
         tablaCortes.etiqueta("Diferencia", CorteRealizado::diferencia,
                 d -> d == 0 ? "Exacto" : (d < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(d)),
-                d -> d == 0 ? Etiqueta.Tono.EXITO : d < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(140);
+                d -> d == 0 ? Etiqueta.Tono.EXITO : d < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(136);
         // Por qué no cuadró: el cajero lo escribe al cerrar (obligatorio si hay diferencia).
         tablaCortes.textoLargo("Motivo", c -> c.notas() == null ? "" : c.notas()).flexible(130);
         tablaCortes.texto("Hizo el corte", CorteRealizado::cerradoPor).ancho(170).oculta();
@@ -277,7 +276,7 @@ public class CortesController {
         long efectivoPorRecoger = d.abiertas().stream().mapToLong(ResumenTurno::efectivoEsperado).sum();
         long vendidoCortes = d.cortesHoy().stream().mapToLong(CorteRealizado::totalVendido).sum();
         long diferencias = d.cortesHoy().stream().mapToLong(CorteRealizado::diferencia).sum();
-        metricaAbiertas.setValor(String.valueOf(d.abiertas().size()))
+        metricaAbiertas.setValor(d.abiertas().size())
                 .setContexto(d.abiertas().isEmpty() ? "Todas con su corte" : "Pendientes de corte");
         metricaVendido.setValor(Dinero.formatear(vendidoAbiertas));
         metricaEfectivo.setValor(Dinero.formatear(efectivoPorRecoger)).setContexto("Fondo + efectivo + entradas − retiros");
@@ -294,26 +293,32 @@ public class CortesController {
     // Tarjetas de cajas abiertas
     // ---------------------------------------------------------------------
 
+    /** "07:32 – 14:05": de cuándo a cuándo estuvo abierta la caja. */
+    private static String horario(CorteRealizado c) {
+        return HORA.format(c.turno().abiertoEn().atZone(ZoneId.systemDefault())) + " – "
+                + HORA.format(c.cerradoEn().atZone(ZoneId.systemDefault()));
+    }
+
     private VBox tarjeta(ResumenTurno r) {
         Turno t = r.turno();
         boolean estaCaja = t.dispositivoId().equals(ctx.caja().dispositivoId());
 
         Label nombre = new Label(t.dispositivoNombre());
         nombre.getStyleClass().add("tarjeta-caja-nombre");
-        VBox titulo = new VBox(2, nombre);
-        // Con todas las sucursales, la sucursal va debajo para que no se recorte la etiqueta «Abierta».
-        if (esAdministrador && sucursalId == null) {
-            Label sucursal = new Label(nombresSucursal.getOrDefault(t.sucursalId(), ""));
-            sucursal.getStyleClass().add("tarjeta-caja-sucursal");
-            titulo.getChildren().add(sucursal);
-        }
         HBox estado = new HBox(6, Etiqueta.de("Abierta", Etiqueta.Tono.EXITO));
         if (estaCaja) {
             estado.getChildren().add(Etiqueta.simple("Esta caja", Etiqueta.Tono.NEUTRO));
         }
         estado.setMinWidth(Region.USE_PREF_SIZE);
-        HBox encabezadoTarjeta = new HBox(12, titulo, espacio(), estado);
-        encabezadoTarjeta.setAlignment(Pos.TOP_LEFT);
+        HBox titulo = new HBox(12, nombre, espacio(), estado);
+        titulo.setAlignment(Pos.TOP_LEFT);
+        VBox encabezadoTarjeta = new VBox(2, titulo);
+        // Con todas las sucursales, la sucursal va en su propio renglón: así cabe completa junto a las etiquetas.
+        if (esAdministrador && sucursalId == null) {
+            Label sucursal = new Label(nombresSucursal.getOrDefault(t.sucursalId(), ""));
+            sucursal.getStyleClass().add("tarjeta-caja-sucursal");
+            encabezadoTarjeta.getChildren().add(sucursal);
+        }
 
         GridPane datos = new GridPane(12, 6);
         fila(datos, 0, "Cajero", t.usuarioNombre());

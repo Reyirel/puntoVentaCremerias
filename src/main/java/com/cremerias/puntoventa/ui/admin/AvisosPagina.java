@@ -31,8 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Inicio del administrador: lo que requiere atención, en orden de prioridad (órdenes por
- * aprobar, accesos bloqueados y productos sin venta). Solo aparecen las secciones con algo
+ * Inicio del administrador. Mientras falte algo para empezar a vender, primero salen los
+ * {@link PrimerosPasos}; después, lo que requiere atención en orden de prioridad (órdenes por
+ * surtir, accesos bloqueados y productos sin venta). Solo aparecen las secciones con algo
  * pendiente; si no hay nada, un estado compacto lo dice.
  */
 public class AvisosPagina extends Pagina {
@@ -55,7 +56,9 @@ public class AvisosPagina extends Pagina {
     private final Cargador carga = new Cargador();
     private final Cargador cargaHoy = new Cargador();
     private final VBox revisarHoy = new VBox();
+    private PrimerosPasos primeros;
     private VBox secciones;
+    private VBox ajustes;
     private ComboBox<Sucursal> sucursalAviso;
     private TextField dias;
     private Label resultadoDias;
@@ -110,18 +113,20 @@ public class AvisosPagina extends Pagina {
         }
         HBox fila = new HBox(8, en, sucursalAviso, si, dias, diasTexto, guardarDias);
         fila.setAlignment(Pos.CENTER_LEFT);
-        VBox ajustes = Ui.panel("Aviso de productos sin venta",
+        ajustes = Ui.panel("Aviso de productos sin venta",
                 "Los productos con aviso propio (se define en el producto) usan su plazo y avisan solo a quien se eligió.",
                 null, fila, resultadoDias);
 
         revisarHoy.setVisible(false);
         revisarHoy.setManaged(false);
-        pagina.getChildren().addAll(revisarHoy, secciones, ajustes);
+        primeros = new PrimerosPasos(a, this::alMostrar);
+        pagina.getChildren().addAll(primeros.nodo(), revisarHoy, secciones, ajustes);
         return Ui.desplazable(pagina);
     }
 
     @Override
     public void alMostrar() {
+        primeros.revisar();
         cargaHoy.cargar(this::revisarHoy, this::pintarHoy, e -> pintarHoy(new Hoy(0, 0, 0, 0)));
         carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
                 a.admin().alertas().productosSinVenta(), a.admin().sucursales().tiendas(),
@@ -135,7 +140,11 @@ public class AvisosPagina extends Pagina {
         List<Node> nodos = new ArrayList<>();
         if (p.ordenes().isEmpty() && p.bloqueos().isEmpty() && p.sinVenta().isEmpty() && p.negativos() == 0
                 && p.diferencias() == 0) {
-            nodos.add(todoAlDia());
+            Node alDia = todoAlDia();
+            // Mientras falten «Primeros pasos» no está todo al día: eso es lo que hay que hacer.
+            alDia.visibleProperty().bind(primeros.nodo().visibleProperty().not());
+            alDia.managedProperty().bind(alDia.visibleProperty());
+            nodos.add(alDia);
         }
         if (p.negativos() > 0 || p.diferencias() > 0) {
             nodos.add(seccionInventario(p.negativos(), p.diferencias()));
@@ -160,6 +169,8 @@ public class AvisosPagina extends Pagina {
         }
         secciones.getChildren().setAll(nodos);
 
+        ajustes.setVisible(!p.sucursales().isEmpty()); // sin sucursales no hay a quién ajustarle el plazo
+        ajustes.setManaged(ajustes.isVisible());
         Sucursal actual = sucursalAviso.getValue();
         sucursalAviso.setItems(FXCollections.observableArrayList(p.sucursales()));
         if (actual != null) {
@@ -235,7 +246,7 @@ public class AvisosPagina extends Pagina {
     private Node todoAlDia() {
         Label titulo = new Label("Todo al día");
         titulo.getStyleClass().add("panel-titulo");
-        Label texto = new Label("No hay órdenes por aprobar, accesos bloqueados ni productos sin venta.");
+        Label texto = new Label("No hay órdenes por surtir, accesos bloqueados ni productos sin venta.");
         texto.getStyleClass().add("panel-descripcion");
         texto.setWrapText(true);
         VBox textos = new VBox(2, titulo, texto);
@@ -262,7 +273,7 @@ public class AvisosPagina extends Pagina {
         if (diferencias > 0) {
             lista.getChildren().add(tarea(Texto.plural(diferencias, "diferencia de surtido por aclarar",
                             "diferencias de surtido por aclarar"),
-                    "Una sucursal recibió menos de lo enviado: decide si regresó a la bodega o se perdió.", "Aclarar",
+                    "Una sucursal recibió menos de lo enviado: decide si regresó al almacén o se perdió.", "Aclarar",
                     () -> a.irA().accept("surtidos")));
         }
         VBox panel = Ui.panel("Inventario y surtidos", "Diferencias que no se corrigen solas.", null, lista);
@@ -308,7 +319,7 @@ public class AvisosPagina extends Pagina {
             fila.setAlignment(Pos.CENTER_LEFT);
             lista.getChildren().add(fila);
         }
-        VBox panel = Ui.panel("Órdenes por aprobar · " + ordenes.size(),
+        VBox panel = Ui.panel("Órdenes por surtir · " + ordenes.size(),
                 "Sucursales que llegaron a su mínimo y esperan su surtido.", ir, lista);
         if (ordenes.size() > MAXIMO_ORDENES) {
             Label mas = Ui.texto("Y " + (ordenes.size() - MAXIMO_ORDENES) + " más en Órdenes de reabasto.", "campo-ayuda");

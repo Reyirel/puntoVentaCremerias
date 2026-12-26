@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.componentes;
 
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -39,6 +40,12 @@ import java.util.function.Consumer;
 public class Dialogo extends VBox {
 
     public enum Tono { ACENTO, EXITO, PELIGRO, ADVERTENCIA, INFO }
+
+    /** Tiempo en que un Enter todavía es el que manda el lector al terminar el código. */
+    private static final long ENTER_DEL_LECTOR_MS = 400;
+    /** Lo que ocupan el encabezado, los botones y el margen de la ventana. */
+    private static final double ALTO_MARCO = 170;
+    private static long codigoLeido;
 
     private final VBox cuerpo = new VBox(16);
     private final ScrollPane desplazable = new CuerpoDesplazable(cuerpo);
@@ -109,7 +116,7 @@ public class Dialogo extends VBox {
         // En pantallas bajas el formulario se desplaza en lugar de salirse de la ventana.
         sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
-                desplazable.maxHeightProperty().bind(escena.heightProperty().subtract(170));
+                desplazable.maxHeightProperty().bind(escena.heightProperty().subtract(ALTO_MARCO));
             }
         });
 
@@ -123,9 +130,38 @@ public class Dialogo extends VBox {
         setAlCancelar(null);
     }
 
+    /**
+     * La tabla de la ventana se encoge en pantallas bajas para que lo que va debajo de ella quede a la vista.
+     *
+     * @param resto lo que ocupa el resto del contenido
+     */
+    public void ajustarAlto(Region tabla, double resto, double minimo, double maximo) {
+        tabla.setPrefHeight(maximo);
+        sceneProperty().addListener((o, a, escena) -> {
+            if (escena != null) {
+                tabla.prefHeightProperty().bind(Bindings.createDoubleBinding(
+                        () -> Math.clamp(escena.getHeight() - ALTO_MARCO - resto, minimo, maximo), escena.heightProperty()));
+            }
+        });
+    }
+
+    /**
+     * Avisa que se acaba de atender un código del lector. El Enter que el lector manda después no es de
+     * quien captura: ni confirma la ventana ni avanza de campo (en una compra pasaría la cantidad pagada
+     * a «Bonificado»).
+     */
+    public static void codigoLeido() {
+        codigoLeido = System.currentTimeMillis();
+    }
+
     void teclas(KeyEvent e) {
         if (listaAbierta()) {
             return; // Esc/Enter los maneja la lista desplegada (ComboBox, calendario...).
+        }
+        if (e.getCode() == KeyCode.ENTER && System.currentTimeMillis() - codigoLeido < ENTER_DEL_LECTOR_MS) {
+            codigoLeido = 0;
+            e.consume();
+            return;
         }
         if ((ocupado || cerrado) && (e.getCode() == KeyCode.ESCAPE || e.getCode() == KeyCode.ENTER)) {
             e.consume();

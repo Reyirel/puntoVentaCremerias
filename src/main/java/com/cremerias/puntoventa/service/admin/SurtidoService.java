@@ -12,10 +12,10 @@ import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.InventarioRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.repository.OrdenRepository;
-import com.cremerias.puntoventa.repository.ProductoRepository;
 import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
+import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
 
@@ -78,6 +78,14 @@ public class SurtidoService {
     /** Cuánto cuesta sacar la cantidad del almacén, lote por lote. */
     public record Costeo(List<AlmacenService.SalidaLote> salidas, long costoCentavos, BigDecimal disponible,
                          boolean suficiente) {
+
+        /** Costo por pieza o por kilo de lo que sí sale del almacén; 0 si no sale nada. */
+        public long costoUnitarioCentavos() {
+            BigDecimal sale = salidas.stream().map(AlmacenService.SalidaLote::cantidad)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            return sale.signum() <= 0 ? 0
+                    : BigDecimal.valueOf(costoCentavos).divide(sale, 0, RoundingMode.HALF_UP).longValue();
+        }
     }
 
     /**
@@ -165,6 +173,16 @@ public class SurtidoService {
             }
             return new Costeo(salidas, costo, disponible, restante.signum() <= 0);
         });
+    }
+
+    /**
+     * Precio de venta que da el margen al público sobre lo que cuesta sacar esta mercancía del almacén.
+     * Solo trae las presentaciones cubiertas por un margen; sin costo no hay precio que calcular.
+     */
+    public Map<String, Long> preciosConMargen(String sucursalId, ProductoCatalogo producto, Costeo costeo) {
+        long costo = costeo == null ? 0 : costeo.costoUnitarioCentavos();
+        return costo <= 0 ? Map.of()
+                : precios.preciosPublicosSugeridos(producto, costo, sucursalId, LocalDate.now());
     }
 
     /** Últimos precios de cada presentación en la sucursal (para sugerirlos al surtir). */
@@ -359,10 +377,10 @@ public class SurtidoService {
                 ordenes.porId(c, ordenId).map(OrdenRepository.Orden::folio).ifPresent(folios::add);
             }
             String orden = folios.isEmpty() ? ""
-                    : (folios.size() == 1 ? " · aprueba orden " : " · aprueba órdenes ") + String.join(", ", folios);
+                    : (folios.size() == 1 ? " · surte la orden " : " · surte las órdenes ") + String.join(", ", folios);
             bitacora.registrar(c, AccionBitacora.SURTIDO, quien, dispositivoId, "surtidos", surtidoId,
-                    "A " + sucursal.nombre() + " (" + formaPago.nombre().toLowerCase() + "): " + lineas.size()
-                            + " producto(s), costo " + Dinero.formatear(costoTotal)
+                    "A " + sucursal.nombre() + " (" + formaPago.nombre().toLowerCase() + "): "
+                            + EnPalabras.plural(lineas.size(), "producto", "productos") + ", costo " + Dinero.formatear(costoTotal)
                             + (internoTotal == costoTotal ? "" : ", precio interno " + Dinero.formatear(internoTotal))
                             + ", valor de venta " + Dinero.formatear(ventaTotal) + orden, folio);
             return null;

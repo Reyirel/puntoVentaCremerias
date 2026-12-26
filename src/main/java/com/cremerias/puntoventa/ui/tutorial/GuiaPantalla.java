@@ -142,7 +142,12 @@ public final class GuiaPantalla {
     /** Terminó la bienvenida: si la pantalla en la que está nunca se había explicado, se explica. */
     public static void terminoBienvenida() {
         enEspera = false;
-        if (pantallaActual != null) {
+        if ("avisos".equals(pantallaActual)) {
+            // La bienvenida ya la explicó y ahí están los «Primeros pasos»: otra guía encima los taparía.
+            if (preferencias != null && usuarioId != null) {
+                preferencias.guardarGuiaVista(usuarioId, pantallaActual);
+            }
+        } else if (pantallaActual != null) {
             entrar(pantallaActual);
         }
     }
@@ -152,13 +157,7 @@ public final class GuiaPantalla {
      * esta caja, se le muestra.
      */
     public static void entrar(String clave) {
-        pantallaActual = clave;
-        if (abierta != null && !clave.equals(claveAbierta)) {
-            abierta.cerrar();
-        }
-        if (RecorridoGuiado.activo() && !clave.equals(claveRecorrido)) {
-            RecorridoGuiado.cerrarActual();
-        }
+        situar(clave);
         if (dialogos == null || enEspera || GuiasPantallas.de(clave) == null) {
             return;
         }
@@ -182,6 +181,20 @@ public final class GuiaPantalla {
                 mostrar(clave);
             });
         });
+    }
+
+    /**
+     * Se llegó a la pantalla a hacer algo concreto (con su ventana abierta): queda como la actual, pero la
+     * guía espera a la siguiente visita para no encimarse a lo que se está haciendo.
+     */
+    public static void situar(String clave) {
+        pantallaActual = clave;
+        if (abierta != null && !clave.equals(claveAbierta)) {
+            abierta.cerrar();
+        }
+        if (RecorridoGuiado.activo() && !clave.equals(claveRecorrido)) {
+            RecorridoGuiado.cerrarActual();
+        }
     }
 
     private static boolean yaVista(String clave) {

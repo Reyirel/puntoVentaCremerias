@@ -167,7 +167,7 @@ public class GastosPagina extends Pagina {
                 || Texto.contiene(g.nota(), t))
                 && (ti == Tipo.TODOS || (ti == Tipo.FIJOS) == (g.tipo() == TipoGasto.FIJO)));
         long suma = tabla.visibles().stream().mapToLong(Gasto::montoCentavos).sum();
-        barra.exportar(tabla, "Gastos");        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : tabla.mostrados() + " de ")
+        barra.exportar(tabla, "Gastos");        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : Texto.numero(tabla.mostrados()) + " de ")
                 + Texto.plural(tabla.total(), "gasto", "gastos") + " · " + Dinero.formatear(suma));
     }
 

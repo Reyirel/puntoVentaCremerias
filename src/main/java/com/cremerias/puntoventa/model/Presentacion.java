@@ -1,6 +1,7 @@
 package com.cremerias.puntoventa.model;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
 /**
  * Forma en que se vende un producto (pieza, caja de 12, kilo a granel...). También sirve para un
@@ -25,6 +26,12 @@ public record Presentacion(String id, String productoId, String nombre, boolean 
     public Presentacion(String id, String productoId, String nombre, boolean granel, BigDecimal factor,
                         String codigoBarras, boolean principal, boolean activo) {
         this(id, productoId, nombre, granel, factor, codigoBarras, principal, activo, BigDecimal.ZERO);
+    }
+
+    /** Su nombre; a granel aclara que es por kilo solo si no lo dice ya: «Kilo», «A granel (por kilo)». */
+    public String nombreClaro() {
+        String n = nombre.toLowerCase(Locale.ROOT);
+        return !granel || n.contains("kilo") || n.contains("kg") ? nombre : nombre + " (por kilo)";
     }
 
     /** Si al venderla se registra merma del producto original. */

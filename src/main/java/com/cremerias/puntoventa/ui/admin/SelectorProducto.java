@@ -1,29 +1,60 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
+import com.cremerias.puntoventa.model.Unidad;
+import com.cremerias.puntoventa.ui.componentes.Dialogo;
+import com.cremerias.puntoventa.ui.componentes.IconoCategoria;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
-import javafx.collections.transformation.FilteredList;
+import javafx.geometry.Pos;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.skin.ComboBoxListViewSkin;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * ComboBox de productos que filtra mientras se escribe (sin importar acentos), por nombre, clave,
- * código de inventario o código de barras de cualquier presentación. Con el lector: al escanear un
- * código que es de un solo producto, queda elegido sin abrir la lista.
+ * código de inventario o código de barras de cualquier presentación.
+ * <ul>
+ *   <li>La lista resalta el producto que tomará Enter: empieza en el que mejor coincide.</li>
+ *   <li>Al cambiar de campo sin elegir de la lista basta con lo que lo distinga: «panela» es «Queso
+ *       panela» si no hay otra ({@link #buscar}).</li>
+ *   <li>Escribir encima de un producto ya elegido busca otro; lo escrito nunca se borra solo.</li>
+ *   <li>Con el lector, un código que es de un solo producto lo elige sin abrir la lista.</li>
+ * </ul>
  */
 final class SelectorProducto {
+
+    /** Todos los productos entre los que se busca (en {@code combo.getProperties()}). */
+    private static final String TODOS = "selector.todos";
+
+    /** Clave de la presentación cuyo código se escaneó (en {@code combo.getProperties()}). */
+    static final String PRESENTACION_ESCANEADA = "selector.presentacionEscaneada";
 
     private SelectorProducto() {
     }
 
     static ComboBox<ProductoCatalogo> crear(List<ProductoCatalogo> productos) {
-        FilteredList<ProductoCatalogo> filtrados = new FilteredList<>(FXCollections.observableArrayList(productos));
-        ComboBox<ProductoCatalogo> combo = new ComboBox<>(filtrados);
+        List<ProductoCatalogo> todos = new ArrayList<>(productos);
+        ComboBox<ProductoCatalogo> combo = new ComboBox<>(FXCollections.observableArrayList(todos));
+        combo.getProperties().put(TODOS, todos);
         combo.setEditable(true);
         combo.setPromptText("Escribe o escanea un producto");
         combo.setVisibleRowCount(12);
@@ -35,101 +66,186 @@ final class SelectorProducto {
 
             @Override
             public ProductoCatalogo fromString(String texto) {
-                return productos.stream().filter(p -> p.nombre().equals(texto)).findFirst().orElse(null);
+                return esElElegido(combo, texto) ? combo.getValue() : buscar(todos, texto);
             }
         });
-        // Cada opción con el ícono de su categoría y, debajo, la categoría y la clave: se distinguen
-        // de un vistazo «Queso Oaxaca 1 kg» y «Queso Oaxaca a granel».
-        combo.setCellFactory(l -> new javafx.scene.control.ListCell<>() {
-            private final javafx.scene.control.Label nombre = new javafx.scene.control.Label();
-            private final javafx.scene.control.Label detalle = new javafx.scene.control.Label();
-            private final javafx.scene.layout.VBox textos = new javafx.scene.layout.VBox(1, nombre, detalle);
+        combo.setCellFactory(l -> new Opcion());
+        Label ninguno = new Label("No hay ningún producto con ese nombre o código.");
+        ninguno.getStyleClass().add("campo-ayuda");
+        combo.setPlaceholder(ninguno);
 
-            {
-                nombre.getStyleClass().add("celda-principal");
-                detalle.getStyleClass().add("celda-secundaria");
-            }
-
-            @Override
-            protected void updateItem(ProductoCatalogo p, boolean vacio) {
-                super.updateItem(p, vacio);
-                setText(null);
-                if (vacio || p == null) {
-                    setGraphic(null);
-                    return;
-                }
-                nombre.setText(p.nombre());
-                String d = java.util.stream.Stream.of(p.categoria(),
-                                p.clave() == null ? null : "Clave " + p.clave(),
-                                p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "a granel" : null)
-                        .filter(v -> v != null && !v.isBlank())
-                        .collect(java.util.stream.Collectors.joining(" · "));
-                detalle.setText(d);
-                detalle.setVisible(!d.isEmpty());
-                detalle.setManaged(!d.isEmpty());
-                javafx.scene.layout.HBox fila = new javafx.scene.layout.HBox(10,
-                        com.cremerias.puntoventa.ui.componentes.IconoCategoria.crear(p.categoria(), p.nombre(), 28), textos);
-                fila.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-                setGraphic(fila);
-            }
-        });
+        boolean[] ajustando = new boolean[1];
         combo.getEditor().textProperty().addListener((o, antes, texto) -> {
-            ProductoCatalogo elegido = combo.getSelectionModel().getSelectedItem();
-            if (elegido != null && elegido.nombre().equals(texto)) {
-                return;
+            if (!ajustando[0] && !esElElegido(combo, texto)) {
+                Platform.runLater(() -> alEscribir(combo, todos, ajustando));
             }
-            String t = normalizar(texto);
-            Platform.runLater(() -> {
-                filtrados.setPredicate(p -> t.isEmpty() || normalizar(p.nombre()).contains(t) || porCodigo(p, t));
-                // Un código de barras exacto (el lector lo escribe completo de golpe) que es de un solo
-                // producto: se elige solo. Las claves cortas no, para no interrumpir a quien teclea "201".
-                List<ProductoCatalogo> exactos = t.length() < 6 ? List.of()
-                        : productos.stream().filter(p -> porCodigoBarras(p, t)).toList();
-                if (exactos.size() == 1 && combo.getValue() != exactos.getFirst()) {
-                    ProductoCatalogo elegido1 = exactos.getFirst();
-                    // La presentación del código (ej. la caja de 12): quien use el selector puede tomarla.
-                    combo.getProperties().put(PRESENTACION_ESCANEADA, elegido1.presentaciones().stream()
-                            .filter(pr -> pr.codigoBarras() != null && pr.codigoBarras().equalsIgnoreCase(t))
-                            .findFirst().orElse(null));
-                    combo.hide();
-                    filtrados.setPredicate(p -> true);
-                    combo.setValue(elegido1);
-                    combo.getEditor().setText(elegido1.nombre());
-                    combo.getEditor().end();
-                    return;
-                }
-                if (!t.isEmpty() && !combo.isShowing() && combo.isFocused() && !filtrados.isEmpty()) {
-                    combo.show();
-                }
-            });
+        });
+        // Con un producto ya elegido, la lista se abre completa: es para cambiarlo por otro.
+        combo.setOnShowing(e -> {
+            if (combo.getValue() != null && combo.getItems().size() < todos.size()) {
+                combo.setItems(FXCollections.observableArrayList(todos));
+            }
+        });
+        combo.setOnShown(e -> ubicar(combo));
+        // Sin producto elegido, al soltar Enter el ComboBox borraría lo escrito.
+        combo.addEventFilter(KeyEvent.KEY_RELEASED, e -> {
+            if (e.getCode() == KeyCode.ENTER && combo.getValue() == null) {
+                e.consume();
+            }
         });
         return combo;
     }
 
-    /** Clave de la presentación cuyo código se escaneó (en {@code combo.getProperties()}). */
-    static final String PRESENTACION_ESCANEADA = "selector.presentacionEscaneada";
-
-    /** Presentación del último código escaneado, si el producto se eligió así; la consume (una vez). */
-    static com.cremerias.puntoventa.model.Presentacion presentacionEscaneada(ComboBox<ProductoCatalogo> combo) {
-        Object pr = combo.getProperties().remove(PRESENTACION_ESCANEADA);
-        return pr instanceof com.cremerias.puntoventa.model.Presentacion p ? p : null;
+    private static boolean esElElegido(ComboBox<ProductoCatalogo> combo, String texto) {
+        return combo.getValue() != null && combo.getValue().nombre().equals(texto);
     }
 
-    /** Producto elegido (aunque el usuario solo haya escrito el nombre completo). */
-    static ProductoCatalogo valor(ComboBox<ProductoCatalogo> combo) {
-        ProductoCatalogo p = combo.getValue();
-        if (p == null) {
-            p = combo.getConverter().fromString(combo.getEditor().getText());
+    private static void alEscribir(ComboBox<ProductoCatalogo> combo, List<ProductoCatalogo> todos, boolean[] ajustando) {
+        TextField campo = combo.getEditor();
+        String texto = campo.getText();
+        if (esElElegido(combo, texto)) {
+            return;
         }
-        return p;
+        if (combo.getValue() != null) {
+            // Se escribe otro encima: el anterior deja de estar elegido (eso vacía el campo) y lo escrito se queda.
+            int cursor = campo.getCaretPosition();
+            ajustando[0] = true;
+            combo.setValue(null);
+            campo.setText(texto);
+            campo.positionCaret(cursor);
+            ajustando[0] = false;
+        }
+        String t = normalizar(texto);
+        // Un código de barras exacto (el lector lo escribe completo de golpe) que es de un solo
+        // producto: se elige solo. Las claves cortas no, para no interrumpir a quien teclea "201".
+        List<ProductoCatalogo> exactos = t.length() < 6 ? List.of()
+                : todos.stream().filter(p -> porCodigoBarras(p, t)).toList();
+        if (exactos.size() == 1) {
+            combo.hide();
+            elegir(combo, exactos.getFirst(), t);
+            campo.setText(exactos.getFirst().nombre());
+            campo.end();
+            Dialogo.codigoLeido();
+            return;
+        }
+        // Lista nueva en cada cambio: filtrar la misma le cambia al ComboBox el producto elegido por posición.
+        combo.setItems(FXCollections.observableArrayList(sugerencias(todos, t)));
+        ubicar(combo);
+        if (!t.isEmpty() && !combo.isShowing() && combo.isFocused()) {
+            combo.show();
+        }
+    }
+
+    /**
+     * La lista se coloca en el producto elegido o, si no hay, en el primero, que queda resaltado: es el
+     * que tomará Enter mientras no se elija otro con las flechas o el mouse.
+     */
+    private static void ubicar(ComboBox<ProductoCatalogo> combo) {
+        if (!combo.getItems().isEmpty() && combo.getSkin() instanceof ComboBoxListViewSkin<?> piel
+                && piel.getPopupContent() instanceof ListView<?> lista) {
+            int elegido = combo.getValue() == null ? -1 : combo.getItems().indexOf(combo.getValue());
+            if (elegido < 0) {
+                lista.getFocusModel().focus(0);
+            }
+            lista.scrollTo(Math.max(0, elegido - 2));
+        }
+    }
+
+    /** Lo deja elegido y, si lo escrito es el código de una de sus presentaciones (la caja de 12), la recuerda. */
+    private static void elegir(ComboBox<ProductoCatalogo> combo, ProductoCatalogo producto, String escrito) {
+        combo.getProperties().put(PRESENTACION_ESCANEADA, producto.presentaciones().stream()
+                .filter(pr -> pr.codigoBarras() != null && pr.codigoBarras().equalsIgnoreCase(escrito))
+                .findFirst().orElse(null));
+        combo.setValue(producto);
+    }
+
+    /** Agrega un producto recién dado de alta y lo deja elegido. */
+    static void agregarYElegir(ComboBox<ProductoCatalogo> combo, ProductoCatalogo nuevo) {
+        todos(combo).add(nuevo);
+        combo.getItems().add(nuevo);
+        combo.setValue(nuevo);
+        combo.getEditor().setText(nuevo.nombre());
+    }
+
+    /** Los productos entre los que busca este selector. */
+    @SuppressWarnings("unchecked")
+    static List<ProductoCatalogo> todos(ComboBox<ProductoCatalogo> combo) {
+        return (List<ProductoCatalogo>) combo.getProperties().get(TODOS);
+    }
+
+    /** Presentación del último código escaneado, si el producto se eligió así; la consume (una vez). */
+    static Presentacion presentacionEscaneada(ComboBox<ProductoCatalogo> combo) {
+        Object pr = combo.getProperties().remove(PRESENTACION_ESCANEADA);
+        return pr instanceof Presentacion p ? p : null;
+    }
+
+    /** Producto elegido, o el que se entiende de lo escrito (que entonces queda elegido). */
+    static ProductoCatalogo valor(ComboBox<ProductoCatalogo> combo) {
+        if (combo.getValue() == null) {
+            String texto = combo.getEditor().getText();
+            ProductoCatalogo escrito = buscar(todos(combo), texto);
+            if (escrito != null) {
+                elegir(combo, escrito, texto.strip());
+            }
+        }
+        return combo.getValue();
+    }
+
+    /**
+     * El producto del que se trata lo escrito: su nombre completo, su clave o su código, o una parte del
+     * nombre que solo tenga él. Si puede ser más de uno, ninguno: se elige de la lista.
+     */
+    static ProductoCatalogo buscar(List<ProductoCatalogo> productos, String texto) {
+        List<ProductoCatalogo> posibles = posibles(productos, texto);
+        return posibles.size() == 1 ? posibles.getFirst() : null;
+    }
+
+    private static List<ProductoCatalogo> posibles(List<ProductoCatalogo> productos, String texto) {
+        String t = normalizar(texto);
+        if (t.isEmpty()) {
+            return List.of();
+        }
+        return Stream.<Predicate<ProductoCatalogo>>of(p -> normalizar(p.nombre()).equals(t), p -> porCodigo(p, t),
+                        p -> normalizar(p.nombre()).contains(t))
+                .map(regla -> productos.stream().filter(regla).toList())
+                .filter(encontrados -> !encontrados.isEmpty())
+                .findFirst().orElse(List.of());
+    }
+
+    /**
+     * Lo que se ofrece al escribir: primero el del código, luego los que empiezan así, luego los que tienen
+     * una palabra que empieza así («leche» → «Leche entera» antes que «Dulce de leche») y al final el resto.
+     */
+    static List<ProductoCatalogo> sugerencias(List<ProductoCatalogo> productos, String texto) {
+        String t = normalizar(texto);
+        if (t.isEmpty()) {
+            return List.copyOf(productos);
+        }
+        return productos.stream().filter(p -> porCodigo(p, t) || normalizar(p.nombre()).contains(t))
+                .sorted(Comparator.comparingInt(p -> {
+                    String nombre = normalizar(p.nombre());
+                    return porCodigo(p, t) ? 0 : nombre.startsWith(t) ? 1 : nombre.contains(" " + t) ? 2 : 3;
+                })).toList();
+    }
+
+    /** Qué decir cuando falta el producto: no es lo mismo no haber escrito nada que escribir algo que tienen varios. */
+    static String falta(ComboBox<ProductoCatalogo> combo) {
+        return falta(todos(combo), combo.getEditor().getText());
+    }
+
+    static String falta(List<ProductoCatalogo> productos, String texto) {
+        if (texto == null || texto.isBlank()) {
+            return "Elige el producto.";
+        }
+        int cuantos = posibles(productos, texto).size();
+        return cuantos == 0 ? "No hay ningún producto con «" + texto.strip() + "»."
+                : "Hay " + cuantos + " productos con «" + texto.strip() + "»: elige uno de la lista.";
     }
 
     /** El texto es la clave, el código de inventario o el código de barras de una presentación. */
     private static boolean porCodigo(ProductoCatalogo p, String t) {
         return (p.clave() != null && p.clave().equalsIgnoreCase(t))
-                || (p.codigoInventario() != null && p.codigoInventario().equalsIgnoreCase(t))
-                || (p.presentaciones() != null && p.presentaciones().stream()
-                .anyMatch(pr -> pr.codigoBarras() != null && pr.codigoBarras().equalsIgnoreCase(t)));
+                || (p.codigoInventario() != null && p.codigoInventario().equalsIgnoreCase(t)) || porCodigoBarras(p, t);
     }
 
     private static boolean porCodigoBarras(ProductoCatalogo p, String t) {
@@ -142,5 +258,43 @@ final class SelectorProducto {
             return "";
         }
         return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).strip();
+    }
+
+    /**
+     * Cada opción con el ícono de su categoría y, debajo, la categoría y la clave: se distinguen de un
+     * vistazo «Queso Oaxaca 1 kg» y «Queso Oaxaca a granel».
+     */
+    private static final class Opcion extends ListCell<ProductoCatalogo> {
+
+        private final Label nombre = new Label();
+        private final Label detalle = new Label();
+        private final VBox textos = new VBox(1, nombre, detalle);
+
+        private Opcion() {
+            getStyleClass().add("opcion-producto");
+            nombre.getStyleClass().add("celda-principal");
+            detalle.getStyleClass().add("celda-secundaria");
+        }
+
+        @Override
+        protected void updateItem(ProductoCatalogo p, boolean vacio) {
+            super.updateItem(p, vacio);
+            setText(null);
+            if (vacio || p == null) {
+                setGraphic(null);
+                return;
+            }
+            nombre.setText(p.nombre());
+            String d = Stream.of(p.categoria(), p.clave() == null ? null : "Clave " + p.clave(),
+                            p.unidad() == Unidad.KG ? "a granel" : null)
+                    .filter(v -> v != null && !v.isBlank())
+                    .collect(Collectors.joining(" · "));
+            detalle.setText(d);
+            detalle.setVisible(!d.isEmpty());
+            detalle.setManaged(!d.isEmpty());
+            HBox fila = new HBox(10, IconoCategoria.crear(p.categoria(), p.nombre(), 28), textos);
+            fila.setAlignment(Pos.CENTER_LEFT);
+            setGraphic(fila);
+        }
     }
 }

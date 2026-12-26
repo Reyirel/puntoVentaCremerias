@@ -11,6 +11,7 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.ProductoRepository;
+import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Masa;
 
@@ -57,6 +58,14 @@ public class ProductoAdminService {
 
     /** Guarda el producto con sus presentaciones. Devuelve el folio. */
     public String guardar(Datos d, Usuario quien) {
+        return guardar(d, Ids.nuevo(), quien);
+    }
+
+    /**
+     * Igual que {@link #guardar(Datos, Usuario)}, pero el id del producto nuevo lo pone quien llama: así
+     * puede seguir con él (asignarlo a sus sucursales) sin tener que buscarlo.
+     */
+    public String guardar(Datos d, String idSiEsNuevo, Usuario quien) {
         validar(d);
         return database.enTransaccion(c -> {
             String clave = d.clave() == null || d.clave().isBlank() ? null : d.clave().strip();
@@ -82,7 +91,7 @@ public class ProductoAdminService {
                     : productos.categoria(c, d.categoria());
             String marca = d.marca() == null || d.marca().isBlank() ? null : d.marca().strip();
             boolean nuevo = d.id() == null;
-            String id = nuevo ? Ids.nuevo() : d.id();
+            String id = nuevo ? idSiEsNuevo : d.id();
             BigDecimal gramaje = d.gramajeGramos();
             BigDecimal merma = d.sujetoMerma() && d.mermaGramos() != null ? d.mermaGramos() : BigDecimal.ZERO;
             if (nuevo) {
@@ -111,9 +120,11 @@ public class ProductoAdminService {
                 }
             }
             return bitacora.registrar(c, nuevo ? AccionBitacora.PRODUCTO_CREADO : AccionBitacora.PRODUCTO_EDITADO,
-                    quien, dispositivoId, "productos", id, d.nombre().strip() + " · " + d.presentaciones().size()
-                            + " presentación(es) · " + d.disponibilidad().nombre() + " · gramaje "
-                            + Masa.formatear(gramaje) + (d.unidad() == Unidad.KG ? " por kg" : "")
+                    quien, dispositivoId, "productos", id, d.nombre().strip() + " · "
+                            + EnPalabras.plural(d.presentaciones().size(), "presentación", "presentaciones")
+                            + " · " + d.disponibilidad().nombre()
+                            + (d.unidad() == Unidad.KG && gramaje.compareTo(Masa.KG.aGramos(BigDecimal.ONE)) == 0 ? ""
+                            : " · gramaje " + Masa.formatear(gramaje) + (d.unidad() == Unidad.KG ? " por kilo" : ""))
                             + (d.sujetoMerma() ? " · merma " + Masa.formatear(merma) + " (neto "
                             + Masa.formatear(gramaje.subtract(merma)) + ")" : "")
                             + (d.avisoSinVenta() == null ? "" : " · aviso si no se vende en "
@@ -144,7 +155,8 @@ public class ProductoAdminService {
             productos.guardarTemporada(c, producto.id(), nueva);
             productos.cambiarActivo(c, producto.id(), activo);
             return bitacora.registrar(c, AccionBitacora.PRODUCTO_HABILITADO, quien, dispositivoId, "productos",
-                    producto.id(), producto.nombre() + " · nueva temporada del " + nueva.desde() + " al " + nueva.fin()
+                    producto.id(), producto.nombre() + " · nueva temporada del " + EnPalabras.fecha(nueva.desde())
+                            + " al " + EnPalabras.fecha(nueva.fin())
                             + (activo ? "" : " (empieza después)")
                             + (nueva.repite() ? " (se repite " + nueva.describirRepeticion() + ")" : ""));
         });
@@ -170,7 +182,7 @@ public class ProductoAdminService {
                 if (activo && t.vencida(hoy)) {
                     productos.cambiarActivo(c, p.id(), false);
                     bitacora.registrar(c, AccionBitacora.PRODUCTO_DESHABILITADO, null, dispositivoId, "productos",
-                            p.id(), p.nombre() + " · terminó la temporada (" + t.fin() + ")");
+                            p.id(), p.nombre() + " · terminó la temporada (" + EnPalabras.fecha(t.fin()) + ")");
                     activo = false;
                     cambios++;
                 }
@@ -181,7 +193,7 @@ public class ProductoAdminService {
                 if (!activo && t.vigente(hoy)) {
                     productos.cambiarActivo(c, p.id(), true);
                     bitacora.registrar(c, AccionBitacora.PRODUCTO_HABILITADO, null, dispositivoId, "productos",
-                            p.id(), p.nombre() + " · empieza la temporada (" + t.desde() + ")");
+                            p.id(), p.nombre() + " · empieza la temporada (" + EnPalabras.fecha(t.desde()) + ")");
                     cambios++;
                 }
             }

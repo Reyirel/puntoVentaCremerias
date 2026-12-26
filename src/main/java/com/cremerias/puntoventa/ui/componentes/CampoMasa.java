@@ -11,11 +11,12 @@ import javafx.scene.layout.Priority;
 import java.math.BigDecimal;
 import java.util.Optional;
 
-/** Captura de un peso con su unidad (kg, g, mg, µg). Entrega el valor en gramos. */
+/** Captura de un peso con su unidad (primero las de diario: kg y g). Entrega el valor en gramos. */
 public class CampoMasa extends HBox {
 
     private final TextField valor = new TextField();
-    private final ComboBox<Masa> unidad = new ComboBox<>(FXCollections.observableArrayList(Masa.values()));
+    private final ComboBox<Masa> unidad = new ComboBox<>(FXCollections.observableArrayList(
+            Masa.KG, Masa.G, Masa.MG, Masa.UG, Masa.TON));
 
     public CampoMasa() {
         super(8);
@@ -50,6 +51,7 @@ public class CampoMasa extends HBox {
     public void setGramos(BigDecimal gramos) {
         if (gramos == null) {
             valor.clear();
+            unidad.setValue(Masa.G); // si se quedara en kilos, un «900» escrito después serían 900 kg
             return;
         }
         Masa m = Masa.sugerida(gramos);

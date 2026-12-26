@@ -3,15 +3,11 @@ package com.cremerias.puntoventa.ui.admin;
 import atlantafx.base.controls.ToggleSwitch;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
-import com.cremerias.puntoventa.service.DevolucionService;
-import com.cremerias.puntoventa.service.admin.DevolucionSucursalService;
 import com.cremerias.puntoventa.service.admin.RecepcionSurtidoService;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
-import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
-import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.DialogoTicket;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
@@ -37,10 +33,8 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,8 +44,7 @@ import java.util.stream.Collectors;
 
 /**
  * Surtidos enviados del almacén a las sucursales: consulta, detalle, ticket, estado de la
- * recepción, cancelación de lo que no se ha recibido, aclaración de diferencias y devoluciones de
- * las sucursales a la bodega.
+ * recepción, cancelación de lo que no se ha recibido y aclaración de diferencias.
  */
 public class SurtidosPagina extends Pagina {
 
@@ -102,13 +95,11 @@ public class SurtidosPagina extends Pagina {
     @Override
     protected Node construir() {
         Button nuevo = Ui.principal("Nuevo surtido", "mdi2t-truck-delivery-outline");
-        nuevo.setOnAction(e -> DialogoSurtido.mostrar(a, null, null, null, null, this::cargar));
+        nuevo.setOnAction(e -> DialogoSurtido.nuevo(a, this::cargar));
         diferencias = Ui.secundario("Diferencias", "mdi2a-alert-circle-outline");
         diferencias.setOnAction(e -> diferencias());
-        Button devolucion = Ui.secundario("Devolución de sucursal", "mdi2k-keyboard-return");
-        devolucion.setOnAction(e -> devolucionSucursal());
         VBox pagina = Ui.pagina("Surtidos a sucursales",
-                "Mercancía que sale del almacén hacia las sucursales, en efectivo o a crédito.", devolucion, diferencias, nuevo);
+                "Mercancía que sale del almacén hacia las sucursales, en efectivo o a crédito.", diferencias, nuevo);
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaCosto = resumen.agregar("Enviado al costo").principal();
@@ -146,18 +137,20 @@ public class SurtidosPagina extends Pagina {
         tabla.setClave(SurtidoService.Resumen::id);
         tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
         tabla.dosLineas("Folio", SurtidoService.Resumen::folio,
-                s -> s.ordenFolio() == null ? null : "Por orden " + s.ordenFolio()).ancho(172).minimo(170);
-        tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> codigo(s.sucursalId())).flexible(120);
+                s -> s.ordenFolio() == null ? null : "Orden " + s.ordenFolio()).ancho(186).minimo(186);
+        tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> (codigo(s.sucursalId()) == null ? "" : codigo(s.sucursalId()) + " · ")
+                + Texto.plural(s.productos(), "producto", "productos")).flexible(190)
+                .exportar(s -> s.sucursal() + (codigo(s.sucursalId()) == null ? "" : " · " + codigo(s.sucursalId())));
         var columnaPago = tabla.etiqueta("Pago", SurtidoService.Resumen::formaPago, f -> f.nombre(),
                 f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO).ancho(100);
         var columnaEstado = tabla.etiqueta("Recepción", this::estado, RecepcionSurtidoService.Estado::nombre,
-                SurtidosPagina::tono).ancho(172);
-        var columnaProductos = tabla.numero("Prod.", SurtidoService.Resumen::productos, String::valueOf).ancho(60)
+                SurtidosPagina::tono).ancho(184);
+        var columnaProductos = tabla.numero("Productos", SurtidoService.Resumen::productos, String::valueOf).ancho(92).oculta().siempreEnExcel()
                 .ayuda("Cuántos productos distintos lleva el surtido.");
         tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(104)
                 .ayuda("Lo que sale del almacén, al costo de sus lotes.");
         var columnaInterno = tabla.dinero("Cargo", SurtidoService.Resumen::internoCentavos).ancho(104).oculta()
-                .ayuda("Cargo a la sucursal (precio interno): lo que la sucursal le debe a la bodega (costo más el margen del canal).");
+                .ayuda("Cargo a la sucursal (precio interno): lo que la sucursal le debe al almacén (costo más el margen del canal).");
         var columnaVenta = tabla.dinero("Valor de venta", SurtidoService.Resumen::ventaCentavos).ancho(132)
                 .ayuda("Lo que vale a los precios que se fijaron en la sucursal.").oculta();
         var columnaUsuario = tabla.texto("Surtió", SurtidoService.Resumen::usuario).ancho(170).oculta();
@@ -178,7 +171,7 @@ public class SurtidosPagina extends Pagina {
         tabla.marcar("atenuada", s -> estado(s) == RecepcionSurtidoService.Estado.CANCELADO);
         tabla.setVacio(new EstadoVacio("mdi2t-truck-delivery-outline", "No hay surtidos en estas fechas.",
                 "Cambia el periodo o registra uno con «Nuevo surtido».")
-                .accion("Nuevo surtido", "mdi2p-plus", () -> DialogoSurtido.mostrar(a, null, null, null, null, this::cargar)));
+                .accion("Nuevo surtido", "mdi2p-plus", () -> DialogoSurtido.nuevo(a, this::cargar)));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos surtidos con estos filtros.", barra::limpiar));
         tabla.setAlActivar(s -> {
             mostrarDetalle(s);
@@ -202,10 +195,10 @@ public class SurtidosPagina extends Pagina {
         maestro.tablaReducidaProperty().addListener((o, x, reducida) -> {
             columnaPago.columna().setVisible(!reducida);
             columnaEstado.columna().setVisible(!reducida);
-            columnaProductos.columna().setVisible(!reducida);
             if (reducida) {
-                columnaInterno.columna().setVisible(false);
                 // Las que están ocultas de inicio solo se esconden; al volver, quedan como el usuario las dejó.
+                columnaProductos.columna().setVisible(false);
+                columnaInterno.columna().setVisible(false);
                 columnaVenta.columna().setVisible(false);
                 columnaUsuario.columna().setVisible(false);
             }
@@ -232,6 +225,13 @@ public class SurtidosPagina extends Pagina {
     private String codigo(String sucursalId) {
         Sucursal s = sucursalId == null ? null : sucursales.get(sucursalId);
         return s == null || s.codigo() == null ? null : s.codigo();
+    }
+
+    @Override
+    public void abrir(String seccion) {
+        if ("nuevo".equals(seccion)) {
+            DialogoSurtido.nuevo(a, this::cargar);
+        }
     }
 
     @Override
@@ -307,19 +307,18 @@ public class SurtidosPagina extends Pagina {
                 .filter(s -> s.formaPago() == SurtidoService.FormaPago.CREDITO).toList();
         metricaCosto.setValor(Dinero.formatear(costo)).setContexto(periodoTexto());
         long porRecibir = visibles.stream().filter(x -> estado(x) == RecepcionSurtidoService.Estado.ENVIADO).count();
-        metricaSurtidos.setValor(String.valueOf(visibles.size()))
+        metricaSurtidos.setValor(visibles.size())
                 .setContexto(porRecibir == 0 ? "Todos recibidos o aclarados"
                         : Texto.plural(porRecibir, "por recibir en sucursal", "por recibir en sucursal"));
         metricaCredito.setValor(Dinero.formatear(credito.stream().mapToLong(SurtidoService.Resumen::internoCentavos).sum()))
                 .setContexto(Texto.plural(credito.size(), "surtido", "surtidos") + " a crédito, a precio interno");
         metricaVenta.setValor(Dinero.formatear(venta)).setContexto("A los precios fijados en cada sucursal");
         barra.exportar(tabla, "Surtidos");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "surtido", "surtidos")
-                : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "surtido", "surtidos"));
+                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "surtido", "surtidos"));
     }
 
     private String periodoTexto() {
-        return desde.getValue() == null || hasta.getValue() == null ? ""
-                : Formatos.FECHA_CORTA.format(desde.getValue()) + " – " + Formatos.FECHA_CORTA.format(hasta.getValue());
+        return Formatos.periodo(desde.getValue(), hasta.getValue());
     }
 
     private void mostrarDetalle(SurtidoService.Resumen s) {
@@ -431,17 +430,17 @@ public class SurtidosPagina extends Pagina {
         TablaDatos<RecepcionSurtidoService.Diferencia> lista = new TablaDatos<>(Diseno.Densidad.NORMAL);
         lista.setClave(RecepcionSurtidoService.Diferencia::recepcionDetalleId);
         lista.dosLineas("Surtido", RecepcionSurtidoService.Diferencia::surtidoFolio, RecepcionSurtidoService.Diferencia::sucursal)
-                .ancho(186);
-        lista.texto("Producto", RecepcionSurtidoService.Diferencia::producto).flexible(140);
+                .ancho(186).minimo(160);
+        lista.texto("Producto", RecepcionSurtidoService.Diferencia::producto).flexible(170);
         lista.cantidad("Cantidad", RecepcionSurtidoService.Diferencia::cantidad, RecepcionSurtidoService.Diferencia::unidad)
-                .ancho(96);
+                .ancho(92);
         lista.etiqueta("Motivo", RecepcionSurtidoService.Diferencia::motivo, RecepcionSurtidoService.Motivo::nombre,
-                m -> m == RecepcionSurtidoService.Motivo.DANADO ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(140);
-        lista.dinero("Al costo", RecepcionSurtidoService.Diferencia::costoCentavos).ancho(96);
-        lista.dinero("Cargo", RecepcionSurtidoService.Diferencia::internoCentavos).ancho(96)
+                m -> m == RecepcionSurtidoService.Motivo.DANADO ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(128);
+        lista.dinero("Al costo", RecepcionSurtidoService.Diferencia::costoCentavos).ancho(90);
+        lista.dinero("Cargo", RecepcionSurtidoService.Diferencia::internoCentavos).ancho(90)
                 .ayuda("Lo que se le cargó a la sucursal por esa cantidad (precio interno).");
         lista.etiqueta("Estado", x -> x.aclarada() ? 1 : 0, v -> v == 0 ? "Por aclarar" : "Aclarada",
-                v -> v == 0 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(128);
+                v -> v == 0 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(118);
         lista.nodo("", x -> {
             if (x.aclarada()) {
                 return Ui.texto(x.decision() == null ? "" : x.decision().nombre(), "texto-secundario");
@@ -454,7 +453,7 @@ public class SurtidosPagina extends Pagina {
             HBox h = new HBox(aclarar);
             h.setAlignment(Pos.CENTER_RIGHT);
             return h;
-        }).ancho(150).minimo(150);
+        }).ancho(130).minimo(130);
         lista.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay diferencias de entrega.",
                 "Cuando una sucursal reciba menos de lo enviado, aparecerá aquí.").compacto());
         lista.tabla().setPrefHeight(320);
@@ -515,124 +514,6 @@ public class SurtidosPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.vigilarCambios(decision, acreditar, nota);
-        a.dialogos().mostrar(d);
-    }
-
-    /** La sucursal regresa mercancía a la bodega: lo vendible vuelve al almacén; se le acredita el precio interno. */
-    private void devolucionSucursal() {
-        Dialogo d = new Dialogo("Devolución de sucursal a bodega",
-                "Lo vendible regresa al almacén; lo dañado o caducado solo sale de la sucursal.", "mdi2k-keyboard-return",
-                Dialogo.Tono.ACENTO);
-        d.setPrefWidth(680);
-        String devolucionId = Ids.nuevo();
-        ComboBox<Sucursal> origen = new ComboBox<>(FXCollections.observableArrayList(sucursales.values().stream()
-                .filter(x -> !x.esAlmacen() && x.activo()).sorted(java.util.Comparator.comparing(Sucursal::nombre)).toList()));
-        origen.setConverter(Combos.sucursal());
-        origen.setMaxWidth(Double.MAX_VALUE);
-        origen.setPromptText("Elige la sucursal");
-        Formulario.Campo campoOrigen = Formulario.campo("Sucursal que devuelve", origen);
-        List<ProductoCatalogo> productos = a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList();
-        ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(productos);
-        TextField cantidad = new TextField();
-        Campos.soloNumeros(cantidad, 0);
-        cantidad.setPrefColumnCount(6);
-        cantidad.setAlignment(Pos.CENTER_RIGHT);
-        cantidad.setPromptText("Cantidad");
-        Label unidad = new Label("pzas");
-        unidad.getStyleClass().add("unidad-campo");
-        producto.valueProperty().addListener((o, x, p) -> unidad.setText(p == null ? "pzas" : Cantidades.unidadCaptura(p.unidad())));
-        ComboBox<DevolucionService.EstadoProducto> estado = new ComboBox<>(FXCollections.observableArrayList(
-                DevolucionService.EstadoProducto.values()));
-        estado.setConverter(Combos.de(DevolucionService.EstadoProducto::corto));
-        estado.setValue(DevolucionService.EstadoProducto.VENDIBLE);
-        estado.setPrefWidth(150);
-        Button agregar = Ui.boton("Agregar", "mdi2p-plus");
-        agregar.setMinWidth(Region.USE_PREF_SIZE);
-        unidad.setMinWidth(Region.USE_PREF_SIZE);
-        producto.setMaxWidth(Double.MAX_VALUE);
-        HBox detalleCaptura = new HBox(8, cantidad, unidad, estado, agregar);
-        detalleCaptura.setAlignment(Pos.CENTER_LEFT);
-        VBox captura = new VBox(8, producto, detalleCaptura);
-        Label error = Ui.texto("", "campo-error");
-        error.managedProperty().bind(error.visibleProperty());
-        error.setVisible(false);
-        List<DevolucionSucursalService.Linea> lineas = new ArrayList<>();
-        VBox lista = new VBox(4);
-        Runnable[] dibujar = new Runnable[1];
-        dibujar[0] = () -> {
-            lista.getChildren().clear();
-            for (DevolucionSucursalService.Linea l : lineas) {
-                Button quitar = Ui.boton(null, "mdi2t-trash-can-outline", "flat", "boton-icono", "danger");
-                quitar.setOnAction(e -> {
-                    lineas.remove(l);
-                    dibujar[0].run();
-                });
-                lista.getChildren().add(PanelDetalle.filaLista(l.producto().nombre(), l.estado().nombre(),
-                        Cantidades.formatear(l.producto().unidad(), l.cantidad()), quitar));
-            }
-            if (lineas.isEmpty()) {
-                lista.getChildren().add(Ui.texto("Agrega lo que regresa la sucursal.", "campo-ayuda"));
-            }
-        };
-        dibujar[0].run();
-        Runnable accionAgregar = () -> {
-            ProductoCatalogo p = SelectorProducto.valor(producto);
-            BigDecimal c = p == null ? null : DialogoCompra.base(p, cantidad.getText()).orElse(null);
-            if (p == null || c == null) {
-                error.setText(p == null ? "Elige el producto." : "Escribe la cantidad.");
-                error.setVisible(true);
-                return;
-            }
-            error.setVisible(false);
-            lineas.add(new DevolucionSucursalService.Linea(p, c, estado.getValue()));
-            producto.getEditor().clear();
-            producto.setValue(null);
-            cantidad.clear();
-            d.marcarCambios();
-            dibujar[0].run();
-        };
-        agregar.setOnAction(e -> accionAgregar.run());
-        cantidad.setOnAction(e -> accionAgregar.run());
-        TextField motivo = new TextField();
-        motivo.setPromptText("Ej. No se vendió, cerca de caducar");
-        Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
-        motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
-        ToggleSwitch acreditar = new ToggleSwitch("Acreditar a la sucursal lo devuelto (precio interno)");
-        acreditar.setSelected(true);
-        d.setContenido(campoOrigen, Formulario.seccionSeparada("Qué regresa", "Sale de los lotes más antiguos de la sucursal.",
-                        captura, error, lista), campoMotivo,
-                new VBox(6, acreditar, Ui.texto("Con nota de crédito, el saldo de la sucursal baja por lo que se le cobró "
-                        + "de esa mercancía. Nunca deja el saldo en negativo.", "campo-ayuda")));
-        Runnable guardar = () -> {
-            boolean valido = true;
-            if (origen.getValue() == null) {
-                campoOrigen.setError("Elige la sucursal.");
-                valido = false;
-            }
-            if (motivo.getText() == null || motivo.getText().isBlank()) {
-                campoMotivo.setError("Escribe por qué se devuelve.");
-                valido = false;
-            }
-            if (lineas.isEmpty()) {
-                d.mostrarError("Agrega al menos un producto.");
-                valido = false;
-            }
-            if (!valido) {
-                return;
-            }
-            Sucursal s = origen.getValue();
-            String m = motivo.getText();
-            boolean conNota = acreditar.isSelected();
-            List<DevolucionSucursalService.Linea> datos = List.copyOf(lineas);
-            a.guardar(d, "Devolución de " + s.nombre() + " registrada", () -> a.admin().devolucionesSucursal().registrar(
-                    devolucionId, s, datos, m, conNota, a.usuario()), this::cargar);
-        };
-        origen.valueProperty().addListener((o, x, y) -> campoOrigen.setError(null));
-        d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        d.agregarBoton("Registrar devolución", "mdi2c-check", guardar, "accent");
-        d.setAlCancelar(d::cerrar);
-        d.setFocoInicial(origen);
-        d.vigilarCambios(origen, motivo, acreditar);
         a.dialogos().mostrar(d);
     }
 

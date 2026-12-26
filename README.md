@@ -24,7 +24,7 @@ sincroniza con un proyecto de Supabase compartido entre todas las sucursales.
 - **Administración**: usuarios y roles, permisos, reglas de horario de caja, gastos, nómina, crédito a clientes.
 - **Indicadores**: ventas por día, evolución, reconciliación de caja (arqueo).
 - **Estado de las cajas**: cada computadora avisa a la nube cada minuto; el administrador ve cuál está desconectada, con cambios por subir o sin actualizar. Varias computadoras por sucursal sin recibir dos veces el mismo surtido ni duplicar órdenes.
-- **Ayuda en la app**: splash de entrada, tutorial animado por rol (se repite desde el menú de la cuenta → «Ver tutorial»), tamaño de pantalla de 100 a 150 %, «Ir a…» con Ctrl+K y exportar a Excel en todas las listas.
+- **Ayuda en la app**: «Primeros pasos» en Avisos (sucursales → personal → productos → qué vende cada sucursal, con su mínimo y su máximo → compra → margen → surtir, con palomita en lo que ya está), «¿Cómo se usa?» en cada pantalla, tutorial animado por rol (se repite desde el menú de la cuenta → «Ver tutorial»), tamaño de pantalla de 100 a 150 %, «Ir a…» con Ctrl+K (por nombre o por lo que se quiere hacer: «nuevo usuario», «mínimos») y exportar a Excel en todas las listas.
 - **Sincronización con la nube**: una caja nueva se conecta sola la primera vez que entra un administrador de Supabase; después sincroniza en segundo plano. Ver [`supabase/README.md`](supabase/README.md) para el detalle del backend.
 
 ## Roles

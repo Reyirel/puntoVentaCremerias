@@ -1,7 +1,6 @@
 package com.cremerias.puntoventa.ui.admin;
 
 import com.cremerias.puntoventa.sync.ErrorNube;
-import com.cremerias.puntoventa.sync.EstadoCajas;
 import com.cremerias.puntoventa.sync.EstadoCajas.Caja;
 import com.cremerias.puntoventa.sync.EstadoCajas.Conexion;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
@@ -193,15 +192,15 @@ public class EstadoCajasPagina extends Pagina {
         long viejas = activas.stream().filter(this::desactualizada).count();
         metricaEnLinea.setValor(enLinea + " de " + activas.size())
                 .setContexto(activas.isEmpty() ? "Sin cajas activas" : "Avisaron en los últimos 3 minutos");
-        metricaDesconectadas.setValor(String.valueOf(desconectadas))
+        metricaDesconectadas.setValor(desconectadas)
                 .setContexto(desconectadas == 0 ? "Todas se han conectado en la última hora"
                         : "Más de una hora sin avisar, o sin la versión nueva")
                 .setTono(desconectadas > 0 ? Etiqueta.Tono.AVISO : null);
-        metricaPendientes.setValor(String.valueOf(conPendientes))
+        metricaPendientes.setValor(conPendientes)
                 .setContexto(rechazos > 0 ? Texto.plural(rechazos, "caja", "cajas") + " con cambios rechazados"
                         : "Se suben solos al haber internet")
                 .setTono(rechazos > 0 ? Etiqueta.Tono.PELIGRO : null);
-        metricaVersion.setValor(String.valueOf(viejas))
+        metricaVersion.setValor(viejas)
                 .setContexto("La más nueva: " + versionMasNueva)
                 .setTono(viejas > 0 ? Etiqueta.Tono.AVISO : null);
     }
@@ -224,7 +223,7 @@ public class EstadoCajasPagina extends Pagina {
         barra.exportar(tabla, "Estado de las cajas");
         barra.setResultados(tabla.mostrados() == tabla.total()
                 ? Texto.plural(tabla.total(), "caja", "cajas")
-                : tabla.mostrados() + " de " + Texto.plural(tabla.total(), "caja", "cajas"));
+                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "caja", "cajas"));
     }
 
     private static Etiqueta.Tono tono(Conexion c) {

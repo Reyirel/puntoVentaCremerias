@@ -59,4 +59,12 @@ public final class Cantidades {
     public static String unidadCaptura(Unidad unidadBase) {
         return unidadBase == Unidad.KG ? "g" : "pzas";
     }
+
+    /** La unidad y, desde un kilo, cuánto es lo que se va escribiendo: "g", "g = 5 kg" o "pzas". */
+    public static String unidadCaptura(Unidad unidadBase, String capturado) {
+        String unidad = unidadCaptura(unidadBase);
+        return unidadBase != Unidad.KG ? unidad : desdeCaptura(unidadBase, capturado)
+                .filter(kilos -> kilos.compareTo(BigDecimal.ONE) >= 0)
+                .map(kilos -> unidad + " = " + formatear(unidadBase, kilos)).orElse(unidad);
+    }
 }

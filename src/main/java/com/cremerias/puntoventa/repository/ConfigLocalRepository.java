@@ -13,8 +13,10 @@ public class ConfigLocalRepository {
     public static final String MOVIMIENTO_REDUCIDO = "ui.movimiento_reducido";
     public static final String MENU_COMPACTO = "ui.menu_compacto";
     public static final String TICKET_NEGRITAS = "ticket.todo_en_negritas";
-    /** Prefijo: se le agrega el id del usuario (cada persona ve el tutorial una vez en cada caja). */
     public static final String TAMANO_INTERFAZ = "ui.tamano";
+    /** «Primeros pasos» encogido a un renglón. */
+    public static final String PRIMEROS_PASOS_OCULTOS = "ui.primeros_pasos_ocultos";
+    /** Prefijo: se le agrega el id del usuario (cada persona ve el tutorial una vez en cada caja). */
     public static final String TUTORIAL_VISTO = "ui.tutorial_visto.";
     /** Guía de una pantalla ya vista: le sigue {@code <pantalla>.<usuarioId>}. */
     public static final String GUIA_VISTA = "ui.guia_vista.";

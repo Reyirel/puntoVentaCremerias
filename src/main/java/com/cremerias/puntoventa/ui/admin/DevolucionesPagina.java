@@ -19,6 +19,7 @@ import com.cremerias.puntoventa.util.Dinero;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -35,8 +36,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Consulta de devoluciones: de clientes en las cajas y de las sucursales a la bodega. El supervisor
- * la usa con su sucursal fija y solo ve las de sus clientes.
+ * Devoluciones: las de clientes (se hacen en las cajas; aquí se consultan) y las de las sucursales al
+ * almacén, que se registran aquí. El supervisor la usa con su sucursal fija y solo ve las de sus clientes.
  */
 public class DevolucionesPagina extends Pagina {
 
@@ -48,6 +49,7 @@ public class DevolucionesPagina extends Pagina {
 
     private final Cargador carga = new Cargador();
     private ToggleButton pestanaClientes;
+    private ToggleButton pestanaSucursales;
     private DatePicker desde;
     private DatePicker hasta;
     private ComboBox<Sucursal> sucursal;
@@ -62,14 +64,17 @@ public class DevolucionesPagina extends Pagina {
     private HBox periodo;
     /** Sucursal del supervisor; {@code null} = administrador. */
     private final Sucursal fija;
+    /** Abre la devolución de un cliente en la caja del supervisor (se hace sobre su ticket). */
+    private final Runnable enCaja;
 
     public DevolucionesPagina(AdminContexto a) {
-        this(a, null);
+        this(a, null, null);
     }
 
-    public DevolucionesPagina(AdminContexto a, Sucursal fija) {
+    public DevolucionesPagina(AdminContexto a, Sucursal fija, Runnable enCaja) {
         super(a);
         this.fija = fija;
+        this.enCaja = enCaja;
     }
 
     @Override
@@ -84,18 +89,27 @@ public class DevolucionesPagina extends Pagina {
 
     @Override
     protected Node construir() {
+        Button nueva = Ui.principal(fija == null ? "Devolución de sucursal" : "Devolución de un cliente",
+                "mdi2k-keyboard-return");
+        nueva.setOnAction(e -> {
+            if (fija == null) {
+                DialogoDevolucionSucursal.mostrar(a, this::alRegistrar);
+            } else {
+                enCaja.run();
+            }
+        });
         VBox pagina = Ui.pagina("Devoluciones", fija == null
-                ? "Lo que regresaron los clientes en las cajas y lo que las sucursales devolvieron a la bodega."
-                : "Lo que regresaron los clientes de " + fija.nombre() + ".");
+                ? "Lo que regresaron los clientes en las cajas y lo que las sucursales devolvieron al almacén."
+                : "Lo que regresaron los clientes de " + fija.nombre() + ".", nueva);
         ResumenMetricas resumen = new ResumenMetricas();
         metricaReembolsado = resumen.agregar("Reembolsado a clientes").principal();
         metricaDevoluciones = resumen.agregar("Devoluciones de clientes");
         metricaPerdida = resumen.agregar("No vendible (al costo)");
-        metricaSucursales = resumen.agregar("De sucursales a bodega");
+        metricaSucursales = resumen.agregar("De sucursales al almacén");
 
         Pestanas pestanas = new Pestanas();
         pestanaClientes = pestanas.agregar("De clientes");
-        ToggleButton pestanaSucursales = pestanas.agregar("De sucursales a bodega");
+        pestanaSucursales = pestanas.agregar("De sucursales al almacén");
         if (fija != null) {
             pestanas.setVisible(false);
             pestanas.setManaged(false);
@@ -132,19 +146,26 @@ public class DevolucionesPagina extends Pagina {
         barraClientes.setAlCambiar(this::filtrar);
         clientes = new TablaDatos<>(Diseno.Densidad.NORMAL);
         clientes.setClave(DevolucionService.Resumen::id);
-        clientes.fecha("Fecha", DevolucionService.Resumen::fecha, Formatos.FECHA_HORA).ancho(142);
-        clientes.dosLineas("Folio", DevolucionService.Resumen::folio, d -> "Ticket " + d.ventaFolio()).ancho(200);
-        clientes.texto("Sucursal", DevolucionService.Resumen::sucursal).ancho(170).columna().setVisible(fija == null);
+        clientes.fecha("Fecha", DevolucionService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        if (fija == null) {
+            clientes.texto("Folio", DevolucionService.Resumen::folio).ancho(162).minimo(162);
+            clientes.dosLineas("Sucursal", DevolucionService.Resumen::sucursal, d -> "Ticket " + d.ventaFolio()).flexible(206)
+                    .exportar(DevolucionService.Resumen::sucursal);
+            clientes.texto("Ticket", DevolucionService.Resumen::ventaFolio).ancho(190).oculta().siempreEnExcel();
+        } else {
+            clientes.dosLineas("Folio", DevolucionService.Resumen::folio, d -> "Ticket " + d.ventaFolio()).ancho(210).minimo(210);
+        }
         clientes.etiqueta("Tipo", DevolucionService.Resumen::tipo, t -> t == DevolucionService.Tipo.CAMBIO ? "Cambio"
-                : "Devolución", t -> t == DevolucionService.Tipo.CAMBIO ? Etiqueta.Tono.INFO : Etiqueta.Tono.AVISO).ancho(120);
-        clientes.dosLineas("Reembolso", d -> Dinero.formatear(d.reembolsoCentavos()), d -> d.metodo().nombre()).ancho(150);
-        clientes.dinero("No vendible", DevolucionService.Resumen::costoNoVendibleCentavos).ancho(120)
+                : "Devolución", t -> t == DevolucionService.Tipo.CAMBIO ? Etiqueta.Tono.INFO : Etiqueta.Tono.AVISO).ancho(114);
+        clientes.dosLineas("Reembolso", d -> Dinero.formatear(d.reembolsoCentavos()), d -> d.metodo().nombre()).ancho(136);
+        clientes.dinero("No vendible", DevolucionService.Resumen::costoNoVendibleCentavos).ancho(108)
                 .ayuda("Costo de lo que regresó dañado o caducado (no vuelve a venderse).");
         clientes.dosLineas("Motivo", DevolucionService.Resumen::motivo, d -> "Atendió " + d.usuario()
-                + (d.autorizo() == null || d.autorizo().equals(d.usuario()) ? "" : " · autorizó " + d.autorizo())).flexible(220);
+                + (d.autorizo() == null || d.autorizo().equals(d.usuario()) ? "" : " · autorizó " + d.autorizo())).flexible(180);
         clientes.acciones(Accion.<DevolucionService.Resumen>boton("mdi2p-printer-outline", "Comprobante", this::comprobante));
         clientes.setVacio(new EstadoVacio("mdi2k-keyboard-return", "No hay devoluciones de clientes en estas fechas.",
-                "Se registran en la caja con F7 o desde «Ventas del turno»."));
+                fija == null ? "Se registran en la caja con F7 o desde «Ventas del turno»."
+                        : "Cuando un cliente regrese algo, regístralo con «Devolución de un cliente»."));
         clientes.setSinResultados(EstadoVacio.sinResultados("No encontramos devoluciones con estos filtros.",
                 barraClientes::limpiar));
         VBox vistaClientes = Ui.panelTabla(barraClientes, clientes);
@@ -154,8 +175,8 @@ public class DevolucionesPagina extends Pagina {
         barraSucursales.setAlCambiar(this::filtrar);
         sucursales = new TablaDatos<>(Diseno.Densidad.NORMAL);
         sucursales.setClave(DevolucionSucursalService.Resumen::id);
-        sucursales.fecha("Fecha", DevolucionSucursalService.Resumen::fecha, Formatos.FECHA_HORA).ancho(142);
-        sucursales.texto("Folio", DevolucionSucursalService.Resumen::folio).ancho(170);
+        sucursales.fecha("Fecha", DevolucionSucursalService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        sucursales.texto("Folio", DevolucionSucursalService.Resumen::folio).ancho(162).minimo(162);
         sucursales.texto("Sucursal", DevolucionSucursalService.Resumen::sucursal).ancho(180);
         sucursales.numero("Productos", DevolucionSucursalService.Resumen::productos, String::valueOf).ancho(96);
         sucursales.dinero("Al costo", DevolucionSucursalService.Resumen::costoCentavos).ancho(120);
@@ -164,7 +185,7 @@ public class DevolucionesPagina extends Pagina {
         sucursales.dosLineas("Motivo", DevolucionSucursalService.Resumen::motivo, d -> "Registró " + d.usuario())
                 .flexible(220);
         sucursales.setVacio(new EstadoVacio("mdi2k-keyboard-return", "No hay devoluciones de sucursales en estas fechas.",
-                "Se registran en Surtidos con «Devolución de sucursal»."));
+                "Cuando una regrese mercancía, regístrala con «Devolución de sucursal»."));
         sucursales.setSinResultados(EstadoVacio.sinResultados("No encontramos devoluciones con esa búsqueda.",
                 barraSucursales::limpiar));
         VBox vistaSucursales = Ui.panelTabla(barraSucursales, sucursales);
@@ -184,6 +205,12 @@ public class DevolucionesPagina extends Pagina {
 
     @Override
     public void alMostrar() {
+        cargar();
+    }
+
+    /** Recién registrada: se ve en su pestaña. */
+    private void alRegistrar() {
+        pestanaSucursales.setSelected(true);
         cargar();
     }
 
@@ -231,9 +258,8 @@ public class DevolucionesPagina extends Pagina {
                 || Texto.contiene(d.motivo(), ts));
         List<DevolucionService.Resumen> visibles = clientes.visibles();
         metricaReembolsado.setValor(Dinero.formatear(visibles.stream().mapToLong(DevolucionService.Resumen::reembolsoCentavos)
-                .sum())).setContexto(Formatos.FECHA_CORTA.format(desde.getValue()) + " – "
-                + Formatos.FECHA_CORTA.format(hasta.getValue()));
-        metricaDevoluciones.setValor(String.valueOf(visibles.size()))
+                .sum())).setContexto(Formatos.periodo(desde.getValue(), hasta.getValue()));
+        metricaDevoluciones.setValor(visibles.size())
                 .setContexto(Texto.plural(visibles.stream().filter(x -> x.tipo() == DevolucionService.Tipo.CAMBIO).count(),
                         "cambio", "cambios"));
         long perdida = visibles.stream().mapToLong(DevolucionService.Resumen::costoNoVendibleCentavos).sum();
@@ -242,8 +268,10 @@ public class DevolucionesPagina extends Pagina {
         metricaSucursales.setValor(Dinero.formatear(sucursales.visibles().stream()
                         .mapToLong(DevolucionSucursalService.Resumen::costoCentavos).sum()))
                 .setContexto(Texto.plural(sucursales.visibles().size(), "devolución", "devoluciones") + " al costo");
-        barraClientes.exportar(clientes, "Devoluciones de clientes");        barraClientes.setResultados(Texto.plural(clientes.mostrados(), "devolución", "devoluciones"));
-        barraSucursales.exportar(sucursales, "Devoluciones de sucursales");        barraSucursales.setResultados(Texto.plural(sucursales.mostrados(), "devolución", "devoluciones"));
+        barraClientes.exportar(clientes, "Devoluciones de clientes");
+        barraClientes.setResultados(Texto.plural(clientes.mostrados(), "devolución", "devoluciones"));
+        barraSucursales.exportar(sucursales, "Devoluciones de sucursales");
+        barraSucursales.setResultados(Texto.plural(sucursales.mostrados(), "devolución", "devoluciones"));
     }
 
     private void comprobante(DevolucionService.Resumen d) {

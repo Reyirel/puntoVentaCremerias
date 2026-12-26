@@ -90,6 +90,11 @@ public class ResumenMetricas extends HBox {
             return this;
         }
 
+        /** Un conteo, con separador de miles. */
+        public Metrica setValor(long cuantos) {
+            return setValor(Texto.numero(cuantos));
+        }
+
         public Metrica setContexto(String texto) {
             contexto.setText(texto == null ? "" : texto);
             contexto.setVisible(texto != null && !texto.isBlank());

@@ -94,13 +94,14 @@ public class ComisionesPagina extends Pagina {
         barraReglas.setAlCambiar(this::filtrar);
         reglas = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         reglas.setClave(ComisionService.Regla::id);
-        reglas.dosLineas("Regla", ComisionService.Regla::nombre, r -> r.tipo().nombre()).ancho(240);
-        reglas.textoLargo("Condición", ComisionService.Regla::descripcion).flexible(280);
-        reglas.texto("Periodo", r -> r.periodo().nombre()).ancho(110);
+        reglas.dosLineas("Regla", ComisionService.Regla::nombre, r -> r.tipo().nombre()).flexible(230);
+        reglas.dosLineas("Condición", ComisionService.Regla::descripcion, r -> r.periodo().nombre()).flexible(280)
+                .exportar(ComisionService.Regla::descripcion);
+        reglas.texto("Periodo", r -> r.periodo().nombre()).ancho(110).oculta().siempreEnExcel();
         reglas.dosLineas("Aplica a", r -> r.usuario() == null ? "Todos los empleados" : r.usuario(),
-                r -> r.sucursal() == null ? "Todas las sucursales" : r.sucursal()).ancho(220);
+                r -> r.sucursal() == null ? "Todas las sucursales" : r.sucursal()).ancho(204);
         reglas.etiqueta("Estado", r -> r.activo() ? 0 : 1, v -> v == 0 ? "Activa" : "Inactiva",
-                v -> v == 0 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(120);
+                v -> v == 0 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(104);
         reglas.acciones(
                 Accion.<ComisionService.Regla>boton("mdi2p-pencil-outline", "Editar", this::formulario),
                 Accion.<ComisionService.Regla>boton("mdi2t-trash-can-outline", "Eliminar", this::eliminar).peligrosa());
@@ -191,7 +192,7 @@ public class ComisionesPagina extends Pagina {
             if (!porEmpleado.isEmpty()) {
                 long total = porEmpleado.values().stream().mapToLong(Long::longValue).sum();
                 totales.agregar("Total a pagar").principal().setValor(Dinero.formatear(total))
-                        .setContexto(Formatos.FECHA_CORTA.format(d) + " – " + Formatos.FECHA_CORTA.format(h));
+                        .setContexto(Formatos.periodo(d, h));
                 porEmpleado.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(4)
                         .forEach(e -> totales.agregar(e.getKey()).setValor(Dinero.formatear(e.getValue())));
             }
@@ -222,7 +223,7 @@ public class ComisionesPagina extends Pagina {
         }
         ComboBox<ComisionService.Medida> medida = new ComboBox<>(
                 FXCollections.observableArrayList(ComisionService.Medida.values()));
-        medida.setValue(nueva ? ComisionService.Medida.GRAMOS : r.medida());
+        medida.setValue(nueva ? ComisionService.Medida.UNIDADES : r.medida());
         CampoMasa gramos = new CampoMasa();
         TextField cantidad = new TextField();
         Campos.soloNumeros(cantidad, 0);
@@ -276,7 +277,10 @@ public class ComisionesPagina extends Pagina {
             }
             boolean enGramos = medida.getValue() == ComisionService.Medida.GRAMOS;
             contenedorCantidad.getChildren().setAll(enGramos ? gramos : piezas);
-            campoCantidad.ayuda(!enGramos || p == null ? null
+            // «1 kg por kilo» no dice nada: en lo que se pesa solo se explica si la merma le quita peso.
+            boolean kiloCompleto = u == Unidad.KG && p != null && p.gramajeNeto() != null
+                    && p.gramajeNeto().compareTo(Masa.KG.aGramos(BigDecimal.ONE)) == 0;
+            campoCantidad.ayuda(!enGramos || p == null || kiloCompleto ? null
                     : p.gramajeGramos() == null ? "Este producto aún no tiene gramaje: captúralo en Productos."
                     : "Cuenta el gramaje neto vendido: " + Masa.formatear(p.gramajeNeto())
                     + (u == Unidad.KG ? " por kilo" : " por pieza") + ".");
@@ -324,8 +328,20 @@ public class ComisionesPagina extends Pagina {
         tipo.valueProperty().addListener((o, x, y) -> actualizar.run());
         periodo.valueProperty().addListener((o, x, y) -> actualizar.run());
         medida.valueProperty().addListener((o, x, y) -> actualizar.run());
+        Unidad[] unidadElegida = {nueva ? null : r.unidad()};
         producto.valueProperty().addListener((o, x, y) -> {
             campoProducto.setError(null);
+            // Cada producto empieza en lo suyo: lo que se pesa, en kilos; lo demás, por pieza («10» son 10 leches,
+            // no 10 gramos). Lo que ya se eligió a mano se respeta mientras no cambie de unidad.
+            ProductoCatalogo p = SelectorProducto.valor(producto);
+            if (p != null && p.unidad() != unidadElegida[0]) {
+                unidadElegida[0] = p.unidad();
+                boolean seVendePorKilo = p.unidad() == Unidad.KG;
+                medida.setValue(seVendePorKilo ? ComisionService.Medida.GRAMOS : ComisionService.Medida.UNIDADES);
+                if (seVendePorKilo && gramos.gramos().isEmpty()) {
+                    gramos.selectorUnidad().setValue(Masa.KG);
+                }
+            }
             actualizar.run();
         });
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
@@ -355,7 +371,7 @@ public class ComisionesPagina extends Pagina {
             }
             ProductoCatalogo p = SelectorProducto.valor(producto);
             if (tipo.getValue() != ComisionService.Tipo.META_TOTAL && p == null) {
-                campoProducto.setError("Elige el producto.");
+                campoProducto.setError(SelectorProducto.falta(producto));
                 valido = false;
             }
             if (comision.centavosOCero() <= 0) {

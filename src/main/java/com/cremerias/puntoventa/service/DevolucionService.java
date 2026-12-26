@@ -147,25 +147,46 @@ public class DevolucionService {
         this.dispositivoId = dispositivoId;
     }
 
-    /** Ticket de la sucursal por su folio, con lo que aún se puede devolver de cada renglón. */
-    public Optional<VentaDevolvible> buscarVenta(String folio, String sucursalId) {
+    /**
+     * Tickets de la sucursal con ese folio, con lo que aún se puede devolver de cada renglón. Basta el
+     * número del final («123» encuentra ESPERANZA-19A6-000123); si hay varias cajas puede haber más de
+     * uno, el más reciente primero.
+     */
+    public List<VentaDevolvible> buscarVentas(String folio, String sucursalId) {
         if (folio == null || folio.isBlank()) {
-            return Optional.empty();
+            return List.of();
         }
+        String texto = folio.strip();
+        int inicio = texto.lastIndexOf('-') + 1;
+        String numero = texto.substring(inicio);
+        String completo = numero.matches("\\d{1,5}")
+                ? texto.substring(0, inicio) + "0".repeat(6 - numero.length()) + numero : texto;
+        String terminacion = completo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
         return database.con(c -> {
-            String ventaId;
-            try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT id FROM ventas WHERE folio = ? COLLATE NOCASE AND sucursal_id = ?")) {
-                ps.setString(1, folio.strip());
+            List<String> ids = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT id, folio = ? COLLATE NOCASE FROM ventas
+                    WHERE sucursal_id = ? AND (folio = ? COLLATE NOCASE OR folio LIKE '%-' || ? ESCAPE '\\')
+                    ORDER BY 2 DESC, fecha DESC LIMIT 10""")) {
+                ps.setString(1, completo);
                 ps.setString(2, sucursalId);
+                ps.setString(3, completo);
+                ps.setString(4, terminacion);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return Optional.empty();
+                    while (rs.next()) {
+                        ids.add(rs.getString(1));
+                        if (rs.getBoolean(2)) {
+                            // Escribió el folio completo: es ese y no otro.
+                            break;
+                        }
                     }
-                    ventaId = rs.getString(1);
                 }
             }
-            return Optional.of(venta(c, ventaId));
+            List<VentaDevolvible> tickets = new ArrayList<>();
+            for (String id : ids) {
+                tickets.add(venta(c, id));
+            }
+            return tickets;
         });
     }
 
@@ -339,8 +360,8 @@ public class DevolucionService {
                     ps.executeUpdate();
                 }
                 renglones.add(new Resultado.Renglon(r.descripcion(), r.unidad(), cantidad, importe, l.estado()));
-                descripcion.add(r.descripcion() + " " + r.unidad().formatear(cantidad)
-                        + (l.estado() == EstadoProducto.VENDIBLE ? "" : " (" + l.estado().name().toLowerCase() + ")"));
+                descripcion.add(r.unidad().formatear(cantidad) + " de " + r.descripcion()
+                        + (l.estado() == EstadoProducto.VENDIBLE ? "" : " (" + l.estado().corto().toLowerCase() + ")"));
             }
             bitacora.registrar(c, AccionBitacora.DEVOLUCION_VENTA, usuario, dispositivoId, "devoluciones_venta",
                     devolucionId, (tipo == Tipo.CAMBIO ? "Cambio" : "Devolución") + " del ticket " + venta.folio() + ": "

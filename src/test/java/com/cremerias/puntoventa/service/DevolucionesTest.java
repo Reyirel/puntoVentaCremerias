@@ -34,7 +34,7 @@ class DevolucionesTest extends EscenarioBase {
     }
 
     private DevolucionService.VentaDevolvible venta(Ticket t) {
-        return devoluciones.buscarVenta(t.folio(), matriz.id()).orElseThrow();
+        return devoluciones.buscarVentas(t.folio(), matriz.id()).getFirst();
     }
 
     private DevolucionService.Resultado devolver(Ticket t, int renglon, String cantidad,
@@ -43,6 +43,50 @@ class DevolucionesTest extends EscenarioBase {
         return devoluciones.registrar(Ids.nuevo(), t.ventaId(),
                 List.of(new DevolucionService.LineaDevolucion(detalle, new BigDecimal(cantidad), estado)),
                 DevolucionService.Tipo.DEVOLUCION, metodo, "El cliente no lo quiso", turno, cajero.usuario(), supervisor);
+    }
+
+    @Test
+    void elTicketSeEncuentraConElNumeroDelFinalDeSuFolio() {
+        Producto refresco = articulo("Refresco de cola 600 ml");
+        Ticket t = vender(turno, refresco, "1");
+        String folio = t.folio();
+        String numero = folio.substring(folio.lastIndexOf('-') + 1);
+        String conCaja = folio.substring(folio.indexOf('-') + 1);
+
+        for (String escrito : List.of(folio, folio.toLowerCase(), " " + folio + " ", conCaja, numero,
+                String.valueOf(Integer.parseInt(numero)))) {
+            List<DevolucionService.VentaDevolvible> tickets = devoluciones.buscarVentas(escrito, matriz.id());
+            assertEquals(1, tickets.size(), "«" + escrito + "» encuentra el ticket");
+            assertEquals(t.ventaId(), tickets.getFirst().ventaId());
+        }
+        for (String escrito : List.of("", " ", "%", "_", "999", "%" + numero, folio.substring(0, 4))) {
+            assertTrue(devoluciones.buscarVentas(escrito, matriz.id()).isEmpty(), "«" + escrito + "» no es de ningún ticket");
+        }
+        assertTrue(devoluciones.buscarVentas(folio, almacen.id()).isEmpty(), "solo los de su sucursal");
+    }
+
+    @Test
+    void siDosCajasLlevanElMismoNumeroSalenLosDosTicketsYElFolioCompletoEligeUno() {
+        Producto refresco = articulo("Refresco de cola 600 ml");
+        Ticket viejo = vender(turno, refresco, "1");
+        Ticket nuevo = vender(turno, refresco, "2");
+        String otraCaja = matriz.codigo() + "-ZZ99" + viejo.folio().substring(viejo.folio().lastIndexOf('-'));
+        db.enTransaccion(c -> {
+            try (var ps = c.prepareStatement("UPDATE ventas SET folio = ?, fecha = '2999-01-01T00:00:00Z' WHERE id = ?")) {
+                ps.setString(1, otraCaja);
+                ps.setString(2, nuevo.ventaId());
+                ps.executeUpdate();
+            }
+            return null;
+        });
+        String numero = viejo.folio().substring(viejo.folio().lastIndexOf('-') + 1);
+
+        assertEquals(List.of(nuevo.ventaId(), viejo.ventaId()), devoluciones.buscarVentas(numero, matriz.id()).stream()
+                .map(DevolucionService.VentaDevolvible::ventaId).toList(), "el más reciente primero");
+        assertEquals(List.of(viejo.ventaId()), devoluciones.buscarVentas(viejo.folio(), matriz.id()).stream()
+                .map(DevolucionService.VentaDevolvible::ventaId).toList());
+        assertEquals(List.of(nuevo.ventaId()), devoluciones.buscarVentas("zz99-" + numero, matriz.id()).stream()
+                .map(DevolucionService.VentaDevolvible::ventaId).toList());
     }
 
     @Test

@@ -144,7 +144,7 @@ public final class RecorridoGuiado {
         atras.getStyleClass().add("flat");
         atras.setOnAction(e -> ir(indice - 1));
         saltar.getStyleClass().addAll("flat", "recorrido-saltar");
-        saltar.setOnAction(e -> ir(indice + 1));
+        saltar.setOnAction(e -> ir(despuesDeSaltar()));
         siguiente.getStyleClass().add("accent");
         siguiente.setOnAction(e -> ir(indice + 1));
         saltar.managedProperty().bind(saltar.visibleProperty());
@@ -211,8 +211,23 @@ public final class RecorridoGuiado {
 
     // ------------------------------------------------------------------ pasos
 
+    /** Si se salta el «hazlo tú» que abre una ventana, tampoco tiene caso explicar lo que hay en ella. */
+    private int despuesDeSaltar() {
+        int siguientePaso = indice + 1;
+        while (!pasos.get(indice).enVentana() && siguientePaso < pasos.size() && pasos.get(siguientePaso).enVentana()) {
+            siguientePaso++;
+        }
+        return siguientePaso;
+    }
+
     private void ir(int nuevo) {
         if (terminado) {
+            return;
+        }
+        if (nuevo >= 0 && nuevo < pasos.size() && pasos.get(nuevo).enVentana() && pasos.get(nuevo).modo() == Modo.HACER
+                && ventanasAbiertas() == 0) {
+            // «Pulsa Cancelar» sin ninguna ventana abierta: no hay qué pulsar.
+            ir(nuevo > indice ? nuevo + 1 : nuevo - 1);
             return;
         }
         if (nuevo >= pasos.size()) {
@@ -528,7 +543,8 @@ public final class RecorridoGuiado {
     }
 
     private static void recorrer(Node n, List<Node> lista) {
-        if (!n.isVisible() || n.getStyleClass().contains("recorrido-capa")) {
+        // El menú lateral se salta: repite nombres de la pantalla («Rutas», «Productos») y no es lo que se explica.
+        if (!n.isVisible() || n.getStyleClass().contains("recorrido-capa") || n.getStyleClass().contains("nav-lateral")) {
             return;
         }
         lista.add(n);
@@ -582,10 +598,14 @@ public final class RecorridoGuiado {
         return s == null ? "" : com.cremerias.puntoventa.ui.componentes.Texto.normalizar(s).strip();
     }
 
-    /** Botón (o pestaña, menú) cuyo texto empieza con {@code texto}; el de más arriba si hay varios. */
+    /**
+     * Botón (o pestaña, menú) cuyo texto empieza con {@code texto}; el de más arriba si hay varios. Los
+     * que solo tienen ícono, como los de cada renglón, se buscan por su descripción («Ver lotes»).
+     */
     public static Function<Parent, Node> boton(String texto) {
         String buscado = sinMarcas(texto);
-        return r -> ultimo(r, n -> n instanceof ButtonBase b && sinMarcas(b.getText()).startsWith(buscado));
+        return r -> ultimo(r, n -> n instanceof ButtonBase b && (sinMarcas(b.getText()).startsWith(buscado)
+                || sinMarcas(b.getAccessibleText()).startsWith(buscado)));
     }
 
     /** Cualquier texto visible (botón, etiqueta, pestaña) que empiece con {@code texto}. */
@@ -601,11 +621,12 @@ public final class RecorridoGuiado {
                 .anyMatch(h -> h instanceof Label l && sinMarcas(l.getText()).startsWith(buscado)));
     }
 
-    /** Un campo de texto o lista por lo que dice cuando está vacío. */
+    /** Un campo de texto o lista por lo que dice cuando está vacío (o por su descripción, si es una lista). */
     public static Function<Parent, Node> indicacion(String inicio) {
         String buscado = sinMarcas(inicio);
         return r -> ultimo(r, n -> (n instanceof TextInputControl t && sinMarcas(t.getPromptText()).startsWith(buscado))
-                || (n instanceof ComboBoxBase<?> c && sinMarcas(c.getPromptText()).startsWith(buscado)));
+                || (n instanceof ComboBoxBase<?> c && (sinMarcas(c.getPromptText()).startsWith(buscado)
+                || sinMarcas(c.getAccessibleText()).startsWith(buscado))));
     }
 
     public static Function<Parent, Node> id(String id) {

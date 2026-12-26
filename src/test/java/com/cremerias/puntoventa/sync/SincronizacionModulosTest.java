@@ -340,7 +340,7 @@ class SincronizacionModulosTest {
 
         // La caja B, ya sin conexión, recibe la devolución de 2 piezas del ticket de A (reembolso a la tarjeta).
         DevolucionService enB = new DevolucionService(b.db, b.dispositivo);
-        String renglon = enB.buscarVenta(venta.folio(), sucursalId).orElseThrow().renglones().getFirst().ventaDetalleId();
+        String renglon = enB.buscarVentas(venta.folio(), sucursalId).getFirst().renglones().getFirst().ventaDetalleId();
         enB.registrar(Ids.nuevo(), venta.ventaId(), List.of(new DevolucionService.LineaDevolucion(renglon,
                         new BigDecimal("2"), DevolucionService.EstadoProducto.VENDIBLE)), DevolucionService.Tipo.DEVOLUCION,
                 DevolucionService.Metodo.TARJETA, "No era el sabor", b.turno, b.cajero.usuario(), b.supervisor);

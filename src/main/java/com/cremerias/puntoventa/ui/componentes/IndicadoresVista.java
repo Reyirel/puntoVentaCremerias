@@ -412,15 +412,17 @@ public class IndicadoresVista {
         grupoInventario.agregar("credito", "Saldo de crédito con el almacén");
 
         tablaKpis = new TablaDatos<>(Diseno.Densidad.COMPACTA);
-        tablaKpis.texto("KPI", IndicadoresService.Kpi::nombre).flexible(160);
+        tablaKpis.texto("Meta de", IndicadoresService.Kpi::nombre).flexible(160);
         tablaKpis.texto("Logrado", IndicadoresService.Kpi::logrado).ancho(130).numero();
         tablaKpis.texto("Meta", IndicadoresService.Kpi::meta).ancho(130).numero();
         tablaKpis.formato("Avance", k -> k.avancePct().orElse(-1.0), (k, v) -> v < 0 ? "Sin meta" : porcentaje(v)).numero().ancho(110);
-        tablaKpis.numero("Peso", IndicadoresService.Kpi::ponderacion, v -> v + "%").ancho(80);
-        tablaKpis.formato("Aporta", k -> k.avancePonderado().orElse(-1.0), (k, v) -> v < 0 ? "—" : porcentaje(v)).numero().ancho(100);
+        tablaKpis.numero("Vale", IndicadoresService.Kpi::ponderacion, v -> v + "%").ancho(80)
+                .ayuda("Cuánto pesa esta meta en el avance total.");
+        tablaKpis.formato("Suma", k -> k.avancePonderado().orElse(-1.0), (k, v) -> v < 0 ? "—" : porcentaje(v)).numero().ancho(100)
+                .ayuda("Lo que esta meta le suma al avance total: su avance por lo que vale.");
         tablaKpis.tabla().setPrefHeight(40 + 4 * 44 + 2);
         tablaKpis.tabla().setMinHeight(40 + 4 * 44 + 2);
-        tablaKpis.setVacio(new EstadoVacio("mdi2c-chart-donut", "Sin KPIs para este periodo.", null).compacto());
+        tablaKpis.setVacio(new EstadoVacio("mdi2c-chart-donut", "Sin metas para este periodo.", null).compacto());
         avanceTotal = new Label();
         avanceTotal.getStyleClass().add("panel-descripcion");
         VBox panelTabla = new VBox(tablaKpis.tabla());
@@ -453,7 +455,7 @@ public class IndicadoresVista {
     }
 
     private Node cabeceraKpis() {
-        Label t = new Label("KPIs ponderados");
+        Label t = new Label("Avance de las metas");
         t.getStyleClass().add("grupo-metricas-titulo");
         HBox h = new HBox(12, t, new Region(), avanceTotal);
         HBox.setHgrow(h.getChildren().get(1), Priority.ALWAYS);
@@ -490,10 +492,10 @@ public class IndicadoresVista {
         tablaConsolidado.dinero("Utilidad bruta", IndicadoresService.ConsolidadoFila::utilidadBruta).ancho(130);
         tablaConsolidado.dinero("Gastos", IndicadoresService.ConsolidadoFila::gastosCentavos).ancho(120);
         tablaConsolidado.dinero("Utilidad neta", IndicadoresService.ConsolidadoFila::utilidadNeta).ancho(130);
-        tablaConsolidado.formato("Meta", f -> f.cumplimientoPct().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
-                .numero().ancho(90).ayuda("Avance de la meta de venta del mes (solo si el periodo es un mes).");
-        tablaConsolidado.formato("KPIs", f -> f.avanceTotalPonderado().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
-                .numero().ancho(90).ayuda("Avance total ponderado de los KPIs.");
+        tablaConsolidado.formato("Meta venta", f -> f.cumplimientoPct().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
+                .numero().ancho(110).ayuda("Avance de la meta de venta del mes (solo si el periodo es un mes).");
+        tablaConsolidado.formato("Avance total", f -> f.avanceTotalPonderado().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
+                .numero().ancho(110).ayuda("Todas sus metas juntas: venta, kilos, artículos por ticket y utilidad.");
         tablaConsolidado.tabla().setPrefHeight(40 + 5 * 44 + 2);
         tablaConsolidado.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales activas.", null).compacto());
         VBox panelTabla = new VBox(tablaConsolidado.tabla());
@@ -634,7 +636,7 @@ public class IndicadoresVista {
         pintarGrafica(d);
 
         IndicadoresService.VentasDetalle v = d.ventas();
-        grupoVentas.valor("tickets", String.valueOf(v.tickets()));
+        grupoVentas.valor("tickets", Texto.numero(v.tickets()));
         grupoVentas.valor("ticket", sinVentas ? "—" : Dinero.formatear(v.ticketPromedioCentavos()));
         grupoVentas.valor("articulos", sinVentas ? "—" : uno(v.articulosPorTicket()));
         grupoVentas.valor("articulo", sinVentas ? "—" : Dinero.formatear(v.valorPromedioArticuloCentavos()));
@@ -681,9 +683,14 @@ public class IndicadoresVista {
         grupoInventario.valor("credito", Dinero.formatear(inv.saldoCreditoCentavos()));
 
         tablaKpis.setDatos(d.kpis().kpis());
+        // Una meta sin capturar no suma: sin decirlo, «30%» parecería ir mal aunque la única meta esté cumplida.
+        int posible = d.kpis().kpis().stream().filter(kpi -> kpi.avancePct().isPresent())
+                .mapToInt(IndicadoresService.Kpi::ponderacion).sum();
+        boolean faltan = d.kpis().kpis().stream().anyMatch(kpi -> kpi.avancePct().isEmpty());
         avanceTotal.setText(d.kpis().avanceTotalPonderado()
-                .map(a -> "Avance total ponderado: " + porcentaje(a))
-                .orElse(mismoMes(d) ? "Sin metas de KPI capturadas para este mes" : "Las metas de KPI son mensuales"));
+                .map(a -> "Avance total: " + porcentaje(a)
+                        + (faltan ? " de " + posible + "% posible (hay metas sin capturar)" : ""))
+                .orElse(mismoMes(d) ? "Sin metas capturadas para este mes" : "Las metas son por mes: elige un solo mes"));
     }
 
     private void pintarMeta(Datos d) {
@@ -703,7 +710,7 @@ public class IndicadoresVista {
             tarjetaMeta.valor("Sin meta", "No se ha capturado la meta de " + MESES[mes - 1].toLowerCase(ES));
             tarjetaMeta.sinDato(true);
             tarjetaMeta.barra(-1, null);
-            cuerpoMeta.getChildren().add(Ui.texto("Aún no se ha capturado la meta de " + MESES[mes - 1] + " " + anio + ".",
+            cuerpoMeta.getChildren().add(Ui.texto("Aún no se ha capturado la meta de " + MESES[mes - 1].toLowerCase(ES) + " de " + anio + ".",
                     "campo-ayuda"));
             if (esAdmin) {
                 Button capturar = Ui.boton("Capturar meta", "mdi2t-target", "accent");
@@ -716,7 +723,8 @@ public class IndicadoresVista {
         String estado = cumplimiento >= 100 ? "exito" : cumplimiento >= 80 ? "advertencia" : "peligro";
         String textoEstado = cumplimiento >= 100 ? "Meta alcanzada" : cumplimiento >= 80 ? "Cerca de la meta" : "Debajo de la meta";
         tarjetaMeta.sinDato(false);
-        tarjetaMeta.valor(porcentaje(cumplimiento), textoEstado + " · faltan " + Dinero.formatear(r.faltanteMeta()));
+        tarjetaMeta.valor(porcentaje(cumplimiento), textoEstado
+                + (r.faltanteMeta() > 0 ? " · faltan " + Dinero.formatear(r.faltanteMeta()) : ""));
         tarjetaMeta.barra(Math.max(0, Math.min(1.0, cumplimiento / 100.0)), estado);
 
         Label estadoTexto = new Label(textoEstado);
@@ -845,6 +853,7 @@ public class IndicadoresVista {
         CampoDinero campoVenta = new CampoDinero().normal();
         campoVenta.setPromptText("0.00");
         CampoMasa campoKilos = new CampoMasa();
+        campoKilos.selectorUnidad().setValue(Masa.KG);
         TextField campoArticulos = new TextField();
         Campos.soloNumeros(campoArticulos, 1);
         campoArticulos.setPromptText("0.0");
@@ -864,7 +873,7 @@ public class IndicadoresVista {
         d.setContenido(
                 Formulario.campo("Meta mensual de venta", campoVenta)
                         .ayuda("Con ella se calculan el avance, la meta diaria y lo que falta."),
-                Formulario.seccionSeparada("Metas de los KPIs", "Opcionales; si se dejan vacías, ese KPI no cuenta en el avance ponderado.",
+                Formulario.seccionSeparada("Otras metas", "Opcionales. Las que dejes vacías no suman en el avance total.",
                         Formulario.fila(Formulario.opcional("Kilos vendidos", campoKilos),
                                 Formulario.opcional("Artículos por ticket", campoArticulos)),
                         Formulario.opcional("Utilidad (%)", Formulario.conUnidad(campoUtilidad, "%"))));

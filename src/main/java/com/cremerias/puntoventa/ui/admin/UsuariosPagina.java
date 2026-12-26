@@ -12,7 +12,6 @@ import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
-import com.cremerias.puntoventa.ui.componentes.Errores;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.MaestroDetalle;
@@ -25,7 +24,6 @@ import javafx.collections.FXCollections;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 
@@ -34,6 +32,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** Usuarios: alta con rol y sucursal, edición, contraseña, horario, habilitación y borrado. */
 public class UsuariosPagina extends Pagina {
@@ -79,7 +78,7 @@ public class UsuariosPagina extends Pagina {
     @Override
     protected Node construir() {
         Button nuevo = Ui.principal("Nuevo usuario", "mdi2p-plus");
-        nuevo.setOnAction(e -> formulario(null));
+        nuevo.setOnAction(e -> nuevo(null));
         VBox pagina = Ui.pagina("Usuarios y horarios",
                 "Cada empleado tiene un rol y una sucursal. Si tiene horario y no lo cumple, su acceso se bloquea.", nuevo);
 
@@ -97,12 +96,12 @@ public class UsuariosPagina extends Pagina {
         tabla.setClave(f -> f.usuario().id());
         tabla.dosLineas("Empleado", f -> f.usuario().nombreCompleto(), f -> "Usuario: " + f.usuario().usuario()).flexible(220);
         tabla.nodo("Rol", f -> Etiqueta.conIcono(f.usuario().rol().nombre(), f.usuario().rol().icono(), Etiqueta.Tono.NEUTRO))
-                .ancho(170).exportar(f -> f.usuario().rol().nombre());
-        tabla.textoLargo("Sucursal", UsuarioService.Fila::sucursal).ancho(226);
+                .ancho(150).exportar(f -> f.usuario().rol().nombre());
+        tabla.textoLargo("Sucursal", UsuarioService.Fila::sucursal).flexible(200);
         var columnaHorario = tabla.etiqueta("Horario", f -> f.usuario().rol() == Rol.ADMINISTRADOR ? 2 : f.tieneHorario() ? 0 : 1,
                 v -> v == 0 ? "Con horario" : v == 1 ? "A cualquier hora" : "Siempre (admin.)",
                 v -> v == 0 ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(150);
-        var columnaEstado = tabla.etiqueta("Estado", UsuariosPagina::estado, e -> e.texto, e -> e.tono).ancho(170);
+        var columnaEstado = tabla.etiqueta("Estado", UsuariosPagina::estado, e -> e.texto, e -> e.tono).ancho(160);
         var columnaAcciones = tabla.acciones(
                 Accion.<UsuarioService.Fila>boton("mdi2p-pencil-outline", "Editar", f -> formulario(f.usuario())),
                 Accion.<UsuarioService.Fila>boton("mdi2c-clock-edit-outline", "Horario",
@@ -116,7 +115,7 @@ public class UsuariosPagina extends Pagina {
                         .peligrosa());
         tabla.marcar("atenuada", f -> !f.usuario().activo());
         tabla.setVacio(new EstadoVacio("mdi2a-account-group-outline", "No hay usuarios.", null)
-                .accion("Nuevo usuario", "mdi2p-plus", () -> formulario(null)));
+                .accion("Nuevo usuario", "mdi2p-plus", () -> nuevo(null)));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos usuarios con estos filtros.", barra::limpiar));
         tabla.setAlActivar(f -> {
             mostrarDetalle(f);
@@ -153,6 +152,16 @@ public class UsuariosPagina extends Pagina {
         cargar();
     }
 
+    /** {@code nuevo}, o {@code nuevo:<id de la sucursal>} para que ya salga elegida. */
+    @Override
+    public void abrir(String seccion) {
+        if (seccion.equals("nuevo")) {
+            nuevo(null);
+        } else if (seccion.startsWith("nuevo:")) {
+            nuevo(seccion.substring("nuevo:".length()));
+        }
+    }
+
     private void cargar() {
         tabla.cargando("Cargando usuarios…");
         carga.cargar(() -> a.admin().usuarios().listar(), lista -> {
@@ -175,7 +184,8 @@ public class UsuariosPagina extends Pagina {
                 || Texto.contiene(f.usuario().usuario(), t))
                 && (TODOS_ROLES.equals(r) || f.usuario().rol().nombre().equals(r)));
         long bloqueados = tabla.datos().stream().filter(f -> estado(f) == Estado.BLOQUEADO).count();
-        barra.exportar(tabla, "Usuarios");        barra.setResultados(Texto.plural(tabla.total(), "usuario", "usuarios")
+        barra.exportar(tabla, "Usuarios");
+        barra.setResultados(Texto.plural(tabla.total(), "usuario", "usuarios")
                 + (bloqueados > 0 ? " · " + bloqueados + " con acceso bloqueado" : ""));
     }
 
@@ -196,10 +206,6 @@ public class UsuariosPagina extends Pagina {
         VBox horario = PanelDetalle.seccion("Horario", Ui.texto(u.rol() == Rol.ADMINISTRADOR
                 ? "Sin restricción de horario." : "Cargando…", "texto-secundario"));
         secciones.add(horario);
-        Label id = new Label(u.id());
-        id.getStyleClass().add("texto-id");
-        id.setWrapText(true);
-        secciones.add(PanelDetalle.seccion("Identificador interno", id));
         detalle.setContenido(secciones.toArray(Node[]::new));
 
         Button editar = Ui.principal("Editar", "mdi2p-pencil-outline");
@@ -236,7 +242,16 @@ public class UsuariosPagina extends Pagina {
         seccion.getChildren().set(1, v);
     }
 
+    /** @param sucursalId la sucursal ya elegida, o null (si solo hay una, sale elegida sola) */
+    private void nuevo(String sucursalId) {
+        formulario(null, sucursalId);
+    }
+
     private void formulario(Usuario u) {
+        formulario(u, u.sucursalId());
+    }
+
+    private void formulario(Usuario u, String sucursalId) {
         boolean nuevo = u == null;
         Dialogo d = new Dialogo(nuevo ? "Nuevo usuario" : "Editar usuario",
                 nuevo ? "Elige qué va a hacer y llena sus datos." : u.nombreCompleto(),
@@ -270,14 +285,16 @@ public class UsuariosPagina extends Pagina {
                 sucursal.setValue(actual != null && !actual.esAlmacen() ? actual : null);
             }
             campoRol.ayuda(r == null ? null : switch (r) {
-                case ADMINISTRADOR -> "Trabaja en el almacén central y administra todo el sistema.";
-                case SUPERVISOR -> "Vende y hace los cortes de las cajas de su sucursal.";
+                case ADMINISTRADOR -> "Trabaja en el almacén y administra todo el sistema.";
+                case SUPERVISOR -> "Vende, autoriza en la caja, hace los cortes y recibe lo que manda el almacén.";
                 case CAJERO -> "Vende y cobra en la caja de su sucursal.";
             });
         });
         rolCombo.setValue(nuevo ? Rol.CAJERO : u.rol());
-        if (!nuevo && u.rol() != Rol.ADMINISTRADOR) {
-            sucursal.getItems().stream().filter(s -> s.id().equals(u.sucursalId())).findFirst().ifPresent(sucursal::setValue);
+        if (nuevo && sucursalId == null && sucursal.getItems().size() == 1) {
+            sucursal.setValue(sucursal.getItems().getFirst());
+        } else if (nuevo || u.rol() != Rol.ADMINISTRADOR) {
+            sucursal.getItems().stream().filter(s -> s.id().equals(sucursalId)).findFirst().ifPresent(sucursal::setValue);
         }
         Formulario.Campo campoNombre = Formulario.campo("Nombre completo", nombre);
         Formulario.Campo campoUsuario = Formulario.campo("Usuario para iniciar sesión", usuario);
@@ -305,13 +322,13 @@ public class UsuariosPagina extends Pagina {
             campoSucursal.ayuda(y != null && a.admin().sucursales().esRuta(y.id())
                     ? "Es la cuenta del celular de ese camión." : null);
         });
-        VBox contenido = new VBox(14, campoNombre, campoUsuario);
+        // Quién es, qué hace y dónde; al final, con qué entra.
+        Node filaRol = Formulario.fila(campoRol, campoSucursal);
+        VBox contenido = new VBox(14, campoNombre, filaRol, campoUsuario);
         Node filaClaves = Formulario.fila(campoPassword, campoConfirmar);
         if (nuevo) {
             contenido.getChildren().add(filaClaves);
         }
-        Node filaRol = Formulario.fila(campoRol, campoSucursal);
-        contenido.getChildren().add(filaRol);
 
         // Lo primero al dar de alta: qué va a hacer la persona. Así cada quien llena solo lo suyo.
         Segmentado<String> tipo = new Segmentado<String>()
@@ -354,7 +371,7 @@ public class UsuariosPagina extends Pagina {
             mostrarTipo.run();
         }
         d.setContenido(contenido);
-        Runnable guardar = () -> {
+        Consumer<Boolean> guardarYSeguir = otro -> {
             String t = nuevo ? tipo.getValor() : CAJA;
             if (CAMION.equals(t)) {
                 guardarCamion(d, nombre, campoNombre, rolRuta.getValue(), rutaCamion.getValue(), pin, campoPin);
@@ -380,25 +397,34 @@ public class UsuariosPagina extends Pagina {
             if (!valido) {
                 return;
             }
-            String sucursalId = sucursal.getValue() == null ? null : sucursal.getValue().id();
+            String elegida = sucursal.getValue() == null ? null : sucursal.getValue().id();
             char[] clave = password.getPassword().toCharArray();
             Rol rolElegido = rolCombo.getValue();
             String nombreTexto = nombre.getText();
             String usuarioTexto = usuario.getText();
             a.guardar(d, (nuevo ? "Usuario creado: " : "Usuario actualizado: ") + nombreTexto.strip(),
                     () -> nuevo
-                            ? a.admin().usuarios().crear(nombreTexto, usuarioTexto, clave, rolElegido, sucursalId, a.usuario())
-                            : a.admin().usuarios().editar(u, nombreTexto, usuarioTexto, rolElegido, sucursalId, a.usuario()),
+                            ? a.admin().usuarios().crear(nombreTexto, usuarioTexto, clave, rolElegido, elegida, a.usuario())
+                            : a.admin().usuarios().editar(u, nombreTexto, usuarioTexto, rolElegido, elegida, a.usuario()),
                     () -> {
                         cargar();
-                        if (nuevo && rolElegido != Rol.ADMINISTRADOR) {
-                            ofrecerHorario(usuarioTexto.strip());
+                        if (otro) {
+                            nuevo(elegida); // casi siempre son varios de la misma sucursal
+                        } else if (nuevo && rolElegido != Rol.ADMINISTRADOR) {
+                            SiguientePaso.trasUsuario(a, () -> ofrecerHorario(usuarioTexto.strip()));
                         } else if (nuevo) {
                             ofrecerCuentaWeb(usuarioTexto.strip());
                         }
                     });
         };
+        Runnable guardar = () -> guardarYSeguir.accept(false);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        if (nuevo) {
+            Button otro = d.agregarBoton("Crear y agregar otro", "mdi2p-plus", () -> guardarYSeguir.accept(true), "");
+            // Los de un camión tienen su propio alta, que sigue en la ruta.
+            otro.visibleProperty().bind(tipo.valorProperty().isEqualTo(CAJA));
+            otro.managedProperty().bind(otro.visibleProperty());
+        }
         d.agregarBoton(nuevo ? "Crear usuario" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
@@ -447,7 +473,6 @@ public class UsuariosPagina extends Pagina {
                 });
     }
 
-    /** Al dar de alta a un empleado: sin horario puede entrar a cualquier hora, así que se ofrece fijarlo ya. */
     /** Un administrador nuevo casi siempre necesita entrar a la página web: se le ofrece de una vez. */
     private void ofrecerCuentaWeb(String usuarioTexto) {
         a.admin().usuarios().listar().stream().map(UsuarioService.Fila::usuario)
@@ -457,6 +482,7 @@ public class UsuariosPagina extends Pagina {
                         () -> DialogoCuentasApp.mostrar(a, nuevo)));
     }
 
+    /** Un empleado nuevo sin horario puede entrar a cualquier hora: se ofrece fijarlo ya. */
     private void ofrecerHorario(String usuarioTexto) {
         a.admin().usuarios().listar().stream().map(UsuarioService.Fila::usuario)
                 .filter(x -> x.usuario().equalsIgnoreCase(usuarioTexto)).findFirst()
