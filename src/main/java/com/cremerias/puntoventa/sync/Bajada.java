@@ -67,6 +67,14 @@ class Bajada {
     private final ConfigLocalRepository config = new ConfigLocalRepository();
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, List<Columna>> columnas = new HashMap<>();
+    /**
+     * Marca en {@code config_local} de que la nube ya tiene una tabla de {@link TablasNube#QUIZA_NO_ESTAN}. No lleva
+     * {@link #PREFIJO_CURSOR}: con eso se sabe si la caja ya bajó datos.
+     */
+    static final String PREFIJO_EXISTE = "nube.existe.";
+    private static final Duration VOLVER_A_BUSCAR = Duration.ofMinutes(30);
+    private final Map<String, java.time.Instant> noEstan = new HashMap<>();
+    private final Set<String> confirmadas = new java.util.HashSet<>();
 
     /** Columna de la base local (PRAGMA table_info). */
     private record Columna(String nombre, String tipo, boolean obligatoria, boolean conDefault) {
@@ -83,27 +91,67 @@ class Bajada {
     /** @return cuántas filas se guardaron. */
     int bajar(Nube nube) throws IOException, ErrorNube {
         Map<String, Cursor> guardados = database.con(this::leerCursores);
-        ObjectNode todas = json.createObjectNode();
-        for (String tabla : TablasNube.ORDEN) {
-            todas.set(tabla, desde(guardados.get(tabla)));
+        List<String> orden = lasQueEstan();
+        JsonNode respuesta;
+        while (true) {
+            ObjectNode todas = json.createObjectNode();
+            for (String tabla : orden) {
+                todas.set(tabla, desde(guardados.get(tabla)));
+            }
+            try {
+                respuesta = pedir(nube, todas);
+                break;
+            } catch (ErrorNube e) {
+                String falta = laQueFalta(e, orden);
+                if (falta == null) {
+                    throw e;
+                }
+                log.info("La nube todavía no tiene {}: se sincroniza lo demás", falta);
+                noEstan.put(falta, java.time.Instant.now());
+                orden = lasQueEstan();
+            }
         }
-        JsonNode respuesta = pedir(nube, todas);
+        confirmar(orden);
 
         int total = 0;
-        for (int i = 0; i < TablasNube.ORDEN.size(); i++) {
-            String tabla = TablasNube.ORDEN.get(i);
+        for (int i = 0; i < orden.size(); i++) {
+            String tabla = orden.get(i);
             JsonNode filas = respuesta.path(tabla);
             total += guardar(tabla, filas);
             if (filas.size() >= PAGINA) {
                 // Esta tabla trae más: se termina y las siguientes se piden una por una, en orden.
                 total += bajarCompleta(nube, tabla, ultimoCursor(tabla, filas));
-                for (String siguiente : TablasNube.ORDEN.subList(i + 1, TablasNube.ORDEN.size())) {
+                for (String siguiente : orden.subList(i + 1, orden.size())) {
                     total += bajarCompleta(nube, siguiente, desde(guardados.get(siguiente)));
                 }
                 break;
             }
         }
         return total;
+    }
+
+    private List<String> lasQueEstan() {
+        java.time.Instant limite = java.time.Instant.now().minus(VOLVER_A_BUSCAR);
+        noEstan.values().removeIf(desde -> desde.isBefore(limite));
+        return TablasNube.ORDEN.stream().filter(t -> !noEstan.containsKey(t)).toList();
+    }
+
+    private static String laQueFalta(ErrorNube e, List<String> pedidas) {
+        String mensaje = String.valueOf(e.getMessage());
+        return !mensaje.contains("No se puede sincronizar la tabla") ? null : TablasNube.QUIZA_NO_ESTAN.stream()
+                .filter(t -> pedidas.contains(t) && mensaje.contains(t)).findFirst().orElse(null);
+    }
+
+    /** Ya se pueden subir los cambios de estas tablas (ver {@link Subida}). */
+    private void confirmar(List<String> pedidas) {
+        for (String tabla : TablasNube.QUIZA_NO_ESTAN) {
+            if (pedidas.contains(tabla) && confirmadas.add(tabla)) {
+                database.enTransaccion(c -> {
+                    config.guardar(c, PREFIJO_EXISTE + tabla, "1");
+                    return null;
+                });
+            }
+        }
     }
 
     private int bajarCompleta(Nube nube, String tabla, ObjectNode cursor) throws IOException, ErrorNube {

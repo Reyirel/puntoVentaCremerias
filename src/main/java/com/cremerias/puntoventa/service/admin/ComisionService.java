@@ -14,6 +14,7 @@ import com.cremerias.puntoventa.util.Tiempo;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.DayOfWeek;
@@ -40,7 +41,9 @@ public class ComisionService {
     public enum Tipo {
         META_CANTIDAD("Meta de producto"),
         META_TOTAL("Meta de venta"),
-        POR_CANTIDAD("Por producto vendido");
+        POR_CANTIDAD("Por producto vendido"),
+        /** Un porcentaje de lo ganado (precio menos costo). Se guarda aparte, en comisiones_ganancia. */
+        POR_GANANCIA("Por ganancia");
 
         private final String nombre;
 
@@ -105,7 +108,24 @@ public class ComisionService {
     public record Regla(String id, String folio, String nombre, Tipo tipo, Medida medida, String productoId,
                         String producto, Unidad unidad, BigDecimal cantidadMeta, long importeMetaCentavos,
                         long comisionCentavos, Periodo periodo, String usuarioId, String usuario, String sucursalId,
-                        String sucursal, boolean activo) {
+                        String sucursal, boolean activo, BigDecimal porcentaje, String categoriaId, String categoria) {
+
+        public Regla(String id, String folio, String nombre, Tipo tipo, Medida medida, String productoId,
+                     String producto, Unidad unidad, BigDecimal cantidadMeta, long importeMetaCentavos,
+                     long comisionCentavos, Periodo periodo, String usuarioId, String usuario, String sucursalId,
+                     String sucursal, boolean activo) {
+            this(id, folio, nombre, tipo, medida, productoId, producto, unidad, cantidadMeta, importeMetaCentavos,
+                    comisionCentavos, periodo, usuarioId, usuario, sucursalId, sucursal, activo, null, null, null);
+        }
+
+        /** @param categoriaId null para todos los productos */
+        public static Regla porGanancia(String id, String folio, String nombre, BigDecimal porcentaje,
+                                        String categoriaId, String categoria, Periodo periodo, String usuarioId,
+                                        String usuario, String sucursalId, String sucursal, boolean activo) {
+            return new Regla(id, folio, nombre, Tipo.POR_GANANCIA, Medida.UNIDADES, null, null, null, null, 0, 0,
+                    periodo, usuarioId, usuario, sucursalId, sucursal, activo, porcentaje, categoriaId, categoria);
+        }
+
 
         /** "Al vender 5 kg de Queso Oaxaca → $50.00" */
         public String descripcion() {
@@ -114,6 +134,8 @@ public class ComisionService {
                 case META_TOTAL -> "Al vender " + Dinero.formatear(importeMetaCentavos) + " → "
                         + Dinero.formatear(comisionCentavos);
                 case POR_CANTIDAD -> Dinero.formatear(comisionCentavos) + " por cada " + meta() + " de " + producto;
+                case POR_GANANCIA -> porcentaje.stripTrailingZeros().toPlainString() + " % de lo que se gana en "
+                        + (categoria == null ? "todo lo que venda" : categoria);
             };
         }
 
@@ -127,7 +149,7 @@ public class ComisionService {
     }
 
     private record Venta(String usuarioId, String usuario, String sucursalId, LocalDate dia, long total,
-                         Map<String, BigDecimal> cantidades) {
+                         Map<String, BigDecimal> cantidades, Map<String, Long> ganancias) {
     }
 
     private final Database database;
@@ -162,9 +184,61 @@ public class ComisionService {
                             Periodo.valueOf(rs.getString("periodo")), rs.getString("usuario_id"), rs.getString("usuario"),
                             rs.getString("sucursal_id"), rs.getString("sucursal"), rs.getBoolean("activo")));
                 }
+                lista.addAll(porGanancia(c));
                 return lista;
             }
         });
+    }
+
+    private static List<Regla> porGanancia(Connection c) throws java.sql.SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT r.*, k.nombre AS categoria, u.nombre_completo AS usuario, s.nombre AS sucursal
+                FROM comisiones_ganancia r
+                LEFT JOIN categorias k ON k.id = r.categoria_id
+                LEFT JOIN usuarios u ON u.id = r.usuario_id
+                LEFT JOIN sucursales s ON s.id = r.sucursal_id
+                WHERE r.eliminado_en IS NULL
+                ORDER BY r.activo DESC, r.nombre COLLATE NOCASE""");
+             ResultSet rs = ps.executeQuery()) {
+            List<Regla> lista = new ArrayList<>();
+            while (rs.next()) {
+                lista.add(Regla.porGanancia(rs.getString("id"), rs.getString("folio"), rs.getString("nombre"),
+                        BigDecimal.valueOf(rs.getDouble("porcentaje")), rs.getString("categoria_id"),
+                        rs.getString("categoria"), Periodo.valueOf(rs.getString("periodo")), rs.getString("usuario_id"),
+                        rs.getString("usuario"), rs.getString("sucursal_id"), rs.getString("sucursal"),
+                        rs.getBoolean("activo")));
+            }
+            return lista;
+        }
+    }
+
+    private static String tabla(Regla r) {
+        return r.tipo() == Tipo.POR_GANANCIA ? "comisiones_ganancia" : "reglas_comision";
+    }
+
+    private static void guardarPorGanancia(Connection c, Regla r, String id, String folio, String ahora)
+            throws java.sql.SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO comisiones_ganancia (id, folio, nombre, porcentaje, categoria_id, periodo, usuario_id,
+                                                 sucursal_id, activo, creado_en, actualizado_en)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET nombre = excluded.nombre, porcentaje = excluded.porcentaje,
+                    categoria_id = excluded.categoria_id, periodo = excluded.periodo, usuario_id = excluded.usuario_id,
+                    sucursal_id = excluded.sucursal_id, activo = excluded.activo,
+                    actualizado_en = excluded.actualizado_en""")) {
+            ps.setString(1, id);
+            ps.setString(2, folio);
+            ps.setString(3, r.nombre().strip());
+            ps.setDouble(4, r.porcentaje().doubleValue());
+            ps.setString(5, r.categoriaId());
+            ps.setString(6, r.periodo().name());
+            ps.setString(7, r.usuarioId());
+            ps.setString(8, r.sucursalId());
+            ps.setBoolean(9, r.activo());
+            ps.setString(10, ahora);
+            ps.setString(11, ahora);
+            ps.executeUpdate();
+        }
     }
 
     /** Crea (id nulo) o edita una regla. Devuelve el folio. */
@@ -176,7 +250,9 @@ public class ComisionService {
             boolean nueva = r.id() == null;
             String id = nueva ? Ids.nuevo() : r.id();
             String folio = bitacora.siguienteFolio(c, AccionBitacora.REGLA_COMISION_CREADA.prefijo(), dispositivoId);
-            if (nueva) {
+            if (r.tipo() == Tipo.POR_GANANCIA) {
+                guardarPorGanancia(c, r, id, folio, ahora);
+            } else if (nueva) {
                 try (PreparedStatement ps = c.prepareStatement("""
                         INSERT INTO reglas_comision (id, folio, nombre, tipo, producto_id, cantidad_meta, importe_meta_centavos,
                                                      comision_centavos, periodo, usuario_id, sucursal_id, activo, medida,
@@ -202,7 +278,7 @@ public class ComisionService {
                 }
             }
             return bitacora.registrar(c, nueva ? AccionBitacora.REGLA_COMISION_CREADA : AccionBitacora.REGLA_COMISION_EDITADA,
-                    quien, dispositivoId, "reglas_comision", id, r.nombre().strip() + ": " + r.descripcion()
+                    quien, dispositivoId, tabla(r), id, r.nombre().strip() + ": " + r.descripcion()
                             + " (" + r.periodo().nombre().toLowerCase() + (r.activo() ? "" : ", inactiva") + ")", folio);
         });
     }
@@ -231,14 +307,14 @@ public class ComisionService {
         return database.enTransaccion(c -> {
             String ahora = Tiempo.ahora();
             try (PreparedStatement ps = c.prepareStatement(
-                    "UPDATE reglas_comision SET eliminado_en = ?, activo = 0, actualizado_en = ? WHERE id = ?")) {
+                    "UPDATE " + tabla(r) + " SET eliminado_en = ?, activo = 0, actualizado_en = ? WHERE id = ?")) {
                 ps.setString(1, ahora);
                 ps.setString(2, ahora);
                 ps.setString(3, r.id());
                 ps.executeUpdate();
             }
             return bitacora.registrar(c, AccionBitacora.REGLA_COMISION_ELIMINADA, quien, dispositivoId,
-                    "reglas_comision", r.id(), r.nombre());
+                    tabla(r), r.id(), r.nombre());
         });
     }
 
@@ -247,14 +323,14 @@ public class ComisionService {
         Permisos.exigirAdministrador(quien, "recuperar comisiones");
         return database.enTransaccion(c -> {
             try (PreparedStatement ps = c.prepareStatement(
-                    "UPDATE reglas_comision SET eliminado_en = NULL, activo = ?, actualizado_en = ? WHERE id = ?")) {
+                    "UPDATE " + tabla(r) + " SET eliminado_en = NULL, activo = ?, actualizado_en = ? WHERE id = ?")) {
                 ps.setInt(1, r.activo() ? 1 : 0);
                 ps.setString(2, Tiempo.ahora());
                 ps.setString(3, r.id());
                 ps.executeUpdate();
             }
             return bitacora.registrar(c, AccionBitacora.REGLA_COMISION_EDITADA, quien, dispositivoId,
-                    "reglas_comision", r.id(), "Se deshizo la eliminación: " + r.nombre());
+                    tabla(r), r.id(), "Se deshizo la eliminación: " + r.nombre());
         });
     }
 
@@ -263,7 +339,7 @@ public class ComisionService {
         List<Regla> reglas = reglas().stream().filter(Regla::activo).toList();
         LocalDate hoy = Tiempo.leer(Tiempo.ahora()).atZone(ZoneId.systemDefault()).toLocalDate();
         LocalDate inicio = reglas.stream().map(r -> inicio(r.periodo(), desde)).min(LocalDate::compareTo).orElse(desde);
-        List<Venta> ventas = ventas(inicio, hasta);
+        List<Venta> ventas = ventas(inicio, hasta, reglas.stream().anyMatch(r -> r.tipo() == Tipo.POR_GANANCIA));
         Map<String, BigDecimal> gramajeNeto = gramajesNetos();
         List<Ganada> ganadas = new ArrayList<>();
         for (Regla regla : reglas) {
@@ -292,6 +368,17 @@ public class ComisionService {
                             if (total >= regla.importeMetaCentavos()) {
                                 ganadas.add(new Ganada(usuario, regla, e.getKey(), Dinero.formatear(total),
                                         regla.comisionCentavos()));
+                            }
+                        }
+                        case POR_GANANCIA -> {
+                            long ganancia = lista.stream().mapToLong(v -> regla.categoriaId() == null
+                                    ? v.ganancias().values().stream().mapToLong(Long::longValue).sum()
+                                    : v.ganancias().getOrDefault(regla.categoriaId(), 0L)).sum();
+                            long comision = BigDecimal.valueOf(ganancia).multiply(regla.porcentaje())
+                                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValue();
+                            if (comision > 0) {
+                                ganadas.add(new Ganada(usuario, regla, e.getKey(),
+                                        "Ganancia " + Dinero.formatear(ganancia), comision));
                             }
                         }
                         case META_CANTIDAD, POR_CANTIDAD -> {
@@ -333,7 +420,55 @@ public class ComisionService {
         });
     }
 
-    private List<Venta> ventas(LocalDate desde, LocalDate hasta) {
+    /**
+     * Lo ganado en cada venta, producto por producto: lo cobrado menos lo que costó la mercancía de la que salió, ya
+     * sin lo que el cliente regresó. Un producto que entró sin costo no cuenta: parecería que todo fue ganancia.
+     */
+    private static void ponerGanancias(Connection c, Map<String, Venta> ventas, LocalDate desde, LocalDate hasta,
+                                       ZoneId zona) throws java.sql.SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT x.venta_id, COALESCE(p.categoria_id, ''), SUM(x.importe) - SUM(x.costo)
+                FROM (
+                    SELECT y.venta_id, y.producto_id, SUM(y.importe) AS importe, SUM(y.costo) AS costo FROM (
+                        SELECT v.id AS venta_id, d.producto_id, d.importe_centavos AS importe, 0 AS costo,
+                               NULL AS con_costo
+                        FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
+                        WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
+                        UNION ALL
+                        SELECT v.id, e.producto_id, -e.importe_centavos, 0, NULL
+                        FROM ventas v JOIN devoluciones_venta d ON d.venta_id = v.id
+                        JOIN devolucion_venta_detalle e ON e.devolucion_id = d.id
+                        WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
+                        UNION ALL
+                        SELECT v.id, m.producto_id, 0, ROUND(-m.cantidad * COALESCE(l.costo_unitario_centavos, 0)),
+                               COALESCE(l.costo_unitario_centavos, 0) > 0
+                        FROM ventas v JOIN movimientos_inventario m ON m.referencia_id = v.id AND m.tipo = 'VENTA'
+                        LEFT JOIN lotes l ON l.id = m.lote_id
+                        WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
+                        UNION ALL
+                        SELECT v.id, m.producto_id, 0, ROUND(-m.cantidad * COALESCE(l.costo_unitario_centavos, 0)), NULL
+                        FROM ventas v JOIN devoluciones_venta d ON d.venta_id = v.id
+                        JOIN movimientos_inventario m ON m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'
+                        LEFT JOIN lotes l ON l.id = m.lote_id
+                        WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
+                    ) y GROUP BY y.venta_id, y.producto_id
+                    HAVING MIN(y.con_costo) = 1
+                ) x JOIN productos p ON p.id = x.producto_id
+                GROUP BY x.venta_id, p.categoria_id""")) {
+            ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
+            ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Venta v = ventas.get(rs.getString(1));
+                    if (v != null) {
+                        v.ganancias().put(rs.getString(2), rs.getLong(3));
+                    }
+                }
+            }
+        }
+    }
+
+    private List<Venta> ventas(LocalDate desde, LocalDate hasta, boolean conGanancia) {
         ZoneId zona = ZoneId.systemDefault();
         return database.con(c -> {
             Map<String, Venta> ventas = new LinkedHashMap<>();
@@ -356,7 +491,7 @@ public class ComisionService {
                             try {
                                 return new Venta(rs.getString(2), rs.getString(3), rs.getString(4),
                                         Tiempo.leer(rs.getString(5)).atZone(zona).toLocalDate(), rs.getLong(6),
-                                        new LinkedHashMap<>());
+                                        new LinkedHashMap<>(), new java.util.HashMap<>());
                             } catch (java.sql.SQLException ex) {
                                 throw new IllegalStateException(ex);
                             }
@@ -365,6 +500,9 @@ public class ComisionService {
                                 BigDecimal.valueOf(rs.getDouble(8)).setScale(3, RoundingMode.HALF_UP), BigDecimal::add);
                     }
                 }
+            }
+            if (conGanancia) {
+                ponerGanancias(c, ventas, desde, hasta, zona);
             }
             return new ArrayList<>(ventas.values());
         });
@@ -411,6 +549,13 @@ public class ComisionService {
     private static void validar(Regla r) {
         if (r.nombre() == null || r.nombre().isBlank()) {
             throw new IllegalArgumentException("Escribe un nombre para la comisión.");
+        }
+        if (r.tipo() == Tipo.POR_GANANCIA) {
+            if (r.porcentaje() == null || r.porcentaje().signum() <= 0
+                    || r.porcentaje().compareTo(BigDecimal.valueOf(100)) > 0) {
+                throw new IllegalArgumentException("El porcentaje debe ser mayor a 0 y hasta 100.");
+            }
+            return;
         }
         if (r.comisionCentavos() <= 0) {
             throw new IllegalArgumentException("La comisión debe ser mayor a cero.");

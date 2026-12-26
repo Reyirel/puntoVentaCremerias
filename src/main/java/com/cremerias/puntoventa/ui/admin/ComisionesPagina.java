@@ -84,7 +84,7 @@ public class ComisionesPagina extends Pagina {
         Button nueva = Ui.principal("Nueva comisión", "mdi2p-plus");
         nueva.setOnAction(e -> formulario(null));
         VBox pagina = Ui.pagina("Comisiones",
-                "Premios por llegar a una meta de producto o de venta, o por cada cantidad vendida.", nueva);
+                "Premios por llegar a una meta, por cada cantidad vendida o por lo que se gana.", nueva);
         pestanas = new Pestanas();
         pestanaReglas = pestanas.agregar("Cómo se calculan");
         pestanaGanadas = pestanas.agregar("Comisiones ganadas");
@@ -227,6 +227,25 @@ public class ComisionesPagina extends Pagina {
         nombre.setPromptText("Ej. Meta de queso Oaxaca");
         ComboBox<ComisionService.Tipo> tipo = new ComboBox<>(FXCollections.observableArrayList(ComisionService.Tipo.values()));
         tipo.setValue(nueva ? ComisionService.Tipo.META_CANTIDAD : r.tipo());
+        if (!nueva) {
+            // Por ganancia se guarda aparte: una comisión hecha no se cambia de una clase a la otra.
+            boolean esPorGanancia = r.tipo() == ComisionService.Tipo.POR_GANANCIA;
+            tipo.getItems().removeIf(t -> (t == ComisionService.Tipo.POR_GANANCIA) != esPorGanancia);
+        }
+        TextField porcentaje = new TextField(nueva || r.porcentaje() == null ? ""
+                : r.porcentaje().stripTrailingZeros().toPlainString());
+        Campos.soloNumeros(porcentaje, 2);
+        porcentaje.setAlignment(Pos.CENTER_RIGHT);
+        porcentaje.setPromptText("5");
+        var todoLoQueVenda = new com.cremerias.puntoventa.repository.ProductoRepository.Categoria(null, "Todos los productos");
+        List<com.cremerias.puntoventa.repository.ProductoRepository.Categoria> categorias = new ArrayList<>();
+        categorias.add(todoLoQueVenda);
+        categorias.addAll(a.admin().productos().categorias());
+        ComboBox<com.cremerias.puntoventa.repository.ProductoRepository.Categoria> categoria =
+                new ComboBox<>(FXCollections.observableArrayList(categorias));
+        categoria.setConverter(Combos.de(com.cremerias.puntoventa.repository.ProductoRepository.Categoria::nombre));
+        categoria.setValue(nueva || r.categoriaId() == null ? todoLoQueVenda
+                : categorias.stream().filter(k -> r.categoriaId().equals(k.id())).findFirst().orElse(todoLoQueVenda));
         List<ProductoCatalogo> productos = a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList();
         ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(productos);
         if (!nueva && r.productoId() != null) {
@@ -274,6 +293,9 @@ public class ComisionesPagina extends Pagina {
         Formulario.Campo campoImporte = Formulario.campo("Importe vendido para ganar la comisión", importeMeta);
         VBox bloqueImporte = new VBox(12, campoImporte);
         Formulario.Campo campoComision = Formulario.campo("Comisión", comision);
+        Formulario.Campo campoPorcentaje = Formulario.campo("Porcentaje de la ganancia", Formulario.conUnidad(porcentaje, "%"));
+        porcentaje.textProperty().addListener((o, x, y) -> campoPorcentaje.setError(null));
+        VBox bloqueGanancia = new VBox(12, Formulario.fila(campoPorcentaje, Formulario.campo("De qué productos", categoria)));
         // Explicación sencilla del tipo elegido, con un ejemplo
         Label explicacionTitulo = Ui.texto("", "explicacion-regla-titulo");
         Label explicacionTexto = Ui.texto("", "explicacion-regla-texto");
@@ -296,8 +318,13 @@ public class ComisionesPagina extends Pagina {
                     : "Cuenta el gramaje neto vendido: " + Masa.formatear(p.gramajeNeto())
                     + (u == Unidad.KG ? " por kilo" : " por pieza") + ".");
             boolean total = tipo.getValue() == ComisionService.Tipo.META_TOTAL;
-            bloqueProducto.setVisible(!total);
-            bloqueProducto.setManaged(!total);
+            boolean porGanancia = tipo.getValue() == ComisionService.Tipo.POR_GANANCIA;
+            for (Node n : List.of(bloqueGanancia, campoComision)) {
+                n.setVisible((n == bloqueGanancia) == porGanancia);
+                n.setManaged((n == bloqueGanancia) == porGanancia);
+            }
+            bloqueProducto.setVisible(!total && !porGanancia);
+            bloqueProducto.setManaged(!total && !porGanancia);
             bloqueImporte.setVisible(total);
             bloqueImporte.setManaged(total);
             String enElPeriodo = switch (periodo.getValue()) {
@@ -325,6 +352,15 @@ public class ComisionesPagina extends Pagina {
                             + "•  Vende 10 leches → $50 (juntó 10 una vez)\n"
                             + "•  Vende 30 leches → $150 (juntó 10 tres veces)");
                 }
+                case POR_GANANCIA -> {
+                    explicacionTitulo.setText("Una parte de lo que se gana");
+                    explicacionTexto.setText("La ganancia es el precio menos lo que costó la mercancía, sin contar lo que "
+                            + "devolvieron. Lo que entró sin costo no suma. Todavía no descuenta renta, sueldos ni otros gastos.");
+                    explicacionEjemplo.setText("Ejemplo: «El 5 % de lo que se gana en quesos " + enElPeriodo + "».\n"
+                            + "•  Vende $5,000 de quesos que costaron $4,000 → se ganaron $1,000 → le tocan $50\n"
+                            + "•  Si vende con pérdida → $0\n"
+                            + "Si haces una para todos los productos y otra para quesos, en los quesos se pagan las dos.");
+                }
                 case META_TOTAL -> {
                     explicacionTitulo.setText("Un premio si llega a cierto importe vendido");
                     explicacionTexto.setText("Se paga una sola vez cuando el empleado vende en total, de cualquier "
@@ -336,7 +372,12 @@ public class ComisionesPagina extends Pagina {
                 }
             }
         };
-        tipo.valueProperty().addListener((o, x, y) -> actualizar.run());
+        tipo.valueProperty().addListener((o, x, y) -> {
+            if (nueva && y == ComisionService.Tipo.POR_GANANCIA && periodo.getValue() == ComisionService.Periodo.DIARIO) {
+                periodo.setValue(ComisionService.Periodo.SEMANAL);
+            }
+            actualizar.run();
+        });
         periodo.valueProperty().addListener((o, x, y) -> actualizar.run());
         medida.valueProperty().addListener((o, x, y) -> actualizar.run());
         Unidad[] unidadElegida = {nueva ? null : r.unidad()};
@@ -369,12 +410,29 @@ public class ComisionesPagina extends Pagina {
         }
         actualizar.run();
         d.setContenido(Formulario.fila(campoNombre, Formulario.campo("Tipo", tipo)), explicacion,
-                Formulario.seccionSeparada("Condición", null, bloqueProducto, bloqueImporte,
+                Formulario.seccionSeparada("Condición", null, bloqueProducto, bloqueImporte, bloqueGanancia,
                         Formulario.fila(campoComision, Formulario.campo("Periodo", periodo))),
                 Formulario.seccionSeparada("A quién aplica", null,
                         Formulario.fila(Formulario.campo("Empleado", empleado), Formulario.campo("Sucursal", sucursal)),
                         activa));
         Runnable guardar = () -> {
+            if (tipo.getValue() == ComisionService.Tipo.POR_GANANCIA) {
+                BigDecimal parte = porcentaje.getText() == null || porcentaje.getText().isBlank() ? BigDecimal.ZERO
+                        : new BigDecimal(porcentaje.getText().strip().replace(',', '.'));
+                if (parte.signum() <= 0 || parte.compareTo(BigDecimal.valueOf(100)) > 0) {
+                    campoPorcentaje.setError("Escribe un porcentaje mayor a 0 y hasta 100.");
+                    return;
+                }
+                var k = categoria.getValue();
+                String suNombre = nombre.getText() != null && !nombre.getText().isBlank() ? nombre.getText().strip()
+                        : "Por ganancia: " + (k.id() == null ? "todos los productos" : k.nombre());
+                var regla = ComisionService.Regla.porGanancia(nueva ? null : r.id(), nueva ? null : r.folio(), suNombre,
+                        parte, k.id(), k.id() == null ? null : k.nombre(), periodo.getValue(), empleado.getValue().id(),
+                        null, sucursal.getValue().id(), null, activa.isSelected());
+                a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + suNombre,
+                        () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
+                return;
+            }
             boolean valido = true;
             ProductoCatalogo p = SelectorProducto.valor(producto);
             if (tipo.getValue() != ComisionService.Tipo.META_TOTAL && p == null) {
@@ -405,7 +463,7 @@ public class ComisionesPagina extends Pagina {
         d.agregarBoton(nueva ? "Crear comisión" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(nombre);
-        d.vigilarCambios(nombre, tipo, producto, medida, gramos, cantidad, importeMeta, comision, periodo, empleado,
+        d.vigilarCambios(nombre, tipo, producto, medida, gramos, cantidad, importeMeta, comision, porcentaje, categoria, periodo, empleado,
                 sucursal, activa);
         a.dialogos().mostrar(d);
     }

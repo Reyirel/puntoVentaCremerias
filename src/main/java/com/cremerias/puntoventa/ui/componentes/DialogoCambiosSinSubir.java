@@ -53,6 +53,7 @@ public final class DialogoCambiosSinSubir {
             Map.entry("limites_sucursal", new String[] {"mínimo y máximo", "mínimos y máximos"}),
             Map.entry("ordenes_reabastecimiento", new String[] {"pedido de una sucursal", "pedidos de sucursales"}),
             Map.entry("reglas_comision", new String[] {"comisión", "comisiones"}),
+            Map.entry("comisiones_ganancia", new String[] {"comisión por ganancia", "comisiones por ganancia"}),
             Map.entry("devoluciones_venta", new String[] {"devolución de un cliente", "devoluciones de clientes"}),
             Map.entry("devoluciones_proveedor", new String[] {"devolución a un proveedor", "devoluciones a proveedores"}),
             Map.entry("devoluciones_sucursal", new String[] {"devolución de una sucursal", "devoluciones de sucursales"}),

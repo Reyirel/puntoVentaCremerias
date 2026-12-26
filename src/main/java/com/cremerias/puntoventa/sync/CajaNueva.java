@@ -106,6 +106,7 @@ public final class CajaNueva {
                 }
                 st.executeUpdate("DELETE FROM sync_outbox");
                 st.executeUpdate("DELETE FROM config_local WHERE clave LIKE '" + Bajada.PREFIJO_CURSOR + "%'");
+                st.executeUpdate("DELETE FROM config_local WHERE clave LIKE '" + Bajada.PREFIJO_EXISTE + "%'");
             }
             // Si la base no tenía caja, esta terminal se da de alta antes que las que bajen.
             new DispositivoRepository().obtenerOCrear(c, null);

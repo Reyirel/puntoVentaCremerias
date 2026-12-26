@@ -387,7 +387,7 @@ class SincronizacionModulosTest {
         /** Tablas con permiso de UPDATE en la nube (las demás son solo alta). */
         private static final Set<String> CON_CAMBIOS = Set.of("sucursales", "dispositivo", "usuarios", "sesiones",
                 "categorias", "productos", "presentaciones", "turnos_caja", "ventas", "limites_sucursal",
-                "ordenes_reabastecimiento", "reglas_comision", "metas_sucursal", "horarios", "bloqueos_acceso",
+                "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia", "metas_sucursal", "horarios", "bloqueos_acceso",
                 "configuracion_general", "alertas_sucursal", "gastos", "nomina_semanal", "reglas_precio",
                 "escalas_precio", "proveedores", "devoluciones_venta");
 

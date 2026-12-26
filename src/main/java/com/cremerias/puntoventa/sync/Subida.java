@@ -45,6 +45,8 @@ class Subida {
 
     private final Database database;
     private final SyncOutboxRepository outbox = new SyncOutboxRepository();
+    private final com.cremerias.puntoventa.repository.ConfigLocalRepository config =
+            new com.cremerias.puntoventa.repository.ConfigLocalRepository();
     private final ObjectMapper json = new ObjectMapper();
 
     /** Un cambio de la cola con las filas que se mandan por él ({@code {tabla, fila}}). */
@@ -93,6 +95,12 @@ class Subida {
         for (Pendiente p : pendientes) {
             if (!TablasNube.seSincroniza(p.tabla())) {
                 outbox.marcarError(c, p.id(), "La tabla " + p.tabla() + " no se sincroniza con la nube");
+                continue;
+            }
+            if (TablasNube.QUIZA_NO_ESTAN.contains(p.tabla())
+                    && config.obtener(c, Bajada.PREFIJO_EXISTE + p.tabla()).isEmpty()) {
+                // La nube aún no la tiene: espera su turno sin gastar intentos ni detener a los demás.
+                outbox.devolver(c, List.of(p.id()));
                 continue;
             }
             List<ObjectNode> filas = leer(c, p.tabla(), TablasNube.llave(p.tabla()), p.registroId());

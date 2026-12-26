@@ -55,7 +55,8 @@ public class Migraciones {
             "V21__tipo_de_sucursal.sql",
             "V22__motivo_de_diferencia_en_recepcion.sql",
             "V23__indices_de_existencias.sql",
-            "V24__cambiar_precio_en_tienda.sql"
+            "V24__cambiar_precio_en_tienda.sql",
+            "V25__comisiones_por_ganancia.sql"
     );
 
     /**

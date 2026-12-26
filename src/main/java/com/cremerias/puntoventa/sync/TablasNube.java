@@ -19,9 +19,15 @@ final class TablasNube {
             "devoluciones_proveedor", "devolucion_proveedor_detalle", "ajustes_inventario", "transformaciones",
             "devoluciones_venta", "devolucion_venta_detalle", "devoluciones_sucursal", "devolucion_sucursal_detalle",
             "recepciones_surtido", "recepcion_surtido_detalle", "aclaraciones_surtido", "cancelaciones_surtido",
-            "limites_sucursal", "ordenes_reabastecimiento", "reglas_comision",
+            "limites_sucursal", "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia",
             "metas_sucursal", "gastos", "nomina_semanal", "horarios", "bloqueos_acceso", "configuracion_general",
             "alertas_sucursal", "bitacora", "sesiones", "bitacora_accesos");
+
+    /**
+     * Tablas que la nube quizá todavía no tiene, porque su migración se aplica aparte. Mientras no existan, lo demás
+     * se sincroniza igual y lo de estas se queda en la cola, sin contar como error.
+     */
+    static final java.util.Set<String> QUIZA_NO_ESTAN = java.util.Set.of("comisiones_ganancia");
 
     static final String CREDENCIALES = "usuarios_credenciales";
 

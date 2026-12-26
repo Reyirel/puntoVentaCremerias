@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-m";
+    static final String EDICION = "2026-12-26-n";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -46,6 +46,9 @@ final class Novedades {
             return List.of(fondo, corte, entrar, coma, buscar, deshacer);
         }
         return List.of(
+                new Novedad("mdi2p-percent-outline", "Comisiones por ganancia",
+                        "En «Comisiones», elige el tipo «Por ganancia»: pagas un porcentaje de lo que se gana, en todo o en "
+                                + "una categoría."),
                 new Novedad("mdi2a-account-clock-outline", "Quién llegó tarde y quién faltó",
                         "En «Usuarios y horarios», pestaña «Entradas y retardos». Y al capturar la nómina ves cuántos días "
                                 + "vino cada quien; si faltó, puedes descontarlo con un botón."),

@@ -108,6 +108,31 @@ class SincronizacionTest {
     }
 
     @Test
+    void siLaNubeAunNoTieneUnaTablaNuevaLoDemasSeSincronizaYEsaEspera() throws Exception {
+        conDatosDeEjemplo();
+        nube.noTiene.add("comisiones_ganancia");
+        database.con(c -> c.createStatement().execute("INSERT INTO comisiones_ganancia (id, folio, nombre, porcentaje, "
+                + "periodo, creado_en, actualizado_en) VALUES ('" + UUID.randomUUID() + "', 'RC-1', 'Todo', 5, 'SEMANAL', "
+                + "'2026-12-26T10:00:00.000Z', '2026-12-26T10:00:00.000Z')"));
+        String enEspera = "SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL AND intentos = 0 AND tabla = 'comisiones_ganancia'";
+        nube.fila("categorias", "id", UUID.randomUUID().toString(), "2026-12-26T10:00:00+00:00", "nombre", "Nueva en la nube",
+                "orden", 1, "activo", true, "creado_en", "2026-12-26T10:00:00+00:00", "actualizado_en", "2026-12-26T10:00:00+00:00");
+
+        for (int vuelta = 0; vuelta < 3; vuelta++) {
+            new Subida(database).subir(nube);
+            new Bajada(database).bajar(nube);
+        }
+        assertEquals(1, contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL"));
+        assertEquals(1, contar(enEspera), "sigue en la cola, sin gastar intentos");
+        assertEquals(1, contar("SELECT COUNT(*) FROM categorias WHERE nombre = 'Nueva en la nube'"));
+
+        nube.noTiene.clear();
+        new Bajada(database).bajar(nube);
+        assertEquals(1, new Subida(database).subir(nube));
+        assertEquals(0, contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL"));
+    }
+
+    @Test
     void sinConexionTodoRegresaALaColaSinContarComoIntento() {
         conDatosDeEjemplo();
         int encolados = contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL");
@@ -416,6 +441,8 @@ class SincronizacionTest {
         Function<JsonNode, String> errorDelLote = cambios -> null;
         /** Registros que se borraron a mano en la nube. */
         final Set<String> perdidos = new HashSet<>();
+        /** Tablas cuya migración todavía no se aplica en la nube. */
+        final Set<String> noTiene = new HashSet<>();
         boolean sinConexion;
         Runnable alRecibir;
         int llamadasBajada;
@@ -443,6 +470,9 @@ class SincronizacionTest {
             }
             return switch (funcion) {
                 case "subir_cambios" -> {
+                    for (JsonNode cambio : parametros.get("p_cambios")) {
+                        siLaTiene(cambio.path("tabla").asText());
+                    }
                     if (alRecibir != null) {
                         alRecibir.run();
                         alRecibir = null;
@@ -459,7 +489,12 @@ class SincronizacionTest {
                     subidas.add(parametros);
                     yield IntNode.valueOf(parametros.get("p_cambios").size());
                 }
-                case "bajar_cambios" -> bajar(parametros);
+                case "bajar_cambios" -> {
+                    for (var it = parametros.get("p_cursores").fieldNames(); it.hasNext(); ) {
+                        siLaTiene(it.next());
+                    }
+                    yield bajar(parametros);
+                }
                 case "mi_perfil" -> JSON.createArrayNode();
                 case "registrar_caja" -> {
                     cajasRegistradas.add(parametros);
@@ -467,6 +502,12 @@ class SincronizacionTest {
                 }
                 default -> throw new ErrorNube(404, "No existe " + funcion);
             };
+        }
+
+        private void siLaTiene(String tabla) throws ErrorNube {
+            if (noTiene.contains(tabla)) {
+                throw new ErrorNube(404, "No se puede sincronizar la tabla " + tabla);
+            }
         }
 
         private JsonNode bajar(ObjectNode parametros) {
