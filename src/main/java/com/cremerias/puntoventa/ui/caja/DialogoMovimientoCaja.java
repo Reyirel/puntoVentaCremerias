@@ -27,9 +27,9 @@ final class DialogoMovimientoCaja {
     private DialogoMovimientoCaja() {
     }
 
-    static void mostrar(Dialogos dialogos, long efectivoDisponible, Resultado alAceptar) {
+    static void mostrar(Dialogos dialogos, long efectivoDisponible, boolean ciego, Resultado alAceptar) {
         Dialogo d = new Dialogo("Entrada / retiro de efectivo",
-                "Efectivo en caja: " + Dinero.formatear(efectivoDisponible), "mdi2s-swap-horizontal",
+                ciego ? "Queda anotado para tu corte." : "Efectivo en caja: " + Dinero.formatear(efectivoDisponible), "mdi2s-swap-horizontal",
                 Dialogo.Tono.ACENTO);
 
         ToggleGroup tipo = new ToggleGroup();
@@ -90,7 +90,8 @@ final class DialogoMovimientoCaja {
             }
             // Antes de pedir la autorización: no se puede retirar más de lo que hay en el cajón.
             if (retiro.isSelected() && valor > efectivoDisponible) {
-                error.setText("Solo hay " + Dinero.formatear(efectivoDisponible) + " en efectivo en la caja.");
+                error.setText(ciego ? "No hay tanto efectivo en la caja."
+                        : "Solo hay " + Dinero.formatear(efectivoDisponible) + " en efectivo en la caja.");
                 error.setVisible(true);
                 monto.requestFocus();
                 return;

@@ -1542,7 +1542,7 @@ public class CajaController {
             return;
         }
         long disponible = ctx.caja().resumen(turno).efectivoEsperado();
-        DialogoMovimientoCaja.mostrar(dialogos, disponible, (tipo, monto, concepto) -> {
+        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), (tipo, monto, concepto) -> {
             if (tipo == TipoMovimiento.RETIRO) {
                 autorizar("retiro de " + Dinero.formatear(monto),
                         autorizador -> registrarMovimiento(tipo, monto, concepto, autorizador));
@@ -1593,7 +1593,7 @@ public class CajaController {
             return;
         }
         ResumenTurno resumen = ctx.caja().resumen(turno);
-        DialogoCorte.mostrar(dialogos, resumen, (contado, notas) -> {
+        DialogoCorte.mostrar(dialogos, resumen, deSucursal(), (contado, notas) -> {
             ResumenTurno final_;
             try {
                 final_ = ctx.caja().cerrar(turno, contado, notas, sesion.usuario());
@@ -1604,13 +1604,14 @@ public class CajaController {
             }
             String sucursal = ctx.nombreSucursal(sesion.usuario().sucursalId());
             List<TicketTexto.Linea> texto = TicketTexto.lineasCorte(final_, contado, sucursal, Instant.now(), notas,
-                    sesion.usuario().nombreCompleto());
+                    sesion.usuario().nombreCompleto(), deSucursal());
             long diferencia = contado - final_.efectivoEsperado();
             turno = null;
             actualizarInfoTurno();
             ctx.sincronizador().revisarAhora();
             DialogoTicket.mostrar(dialogos, avisos, "Corte de caja realizado",
-                    diferencia == 0 ? "La caja cuadró exacto." : (diferencia < 0 ? "Faltante de " : "Sobrante de ")
+                    deSucursal() ? "Contaste " + Dinero.formatear(contado) + ". La sede principal lo revisa."
+                            : diferencia == 0 ? "La caja cuadró exacto." : (diferencia < 0 ? "Faltante de " : "Sobrante de ")
                             + Dinero.formatear(Math.abs(diferencia)),
                     texto, this::turnoTerminado);
         });
@@ -1810,8 +1811,13 @@ public class CajaController {
         }
         ResumenTurno r = ctx.caja().resumen(turno);
         infoTurno.setText("Turno desde las " + HORA.format(turno.abiertoEn().atZone(ZoneId.systemDefault())));
-        infoVentas.setText((r.numeroVentas() == 1 ? "1 venta" : r.numeroVentas() + " ventas") + " · "
-                + Dinero.formatear(r.totalVentas()) + " vendido");
+        infoVentas.setText((r.numeroVentas() == 1 ? "1 venta" : r.numeroVentas() + " ventas")
+                + (deSucursal() ? "" : " · " + Dinero.formatear(r.totalVentas()) + " vendido"));
+    }
+
+    /** A la gente de la tienda no se le dice cuánto debe haber en el cajón: lo cuenta, y la sede principal compara. */
+    private boolean deSucursal() {
+        return sesion.usuario().rol() != Rol.ADMINISTRADOR;
     }
 
     private static String descripcionCorta(Producto p) {

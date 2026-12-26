@@ -5,6 +5,7 @@ import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Turno;
+import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.service.admin.CompraService;
@@ -62,7 +63,7 @@ class AjustesYTransformacionesTest extends EscenarioBase {
 
         BigDecimal antes = existencia(queso.id(), matriz.id());
         ajustes.registrar(Ids.nuevo(), matriz, queso, AjusteService.Motivo.SOBRANTE, new BigDecimal("0.250"), null, null,
-                null, supervisor);
+                null, administrador);
         mismo(antes.add(new BigDecimal("0.250")).toPlainString(), existencia(queso.id(), matriz.id()));
         String lote = consultar("SELECT lote_id FROM movimientos_inventario WHERE tipo = 'AJUSTE' AND sucursal_id = '"
                 + matriz.id() + "'");
@@ -90,19 +91,34 @@ class AjustesYTransformacionesTest extends EscenarioBase {
     }
 
     @Test
-    void elSupervisorSoloAjustaSuSucursalYElCajeroNoAjusta() {
+    void soloLaSedeMueveExistencias() {
         ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
-        ajustes.registrar(Ids.nuevo(), matriz, leche, AjusteService.Motivo.DANO, new BigDecimal("-1"), null, null, null,
-                supervisor);
-        assertThrows(IllegalStateException.class, () -> ajustes.registrar(Ids.nuevo(), almacen, leche,
-                AjusteService.Motivo.DANO, new BigDecimal("-1"), null, null, null, supervisor));
-        admin.sucursales().guardar(null, "SUR", "Cremería Sur", null, null, administrador);
-        Sucursal sur = admin.sucursales().listar().stream().filter(s -> s.codigo().equals("SUR")).findFirst().orElseThrow();
-        assertThrows(IllegalStateException.class, () -> ajustes.registrar(Ids.nuevo(), sur, leche,
-                AjusteService.Motivo.DANO, new BigDecimal("-1"), null, null, null, supervisor));
-        assertThrows(IllegalStateException.class, () -> ajustes.registrar(Ids.nuevo(), matriz, leche,
-                AjusteService.Motivo.DANO, new BigDecimal("-1"), null, null, null, cajero.usuario()));
-        assertEquals(1, numero("SELECT COUNT(*) FROM ajustes_inventario"));
+        for (Usuario u : java.util.List.of(supervisor, cajero.usuario())) {
+            for (AjusteService.Motivo m : AjusteService.Motivo.values()) {
+                assertThrows(IllegalStateException.class, () -> ajustes.registrar(Ids.nuevo(), matriz, leche, m,
+                        new BigDecimal(m.signo() > 0 ? "1" : "-1"), null, "D-1", "nota", u), m.name());
+            }
+        }
+        assertEquals(0, numero("SELECT COUNT(*) FROM ajustes_inventario"));
+        ProductoCatalogo paquete = paquete();
+        assertThrows(IllegalStateException.class, () -> transformaciones.registrar(Ids.nuevo(), matriz,
+                catalogoAdmin("Queso Oaxaca"), new BigDecimal("2"), paquete, new BigDecimal("4"), new BigDecimal("0.5"),
+                Map.of(paquete.principal().id(), 11000L), null, supervisor));
+    }
+
+    @Test
+    void elTicketDelCorteDeSucursalNoDiceLoEsperado() {
+        Turno turno = caja.abrir(cajero, 0);
+        long total = vender(turno, articulo("Leche entera 1 L"), "2").totalCentavos();
+        var r = caja.resumen(turno);
+        for (boolean ciego : new boolean[]{true, false}) {
+            String t = com.cremerias.puntoventa.ui.componentes.TicketTexto.lineasCorte(r, total - 700, "Centro",
+                    java.time.Instant.now(), null, "Ana", ciego).toString().toLowerCase();
+            assertTrue(t.contains("contado"));
+            assertEquals(!ciego, t.contains("esperado"));
+            assertEquals(!ciego, t.contains("faltante"));
+            assertEquals(!ciego, t.contains(com.cremerias.puntoventa.util.Dinero.formatear(total)));
+        }
     }
 
     @Test
@@ -189,10 +205,10 @@ class AjustesYTransformacionesTest extends EscenarioBase {
         ProductoCatalogo paquete = paquete();
         String presentacion = paquete.principal().id();
         assertThrows(IllegalArgumentException.class, () -> transformaciones.registrar(Ids.nuevo(), matriz, queso,
-                new BigDecimal("2"), paquete, new BigDecimal("4"), new BigDecimal("0.5"), Map.of(), null, supervisor));
+                new BigDecimal("2"), paquete, new BigDecimal("4"), new BigDecimal("0.5"), Map.of(), null, administrador));
 
         transformaciones.registrar(Ids.nuevo(), matriz, queso, new BigDecimal("2"), paquete, new BigDecimal("4"),
-                new BigDecimal("0.5"), Map.of(presentacion, 11000L), null, supervisor);
+                new BigDecimal("0.5"), Map.of(presentacion, 11000L), null, administrador);
         mismo("23", existencia(queso.id(), matriz.id()));
 
         Turno turno = caja.abrir(cajero, 0);

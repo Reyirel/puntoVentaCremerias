@@ -170,9 +170,6 @@ public final class RecorridosGuiados {
                     "Filtra por fecha", Destino.ver(boton("Periodo")),
                     "No se puede borrar", Destino.ver(tabla()))),
             Map.entry("ajustes", Map.of(
-                    "Convertir productos", Destino.ver(texto("Convertir productos")),
-                    "Existencias negativas", Destino.ver(texto("Existencias negativas")))),
-            Map.entry("sup.ajustes", Map.of(
                     "Convertir productos", Destino.ver(texto("Convertir productos")))),
             Map.entry("sup.recepcion", Map.of(
                     "Elige el surtido", Destino.hacer(boton("Recibir"),
@@ -195,7 +192,6 @@ public final class RecorridosGuiados {
                     "Las pestañas", Destino.ver(clase("pestanas")),
                     "Solo consulta", Destino.ver(tabla()))),
             Map.entry("sup.cortes", Map.of(
-                    "Faltante o sobrante", Destino.ver(texto("Diferencia")),
                     "Cortes anteriores", Destino.ver(tabla()))),
             Map.entry("sup.devoluciones", Map.of(
                     "Lo que ya se regresó", Destino.ver(tabla()))),

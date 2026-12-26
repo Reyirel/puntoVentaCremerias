@@ -73,7 +73,7 @@ public class CajaService {
             if (tipo == TipoMovimiento.RETIRO) {
                 long disponible = turnos.resumen(c, turno).efectivoEsperado();
                 if (monto > disponible) {
-                    throw new IllegalArgumentException("Solo hay " + Dinero.formatear(disponible) + " en efectivo en la caja.");
+                    throw new IllegalArgumentException("No hay tanto efectivo en la caja.");
                 }
             }
             turnos.registrarMovimiento(c, turno.id(), tipo.name(), monto, concepto.strip(), usuario.id(),

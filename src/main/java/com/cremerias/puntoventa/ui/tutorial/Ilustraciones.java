@@ -286,7 +286,7 @@ public final class Ilustraciones {
         return new Escena(p, t);
     }
 
-    /** Al cerrar el turno se cuenta el efectivo y se compara con lo que debía haber. */
+    /** Al cerrar el turno se cuenta el efectivo del cajón. */
     public static Escena corte() {
         Pane p = lienzo();
         StackPane calculadora = ficha("mdi2c-calculator-variant-outline", 96, "tut-acento");
@@ -306,8 +306,8 @@ public final class Ilustraciones {
         }
 
         VBox resumen = panel(230);
-        resumen.getChildren().addAll(fila("Esperado en caja", "$2,450.00"), fila("Contado", "$2,450.00"));
-        HBox cuadra = new HBox(8, icono("mdi2c-check-circle-outline", 20, "tut-icono-exito"), texto("El corte cuadra", "tut-exito"));
+        resumen.getChildren().addAll(fila("Billetes", "$2,300.00"), fila("Monedas", "$150.00"));
+        HBox cuadra = new HBox(8, icono("mdi2c-check-circle-outline", 20, "tut-icono-exito"), texto("Contado: $2,450.00", "tut-exito"));
         cuadra.setAlignment(Pos.CENTER_LEFT);
         cuadra.getStyleClass().add("tut-pie-panel");
         resumen.getChildren().add(cuadra);
@@ -934,7 +934,6 @@ public final class Ilustraciones {
                 {"mdi2c-cash-register", "Caja", "Vender y cobrar, igual que un cajero"},
                 {"mdi2c-calculator-variant-outline", "Cortes de caja", "Los cortes de los turnos de tu sucursal"},
                 {"mdi2t-truck-check-outline", "Recepción", "Confirmar lo que llega del almacén"},
-                {"mdi2c-clipboard-edit-outline", "Ajustes", "Corregir existencias: conteo, daño o caducidad"},
                 {"mdi2k-keyboard-return", "Devoluciones", "Lo que regresan tus clientes"}});
     }
 

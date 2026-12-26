@@ -79,15 +79,15 @@ public final class PasosTutorial {
                         + "escribe su usuario y contraseña y queda registrado quién autorizó.",
                 () -> Ilustraciones.autorizacion("¿Puedo cancelar esta venta?")));
         pasos.add(new Paso("Cierra tu turno con el corte",
-                "Al terminar el día presiona F9: cuenta el efectivo que tienes y escríbelo. La caja lo compara con lo que "
-                        + "debería haber según las ventas, entradas y retiros, y te dice si cuadra.",
+                "Al terminar el día presiona F9: cuenta todo el efectivo del cajón y escríbelo. Con eso se cierra tu "
+                        + "turno, y la sede principal revisa que cuadre.",
                 Ilustraciones::corte));
     }
 
     private static void pasosSupervisor(List<Paso> pasos) {
         pasos.add(new Paso("Tu menú de la sucursal",
                 "A la izquierda tienes todo lo de tu sucursal: Caja para vender, Cortes de caja, Recepción de lo que manda "
-                        + "el almacén, Ajustes, Devoluciones, Productos, Indicadores y Accesos. Ctrl+K te lleva a cualquiera.",
+                        + "el almacén, Devoluciones, Productos, Indicadores y Accesos. Ctrl+K te lleva a cualquiera.",
                 Ilustraciones::menuSupervisor));
         pasosCaja(pasos, true);
         pasos.add(new Paso("Recibe lo que manda el almacén",
@@ -95,10 +95,9 @@ public final class PasosTutorial {
                         + "llegó; con «Verificar con escáner» el sistema lo compara con lo enviado. Si algo no llegó o "
                         + "llegó dañado, márcalo y el administrador recibe el aviso.",
                 Ilustraciones::recepcionEscaner));
-        pasos.add(new Paso("Ajustes de inventario y devoluciones",
-                "Si algo se dañó o caducó, regístralo en Ajustes con su motivo. Para contar el inventario usa «Conteo "
-                        + "con escáner»: escaneas lo que hay y el sistema ajusta solo las diferencias. "
-                        + "Las devoluciones de tus clientes se hacen sobre el ticket y se registran con su motivo.",
+        pasos.add(new Paso("Devoluciones",
+                "Las devoluciones de tus clientes se hacen sobre el ticket y se registran con su motivo. Si la "
+                        + "existencia no cuadra o algo se echó a perder, avisa a la sede principal: ahí se corrige.",
                 Ilustraciones::peps));
         pasos.add(new Paso("Mira cómo va tu sucursal",
                 "En Indicadores ves las ventas del día y de la semana contra la meta. En Accesos desbloqueas a quien "

@@ -99,14 +99,8 @@ public class AjusteService {
         if (ubicacion == null || producto == null || motivo == null) {
             throw new IllegalArgumentException("Elige la ubicación, el producto y el motivo.");
         }
-        if (quien == null || quien.rol() == com.cremerias.puntoventa.model.Rol.CAJERO) {
-            throw new IllegalStateException("Solo un supervisor o el administrador puede ajustar el inventario.");
-        }
-        if (ubicacion.esAlmacen()) {
-            Permisos.exigirAdministrador(quien, "ajustar el inventario del almacén");
-        } else {
-            Permisos.exigirSupervisorOAdministrador(quien, ubicacion.id(), "ajustar el inventario");
-        }
+        // La sucursal no mueve existencias a mano: si pudiera, un faltante se taparía ahí mismo.
+        Permisos.exigirAdministrador(quien, "ajustar el inventario");
         if (cantidad == null || cantidad.signum() == 0) {
             throw new IllegalArgumentException("La cantidad del ajuste no puede ser cero.");
         }

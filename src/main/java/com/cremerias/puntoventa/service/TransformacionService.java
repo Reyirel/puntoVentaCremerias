@@ -78,11 +78,7 @@ public class TransformacionService {
         if (ubicacion == null || origen == null || destino == null) {
             throw new IllegalArgumentException("Elige la ubicación, el producto de origen y el de destino.");
         }
-        if (ubicacion.esAlmacen()) {
-            Permisos.exigirAdministrador(quien, "transformar productos en el almacén");
-        } else {
-            Permisos.exigirSupervisorOAdministrador(quien, ubicacion.id(), "transformar productos");
-        }
+        Permisos.exigirAdministrador(quien, "convertir un producto en otro"); // le pone precio a lo nuevo
         if (origen.id().equals(destino.id())) {
             throw new IllegalArgumentException("El origen y el destino deben ser productos distintos.");
         }

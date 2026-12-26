@@ -125,6 +125,9 @@ public class IndicadoresService {
                                   Optional<Double> avanceTotalPonderado) {
     }
 
+    /** La meta que solo ve la sede principal: dice cuánto se gana. */
+    public static final String KPI_UTILIDAD = "Utilidad";
+
     private final Database database;
     private final String dispositivoId;
     private final IndicadoresRepository indicadores = new IndicadoresRepository();
@@ -304,7 +307,7 @@ public class IndicadoresService {
                 pond.articulosTicket());
 
         Optional<Double> metaUtilidad = meta.flatMap(MetaCapturada::utilidadPct);
-        Kpi utilidadKpi = new Kpi("Utilidad", formatearPorcentaje(r.margenPct()),
+        Kpi utilidadKpi = new Kpi(KPI_UTILIDAD, formatearPorcentaje(r.margenPct()),
                 metaUtilidad.map(IndicadoresService::formatearPorcentaje).orElse("—"),
                 metaUtilidad.map(m -> m == 0 ? 0.0 : r.margenPct() * 100.0 / m),
                 pond.utilidad());

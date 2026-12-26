@@ -6,7 +6,6 @@ import com.cremerias.puntoventa.service.InventarioSucursalService.Bajo;
 import com.cremerias.puntoventa.ui.ConMenuLateral;
 import com.cremerias.puntoventa.ui.Navegador;
 import com.cremerias.puntoventa.ui.admin.AdminContexto;
-import com.cremerias.puntoventa.ui.admin.AjustesPagina;
 import com.cremerias.puntoventa.ui.admin.DevolucionesPagina;
 import com.cremerias.puntoventa.ui.admin.Pagina;
 import com.cremerias.puntoventa.ui.caja.CajaController;
@@ -44,7 +43,6 @@ public class SupervisorController implements ConMenuLateral {
     private IndicadoresVista vistaIndicadores;
     private AccesosVista vistaAccesos;
     private RecepcionVista vistaRecepcion;
-    private Pagina paginaAjustes;
     private Pagina paginaDevoluciones;
     private int bloqueosAnteriores = -1;
     private final Cargador conteos = new Cargador();
@@ -73,13 +71,10 @@ public class SupervisorController implements ConMenuLateral {
         menu.setPalabras("caja", "vender, cobrar, retiros de efectivo, tickets del turno");
         menu.opcion("cortes", "Cortes de caja", "mdi2c-calculator-variant-outline", this::onCortes);
         menu.setDetalle("cortes", "De tu sucursal", false);
-        menu.setPalabras("cortes", "turnos, cajas abiertas, efectivo, sobrantes, faltantes, diferencias");
+        menu.setPalabras("cortes", "turnos, cajas abiertas, efectivo, contar");
         menu.opcion("recepcion", "Recepción", "mdi2t-truck-check-outline", this::onRecepcion);
         menu.setDetalle("recepcion", "Surtidos que llegan", false);
         menu.setPalabras("recepcion", "surtidos, recibir mercancía, código QR");
-        menu.opcion("ajustes", "Ajustes", "mdi2c-clipboard-edit-outline", this::onAjustes);
-        menu.setDetalle("ajustes", "Inventario de tu sucursal", false);
-        menu.setPalabras("ajustes", "inventario, mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad");
         menu.opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", this::onDevoluciones);
         menu.setDetalle("devoluciones", "De tus clientes", false);
         menu.setPalabras("devoluciones", "reembolsos, cambios");
@@ -89,7 +84,7 @@ public class SupervisorController implements ConMenuLateral {
         menu.setPalabras("productos", "existencias, precios, mínimos y máximos, agotados");
         menu.opcion("indicadores", "Indicadores", "mdi2c-chart-line", this::onIndicadores);
         menu.setDetalle("indicadores", "De tu sucursal", false);
-        menu.setPalabras("indicadores", "metas, ventas, utilidad, gráficas, KPI");
+        menu.setPalabras("indicadores", "metas, ventas, gráficas, KPI");
         menu.opcion("accesos", "Accesos", "mdi2a-account-lock-outline", this::onAccesos);
         menu.setDetalle("accesos", "Bloqueados por horario", false);
         menu.setPalabras("accesos", "horarios, bloqueados, dar acceso");
@@ -163,15 +158,6 @@ public class SupervisorController implements ConMenuLateral {
         vistaRecepcion.actualizar();
         contenido.getChildren().setAll(vistaRecepcion.nodo());
         actualizarContador();
-    }
-
-    private void onAjustes() {
-        menu.seleccionar("ajustes");
-        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.ajustes");
-        if (paginaAjustes == null) {
-            paginaAjustes = new AjustesPagina(contextoSucursal(), sucursal());
-        }
-        mostrar(paginaAjustes);
     }
 
     private void onDevoluciones() {

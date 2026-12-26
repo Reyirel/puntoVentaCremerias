@@ -306,7 +306,10 @@ public class IndicadoresVista {
         tarjetaMargen = new Tarjeta("Ganancia en %");
         tarjetaMeta = new Tarjeta("Avance de la meta del mes");
         tarjetaMeta.conBarra();
-        HBox fila = new HBox(Diseno.ESPACIO_L, tarjetaVenta, tarjetaUtilidad, tarjetaMargen, tarjetaMeta);
+        HBox fila = new HBox(Diseno.ESPACIO_L);
+        // Lo que se gana y lo que cuesta es de la sede principal: la sucursal ve sus ventas y su meta.
+        fila.getChildren().addAll(esAdmin ? List.of(tarjetaVenta, tarjetaUtilidad, tarjetaMargen, tarjetaMeta)
+                : List.of(tarjetaVenta, tarjetaMeta));
         for (Node n : fila.getChildren()) {
             HBox.setHgrow(n, Priority.ALWAYS);
         }
@@ -436,8 +439,6 @@ public class IndicadoresVista {
             grupoUtilidad.agregar("margen", "Lo que te queda en %");
             grid.add(grupoUtilidad, 0, 1);
             grid.add(grupoInventario, 1, 1);
-        } else {
-            grid.add(grupoInventario, 0, 1, 2, 1);
         }
         grid.add(panelKpis, 0, 2, 2, 1);
         return grid;
@@ -551,7 +552,7 @@ public class IndicadoresVista {
                 servicio.calcularVentasDetalle(usuario, sucursalId, desde, hasta),
                 servicio.calcularKilos(usuario, sucursalId, desde, hasta),
                 servicio.calcularKpis(usuario, sucursalId, desde, hasta),
-                servicio.calcularInventario(usuario, sucursalId, desde, hasta),
+                esAdmin ? servicio.calcularInventario(usuario, sucursalId, desde, hasta) : null,
                 esAdmin ? servicio.calcularUtilidad(usuario, sucursalId, desde, hasta) : null,
                 servicio.ventaPorDia(usuario, sucursalId, desde, hasta)), d -> {
             actualizando.setVisible(false);
@@ -613,7 +614,7 @@ public class IndicadoresVista {
         IndicadoresService.Resumen r = d.resumen();
         boolean sinVentas = d.ventas().tickets() == 0;
         periodoTexto.setText(textoPeriodo(d.desde(), d.hasta(), r.diasEnPeriodo())
-                + ". Cuentan solo las ventas completadas; el costo es lo que de verdad costó lo vendido.");
+                + ". Cuentan solo las ventas completadas" + (esAdmin ? "; el costo es lo que de verdad costó lo vendido." : "."));
 
         tarjetaVenta.valor(Dinero.formatear(r.ventaNeta()), sinVentas ? "Sin ventas registradas en el periodo"
                 : Texto.plural(d.ventas().tickets(), "ticket", "tickets") + " · promedio diario " + Dinero.formatear(r.promedioDiario()));
@@ -664,19 +665,25 @@ public class IndicadoresVista {
             grupoUtilidad.resaltar("neta", u.utilidadNeta() < 0);
         }
 
-        IndicadoresService.InventarioResumen inv = d.inventario();
-        grupoInventario.valor("inicial", Dinero.formatear(inv.inventarioInicialCentavos()));
-        grupoInventario.valor("final", Dinero.formatear(inv.inventarioFinalCentavos()));
-        grupoInventario.valor("promedio", Dinero.formatear(inv.inventarioPromedioCentavos()));
-        grupoInventario.valor("dias", inv.diasInventario().map(x -> uno(x) + " días").orElse("Sin ventas al costo"));
-        grupoInventario.valor("credito", Dinero.formatear(inv.saldoCreditoCentavos()));
+        if (d.inventario() != null) {
+            IndicadoresService.InventarioResumen inv = d.inventario();
+            grupoInventario.valor("inicial", Dinero.formatear(inv.inventarioInicialCentavos()));
+            grupoInventario.valor("final", Dinero.formatear(inv.inventarioFinalCentavos()));
+            grupoInventario.valor("promedio", Dinero.formatear(inv.inventarioPromedioCentavos()));
+            grupoInventario.valor("dias", inv.diasInventario().map(x -> uno(x) + " días").orElse("Sin ventas al costo"));
+            grupoInventario.valor("credito", Dinero.formatear(inv.saldoCreditoCentavos()));
+        }
 
-        tablaKpis.setDatos(d.kpis().kpis());
+        List<IndicadoresService.Kpi> kpis = d.kpis().kpis().stream()
+                .filter(kpi -> esAdmin || !IndicadoresService.KPI_UTILIDAD.equals(kpi.nombre())).toList();
+        tablaKpis.setDatos(kpis);
         // Una meta sin capturar no suma: sin decirlo, «30%» parecería ir mal aunque la única meta esté cumplida.
-        int posible = d.kpis().kpis().stream().filter(kpi -> kpi.avancePct().isPresent())
+        int posible = kpis.stream().filter(kpi -> kpi.avancePct().isPresent())
                 .mapToInt(IndicadoresService.Kpi::ponderacion).sum();
-        boolean faltan = d.kpis().kpis().stream().anyMatch(kpi -> kpi.avancePct().isEmpty());
-        avanceTotal.setText(d.kpis().avanceTotalPonderado()
+        boolean faltan = kpis.stream().anyMatch(kpi -> kpi.avancePct().isEmpty());
+        List<Double> sumas = kpis.stream().map(IndicadoresService.Kpi::avancePonderado).flatMap(java.util.Optional::stream).toList();
+        avanceTotal.setText((sumas.isEmpty() ? java.util.Optional.<Double>empty()
+                : java.util.Optional.of(sumas.stream().mapToDouble(x -> x).sum()))
                 .map(a -> "Avance total: " + porcentaje(a)
                         + (faltan ? " de " + posible + "% posible (hay metas sin capturar)" : ""))
                 .orElse(mismoMes(d) ? "Sin metas capturadas para este mes" : "Las metas son por mes: elige un solo mes"));

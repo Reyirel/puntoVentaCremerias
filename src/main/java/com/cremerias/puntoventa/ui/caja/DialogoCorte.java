@@ -35,7 +35,11 @@ public final class DialogoCorte {
     private DialogoCorte() {
     }
 
-    public static void mostrar(Dialogos dialogos, ResumenTurno r, Resultado alCerrar) {
+    /**
+     * @param ciego en una sucursal no se dice cuánto debe haber ni si falta o sobra: se cuenta de verdad y la
+     *              diferencia la ve la sede principal
+     */
+    public static void mostrar(Dialogos dialogos, ResumenTurno r, boolean ciego, Resultado alCerrar) {
         Dialogo d = new Dialogo("Corte de caja", "Cuenta el efectivo del cajón y registra el cierre del turno.",
                 "mdi2c-calculator-variant-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(1040);
@@ -43,28 +47,17 @@ public final class DialogoCorte {
         // Resumen
         VBox resumen = new VBox(8);
         resumen.getStyleClass().add("corte-resumen");
-        resumen.getChildren().addAll(
-                titulo("Efectivo"),
-                fila("Ventas en efectivo", r.ventasEfectivo(), false),
-                fila("Entradas", r.entradas(), false),
-                fila("Retiros", -r.retiros(), false));
-        if (r.reembolsosEfectivo() > 0) {
-            resumen.getChildren().add(fila("Devoluciones en efectivo", -r.reembolsosEfectivo(), false));
-        }
-        resumen.getChildren().addAll(
-                new Separator(),
-                fila("Efectivo esperado", r.efectivoEsperado(), true),
-                new Spacer(8),
-                titulo("Ventas del turno"),
-                fila("Con tarjeta", r.ventasTarjeta(), false),
-                fila("Por transferencia", r.ventasTransferencia(), false),
-                fila("Total vendido", r.totalVentas(), true),
-                texto("Ventas realizadas", String.valueOf(r.numeroVentas())),
-                texto("Ventas canceladas", r.numeroCanceladas() + "  (" + Dinero.formatear(r.totalCancelado()) + ")"));
-        if (r.numeroDevoluciones() > 0) {
-            resumen.getChildren().addAll(
-                    texto("Devoluciones", r.numeroDevoluciones() + "  (" + Dinero.formatear(r.totalDevuelto()) + ")"),
-                    fila("Vendido menos devoluciones", r.ventaNeta(), true));
+        if (ciego) {
+            Label cuenta = new Label("Cuenta todo el efectivo del cajón. Si empezaste con dinero para dar cambio "
+                    + "y no lo anotaste en «Efectivo» (F6), dilo en las notas.");
+            cuenta.setWrapText(true);
+            cuenta.getStyleClass().add("texto-ayuda");
+            resumen.getChildren().addAll(titulo("Tu turno"), cuenta, new Spacer(8),
+                    texto("Ventas realizadas", String.valueOf(r.numeroVentas())),
+                    texto("Ventas canceladas", String.valueOf(r.numeroCanceladas())),
+                    texto("Devoluciones", String.valueOf(r.numeroDevoluciones())));
+        } else {
+            llenarResumen(resumen, r);
         }
         resumen.setPrefWidth(320);
         resumen.setMinWidth(300);
@@ -92,6 +85,12 @@ public final class DialogoCorte {
                 total += sub;
             }
             totalContado.setText(Dinero.formatear(total));
+            totalContado.setUserData(total);
+            if (ciego) {
+                diferencia.setStyle("-fx-text-fill: -texto-secundario;");
+                diferencia.setText(empezo ? "" : "Escribe cuántos billetes y monedas de cada uno hay en el cajón");
+                return;
+            }
             long dif = total - r.efectivoEsperado();
             // Antes de contar nada no se dice «Faltan…» en rojo ni se exige el motivo: asustaba al cajero.
             boolean mostrarDif = empezo || r.efectivoEsperado() == 0;
@@ -99,7 +98,6 @@ public final class DialogoCorte {
                     : dif == 0 ? "Cuadra exacto" : (dif < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(dif)));
             diferencia.pseudoClassStateChanged(FALTANTE, mostrarDif && dif < 0);
             diferencia.pseudoClassStateChanged(SOBRANTE, mostrarDif && dif > 0);
-            totalContado.setUserData(total);
             if (notasRef[0] != null) {
                 boolean pedir = mostrarDif && dif != 0;
                 notasRef[0].setPromptText(pedir ? "¿Por qué " + (dif < 0 ? "falta" : "sobra") + " dinero? (obligatorio)"
@@ -132,7 +130,8 @@ public final class DialogoCorte {
             conteo.add(sub, columna + 2, renglon);
         }
         TextField notas = new TextField();
-        notas.setPromptText("Notas del cierre (opcional)");
+        notas.setPromptText(ciego ? "¿Algo que deba saber la sede? Ej. pagué a un proveedor (opcional)"
+                : "Notas del cierre (opcional)");
         notas.setAccessibleText("Notas del cierre; si no cuadra, explica la diferencia");
         notasRef[0] = notas;
 
@@ -152,16 +151,16 @@ public final class DialogoCorte {
         Runnable cerrar = () -> {
             long contado = (Long) totalContado.getUserData();
             long dif = contado - r.efectivoEsperado();
-            if (contado == 0 && r.efectivoEsperado() > 0 && !avisadoSinConteo[0]) {
+            if (contado == 0 && (ciego || r.efectivoEsperado() > 0) && !avisadoSinConteo[0]) {
                 // Lo más común es haber olvidado contar: se avisa una vez y un segundo clic cierra.
                 avisadoSinConteo[0] = true;
-                d.mostrarError("No contaste efectivo y se esperaban " + Dinero.formatear(r.efectivoEsperado())
-                        + ". Escribe cuántos billetes y monedas hay; si de verdad no hay nada, pulsa "
+                d.mostrarError("No contaste efectivo" + (ciego ? "" : " y se esperaban "
+                        + Dinero.formatear(r.efectivoEsperado())) + ". Escribe cuántos billetes y monedas hay; si de verdad no hay nada, pulsa "
                         + "«Cerrar turno» otra vez.");
                 campos.getFirst().requestFocus();
                 return;
             }
-            if (dif != 0 && (notas.getText() == null || notas.getText().isBlank())) {
+            if (!ciego && dif != 0 && (notas.getText() == null || notas.getText().isBlank())) {
                 d.mostrarError((dif < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(dif))
                         + ". Escribe en las notas por qué no cuadra (por ejemplo: «pagué a un proveedor», "
                         + "«di cambio de más»). El administrador lo verá en el corte.");
@@ -192,6 +191,33 @@ public final class DialogoCorte {
         });
         d.setFocoInicial(campos.getFirst());
         dialogos.mostrar(d);
+    }
+
+    /** Lo que se vendió y lo que debe haber en el cajón: solo para la sede principal. */
+    private static void llenarResumen(VBox resumen, ResumenTurno r) {
+        resumen.getChildren().addAll(
+                titulo("Efectivo"),
+                fila("Ventas en efectivo", r.ventasEfectivo(), false),
+                fila("Entradas", r.entradas(), false),
+                fila("Retiros", -r.retiros(), false));
+        if (r.reembolsosEfectivo() > 0) {
+            resumen.getChildren().add(fila("Devoluciones en efectivo", -r.reembolsosEfectivo(), false));
+        }
+        resumen.getChildren().addAll(
+                new Separator(),
+                fila("Efectivo esperado", r.efectivoEsperado(), true),
+                new Spacer(8),
+                titulo("Ventas del turno"),
+                fila("Con tarjeta", r.ventasTarjeta(), false),
+                fila("Por transferencia", r.ventasTransferencia(), false),
+                fila("Total vendido", r.totalVentas(), true),
+                texto("Ventas realizadas", String.valueOf(r.numeroVentas())),
+                texto("Ventas canceladas", r.numeroCanceladas() + "  (" + Dinero.formatear(r.totalCancelado()) + ")"));
+        if (r.numeroDevoluciones() > 0) {
+            resumen.getChildren().addAll(
+                    texto("Devoluciones", r.numeroDevoluciones() + "  (" + Dinero.formatear(r.totalDevuelto()) + ")"),
+                    fila("Vendido menos devoluciones", r.ventaNeta(), true));
+        }
     }
 
     private static Label titulo(String texto) {

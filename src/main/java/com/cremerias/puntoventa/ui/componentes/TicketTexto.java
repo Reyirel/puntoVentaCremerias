@@ -80,29 +80,16 @@ public final class TicketTexto {
 
     public static String corte(ResumenTurno r, long contado, String sucursal, Instant cierre, String notas,
                                String realizadoPor) {
-        return construirCorte(r, contado, sucursal, cierre, notas, realizadoPor).texto();
+        return construirCorte(r, contado, sucursal, cierre, notas, realizadoPor, false).texto();
     }
 
+    /** @param ciego el de una sucursal: lo contado, sin decir cuánto se vendió ni si falta o sobra */
     public static List<Linea> lineasCorte(ResumenTurno r, long contado, String sucursal, Instant cierre, String notas,
-                                          String realizadoPor) {
-        return construirCorte(r, contado, sucursal, cierre, notas, realizadoPor).lineas();
+                                          String realizadoPor, boolean ciego) {
+        return construirCorte(r, contado, sucursal, cierre, notas, realizadoPor, ciego).lineas();
     }
 
-    private static Renglones construirCorte(ResumenTurno r, long contado, String sucursal, Instant cierre,
-                                            String notas, String realizadoPor) {
-        Renglones out = new Renglones();
-        out.centrar(NEGOCIO, Enfasis.DESTACADO);
-        out.centrar(sucursal, Enfasis.DESTACADO);
-        out.centrar("CORTE DE CAJA", Enfasis.DESTACADO);
-        out.separador();
-        out.agregar("Caja:     " + r.turno().dispositivoNombre());
-        out.agregar("Cajero:   " + r.turno().usuarioNombre());
-        if (realizadoPor != null && !realizadoPor.isBlank() && !realizadoPor.equals(r.turno().usuarioNombre())) {
-            out.agregar("Corte:    " + realizadoPor);
-        }
-        out.agregar("Apertura: " + fecha(r.turno().abiertoEn()));
-        out.agregar("Cierre:   " + fecha(cierre));
-        out.separador();
+    private static void importesDelCorte(Renglones out, ResumenTurno r, long contado) {
         if (r.turno().fondoInicialCentavos() > 0) {
             out.ambos("Fondo inicial", Dinero.formatear(r.turno().fondoInicialCentavos()));
         }
@@ -126,6 +113,31 @@ public final class TicketTexto {
         if (r.numeroDevoluciones() > 0) {
             out.ambos("Devoluciones (" + r.numeroDevoluciones() + ")", Dinero.formatear(r.totalDevuelto()));
             out.ambos("VENTA NETA", Dinero.formatear(r.ventaNeta()), Enfasis.DESTACADO);
+        }
+    }
+
+    private static Renglones construirCorte(ResumenTurno r, long contado, String sucursal, Instant cierre,
+                                            String notas, String realizadoPor, boolean ciego) {
+        Renglones out = new Renglones();
+        out.centrar(NEGOCIO, Enfasis.DESTACADO);
+        out.centrar(sucursal, Enfasis.DESTACADO);
+        out.centrar("CORTE DE CAJA", Enfasis.DESTACADO);
+        out.separador();
+        out.agregar("Caja:     " + r.turno().dispositivoNombre());
+        out.agregar("Cajero:   " + r.turno().usuarioNombre());
+        if (realizadoPor != null && !realizadoPor.isBlank() && !realizadoPor.equals(r.turno().usuarioNombre())) {
+            out.agregar("Corte:    " + realizadoPor);
+        }
+        out.agregar("Apertura: " + fecha(r.turno().abiertoEn()));
+        out.agregar("Cierre:   " + fecha(cierre));
+        out.separador();
+        if (ciego) {
+            out.ambos("EFECTIVO CONTADO", Dinero.formatear(contado), Enfasis.DESTACADO);
+            out.ambos("Número de ventas", String.valueOf(r.numeroVentas()));
+            out.ambos("Canceladas", String.valueOf(r.numeroCanceladas()));
+            out.ambos("Devoluciones", String.valueOf(r.numeroDevoluciones()));
+        } else {
+            importesDelCorte(out, r, contado);
         }
         if (notas != null && !notas.isBlank()) {
             out.separador();

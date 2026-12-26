@@ -282,8 +282,8 @@ public class AvisosPagina extends Pagina {
                     "surtidos llegaron incompletos"), "Aclarar", () -> a.irA().accept("surtidos")));
         }
         if (p.negativos() > 0) {
-            t.add(new Tarea(Grupo.CAPTURAR, p.negativos(), palabra(p.negativos(), "producto quedó con existencia negativa",
-                    "productos quedaron con existencia negativa"), "Corregir", () -> a.irA().accept("ajustes")));
+            t.add(new Tarea(Grupo.URGENTE, p.negativos(), palabra(p.negativos(), "producto se vendió de más: hay que contarlo",
+                    "productos se vendieron de más: hay que contarlos"), "Contar", () -> a.irA().accept("ajustes")));
         }
         if (hoy.cajas() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.cajas(), palabra(hoy.cajas(), "caja sin conexión o con errores",

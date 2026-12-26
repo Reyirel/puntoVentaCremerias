@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-h";
+    static final String EDICION = "2026-12-26-j";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -33,10 +33,20 @@ final class Novedades {
                 "En cantidades y dinero la coma vale igual que el punto. Antes no entraba y quedaba 25.");
         Novedad entrar = new Novedad("mdi2a-account-circle-outline", "Entrar es tocar tu nombre",
                 "Quien ya entró en esta computadora sale en la lista: tocas tu nombre y solo pones tu contraseña.");
+        Novedad corte = new Novedad("mdi2c-calculator-variant-outline", "El corte es solo contar",
+                "Cuentas los billetes y monedas del cajón y listo. La sede principal revisa si cuadra.");
+        if (rol == Rol.SUPERVISOR) {
+            return List.of(corte, new Novedad("mdi2s-storefront-outline", "Las existencias las corrige la sede",
+                    "Si algo no cuadra o se echó a perder, avisa a la sede principal. Tú vendes, recibes, devuelves y "
+                            + "haces cortes."), entrar, coma, buscar, deshacer);
+        }
         if (rol != Rol.ADMINISTRADOR) {
-            return List.of(entrar, coma, buscar, deshacer);
+            return List.of(corte, entrar, coma, buscar, deshacer);
         }
         return List.of(entrar, coma,
+                new Novedad("mdi2s-shield-check-outline", "Las sucursales pueden menos",
+                        "Corregir existencias, convertir productos y ver la ganancia es solo tuyo. En su corte cuentan "
+                                + "sin saber cuánto debe haber; la diferencia la ves tú en «Cortes de caja»."),
                 new Novedad("mdi2t-tag-outline", "Cambia el precio de lo que ya está en la tienda",
                         "En «Productos por sucursal» toca un producto y pulsa «Cambiar precio…». Lo puedes cambiar en "
                                 + "todas las sucursales de una vez."),

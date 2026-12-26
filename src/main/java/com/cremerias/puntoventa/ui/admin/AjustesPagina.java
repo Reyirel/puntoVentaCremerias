@@ -39,6 +39,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -54,10 +55,7 @@ import java.util.Optional;
 
 /**
  * Ajustes de inventario con motivo y documento, transformaciones de un producto en otro y la
- * revisión de existencias que quedaron negativas por ventas sin conexión en dos cajas.
- *
- * <p>El supervisor la usa con su sucursal fija: solo ve y ajusta la suya (el servicio también lo
- * valida) y no ve la revisión de existencias negativas, que es del administrador.</p>
+ * aviso de lo que se vendió de más (dos cajas sin conexión con las mismas últimas piezas).
  */
 public class AjustesPagina extends Pagina {
 
@@ -68,7 +66,6 @@ public class AjustesPagina extends Pagina {
     private final Cargador carga = new Cargador();
     private ToggleButton pestanaAjustes;
     private ToggleButton pestanaTransformaciones;
-    private ToggleButton pestanaNegativos;
     private Button principal;
     private DatePicker desde;
     private DatePicker hasta;
@@ -80,19 +77,11 @@ public class AjustesPagina extends Pagina {
     private ResumenMetricas.Metrica metricaSobrante;
     private BarraHerramientas barraTransformaciones;
     private TablaDatos<TransformacionService.Transformacion> transformaciones;
-    private TablaDatos<ReconciliacionService.Negativo> negativos;
+    private VBox porContar;
     private List<Sucursal> ubicaciones = List.of();
     private List<ProductoCatalogo> productos = List.of();
-    /** Sucursal del supervisor; {@code null} = administrador (todas las ubicaciones). */
-    private final Sucursal fija;
-
     public AjustesPagina(AdminContexto a) {
-        this(a, null);
-    }
-
-    public AjustesPagina(AdminContexto a, Sucursal fija) {
         super(a);
-        this.fija = fija;
     }
 
     @Override
@@ -119,15 +108,14 @@ public class AjustesPagina extends Pagina {
         principal.managedProperty().bind(principal.visibleProperty());
         // Conteo físico con el lector: suma lo escaneado y ajusta solo las diferencias de lo contado.
         javafx.scene.control.Button conteo = Ui.boton("Conteo con escáner", "mdi2b-barcode-scan");
-        conteo.setOnAction(e -> DialogoConteo.mostrar(a, ubicaciones, productos, fija, this::cargar));
+        conteo.setOnAction(e -> DialogoConteo.mostrar(a, ubicaciones, productos, null, this::cargar));
         conteo.visibleProperty().bind(principal.visibleProperty());
         conteo.managedProperty().bind(conteo.visibleProperty());
-        VBox pagina = Ui.pagina(fija == null ? "Ajustes de inventario" : "Ajustes de " + fija.nombre(),
+        VBox pagina = Ui.pagina("Ajustes de inventario",
                 "Corrige existencias con su motivo o convierte un producto en otro.", conteo, principal);
         Pestanas pestanas = new Pestanas();
         pestanaAjustes = pestanas.agregar("Ajustes");
         pestanaTransformaciones = pestanas.agregar("Convertir productos");
-        pestanaNegativos = pestanas.agregar("Existencias negativas");
 
         desde = new DatePicker(LocalDate.now().minusDays(29));
         hasta = new DatePicker(LocalDate.now());
@@ -145,11 +133,12 @@ public class AjustesPagina extends Pagina {
 
         VBox vistaAjustes = construirAjustes();
         VBox vistaTransformaciones = construirTransformaciones();
-        VBox vistaNegativos = construirNegativos();
+        porContar = new VBox(Diseno.ESPACIO_S);
+        porContar.managedProperty().bind(porContar.visibleProperty());
+        porContar.setVisible(false);
         StackPane zona = new StackPane(vistaAjustes);
         pestanas.seleccionProperty().addListener((o, x, y) -> {
-            zona.getChildren().setAll(pestanaAjustes.isSelected() ? vistaAjustes
-                    : pestanaTransformaciones.isSelected() ? vistaTransformaciones : vistaNegativos);
+            zona.getChildren().setAll(pestanaAjustes.isSelected() ? vistaAjustes : vistaTransformaciones);
             if (periodo.getParent() instanceof javafx.scene.layout.Pane padre) {
                 padre.getChildren().remove(periodo);
             }
@@ -158,17 +147,10 @@ public class AjustesPagina extends Pagina {
             } else if (pestanaTransformaciones.isSelected()) {
                 barraTransformaciones.agregar(periodo);
             }
-            principal.setVisible(!pestanaNegativos.isSelected());
             principal.setText(pestanaTransformaciones.isSelected() ? "Convertir un producto" : "Nuevo ajuste");
         });
         barraAjustes.agregar(periodo);
-        pestanaNegativos.setVisible(false);
-        pestanaNegativos.setManaged(false);
-        if (fija != null) {
-            ubicacion.setVisible(false);
-            ubicacion.setManaged(false);
-        }
-        pagina.getChildren().addAll(pestanas, zona);
+        pagina.getChildren().addAll(porContar, pestanas, zona);
         return Ui.ajustable(pagina, zona, 320);
     }
 
@@ -234,7 +216,7 @@ public class AjustesPagina extends Pagina {
         return Formatos.periodo(desde.getValue(), hasta.getValue());
     }
 
-    /** Ajuste nuevo; los parámetros (opcionales) llegan desde «Existencias negativas». */
+    /** Ajuste nuevo; los parámetros (opcionales) llegan desde el aviso de lo que se vendió de más. */
     private void ajustar(Sucursal ubicacionFija, ProductoCatalogo productoFijo, AjusteService.Motivo motivoInicial) {
         nuevoAjuste(a, ubicaciones, productos, ubicacionFija, productoFijo, motivoInicial, this::cargar);
     }
@@ -256,7 +238,7 @@ public class AjustesPagina extends Pagina {
         lugar.setMaxWidth(Double.MAX_VALUE);
         lugar.setValue(ubicacionFija != null ? ubicacionFija : ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
         Formulario.Campo campoLugar = Formulario.campo("Ubicación", lugar);
-        // Con un solo lugar posible (el supervisor en su tienda) no hay nada que elegir: no se muestra.
+        // Con un solo lugar posible no hay nada que elegir: no se muestra.
         campoLugar.setVisible(ubicaciones.size() > 1);
         campoLugar.setManaged(ubicaciones.size() > 1);
         ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(productos);
@@ -635,42 +617,80 @@ public class AjustesPagina extends Pagina {
         return Cantidades.desdeCaptura(origen.unidad(), texto).filter(v -> v.signum() > 0).map(BigDecimal::stripTrailingZeros);
     }
 
-    // ------------------------------------------------------------------ existencias negativas
+    // ------------------------------------------------------------------ lo que se vendió de más
 
-    private VBox construirNegativos() {
-        negativos = new TablaDatos<>(Diseno.Densidad.AMPLIA);
-        negativos.setClave(n -> n.sucursalId() + n.productoId());
-        negativos.dosLineas("Producto", ReconciliacionService.Negativo::producto, ReconciliacionService.Negativo::sucursal)
-                .flexible(220);
-        negativos.cantidad("Existencia", ReconciliacionService.Negativo::existencia, ReconciliacionService.Negativo::unidad)
-                .ancho(140);
-        negativos.numero("Entradas en negativo", ReconciliacionService.Negativo::lotesNegativos, String::valueOf).ancho(150);
-        negativos.etiqueta("Qué hacer", n -> n.soloLotes() ? 0 : 1,
-                v -> v == 0 ? "Acomodar entradas" : "Contar y ajustar",
-                v -> v == 0 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.PELIGRO).ancho(170);
-        negativos.acciones(
-                Accion.<ReconciliacionService.Negativo>boton("mdi2s-swap-vertical", "Acomodar entradas", this::reacomodar)
-                        .si(ReconciliacionService.Negativo::soloLotes),
-                Accion.<ReconciliacionService.Negativo>boton("mdi2c-clipboard-edit-outline", "Registrar ajuste",
-                        n -> ajustar(ubicaciones.stream().filter(s -> s.id().equals(n.sucursalId())).findFirst().orElse(null),
-                                productos.stream().filter(p -> p.id().equals(n.productoId())).findFirst().orElse(null),
-                                AjusteService.Motivo.CORRECCION)).si(n -> !n.soloLotes()));
-        negativos.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "Sin existencias negativas.",
-                "Todo cuadra: ningún producto quedó por debajo de cero.").compacto());
-        VBox panel = Ui.panelTabla(null, negativos);
-        VBox.setVgrow(panel, Priority.ALWAYS);
-        HBox nota = Formulario.nota("mdi2i-information-outline",
-                "Pasa cuando dos cajas sin conexión venden las mismas últimas piezas. En «Qué hacer» está cómo corregirlo: "
-                        + "acomodar las entradas, o contar el producto y registrar el ajuste.", "aviso");
-        return new VBox(Diseno.ESPACIO_M, nota, panel);
+    /**
+     * Dos cajas sin conexión vendieron las mismas últimas piezas. No se esconde ni se corrige solo: podría ser
+     * mercancía perdida, así que se dice qué contar y con un botón se arregla.
+     */
+    private HBox avisoPorContar(ReconciliacionService.Negativo n) {
+        HBox aviso = Formulario.nota("mdi2a-alert-outline", n.soloLotes()
+                ? n.producto() + " en " + n.sucursal() + ": dos cajas sin internet vendieron de la misma entrega. La "
+                        + "cantidad está bien, solo falta acomodarla."
+                : n.producto() + " en " + n.sucursal() + ": se vendieron "
+                        + com.cremerias.puntoventa.util.Cantidades.formatear(n.unidad(), n.existencia().negate())
+                        + " más de lo registrado. Cuenta cuánto hay.", "aviso");
+        aviso.setAlignment(Pos.CENTER_LEFT);
+        javafx.scene.control.Button boton = Ui.boton(n.soloLotes() ? "Acomodar" : "Contar",
+                n.soloLotes() ? "mdi2c-check" : "mdi2c-clipboard-edit-outline");
+        boton.setMinWidth(Region.USE_PREF_SIZE);
+        boton.setOnAction(e -> {
+            if (n.soloLotes()) {
+                a.enFondo("Listo, quedó acomodado", () -> a.ctx().reconciliacion().reacomodarLotes(n.sucursalId(),
+                        n.productoId(), a.usuario()), this::cargar);
+            } else {
+                contar(n);
+            }
+        });
+        Region hueco = new Region();
+        HBox.setHgrow(hueco, Priority.ALWAYS);
+        aviso.getChildren().addAll(hueco, boton);
+        return aviso;
     }
 
-    private void reacomodar(ReconciliacionService.Negativo n) {
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Acomodar las entradas de " + n.producto() + "?",
-                "El faltante pasa a las entradas más antiguas que quedan en " + n.sucursal()
-                        + ". La existencia total no cambia.", "Reacomodar", false,
-                () -> a.enFondo("Entradas acomodadas", () -> a.ctx().reconciliacion().reacomodarLotes(n.sucursalId(),
-                        n.productoId(), a.usuario()), this::cargar));
+    /** Solo pide cuánto hay: la resta la hace el sistema. */
+    private void contar(ReconciliacionService.Negativo n) {
+        Sucursal lugar = ubicaciones.stream().filter(s -> s.id().equals(n.sucursalId())).findFirst().orElse(null);
+        ProductoCatalogo producto = productos.stream().filter(p -> p.id().equals(n.productoId())).findFirst().orElse(null);
+        if (lugar == null || producto == null) {
+            a.avisos().advertencia(n.producto() + " ya no está activo: actívalo en «Productos» para poder contarlo.");
+            return;
+        }
+        Dialogo d = new Dialogo("¿Cuánto hay de " + n.producto() + "?",
+                "Cuéntalo en " + n.sucursal() + ". Si ya no queda nada, escribe 0.", "mdi2c-clipboard-edit-outline",
+                Dialogo.Tono.ACENTO);
+        String ajusteId = Ids.nuevo();
+        TextField cantidad = new TextField();
+        cantidad.setId("contar-cantidad");
+        Campos.soloNumeros(cantidad, 0);
+        cantidad.setAlignment(Pos.CENTER_RIGHT);
+        cantidad.setPromptText("0");
+        Formulario.Campo campo = Formulario.campo("Hay",
+                Formulario.conUnidad(cantidad, new UnidadCaptura(cantidad, producto.unidad())));
+        cantidad.textProperty().addListener((o, x, y) -> campo.setError(null));
+        d.setContenido(campo);
+        Runnable guardar = () -> {
+            Optional<BigDecimal> hay = Cantidades.desdeCaptura(producto.unidad(), cantidad.getText());
+            if (hay.isEmpty()) {
+                campo.setError("Escribe cuánto hay; si no queda nada, 0.");
+                return;
+            }
+            a.guardar(d, "Listo: " + n.producto() + " quedó como lo contaste", () -> {
+                BigDecimal registrada = a.admin().almacen().existencia(producto.id(), lugar.id());
+                String folio = a.ctx().ajustes().registrar(ajusteId, lugar, producto, AjusteService.Motivo.CORRECCION,
+                        hay.get().subtract(registrada), null, null, "Conteo: se había vendido de más sin conexión",
+                        a.usuario());
+                a.ctx().reconciliacion().reacomodarLotes(lugar.id(), producto.id(), a.usuario());
+                return folio;
+            }, this::cargar);
+        };
+        d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(guardar);
+        d.setFocoInicial(cantidad);
+        d.vigilarCambios(cantidad);
+        a.dialogos().mostrar(d);
     }
 
     // ------------------------------------------------------------------ carga
@@ -695,14 +715,14 @@ public class AjustesPagina extends Pagina {
             a.avisos().advertencia("Revisa las fechas: la primera es después de la segunda.");
             return;
         }
-        Sucursal filtro = fija != null ? fija : ubicacion.getValue();
+        Sucursal filtro = ubicacion.getValue();
         String sucursalId = filtro == null ? null : filtro.id();
         ajustes.cargando("Cargando ajustes…");
-        carga.cargar(() -> new Datos(fija != null ? List.of(fija) : a.admin().sucursales().ubicaciones(),
+        carga.cargar(() -> new Datos(a.admin().sucursales().ubicaciones(),
                 a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList(),
                 a.ctx().ajustes().listar(sucursalId, d, h, a.usuario()),
                 a.ctx().transformaciones().listar(sucursalId, d, h, a.usuario()),
-                fija != null ? List.of() : a.ctx().reconciliacion().negativos(a.usuario())), datos -> {
+                a.ctx().reconciliacion().negativos(a.usuario())), datos -> {
             ubicaciones = datos.ubicaciones();
             productos = datos.productos();
             List<Sucursal> opciones = new ArrayList<>();
@@ -716,12 +736,9 @@ public class AjustesPagina extends Pagina {
             }
             ajustes.setDatos(datos.ajustes());
             transformaciones.setDatos(datos.transformaciones());
-            negativos.setDatos(datos.negativos());
-            Pestanas.setContador(pestanaNegativos, datos.negativos().size(), true);
-            // Solo sale cuando hay algo que corregir (o mientras se está viendo).
-            boolean hayNegativos = !datos.negativos().isEmpty() || pestanaNegativos.isSelected();
-            pestanaNegativos.setVisible(hayNegativos);
-            pestanaNegativos.setManaged(hayNegativos);
+            // Solo sale cuando hay algo que contar.
+            porContar.getChildren().setAll(datos.negativos().stream().map(this::avisoPorContar).toList());
+            porContar.setVisible(!datos.negativos().isEmpty());
             filtrarAjustes();
             filtrarTransformaciones();
         }, e -> {

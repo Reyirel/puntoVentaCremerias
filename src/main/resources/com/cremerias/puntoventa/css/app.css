@@ -2729,48 +2729,33 @@
    CORTES DE CAJA (supervisor y administrador)
    ===================================================================== */
 
-.tarjeta-caja {
-    -fx-background-color: -superficie;
-    -fx-background-radius: 10;
-    -fx-border-color: -borde;
-    -fx-border-radius: 10;
-    -fx-padding: 16;
-    -fx-spacing: 12;
+.cajas-abiertas {
+    -fx-padding: 0;
 }
 
-.tarjeta-caja-nombre {
+.caja-abierta {
+    -fx-padding: 12 16 12 16;
+    -fx-border-color: transparent transparent -borde-sutil transparent;
+}
+
+.caja-abierta:last-child {
+    -fx-border-color: transparent;
+}
+
+.caja-abierta-dato {
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 15px;
+    -fx-font-size: 14px;
     -fx-text-fill: -texto;
 }
 
-.tarjeta-caja-sucursal {
+.caja-abierta-detalle {
     -fx-font-size: 12.5px;
     -fx-text-fill: -texto-secundario;
 }
 
-.tarjeta-caja-etiqueta {
-    -fx-font-size: 12.5px;
-    -fx-text-fill: -texto-secundario;
-}
-
-.tarjeta-caja-valor {
-    -fx-font-family: "Inter Medium";
-    -fx-font-size: 13.5px;
-    -fx-text-fill: -texto;
-}
-
-.tarjeta-caja-bloque {
-    -fx-background-color: -superficie-sutil;
-    -fx-background-radius: 8;
-    -fx-border-color: -borde-sutil;
-    -fx-border-radius: 8;
-    -fx-padding: 10 12 10 12;
-}
-
-.tarjeta-caja-efectivo {
+.caja-abierta-efectivo {
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 22px;
+    -fx-font-size: 18px;
     -fx-text-fill: -texto;
 }
 

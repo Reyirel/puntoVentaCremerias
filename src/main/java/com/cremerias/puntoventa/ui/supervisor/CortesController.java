@@ -33,7 +33,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -49,6 +49,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -91,7 +92,7 @@ public class CortesController {
     private ResumenMetricas.Metrica metricaEfectivo;
     private ResumenMetricas.Metrica metricaCortes;
     private Label contadorAbiertas;
-    private FlowPane tarjetasAbiertas;
+    private VBox listaAbiertas;
     private Node sinAbiertas;
     private Label contadorCortes;
     private DatePicker fecha;
@@ -137,19 +138,22 @@ public class CortesController {
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaAbiertas = resumen.agregar("Cajas abiertas").principal();
-        metricaEfectivo = resumen.agregar("Efectivo por recoger");
+        if (esAdministrador) {
+            metricaEfectivo = resumen.agregar("Efectivo por recoger");
+        }
         metricaCortes = resumen.agregar("Cortes de hoy");
 
         contadorAbiertas = new Label();
         contadorAbiertas.getStyleClass().add("seccion-contador");
-        tarjetasAbiertas = new FlowPane(Diseno.ESPACIO_L, Diseno.ESPACIO_L);
+        listaAbiertas = new VBox();
+        listaAbiertas.getStyleClass().addAll("panel", "cajas-abiertas");
         sinAbiertas = new EstadoVacio("mdi2c-check-circle-outline", "No hay cajas abiertas.",
                 "Todas las cajas tienen su corte hecho.").tono("exito").compacto();
         VBox panelSinAbiertas = new VBox(sinAbiertas);
         panelSinAbiertas.getStyleClass().add("panel");
         panelSinAbiertas.setAlignment(Pos.CENTER);
         panelSinAbiertas.managedProperty().bind(panelSinAbiertas.visibleProperty());
-        tarjetasAbiertas.managedProperty().bind(tarjetasAbiertas.visibleProperty());
+        listaAbiertas.managedProperty().bind(listaAbiertas.visibleProperty());
         sinAbiertas = panelSinAbiertas;
 
         fecha = new DatePicker(LocalDate.now());
@@ -174,14 +178,18 @@ public class CortesController {
                 .flexible(200);
         tablaCortes.formato("Horario", c -> c.turno().abiertoEn(), (c, v) -> horario(c)).ancho(132).oculta();
         tablaCortes.numero("Tickets", CorteRealizado::numeroVentas, String::valueOf).ancho(80).oculta();
-        tablaCortes.dinero("Vendido", CorteRealizado::totalVendido).ancho(98);
-        tablaCortes.dinero("Esperado", CorteRealizado::efectivoEsperado).ancho(98).ayuda("Efectivo que debía haber en el cajón.");
+        // Lo vendido, lo esperado y la diferencia son de la sede: la sucursal cuenta sin saberlos.
+        if (esAdministrador) {
+            tablaCortes.dinero("Vendido", CorteRealizado::totalVendido).ancho(98);
+            tablaCortes.dinero("Esperado", CorteRealizado::efectivoEsperado).ancho(98).ayuda("Efectivo que debía haber en el cajón.");
+        }
         tablaCortes.dinero("Contado", CorteRealizado::efectivoContado).ancho(98);
-        tablaCortes.etiqueta("Diferencia", CorteRealizado::diferencia,
-                d -> d == 0 ? "Exacto" : (d < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(d)),
-                d -> d == 0 ? Etiqueta.Tono.EXITO : d < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(136);
-        // Por qué no cuadró: el cajero lo escribe al cerrar (obligatorio si hay diferencia).
-        tablaCortes.textoLargo("Motivo", c -> c.notas() == null ? "" : c.notas()).flexible(130);
+        if (esAdministrador) {
+            tablaCortes.etiqueta("Diferencia", CorteRealizado::diferencia,
+                    d -> d == 0 ? "Exacto" : (d < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(d)),
+                    d -> d == 0 ? Etiqueta.Tono.EXITO : d < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(136);
+        }
+        tablaCortes.textoLargo("Notas", c -> c.notas() == null ? "" : c.notas()).flexible(130);
         tablaCortes.texto("Hizo el corte", CorteRealizado::cerradoPor).ancho(170).oculta();
         tablaCortes.acciones(TablaDatos.Accion.<CorteRealizado>boton("mdi2r-receipt-text-outline", "Ver ticket del corte",
                 this::verTicket));
@@ -196,7 +204,7 @@ public class CortesController {
 
         HBox tituloAbiertas = new HBox(10, titulo("Cajas abiertas"), contadorAbiertas);
         tituloAbiertas.setAlignment(Pos.CENTER_LEFT);
-        pagina.getChildren().setAll(encabezado, resumen, tituloAbiertas, tarjetasAbiertas, sinAbiertas, tituloCortes,
+        pagina.getChildren().setAll(encabezado, resumen, tituloAbiertas, listaAbiertas, sinAbiertas, tituloCortes,
                 panelCortes);
 
         if (esAdministrador) {
@@ -267,8 +275,12 @@ public class CortesController {
     }
 
     private void pintar(Datos d) {
-        tarjetasAbiertas.getChildren().setAll(d.abiertas().stream().map(this::tarjeta).toList());
-        tarjetasAbiertas.setVisible(!d.abiertas().isEmpty());
+        // Juntas las de la misma sucursal, y dentro de ella primero la que lleva más tiempo abierta.
+        listaAbiertas.getChildren().setAll(d.abiertas().stream()
+                .sorted(Comparator.comparing((ResumenTurno r) -> nombresSucursal.getOrDefault(r.turno().sucursalId(), ""))
+                        .thenComparing(r -> r.turno().abiertoEn()))
+                .map(this::renglon).toList());
+        listaAbiertas.setVisible(!d.abiertas().isEmpty());
         sinAbiertas.setVisible(d.abiertas().isEmpty());
         contadorAbiertas.setText(String.valueOf(d.abiertas().size()));
 
@@ -276,21 +288,27 @@ public class CortesController {
         long efectivoPorRecoger = d.abiertas().stream().mapToLong(ResumenTurno::efectivoEsperado).sum();
         long vendidoCortes = d.cortesHoy().stream().mapToLong(CorteRealizado::totalVendido).sum();
         long diferencias = d.cortesHoy().stream().mapToLong(CorteRealizado::diferencia).sum();
+        tablaCortes.setDatos(d.cortesFecha());
+        contadorCortes.setText(String.valueOf(d.cortesFecha().size()));
+        if (!esAdministrador) {
+            metricaAbiertas.setValor(d.abiertas().size())
+                    .setContexto(d.abiertas().isEmpty() ? "Todas con su corte" : "Falta su corte");
+            metricaCortes.setValor(d.cortesHoy().size())
+                    .setContexto(d.cortesHoy().isEmpty() ? "Aún no hay cortes hoy" : "La sede principal los revisa");
+            return;
+        }
         metricaAbiertas.setValor(d.abiertas().size())
                 .setContexto(d.abiertas().isEmpty() ? "Todas con su corte"
                         : "Llevan " + Dinero.formatear(vendidoAbiertas) + " vendido");
-        metricaEfectivo.setValor(Dinero.formatear(efectivoPorRecoger)).setContexto("Fondo + efectivo + entradas − retiros");
+        metricaEfectivo.setValor(Dinero.formatear(efectivoPorRecoger)).setContexto("Lo que debe haber en los cajones");
         metricaCortes.setValor(d.cortesHoy().size() + " · " + Dinero.formatear(vendidoCortes))
                 .setContexto(diferencias == 0 ? (d.cortesHoy().isEmpty() ? "Aún no hay cortes hoy" : "Sin diferencias")
                         : (diferencias < 0 ? "Faltantes " : "Sobrantes ") + Dinero.formatear(Math.abs(diferencias)))
                 .setTono(diferencias < 0 ? Etiqueta.Tono.PELIGRO : diferencias > 0 ? Etiqueta.Tono.AVISO : null);
-
-        tablaCortes.setDatos(d.cortesFecha());
-        contadorCortes.setText(String.valueOf(d.cortesFecha().size()));
     }
 
     // ---------------------------------------------------------------------
-    // Tarjetas de cajas abiertas
+    // Cajas abiertas
     // ---------------------------------------------------------------------
 
     /** "07:32 – 14:05": de cuándo a cuándo estuvo abierta la caja. */
@@ -299,57 +317,76 @@ public class CortesController {
                 + HORA.format(c.cerradoEn().atZone(ZoneId.systemDefault()));
     }
 
-    private VBox tarjeta(ResumenTurno r) {
+    /** Una caja por renglón: de quién es, cuánto lleva, cuánto debe haber en el cajón y su corte. */
+    private GridPane renglon(ResumenTurno r) {
         Turno t = r.turno();
         boolean estaCaja = t.dispositivoId().equals(ctx.caja().dispositivoId());
+        boolean deOtroDia = !t.abiertoEn().atZone(ZoneId.systemDefault()).toLocalDate().equals(LocalDate.now());
 
-        Label nombre = new Label(t.dispositivoNombre());
-        nombre.getStyleClass().add("tarjeta-caja-nombre");
-        HBox estado = new HBox(6, Etiqueta.de("Abierta", Etiqueta.Tono.EXITO));
+        boolean conSucursal = esAdministrador && sucursalId == null;
+        VBox caja = dato(conSucursal ? nombresSucursal.getOrDefault(t.sucursalId(), "") : t.dispositivoNombre(),
+                conSucursal ? t.dispositivoNombre() : null, false);
         if (estaCaja) {
-            estado.getChildren().add(Etiqueta.simple("Esta caja", Etiqueta.Tono.NEUTRO));
+            caja.getChildren().add(Etiqueta.simple("Esta caja", Etiqueta.Tono.NEUTRO));
         }
-        estado.setMinWidth(Region.USE_PREF_SIZE);
-        HBox titulo = new HBox(12, nombre, espacio(), estado);
-        titulo.setAlignment(Pos.TOP_LEFT);
-        VBox encabezadoTarjeta = new VBox(2, titulo);
-        // Con todas las sucursales, la sucursal va en su propio renglón: así cabe completa junto a las etiquetas.
-        if (esAdministrador && sucursalId == null) {
-            Label sucursal = new Label(nombresSucursal.getOrDefault(t.sucursalId(), ""));
-            sucursal.getStyleClass().add("tarjeta-caja-sucursal");
-            encabezadoTarjeta.getChildren().add(sucursal);
+        VBox cajero = dato(t.usuarioNombre(), deOtroDia ? null : "Desde las "
+                + HORA.format(t.abiertoEn().atZone(ZoneId.systemDefault())), false);
+        if (deOtroDia) {
+            // Se quedó abierta de un día para otro: es la que hay que cortar primero.
+            cajero.getChildren().add(Etiqueta.simple("Abierta desde el " + desde(t.abiertoEn()), Etiqueta.Tono.AVISO));
         }
+        String numero = Texto.plural(r.numeroVentas(), "venta", "ventas");
 
-        GridPane datos = new GridPane(12, 6);
-        fila(datos, 0, "Cajero", t.usuarioNombre());
-        fila(datos, 1, "Desde", desde(t.abiertoEn()));
-        fila(datos, 2, "Ventas", r.numeroVentas() + " · " + Dinero.formatear(r.totalVentas()));
-        fila(datos, 3, "Tarjeta / transf.", Dinero.formatear(r.ventasTarjeta() + r.ventasTransferencia()));
-
-        Label etiquetaEfectivo = new Label("Efectivo esperado en caja");
-        etiquetaEfectivo.getStyleClass().add("tarjeta-caja-etiqueta");
-        Label efectivo = new Label(Dinero.formatear(r.efectivoEsperado()));
-        efectivo.getStyleClass().add("tarjeta-caja-efectivo");
-        VBox bloqueEfectivo = new VBox(0, etiquetaEfectivo, efectivo);
-        bloqueEfectivo.getStyleClass().add("tarjeta-caja-bloque");
-
+        GridPane fila = new GridPane(Diseno.ESPACIO_L, 0);
+        fila.getStyleClass().add("caja-abierta");
+        fila.setAlignment(Pos.CENTER_LEFT);
+        int columna = 0;
+        columna = poner(fila, columna, caja, 25, false);
+        columna = poner(fila, columna, cajero, 25, false);
+        if (esAdministrador) {
+            long sinEfectivo = r.ventasTarjeta() + r.ventasTransferencia();
+            VBox vendido = dato(Dinero.formatear(r.totalVentas()), numero
+                    + (sinEfectivo > 0 ? " · " + Dinero.formatear(sinEfectivo) + " sin efectivo" : ""), false);
+            columna = poner(fila, columna, vendido, 34, false);
+            columna = poner(fila, columna, dato(Dinero.formatear(r.efectivoEsperado()), "debe haber en el cajón", true), 22, false);
+        } else {
+            columna = poner(fila, columna, dato(numero, null, false), 24, false);
+        }
         Button corte = new Button("Hacer corte", new FontIcon("mdi2c-calculator-variant-outline"));
-        corte.getStyleClass().add("accent");
-        corte.setMaxWidth(Double.MAX_VALUE);
+        corte.getStyleClass().addAll("button-outlined", "accent");
+        corte.setMinWidth(Region.USE_PREF_SIZE);
+        corte.setAccessibleText("Hacer corte de " + t.dispositivoNombre() + ", " + t.usuarioNombre());
         corte.setOnAction(e -> hacerCorte(t, estaCaja));
-
-        VBox tarjeta = new VBox(12, encabezadoTarjeta, datos, bloqueEfectivo, corte);
-        tarjeta.getStyleClass().add("tarjeta-caja");
-        tarjeta.setPrefWidth(320);
-        return tarjeta;
+        poner(fila, columna, corte, 0, true);
+        return fila;
     }
 
-    private static void fila(GridPane grid, int renglon, String etiqueta, String valor) {
-        Label a = new Label(etiqueta);
-        a.getStyleClass().add("tarjeta-caja-etiqueta");
-        Label b = new Label(valor);
-        b.getStyleClass().add("tarjeta-caja-valor");
-        grid.addRow(renglon, a, b);
+    /** Agrega la celda con su parte del ancho; así las columnas quedan alineadas entre renglones. */
+    private static int poner(GridPane fila, int columna, Node nodo, double porcentaje, boolean fija) {
+        ColumnConstraints c = new ColumnConstraints();
+        if (fija) {
+            c.setMinWidth(Region.USE_PREF_SIZE);
+        } else {
+            c.setMinWidth(0);
+            c.setPrefWidth(porcentaje * 10);
+            c.setHgrow(Priority.ALWAYS);
+        }
+        fila.getColumnConstraints().add(c);
+        fila.add(nodo, columna, 0);
+        return columna + 1;
+    }
+
+    private static VBox dato(String principal, String detalle, boolean destacado) {
+        Label arriba = new Label(principal);
+        arriba.getStyleClass().add(destacado ? "caja-abierta-efectivo" : "caja-abierta-dato");
+        VBox caja = new VBox(2, arriba);
+        caja.setAlignment(Pos.CENTER_LEFT);
+        if (detalle != null) {
+            Label abajo = new Label(detalle);
+            abajo.getStyleClass().add("caja-abierta-detalle");
+            caja.getChildren().add(abajo);
+        }
+        return caja;
     }
 
     private static String desde(Instant instante) {
@@ -371,7 +408,7 @@ public class CortesController {
             alCambiar.run();
             return;
         }
-        Runnable abrirCorte = () -> DialogoCorte.mostrar(dialogos, ctx.caja().resumen(vigente.get()),
+        Runnable abrirCorte = () -> DialogoCorte.mostrar(dialogos, ctx.caja().resumen(vigente.get()), !esAdministrador,
                 (contado, notas) -> cerrar(vigente.get(), contado, notas));
         if (estaCaja) {
             abrirCorte.run();
@@ -395,16 +432,17 @@ public class CortesController {
         }
         long diferencia = contado - fin.efectivoEsperado();
         List<TicketTexto.Linea> texto = TicketTexto.lineasCorte(fin, contado, nombreDe(turno), Instant.now(), notas,
-                sesion.usuario().nombreCompleto());
+                sesion.usuario().nombreCompleto(), !esAdministrador);
         ctx.sincronizador().revisarAhora();
         fecha.setValue(LocalDate.now());
         actualizar();
         alCambiar.run();
-        avisos.exito("Corte de " + turno.dispositivoNombre() + " registrado: "
+        avisos.exito("Corte de " + turno.dispositivoNombre() + " registrado" + (!esAdministrador ? "." : ": "
                 + (diferencia == 0 ? "la caja cuadró exacto." : (diferencia < 0 ? "faltan " : "sobran ")
-                + Dinero.formatear(Math.abs(diferencia)) + "."));
+                + Dinero.formatear(Math.abs(diferencia)) + ".")));
         DialogoTicket.mostrar(dialogos, avisos, "Corte de " + turno.dispositivoNombre(),
-                diferencia == 0 ? "La caja cuadró exacto." : (diferencia < 0 ? "Faltante de " : "Sobrante de ")
+                !esAdministrador ? "Se contaron " + Dinero.formatear(contado) + ". La sede principal lo revisa."
+                        : diferencia == 0 ? "La caja cuadró exacto." : (diferencia < 0 ? "Faltante de " : "Sobrante de ")
                         + Dinero.formatear(Math.abs(diferencia)), texto, null);
     }
 
@@ -422,7 +460,7 @@ public class CortesController {
         }
         Cargador.ejecutar(() -> ctx.caja().resumen(corte.turno()), r -> {
             List<TicketTexto.Linea> texto = TicketTexto.lineasCorte(r, corte.efectivoContado(), nombreDe(corte.turno()),
-                    corte.cerradoEn(), corte.notas(), corte.cerradoPor());
+                    corte.cerradoEn(), corte.notas(), corte.cerradoPor(), !esAdministrador);
             DialogoTicket.mostrar(dialogos, avisos, "Corte de " + corte.turno().dispositivoNombre(),
                     corte.turno().usuarioNombre() + " · " + Texto.plural(corte.numeroVentas(), "venta", "ventas"), texto, null);
         }, e -> avisos.error("No se pudo preparar el ticket: " + Errores.mensaje(e)));

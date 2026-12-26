@@ -79,9 +79,8 @@ public final class GuiasPantallas {
                                     + "meter o sacar efectivo. F7: devolución, con el número del ticket. F8: quita la venta "
                                     + "que llevas sin cobrar."),
                     p("mdi2c-calculator-variant-outline", "Al terminar: tu corte (F9)",
-                            "Cuenta el efectivo de la caja y escríbelo. El sistema lo compara con lo que debería "
-                                    + "haber y te dice si sobra o falta. Si no cuadra, te pide escribir por qué. "
-                                    + "Con eso se cierra tu turno.")));
+                            "Cuenta todo el efectivo del cajón y escríbelo. Si pasó algo, anótalo ahí mismo. Con eso se "
+                                    + "cierra tu turno, y la sede principal revisa que cuadre.")));
 
     // ------------------------------------------------------------------ administrador
 
@@ -257,9 +256,9 @@ public final class GuiasPantallas {
                             p("mdi2s-swap-horizontal", "Convertir productos",
                                     "Cuando un producto se convierte en otro (por ejemplo un queso en bloque que se "
                                             + "rebana), registra cuánto sale de uno y cuánto entra del otro."),
-                            p("mdi2a-alert-outline", "Existencias negativas",
-                                    "Si algo quedó en negativo sale una pestaña con ese nombre: es porque se vendió más de lo registrado. Cuenta y ajústalo "
-                                            + "para que quede bien.")))),
+                            p("mdi2a-alert-outline", "Si algo se vendió de más",
+                                    "Pasa cuando dos cajas sin internet venden las mismas últimas piezas. Sale un aviso "
+                                            + "arriba que dice qué producto contar: pulsa «Contar» y escribe lo que hay.")))),
 
             Map.entry("surtidos", new Guia("Surtidos a sucursales",
                     "Aquí mandas mercancía del almacén a las tiendas y a los camiones. Es el corazón del trabajo "
@@ -544,8 +543,8 @@ public final class GuiasPantallas {
                             e("mdi2e-eye-outline", "Aquí lo revisas")),
                     List.of(
                             p("mdi2c-cash-register", "Cajas abiertas",
-                                    "Las que siguen vendiendo, con cuánto llevan y cuánto efectivo deben tener. «Hacer corte» "
-                                            + "cierra una desde aquí."),
+                                    "Una por renglón: quién vende, cuánto lleva y cuánto efectivo debe haber en su cajón. «Hacer "
+                                            + "corte» cierra una desde aquí."),
                             p("mdi2s-storefront-outline", "Elige la sucursal y el día",
                                     "Arriba escoges una sucursal o todas. En «Cortes realizados», la fecha que quieres revisar."),
                             p("mdi2s-scale-balance", "Faltante o sobrante",
@@ -653,14 +652,14 @@ public final class GuiasPantallas {
                     "Aquí cierras la caja al terminar el turno y revisas los cortes anteriores de tu sucursal.",
                     List.of(e("mdi2c-cash", "Cuentas el efectivo"),
                             e("mdi2c-calculator-variant-outline", "«Hacer corte»"),
-                            e("mdi2s-scale-balance", "El sistema compara"),
-                            e("mdi2r-receipt", "Sale el ticket del corte")),
+                            e("mdi2r-receipt", "Sale el ticket del corte"),
+                            e("mdi2s-scale-balance", "La sede principal lo revisa")),
                     List.of(
                             p("mdi2c-calculator-variant-outline", "«Hacer corte»",
-                                    "Cuenta el efectivo de la caja y escríbelo. El sistema lo compara con lo que debería "
-                                            + "haber según las ventas."),
-                            p("mdi2s-scale-balance", "Faltante o sobrante",
-                                    "Si falta dinero sale en rojo; si sobra, también se anota. Revisa antes de confirmar."),
+                                    "Cuenta todo el efectivo del cajón y escribe cuántos billetes y monedas hay."),
+                            p("mdi2s-scale-balance", "Quién revisa",
+                                    "La sede principal compara lo contado con lo vendido. Si pasó algo, como un pago a un "
+                                            + "proveedor, escríbelo en las notas."),
                             p("mdi2h-history", "Cortes anteriores",
                                     "Abajo están los cortes de días pasados. Toca uno para ver su detalle.")))),
 
@@ -686,23 +685,6 @@ public final class GuiasPantallas {
                             p("mdi2c-check-circle-outline", "Confirma",
                                     "Si todo llegó bien, pulsa «Llegó completo». Si anotaste faltantes, "
                                             + "ese mismo botón dice «Confirmar con diferencias».")))),
-
-            Map.entry("sup.ajustes", new Guia("Ajustes",
-                    "Aquí corriges las existencias de tu tienda cuando no coinciden: lo que caducó, se rompió o "
-                            + "sobró. Cada ajuste queda registrado con su motivo.",
-                    List.of(e("mdi2c-clipboard-search-outline", "Cuentas"),
-                            e("mdi2s-scale-unbalanced", "No coincide"),
-                            e("mdi2c-clipboard-edit-outline", "«Nuevo ajuste» con su motivo"),
-                            e("mdi2c-check-circle-outline", "Queda correcto")),
-                    List.of(
-                            p("mdi2c-clipboard-edit-outline", "«Nuevo ajuste»",
-                                    "Elige el producto, el motivo (caducado, dañado, faltante, sobrante…) y cuánto. Antes "
-                                            + "de guardar te dice en cuánto queda la existencia."),
-                            p("mdi2b-barcode-scan", "«Conteo con escáner»",
-                                    "Escanea todo lo que hay en el anaquel; al final el sistema ajusta solo las diferencias."),
-                            p("mdi2s-swap-horizontal", "Convertir productos",
-                                    "Cuando un producto se convierte en otro (un queso que se rebana), registra cuánto "
-                                            + "sale de uno y cuánto entra del otro.")))),
 
             Map.entry("sup.devoluciones", new Guia("Devoluciones",
                     "Aquí haces la devolución de un cliente y ves todo lo que se ha regresado en tu "

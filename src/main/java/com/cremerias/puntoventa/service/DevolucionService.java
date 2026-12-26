@@ -310,7 +310,7 @@ public class DevolucionService {
                 }
                 long enCaja = turnos.resumen(c, turno).efectivoEsperado();
                 if (reembolsoFinal > enCaja) {
-                    throw new IllegalStateException("Solo hay " + Dinero.formatear(enCaja) + " en efectivo en la caja.");
+                    throw new IllegalStateException("No hay tanto efectivo en la caja.");
                 }
             }
 

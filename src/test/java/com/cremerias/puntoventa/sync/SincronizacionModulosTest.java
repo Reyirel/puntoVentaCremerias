@@ -233,7 +233,7 @@ class SincronizacionModulosTest {
         Sucursal matriz = a.admin.sucursales().listar().getFirst();
         new AjusteService(a.db, a.dispositivo).registrar(Ids.nuevo(), matriz,
                 a.admin.productos().listar().stream().filter(p -> p.nombre().equals("Bolillo")).findFirst().orElseThrow(),
-                AjusteService.Motivo.DANO, new BigDecimal("-3"), null, null, null, a.supervisor);
+                AjusteService.Motivo.DANO, new BigDecimal("-3"), null, null, null, a.administrador);
         long encolados = a.contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL");
 
         // La nube guarda el lote pero la respuesta no llega: la caja no sabe que subió.
