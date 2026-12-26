@@ -250,6 +250,9 @@ public final class GuiasPantallas {
                             p("mdi2c-clipboard-edit-outline", "«Nuevo ajuste»",
                                     "Elige el producto, el motivo (faltante, sobrante, caducado, dañado…) y cuánto. Antes "
                                             + "de guardar te dice en cuánto queda la existencia."),
+                            p("mdi2c-clipboard-check-outline", "«Qué contar hoy»",
+                                    "Te da diez productos por lugar: los que más se venden, los que no cuadraron y los que "
+                                            + "llevan tiempo sin contarse. Puedes imprimir la hoja para quien cuenta."),
                             p("mdi2b-barcode-scan", "«Conteo con escáner»",
                                     "Para contar todo de una vez: escanea pieza por pieza lo que hay en el anaquel y al "
                                             + "final el sistema hace solo los ajustes de lo que no coincidió."),
@@ -272,6 +275,9 @@ public final class GuiasPantallas {
                             p("mdi2p-plus-circle-outline", "Armar el surtido",
                                     "Pulsa «Nuevo surtido» y elige a qué sucursal o ruta va. Escanea cada producto que "
                                             + "subes al camión; una caja de 12 suma 12 y «3*código» suma 3."),
+                            p("mdi2s-swap-horizontal", "«De tienda a tienda»",
+                                    "Si a una le sobra y a otra le falta, se manda directo. La que recibe lo confirma igual "
+                                            + "que un surtido."),
                             p("mdi2a-arrow-collapse-down", "Atajo: lo que está en su mínimo",
                                     "«Agregar lo que le falta» (sale si la sucursal tiene productos en su mínimo) llena el surtido. "
                                             + "Si no tiene mínimos, «Ver lo que hay para mandarle» pone lo del almacén: solo escribe cuánto; "

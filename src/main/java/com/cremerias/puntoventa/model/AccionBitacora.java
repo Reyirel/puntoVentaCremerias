@@ -32,6 +32,7 @@ public enum AccionBitacora {
     PROVEEDOR_EDITADO("PRV", "Proveedor editado"),
     DEVOLUCION_PROVEEDOR("DVP", "Devolución a proveedor"),
     AJUSTE_INVENTARIO("AJU", "Ajuste de inventario"),
+    CONTEO("CON", "Conteo de inventario"),
     TRANSFORMACION("TRA", "Transformación de producto"),
     REGLA_PRECIO_GUARDADA("PRE", "Regla de precio guardada"),
     REGLA_PRECIO_DESACTIVADA("PRE", "Regla de precio desactivada"),

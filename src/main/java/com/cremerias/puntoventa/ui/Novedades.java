@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-k";
+    static final String EDICION = "2026-12-26-l";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -46,6 +46,13 @@ final class Novedades {
             return List.of(fondo, corte, entrar, coma, buscar, deshacer);
         }
         return List.of(
+                new Novedad("mdi2c-clipboard-check-outline", "Qué contar hoy",
+                        "En Inicio: diez productos al día por lugar, los que más conviene revisar. También se imprime la hoja."),
+                new Novedad("mdi2s-swap-horizontal", "De una tienda a otra",
+                        "En «Surtir sucursales», «De tienda a tienda» manda lo que le sobra a una y le falta a otra."),
+                new Novedad("mdi2p-printer-outline", "Imprime tus existencias",
+                        "En «Inventario del almacén» y «Productos por sucursal», junto a Excel. Y lo que ya no es de "
+                                + "temporada dejó de pedirse solo."),
                 new Novedad("mdi2c-cash-plus", "Cuánto ganas en cada venta",
                         "En «Ventas» cada ticket dice su ganancia, y «Con pérdida» junta los que se cobraron abajo del "
                                 + "costo. Por producto está en «Productos por sucursal», en «Ventas y rotación»."),

@@ -164,4 +164,9 @@ final class Formatos {
         int espacio = texto.lastIndexOf(' ');
         return espacio < 0 ? new String[]{texto, ""} : new String[]{texto.substring(0, espacio), texto.substring(espacio + 1)};
     }
+
+    /** «26/12/2026 15:30», para saber de cuándo es lo impreso. */
+    static String fechaHoy() {
+        return java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+    }
 }

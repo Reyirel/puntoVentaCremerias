@@ -29,6 +29,8 @@ public class Administracion {
     private final CompletarDatosService completar;
     private final HistoriaProductoService historia;
     private final PrecioEnTiendaService precioEnTienda;
+    private final TrasladoService traslados;
+    private final ConteoService conteos;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
         this.sucursales = new SucursalService(database, dispositivoId);
@@ -53,6 +55,8 @@ public class Administracion {
         this.completar = new CompletarDatosService(database, dispositivoId);
         this.historia = new HistoriaProductoService(database);
         this.precioEnTienda = new PrecioEnTiendaService(database, dispositivoId);
+        this.traslados = new TrasladoService(database, devolucionesSucursal, surtidos);
+        this.conteos = new ConteoService(database, reloj, dispositivoId);
     }
 
     public SucursalService sucursales() {
@@ -76,6 +80,16 @@ public class Administracion {
     /** Cambiar el precio de lo que ya está en la tienda. */
     public PrecioEnTiendaService precioEnTienda() {
         return precioEnTienda;
+    }
+
+    /** Mandar mercancía de una tienda a otra. */
+    public TrasladoService traslados() {
+        return traslados;
+    }
+
+    /** Qué toca contar hoy en cada lugar. */
+    public ConteoService conteos() {
+        return conteos;
     }
 
     public ProductoAdminService productos() {

@@ -8,7 +8,6 @@ import com.cremerias.puntoventa.ui.Splash;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
-import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,7 +38,6 @@ public class App extends Application {
         }
         servicios = getHostServices();
         Fuentes.cargar();
-        cargarIcono(stage);
         // Mientras la caja prepara su base (migraciones, respaldo), se ve el splash con su animación.
         Splash splash = new Splash();
         splash.mostrar();
@@ -111,15 +109,5 @@ public class App extends Application {
 
     public static void main(String[] args) {
         launch();
-    }
-
-    /** Ícono de la ventana y la barra de tareas (en lugar del genérico de Java). */
-    private static void cargarIcono(Stage stage) {
-        for (int tam : new int[] {16, 24, 32, 48, 64, 128, 256}) {
-            var in = App.class.getResourceAsStream("/com/cremerias/puntoventa/icons/icon-" + tam + ".png");
-            if (in != null) {
-                stage.getIcons().add(new Image(in));
-            }
-        }
     }
 }

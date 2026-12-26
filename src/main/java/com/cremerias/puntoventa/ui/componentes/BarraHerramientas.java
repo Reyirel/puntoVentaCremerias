@@ -52,6 +52,8 @@ public class BarraHerramientas extends VBox {
     private Runnable alCambiar = () -> { };
     private boolean limpiando;
     private Button botonExportar;
+    private Button botonImprimir;
+    private String detalleImpreso = "";
     private TablaDatos<?> tablaExportar;
     private String nombreExportar = "tabla";
 
@@ -172,6 +174,36 @@ public class BarraHerramientas extends VBox {
         botonExportar.setTooltip(new javafx.scene.control.Tooltip("Exportar a Excel lo que se ve en la tabla (con los filtros aplicados)"));
         botonExportar.setOnAction(e -> exportarAhora());
         agregarDerecha(botonExportar);
+    }
+
+    /** Botón para imprimir en hojas la misma tabla que se exporta. Se puede llamar varias veces. */
+    public void imprimir(String detalle) {
+        detalleImpreso = detalle;
+        if (botonImprimir != null) {
+            return;
+        }
+        botonImprimir = new Button("Imprimir", new FontIcon("mdi2p-printer-outline"));
+        botonImprimir.getStyleClass().addAll("flat", "small");
+        botonImprimir.setTooltip(new Tooltip("Imprimir en hojas lo que se ve en la tabla (con los filtros aplicados)"));
+        botonImprimir.setOnAction(e -> imprimirAhora());
+        agregarDerecha(botonImprimir);
+    }
+
+    private void imprimirAhora() {
+        Avisos avisos = Avisos.de(this).orElse(null);
+        if (tablaExportar == null || !tablaExportar.exportable()) {
+            if (avisos != null) {
+                avisos.info("No hay nada que imprimir con estos filtros.");
+            }
+            return;
+        }
+        String error = ListaImpresa.imprimir(nombreExportar, detalleImpreso, tablaExportar.paraImprimir(),
+                getScene().getWindow());
+        if (error != null && !error.isEmpty() && avisos != null) {
+            avisos.error(error);
+        } else if (error == null && avisos != null) {
+            avisos.exito("Se mandó a imprimir.");
+        }
     }
 
     private void exportarAhora() {

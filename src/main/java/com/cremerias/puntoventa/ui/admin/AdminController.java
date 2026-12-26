@@ -156,6 +156,8 @@ public class AdminController implements ConMenuLateral {
         atajo("Nueva compra", "compras#nueva");
         atajo("Proveedores", "compras#proveedores");
         atajo("Nuevo surtido", "surtidos#nuevo");
+        atajo("Mandar de una sucursal a otra", "surtidos#tiendas");
+        atajo("Qué contar hoy", "ajustes#contar");
 
         menu.setRegistros(this::registros);
 

@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.service.AjusteService;
 import com.cremerias.puntoventa.service.admin.LecturaCodigo;
 import com.cremerias.puntoventa.ui.componentes.Campos;
+import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Texto;
@@ -51,8 +52,11 @@ final class DialogoConteo {
         final BigDecimal sistema;
         final TextField contado = new TextField();
         final Label diferencia = new Label();
+        /** Por qué toca contarlo hoy; nulo si se escaneó. En blanco no se guarda. */
+        final String razon;
 
-        Renglon(ProductoCatalogo producto, BigDecimal sistema) {
+        Renglon(ProductoCatalogo producto, BigDecimal sistema, String razon) {
+            this.razon = razon;
             this.producto = producto;
             this.sistema = sistema;
         }
@@ -60,6 +64,10 @@ final class DialogoConteo {
         /** Borrado y sin escribir de nuevo: no es lo mismo que contar cero. */
         boolean enBlanco() {
             return contado.getText() == null || contado.getText().isBlank();
+        }
+
+        boolean sinContar() {
+            return razon != null && enBlanco();
         }
 
         BigDecimal contado() {
@@ -71,9 +79,33 @@ final class DialogoConteo {
         }
     }
 
+    /** Diez veces más o menos de lo que se esperaba: casi siempre es un error al escribir. */
+    private static boolean muyDistinto(Renglon x) {
+        BigDecimal menor = x.contado().min(x.sistema);
+        return x.contado().signum() > 0 && x.sistema.signum() > 0
+                && menor.multiply(BigDecimal.TEN).compareTo(x.contado().max(x.sistema)) < 0;
+    }
+
     static void mostrar(AdminContexto a, List<Sucursal> ubicaciones, List<ProductoCatalogo> productos,
                         Sucursal ubicacionFija, Runnable alGuardar) {
-        Dialogo d = new Dialogo("Conteo con escáner",
+        mostrar(a, ubicaciones, productos, ubicacionFija, false, alGuardar);
+    }
+
+    /** La lista del día ya puesta: solo se escribe cuánto hay de cada producto. */
+    static void deHoy(AdminContexto a, Runnable alGuardar) {
+        record Datos(List<Sucursal> lugares, List<ProductoCatalogo> productos) {
+        }
+        Cargador.ejecutar(() -> new Datos(a.admin().sucursales().listar().stream().filter(Sucursal::activo).toList(),
+                a.admin().productos().listar()), x -> mostrar(a, x.lugares(), x.productos(), null, true, alGuardar),
+                e -> a.avisos().error("No se pudo abrir el conteo: " + AdminContexto.mensaje(e)));
+    }
+
+    private static void mostrar(AdminContexto a, List<Sucursal> ubicaciones, List<ProductoCatalogo> productos,
+                                Sucursal ubicacionFija, boolean hoy, Runnable alGuardar) {
+        Dialogo d = hoy ? new Dialogo("Qué contar hoy",
+                "Unos cuantos productos al día y nunca hay que cerrar para contar todo. Escribe cuánto hay de cada uno.",
+                "mdi2c-clipboard-check-outline", Dialogo.Tono.ACENTO)
+                : new Dialogo("Conteo con escáner",
                 "Escanea cada pieza: se va sumando. Al terminar se ajusta solo lo que contaste.",
                 "mdi2b-barcode-scan", Dialogo.Tono.ACENTO);
         d.setPrefWidth(860);
@@ -110,7 +142,7 @@ final class DialogoConteo {
         grid.getStyleClass().add("grid-surtido");
         Label resumen = new Label();
         resumen.getStyleClass().add("campo-ayuda");
-        Label vacio = new Label("Aún no has contado nada. Escanea el primer producto.");
+        Label vacio = new Label(hoy ? "Buscando qué toca contar…" : "Aún no has contado nada. Escanea el primer producto.");
         vacio.getStyleClass().add("campo-ayuda");
 
         ScrollPane scroll = new ScrollPane(grid);
@@ -127,6 +159,10 @@ final class DialogoConteo {
             for (Renglon x : renglones.values()) {
                 Label nombre = new Label(x.producto.nombre());
                 nombre.getStyleClass().add("celda-principal");
+                VBox quien = new VBox(nombre);
+                if (x.razon != null) {
+                    quien.getChildren().add(Ui.texto(x.razon, "campo-ayuda"));
+                }
                 Label sistema = new Label(Cantidades.formatear(x.producto.unidad(), x.sistema));
                 HBox contado = new HBox(6, x.contado, new UnidadCaptura(x.contado, x.producto.unidad()));
                 contado.setAlignment(Pos.CENTER_LEFT);
@@ -142,14 +178,14 @@ final class DialogoConteo {
                         escaner.requestFocus();
                     });
                 });
-                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(x.producto.categoria(), x.producto.nombre(), nombre), sistema, contado, x.diferencia, quitar);
+                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(x.producto.categoria(), x.producto.nombre(), quien), sistema, contado, x.diferencia, quitar);
             }
             vacio.setVisible(renglones.isEmpty());
             vacio.setManaged(renglones.isEmpty());
             scroll.setVisible(!renglones.isEmpty());
             scroll.setManaged(!renglones.isEmpty());
             // Cambiar de lugar empieza de cero: con algo contado ya no se puede, para no perderlo sin querer.
-            lugar.setDisable(ubicacionFija != null || !renglones.isEmpty());
+            lugar.setDisable(ubicacionFija != null || renglones.values().stream().anyMatch(x -> !x.sinContar()));
         };
         recalcular[0] = () -> {
             if (grid.getChildren().isEmpty() && !renglones.isEmpty()) {
@@ -157,6 +193,10 @@ final class DialogoConteo {
             }
             int conDiferencia = 0;
             for (Renglon x : renglones.values()) {
+                if (x.sinContar()) {
+                    x.diferencia.setText("");
+                    continue;
+                }
                 if (x.enBlanco()) {
                     x.diferencia.setText("Escribe cuánto hay");
                     x.diferencia.getStyleClass().removeAll("texto-exito", "texto-error", "texto-aviso");
@@ -175,8 +215,45 @@ final class DialogoConteo {
             if (renglones.isEmpty()) {
                 redibujar.run();
             }
-            resumen.setText(renglones.isEmpty() ? "" : Texto.plural(renglones.size(), "producto contado", "productos contados")
-                    + " · " + (conDiferencia == 0 ? "todo cuadra" : Texto.plural(conDiferencia, "con diferencia", "con diferencia")));
+            long contados = renglones.values().stream().filter(x -> !x.sinContar()).count();
+            lugar.setDisable(ubicacionFija != null || contados > 0);
+            resumen.setText(renglones.isEmpty() ? "" : contados == 0 ? "Lo que dejes en blanco no se guarda: sigue mañana."
+                    : Texto.plural(contados, "producto contado", "productos contados") + " · " + (conDiferencia == 0 ? "todo cuadra" : Texto.plural(conDiferencia, "con diferencia", "con diferencia")));
+        };
+
+        java.util.function.Consumer<Renglon> agregar = x -> {
+            Campos.soloNumeros(x.contado, 0);
+            x.contado.setPrefColumnCount(7);
+            x.contado.setAlignment(Pos.CENTER_RIGHT);
+            x.contado.setAccessibleText("Contado de " + x.producto.nombre());
+            x.contado.textProperty().addListener((o, viejo, y) -> {
+                d.marcarCambios();
+                recalcular[0].run();
+            });
+            x.contado.focusedProperty().addListener((o, viejo, enfocado) -> {
+                if (enfocado) {
+                    Platform.runLater(x.contado::selectAll);
+                }
+            });
+            renglones.put(x.producto.id(), x);
+        };
+        Runnable cargarDeHoy = () -> {
+            Sucursal s = lugar.getValue();
+            if (!hoy || s == null) {
+                return;
+            }
+            Cargador.ejecutar(() -> a.admin().conteos().deHoy(s, a.usuario()), lista -> {
+                if (s != lugar.getValue() || !renglones.isEmpty()) {
+                    return; // ya eligieron otro lugar o empezaron a escanear
+                }
+                lista.forEach(x -> agregar.accept(new Renglon(x.producto(), x.existencia(), x.razon())));
+                vacio.setText("Por hoy no falta contar nada en " + s.nombre() + ". Si quieres, escanea algo más.");
+                redibujar.run();
+                recalcular[0].run();
+                if (!lista.isEmpty()) {
+                    renglones.values().iterator().next().contado.requestFocus();
+                }
+            }, e -> vacio.setText("No se pudo buscar qué toca contar: " + AdminContexto.mensaje(e)));
         };
 
         // Suma lo leído al producto (lo crea con la existencia del sistema la primera vez).
@@ -184,19 +261,8 @@ final class DialogoConteo {
             Sucursal s = lugar.getValue();
             Renglon x = renglones.get(p.id());
             if (x == null) {
-                x = new Renglon(p, s == null ? BigDecimal.ZERO : a.admin().almacen().existencia(p.id(), s.id()));
-                Campos.soloNumeros(x.contado, 0);
-                x.contado.setPrefColumnCount(7);
-                x.contado.setAlignment(Pos.CENTER_RIGHT);
-                x.contado.setAccessibleText("Contado de " + p.nombre());
-                Renglon nuevo = x;
-                x.contado.textProperty().addListener((o, viejo, y) -> recalcular[0].run());
-                x.contado.focusedProperty().addListener((o, viejo, enfocado) -> {
-                    if (enfocado) {
-                        Platform.runLater(nuevo.contado::selectAll);
-                    }
-                });
-                renglones.put(p.id(), x);
+                x = new Renglon(p, s == null ? BigDecimal.ZERO : a.admin().almacen().existencia(p.id(), s.id()), null);
+                agregar.accept(x);
                 redibujar.run();
             }
             BigDecimal total = x.contado().add(cantidad);
@@ -256,6 +322,7 @@ final class DialogoConteo {
             renglones.clear();
             recalcular[0].run();
             escaner.requestFocus();
+            cargarDeHoy.run();
         });
 
         TextField documento = new TextField();
@@ -270,7 +337,9 @@ final class DialogoConteo {
         d.setContenido(Formulario.campo("Dónde cuentas", lugar), captura, vacio, scroll, resumen,
                 Formulario.opcional("Nota", documento));
         redibujar.run();
+        cargarDeHoy.run();
 
+        Map<String, BigDecimal> confirmados = new java.util.HashMap<>();
         Runnable aplicar = () -> {
             // Lo que se escribió sin dar Enter también cuenta: antes se perdía sin avisar.
             if (peso.isVisible() && peso.getText() != null && !peso.getText().isBlank()) {
@@ -282,20 +351,26 @@ final class DialogoConteo {
                 }
             }
             Sucursal s = lugar.getValue();
-            List<Renglon> conDiferencia = renglones.values().stream().filter(x -> x.diferencia().signum() != 0).toList();
-            if (renglones.isEmpty()) {
-                d.mostrarError("Escanea al menos un producto.");
+            List<Renglon> contados = renglones.values().stream().filter(x -> !x.sinContar()).toList();
+            if (contados.isEmpty()) {
+                d.mostrarError(renglones.isEmpty() ? "Escanea al menos un producto." : "Escribe cuánto hay de al menos un producto.");
                 return;
             }
-            Renglon falta = renglones.values().stream().filter(Renglon::enBlanco).findFirst().orElse(null);
+            Renglon falta = contados.stream().filter(Renglon::enBlanco).findFirst().orElse(null);
             if (falta != null) {
                 d.mostrarError("Escribe cuánto contaste de " + falta.producto.nombre() + ". Si ya no hay, pon 0.");
                 falta.contado.requestFocus();
                 return;
             }
-            if (conDiferencia.isEmpty()) {
-                d.cerrar();
-                a.avisos().exito("Conteo sin diferencias: " + Texto.plural(renglones.size(), "producto cuadra", "productos cuadran") + ".");
+            // «5» pensando en kilos se guardaría como 5 gramos y daría por perdido casi todo.
+            Renglon raro = contados.stream().filter(x -> muyDistinto(x)
+                            && !x.contado().equals(confirmados.put(x.producto.id(), x.contado())))
+                    .findFirst().orElse(null);
+            if (raro != null) {
+                d.mostrarError(raro.producto.nombre() + ": contaste " + Cantidades.formatear(raro.producto.unidad(), raro.contado())
+                        + " y el sistema dice " + Cantidades.formatear(raro.producto.unidad(), raro.sistema)
+                        + ". Si está bien, vuelve a pulsar «Guardar conteo».");
+                raro.contado.requestFocus();
                 return;
             }
             String doc = documento.getText();
@@ -303,13 +378,16 @@ final class DialogoConteo {
             d.enviar(() -> {
                 List<String> fallas = new ArrayList<>();
                 int hechos = 0;
-                for (Renglon x : conDiferencia) {
+                for (Renglon x : contados) {
                     BigDecimal dif = x.diferencia();
                     try {
-                        a.ctx().ajustes().registrar(Ids.nuevo(), s, x.producto,
-                                dif.signum() > 0 ? AjusteService.Motivo.SOBRANTE : AjusteService.Motivo.FALTANTE,
-                                dif, null, doc, nota, a.usuario());
-                        hechos++;
+                        if (dif.signum() != 0) {
+                            a.ctx().ajustes().registrar(Ids.nuevo(), s, x.producto,
+                                    dif.signum() > 0 ? AjusteService.Motivo.SOBRANTE : AjusteService.Motivo.FALTANTE,
+                                    dif, null, doc, nota, a.usuario());
+                            hechos++;
+                        }
+                        a.admin().conteos().anotar(s, x.producto, x.contado(), dif, a.usuario());
                     } catch (RuntimeException ex) {
                         fallas.add(x.producto.nombre() + ": " + AdminContexto.mensaje(ex));
                     }
@@ -319,7 +397,9 @@ final class DialogoConteo {
                 int hechos = r.hechos();
                 List<String> fallas = r.fallas();
                 d.cerrar();
-                if (fallas.isEmpty()) {
+                if (fallas.isEmpty() && hechos == 0) {
+                    a.avisos().exito("Conteo sin diferencias: " + Texto.plural(contados.size(), "producto cuadra", "productos cuadran") + ".");
+                } else if (fallas.isEmpty()) {
                     a.avisos().exito("Conteo aplicado: " + Texto.plural(hechos, "ajuste registrado", "ajustes registrados") + ".");
                 } else {
                     a.avisos().error(Texto.plural(hechos, "ajuste registrado", "ajustes registrados") + "; no se pudo: "
@@ -328,6 +408,27 @@ final class DialogoConteo {
                 alGuardar.run();
             });
         };
+        if (hoy) {
+            // Para quien cuenta en la tienda: sin lo que dice el sistema, para que cuente de verdad.
+            d.agregarBoton("Imprimir hoja", "mdi2p-printer-outline", () -> {
+                if (renglones.isEmpty()) {
+                    d.mostrarError("No hay nada que contar en esta lista.");
+                    return;
+                }
+                List<List<String>> filas = new ArrayList<>();
+                filas.add(List.of("Producto", "Clave", "Se cuenta en", "Cuánto hay"));
+                for (Renglon x : renglones.values()) {
+                    filas.add(List.of(x.producto.nombre(), x.producto.clave() == null ? "" : x.producto.clave(),
+                            x.producto.unidad() == Unidad.KG ? "Gramos" : "Piezas", "____________"));
+                }
+                String problema = com.cremerias.puntoventa.ui.componentes.ListaImpresa.imprimir("Qué contar hoy",
+                        lugar.getValue().nombre() + " · " + Formatos.fechaHoy() + " · Contó: ______________________", filas,
+                        d.getScene().getWindow());
+                if (problema != null && !problema.isEmpty()) {
+                    d.mostrarError(problema);
+                }
+            }, "flat");
+        }
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.separarBotones();
         d.agregarBoton("Guardar conteo", "mdi2c-check", aplicar, "accent");

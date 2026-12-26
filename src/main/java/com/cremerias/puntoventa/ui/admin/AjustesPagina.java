@@ -111,8 +111,10 @@ public class AjustesPagina extends Pagina {
         conteo.setOnAction(e -> DialogoConteo.mostrar(a, ubicaciones, productos, null, this::cargar));
         conteo.visibleProperty().bind(principal.visibleProperty());
         conteo.managedProperty().bind(conteo.visibleProperty());
+        Button hoy = Ui.boton("Qué contar hoy", "mdi2c-clipboard-check-outline");
+        hoy.setOnAction(e -> DialogoConteo.deHoy(a, this::cargar));
         VBox pagina = Ui.pagina("Ajustes de inventario",
-                "Corrige existencias con su motivo o convierte un producto en otro.", conteo, principal);
+                "Corrige existencias con su motivo o convierte un producto en otro.", hoy, conteo, principal);
         Pestanas pestanas = new Pestanas();
         pestanaAjustes = pestanas.agregar("Ajustes");
         pestanaTransformaciones = pestanas.agregar("Convertir productos");
@@ -152,6 +154,13 @@ public class AjustesPagina extends Pagina {
         barraAjustes.agregar(periodo);
         pagina.getChildren().addAll(porContar, pestanas, zona);
         return Ui.ajustable(pagina, zona, 320);
+    }
+
+    @Override
+    public void abrir(String seccion) {
+        if ("contar".equals(seccion)) {
+            DialogoConteo.deHoy(a, this::cargar);
+        }
     }
 
     // ------------------------------------------------------------------ ajustes

@@ -286,6 +286,17 @@ public class SurtidoService {
     /** Registra el surtido y aprueba, ligadas a él, las órdenes de reabastecimiento que atiende. */
     public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
                                        Usuario quien, List<String> ordenIds) {
+        validar(sucursal, lineas);
+        Permisos.exigirAdministrador(quien, "surtir sucursales");
+        String surtidoId = Ids.nuevo();
+        database.enTransaccion(c -> {
+            registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of());
+            return null;
+        });
+        return detalle(surtidoId);
+    }
+
+    static void validar(Sucursal sucursal, List<Linea> lineas) {
         if (sucursal == null || sucursal.esAlmacen()) {
             throw new IllegalArgumentException("Elige la sucursal a surtir.");
         }
@@ -303,100 +314,104 @@ public class SurtidoService {
                 }
             }
         }
-        Permisos.exigirAdministrador(quien, "surtir sucursales");
-        String surtidoId = Ids.nuevo();
-        database.enTransaccion(c -> {
-            String folio = bitacora.siguienteFolio(c, AccionBitacora.SURTIDO.prefijo(), dispositivoId);
-            ReglaPrecio.Canal canal = canal(c, sucursal.id());
-            List<long[]> totales = new ArrayList<>();
-            List<PrecioInterno> internos = new ArrayList<>();
-            long costoTotal = 0;
-            long ventaTotal = 0;
-            long internoTotal = 0;
-            List<List<AlmacenService.SalidaLote>> salidasPorLinea = new ArrayList<>();
-            for (Linea l : lineas) {
-                List<AlmacenService.SalidaLote> salidas = almacen.salidaPeps(c, l.producto(), almacen.almacenId(), l.cantidad());
-                long costo = salidas.stream().mapToLong(AlmacenService.SalidaLote::costoCentavos).sum();
-                long venta = valorVenta(l.producto(), l.cantidad(), l.precios());
-                PrecioInterno interno = precioInterno(c, sucursal.id(), l.producto(), costo);
-                salidasPorLinea.add(salidas);
-                totales.add(new long[]{costo, venta});
-                internos.add(interno);
-                costoTotal += costo;
-                ventaTotal += venta;
-                internoTotal += interno.importeCentavos();
+    }
+
+    /**
+     * Registra el surtido dentro de una transacción ya abierta.
+     *
+     * @param lotesFijos producto → entrada del almacén de la que debe salir; los demás salen de la más antigua
+     */
+    void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
+                   Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos) throws SQLException {
+        String folio = bitacora.siguienteFolio(c, AccionBitacora.SURTIDO.prefijo(), dispositivoId);
+        ReglaPrecio.Canal canal = canal(c, sucursal.id());
+        List<long[]> totales = new ArrayList<>();
+        List<PrecioInterno> internos = new ArrayList<>();
+        long costoTotal = 0;
+        long ventaTotal = 0;
+        long internoTotal = 0;
+        List<List<AlmacenService.SalidaLote>> salidasPorLinea = new ArrayList<>();
+        for (Linea l : lineas) {
+            List<AlmacenService.SalidaLote> salidas = almacen.salidaPeps(c, l.producto(), almacen.almacenId(),
+                    l.cantidad(), lotesFijos.get(l.producto().id()));
+            long costo = salidas.stream().mapToLong(AlmacenService.SalidaLote::costoCentavos).sum();
+            long venta = valorVenta(l.producto(), l.cantidad(), l.precios());
+            PrecioInterno interno = precioInterno(c, sucursal.id(), l.producto(), costo);
+            salidasPorLinea.add(salidas);
+            totales.add(new long[]{costo, venta});
+            internos.add(interno);
+            costoTotal += costo;
+            ventaTotal += venta;
+            internoTotal += interno.importeCentavos();
+        }
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO surtidos (id, folio, sucursal_id, forma_pago, total_costo_centavos, total_venta_centavos,
+                                      usuario_id, fecha, notas, total_interno_centavos, canal, requiere_recepcion)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""")) {
+            ps.setString(1, surtidoId);
+            ps.setString(2, folio);
+            ps.setString(3, sucursal.id());
+            ps.setString(4, formaPago.name());
+            ps.setLong(5, costoTotal);
+            ps.setLong(6, ventaTotal);
+            ps.setString(7, quien.id());
+            ps.setString(8, Tiempo.ahora());
+            ps.setString(9, notas == null || notas.isBlank() ? null : notas.strip());
+            ps.setLong(10, internoTotal);
+            ps.setString(11, canal.name());
+            ps.executeUpdate();
+        }
+        for (int i = 0; i < lineas.size(); i++) {
+            Linea l = lineas.get(i);
+            long costo = totales.get(i)[0];
+            for (AlmacenService.SalidaLote s : salidasPorLinea.get(i)) {
+                inventario.registrar(c, l.producto().id(), almacen.almacenId(), s.lote().id(), "SURTIDO_SALIDA",
+                        s.cantidad().negate(), surtidoId, quien.id(), "Surtido " + folio);
             }
+            long costoUnitario = BigDecimal.valueOf(costo).divide(l.cantidad(), 0, RoundingMode.HALF_UP).longValue();
+            String lote = lotes.insertar(c, folio, l.producto().id(), sucursal.id(), "SURTIDO", surtidoId,
+                    l.cantidad(), costoUnitario, quien.id());
+            for (Map.Entry<String, Long> precio : l.precios().entrySet()) {
+                lotes.insertarPrecio(c, lote, precio.getKey(), precio.getValue());
+            }
+            inventario.registrar(c, l.producto().id(), sucursal.id(), lote, "SURTIDO_ENTRADA", l.cantidad(),
+                    surtidoId, quien.id(), "Surtido " + folio);
+            PrecioInterno interno = internos.get(i);
             try (PreparedStatement ps = c.prepareStatement("""
-                    INSERT INTO surtidos (id, folio, sucursal_id, forma_pago, total_costo_centavos, total_venta_centavos,
-                                          usuario_id, fecha, notas, total_interno_centavos, canal, requiere_recepcion)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""")) {
-                ps.setString(1, surtidoId);
-                ps.setString(2, folio);
-                ps.setString(3, sucursal.id());
-                ps.setString(4, formaPago.name());
-                ps.setLong(5, costoTotal);
-                ps.setLong(6, ventaTotal);
-                ps.setString(7, quien.id());
-                ps.setString(8, Tiempo.ahora());
-                ps.setString(9, notas == null || notas.isBlank() ? null : notas.strip());
-                ps.setLong(10, internoTotal);
-                ps.setString(11, canal.name());
+                    INSERT INTO surtido_detalle (id, surtido_id, renglon, producto_id, cantidad, costo_total_centavos,
+                                                 valor_venta_centavos, lote_destino_id, importe_interno_centavos,
+                                                 regla_precio_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                ps.setString(1, Ids.nuevo());
+                ps.setString(2, surtidoId);
+                ps.setInt(3, i + 1);
+                ps.setString(4, l.producto().id());
+                ps.setBigDecimal(5, l.cantidad());
+                ps.setLong(6, costo);
+                ps.setLong(7, totales.get(i)[1]);
+                ps.setString(8, lote);
+                ps.setLong(9, interno.importeCentavos());
+                ps.setString(10, interno.regla() == null ? null : interno.regla().id());
                 ps.executeUpdate();
             }
-            for (int i = 0; i < lineas.size(); i++) {
-                Linea l = lineas.get(i);
-                long costo = totales.get(i)[0];
-                for (AlmacenService.SalidaLote s : salidasPorLinea.get(i)) {
-                    inventario.registrar(c, l.producto().id(), almacen.almacenId(), s.lote().id(), "SURTIDO_SALIDA",
-                            s.cantidad().negate(), surtidoId, quien.id(), "Surtido " + folio);
-                }
-                long costoUnitario = BigDecimal.valueOf(costo).divide(l.cantidad(), 0, RoundingMode.HALF_UP).longValue();
-                String lote = lotes.insertar(c, folio, l.producto().id(), sucursal.id(), "SURTIDO", surtidoId,
-                        l.cantidad(), costoUnitario, quien.id());
-                for (Map.Entry<String, Long> precio : l.precios().entrySet()) {
-                    lotes.insertarPrecio(c, lote, precio.getKey(), precio.getValue());
-                }
-                inventario.registrar(c, l.producto().id(), sucursal.id(), lote, "SURTIDO_ENTRADA", l.cantidad(),
-                        surtidoId, quien.id(), "Surtido " + folio);
-                PrecioInterno interno = internos.get(i);
-                try (PreparedStatement ps = c.prepareStatement("""
-                        INSERT INTO surtido_detalle (id, surtido_id, renglon, producto_id, cantidad, costo_total_centavos,
-                                                     valor_venta_centavos, lote_destino_id, importe_interno_centavos,
-                                                     regla_precio_id)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
-                    ps.setString(1, Ids.nuevo());
-                    ps.setString(2, surtidoId);
-                    ps.setInt(3, i + 1);
-                    ps.setString(4, l.producto().id());
-                    ps.setBigDecimal(5, l.cantidad());
-                    ps.setLong(6, costo);
-                    ps.setLong(7, totales.get(i)[1]);
-                    ps.setString(8, lote);
-                    ps.setLong(9, interno.importeCentavos());
-                    ps.setString(10, interno.regla() == null ? null : interno.regla().id());
-                    ps.executeUpdate();
-                }
-            }
-            // Lo que la sucursal debe es el precio interno (costo + margen de bodega), no el valor al público.
-            if (formaPago == FormaPago.CREDITO && internoTotal > 0) {
-                CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, sucursal.id(), "CARGO", "SURTIDO", internoTotal,
-                        surtidoId, surtidoId, null, quien.id());
-            }
-            List<String> folios = new ArrayList<>();
-            for (String ordenId : ordenIds) {
-                ordenes.resolver(c, ordenId, "APROBADA", quien.id(), null, surtidoId);
-                ordenes.porId(c, ordenId).map(OrdenRepository.Orden::folio).ifPresent(folios::add);
-            }
-            String orden = folios.isEmpty() ? ""
-                    : (folios.size() == 1 ? " · surte la orden " : " · surte las órdenes ") + String.join(", ", folios);
-            bitacora.registrar(c, AccionBitacora.SURTIDO, quien, dispositivoId, "surtidos", surtidoId,
-                    "A " + sucursal.nombre() + " (" + formaPago.nombre().toLowerCase() + "): "
-                            + EnPalabras.plural(lineas.size(), "producto", "productos") + ", costo " + Dinero.formatear(costoTotal)
-                            + (internoTotal == costoTotal ? "" : ", precio interno " + Dinero.formatear(internoTotal))
-                            + ", valor de venta " + Dinero.formatear(ventaTotal) + orden, folio);
-            return null;
-        });
-        return detalle(surtidoId);
+        }
+        // Lo que la sucursal debe es el precio interno (costo + margen de bodega), no el valor al público.
+        if (formaPago == FormaPago.CREDITO && internoTotal > 0) {
+            CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, sucursal.id(), "CARGO", "SURTIDO", internoTotal,
+                    surtidoId, surtidoId, null, quien.id());
+        }
+        List<String> folios = new ArrayList<>();
+        for (String ordenId : ordenIds) {
+            ordenes.resolver(c, ordenId, "APROBADA", quien.id(), null, surtidoId);
+            ordenes.porId(c, ordenId).map(OrdenRepository.Orden::folio).ifPresent(folios::add);
+        }
+        String orden = folios.isEmpty() ? ""
+                : (folios.size() == 1 ? " · surte la orden " : " · surte las órdenes ") + String.join(", ", folios);
+        bitacora.registrar(c, AccionBitacora.SURTIDO, quien, dispositivoId, "surtidos", surtidoId,
+                "A " + sucursal.nombre() + " (" + formaPago.nombre().toLowerCase() + "): "
+                        + EnPalabras.plural(lineas.size(), "producto", "productos") + ", costo " + Dinero.formatear(costoTotal)
+                        + (internoTotal == costoTotal ? "" : ", precio interno " + Dinero.formatear(internoTotal))
+                        + ", valor de venta " + Dinero.formatear(ventaTotal) + orden, folio);
     }
 
     public List<Resumen> listar(LocalDate desde, LocalDate hasta, String sucursalId) {

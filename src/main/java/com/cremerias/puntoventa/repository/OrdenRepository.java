@@ -50,6 +50,24 @@ public class OrdenRepository {
         }
     }
 
+    /** Lo que esa sucursal ya había pedido de estos productos. */
+    public List<String> pendientesDe(Connection c, String sucursalId, java.util.Collection<String> productos)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT id, producto_id FROM ordenes_reabastecimiento WHERE sucursal_id = ? AND estado = 'PENDIENTE'""")) {
+            ps.setString(1, sucursalId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<String> ids = new ArrayList<>();
+                while (rs.next()) {
+                    if (productos.contains(rs.getString(2))) {
+                        ids.add(rs.getString(1));
+                    }
+                }
+                return ids;
+            }
+        }
+    }
+
     public String insertar(Connection c, String folio, String sucursalId, String productoId, BigDecimal existencia,
                            Limite limite, BigDecimal sugerida) throws SQLException {
         String id = Ids.nuevo();
@@ -78,7 +96,7 @@ public class OrdenRepository {
                 JOIN sucursales s ON s.id = o.sucursal_id
                 JOIN productos p ON p.id = o.producto_id
                 LEFT JOIN usuarios u ON u.id = o.resuelto_por
-                WHERE (? IS NULL AND o.estado <> 'PENDIENTE') OR o.estado = ?
+                WHERE (? IS NULL AND o.estado <> 'PENDIENTE') OR (o.estado = ? AND (o.estado <> 'PENDIENTE' OR p.activo = 1))
                 ORDER BY o.creado_en DESC LIMIT ?""")) {
             ps.setString(1, estado);
             ps.setString(2, estado);
@@ -110,7 +128,9 @@ public class OrdenRepository {
 
     public int contarPendientes(Connection c) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT COUNT(*) FROM ordenes_reabastecimiento WHERE estado = 'PENDIENTE'");
+                // Lo que terminó su temporada se esconde, no se rechaza: si vuelve, su pedido sigue ahí.
+                "SELECT COUNT(*) FROM ordenes_reabastecimiento o JOIN productos p ON p.id = o.producto_id "
+                        + "WHERE o.estado = 'PENDIENTE' AND p.activo = 1");
              ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getInt(1) : 0;
         }

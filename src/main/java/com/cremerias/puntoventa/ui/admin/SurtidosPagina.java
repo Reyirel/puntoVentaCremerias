@@ -95,6 +95,8 @@ public class SurtidosPagina extends Pagina {
     protected Node construir() {
         Button nuevo = Ui.principal("Nuevo surtido", "mdi2t-truck-delivery-outline");
         nuevo.setOnAction(e -> DialogoSurtido.nuevo(a, this::cargar));
+        Button tiendas = Ui.boton("De tienda a tienda", "mdi2s-swap-horizontal");
+        tiendas.setOnAction(e -> DialogoTraslado.mostrar(a, this::cargar));
         diferencias = Ui.secundario("Lo que no llegó bien", "mdi2a-alert-circle-outline");
         // Solo aparece cuando una sucursal recibió de menos o algo dañado: si no hay nada, no estorba.
         diferencias.setTooltip(new javafx.scene.control.Tooltip("Lo que las sucursales recibieron de menos o dañado"));
@@ -102,7 +104,7 @@ public class SurtidosPagina extends Pagina {
         diferencias.setVisible(false);
         diferencias.setOnAction(e -> diferencias());
         VBox pagina = Ui.pagina("Surtidos a sucursales",
-                "Mercancía que sale del almacén hacia las sucursales, en efectivo o a crédito.", diferencias, nuevo);
+                "Mercancía que sale del almacén hacia las sucursales, en efectivo o a crédito.", diferencias, tiendas, nuevo);
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaCosto = resumen.agregar("Lo que costó lo enviado").principal();
@@ -233,6 +235,8 @@ public class SurtidosPagina extends Pagina {
     public void abrir(String seccion) {
         if ("nuevo".equals(seccion)) {
             DialogoSurtido.nuevo(a, this::cargar);
+        } else if ("tiendas".equals(seccion)) {
+            DialogoTraslado.mostrar(a, this::cargar);
         }
     }
 

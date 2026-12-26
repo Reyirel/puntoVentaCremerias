@@ -59,6 +59,15 @@ public class BitacoraRepository {
         return folio;
     }
 
+    private static boolean conocida(String accion) {
+        for (AccionBitacora a : AccionBitacora.values()) {
+            if (a.name().equals(accion)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public List<Registro> buscar(Connection c, Instant desde, Instant hasta, String texto, String prefijo, int limite)
             throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -89,6 +98,10 @@ public class BitacoraRepository {
             try (ResultSet rs = ps.executeQuery()) {
                 List<Registro> lista = new ArrayList<>();
                 while (rs.next()) {
+                    // Otra caja más actualizada puede anotar algo que esta versión aún no conoce.
+                    if (!conocida(rs.getString("accion"))) {
+                        continue;
+                    }
                     lista.add(new Registro(rs.getString("id"), rs.getString("folio"), Tiempo.leer(rs.getString("fecha")),
                             rs.getString("usuario"), rs.getString("sucursal"), AccionBitacora.valueOf(rs.getString("accion")),
                             rs.getString("entidad"), rs.getString("entidad_id"), rs.getString("descripcion")));

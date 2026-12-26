@@ -91,6 +91,9 @@ public class Navegador {
         stage.setScene(scene);
         temaOscuro = contexto.preferencias().temaOscuro();
         Temas.aplicar(scene, temaOscuro);
+        BarraVentana.icono(stage);
+        stage.showingProperty().addListener((o, a, visible) -> BarraVentana.pintar(stage, temaOscuro));
+        BarraVentana.pintar(stage, temaOscuro);
         Diseno.movimientoReducidoProperty().set(Diseno.movimientoReducido() || contexto.preferencias().movimientoReducido());
         aplicarModoLigero();
         Impresion.configurar(contexto.preferencias().ticketEnNegritas(),
@@ -279,6 +282,7 @@ public class Navegador {
     public void alternarTema() {
         temaOscuro = !temaOscuro;
         Temas.aplicar(stage.getScene(), temaOscuro);
+        BarraVentana.pintar(stage, temaOscuro);
         contexto.preferencias().guardarTemaOscuro(temaOscuro);
     }
 

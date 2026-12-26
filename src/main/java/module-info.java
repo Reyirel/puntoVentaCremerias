@@ -13,6 +13,7 @@ module com.cremerias.puntoventa {
     requires org.xerial.sqlitejdbc;
     requires bcrypt;
     requires org.slf4j;
+    requires com.sun.jna;
     requires com.fasterxml.jackson.databind;
     requires com.google.zxing;
 

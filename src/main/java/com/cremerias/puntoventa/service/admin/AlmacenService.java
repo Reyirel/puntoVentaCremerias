@@ -158,11 +158,17 @@ public class AlmacenService {
      */
     List<SalidaLote> salidaPeps(Connection c, ProductoCatalogo producto, String ubicacionId, BigDecimal cantidad)
             throws SQLException {
+        return salidaPeps(c, producto, ubicacionId, cantidad, null);
+    }
+
+    /** Con {@code loteId}, sale solo de esa entrada. */
+    List<SalidaLote> salidaPeps(Connection c, ProductoCatalogo producto, String ubicacionId, BigDecimal cantidad, String loteId)
+            throws SQLException {
         List<SalidaLote> salidas = new ArrayList<>();
         BigDecimal restante = cantidad;
         BigDecimal disponible = BigDecimal.ZERO;
         for (LoteRepository.Lote lote : lotes.deProducto(c, producto.id(), ubicacionId)) {
-            if (lote.existencia().signum() <= 0) {
+            if (lote.existencia().signum() <= 0 || loteId != null && !loteId.equals(lote.id())) {
                 continue;
             }
             disponible = disponible.add(lote.existencia());

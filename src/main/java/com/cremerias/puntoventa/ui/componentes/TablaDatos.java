@@ -215,8 +215,18 @@ public class TablaDatos<T> {
      */
     @SuppressWarnings("unchecked")
     public List<List<String>> paraExcel() {
+        return filas(true);
+    }
+
+    /** Lo mismo, solo con las columnas que se ven: en papel el ancho no sobra. */
+    public List<List<String>> paraImprimir() {
+        return filas(false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<List<String>> filas(boolean conOcultas) {
         List<TableColumn<T, ?>> columnas = tabla.getColumns().stream().filter(c -> c.getProperties().containsKey(EXPORTAR)
-                && (c.isVisible() || c.getProperties().containsKey(SIEMPRE_EN_EXCEL))).toList();
+                && (c.isVisible() || conOcultas && c.getProperties().containsKey(SIEMPRE_EN_EXCEL))).toList();
         List<List<String>> filas = new ArrayList<>();
         filas.add(columnas.stream().map(TableColumn::getText).toList());
         for (T fila : ordenados) {

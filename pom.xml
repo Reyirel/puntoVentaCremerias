@@ -72,6 +72,13 @@
             <version>${bcrypt.version}</version>
         </dependency>
 
+        <!-- El color de la barra de la ventana (la de Windows) -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna</artifactId>
+            <version>5.15.0</version>
+        </dependency>
+
         <!-- Logs -->
         <dependency>
             <groupId>org.slf4j</groupId>

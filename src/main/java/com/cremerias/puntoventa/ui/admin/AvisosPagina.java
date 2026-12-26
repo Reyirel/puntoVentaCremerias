@@ -162,6 +162,8 @@ public class AvisosPagina extends Pagina {
                         () -> DialogoQuePedir.abrir(a)),
                 accion("Nueva compra", "Lo que llegó del proveedor", "mdi2c-cart-arrow-down", "compras#nueva"),
                 accion("Nuevo surtido", "Mandar mercancía a una tienda", "mdi2t-truck-delivery-outline", "surtidos#nuevo"),
+                accion("Qué contar hoy", "Diez productos, en unos minutos", "mdi2c-clipboard-check-outline",
+                        () -> DialogoConteo.deHoy(a, () -> { })),
                 accion("Nuevo producto", "Darlo de alta una sola vez", "mdi2p-package-variant-plus", "productos#nuevo"),
                 accion("Ventas de hoy", "Tickets de todas las sucursales", "mdi2r-receipt-text-outline", "ventas"),
                 accion("Cortes de caja", "Cómo cerraron los cajeros", "mdi2c-calculator-variant-outline", "cortes"),

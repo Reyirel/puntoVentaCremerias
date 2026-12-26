@@ -35,6 +35,9 @@ public class ReabastecimientoAutomatico {
         if (limite.isEmpty() || limite.get().maximo().signum() <= 0) {
             return null;
         }
+        if (!seVendeHoy(c, productoId)) {
+            return null;
+        }
         BigDecimal existencia = lotes.existencia(c, productoId, sucursalId);
         if (existencia.compareTo(limite.get().minimo()) > 0 || ordenes.hayPendiente(c, sucursalId, productoId)) {
             return null;
@@ -53,6 +56,20 @@ public class ReabastecimientoAutomatico {
                         + Cantidades.formatear(unidad, sugerida) + ".", folio);
         log.info("Orden de reabastecimiento {} generada", folio);
         return folio;
+    }
+
+    /** Lo deshabilitado o fuera de su temporada no se pide: llegaría cuando ya nadie lo compra. */
+    private static boolean seVendeHoy(Connection c, String productoId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT 1 FROM productos WHERE id = ?1 AND activo = 1 AND eliminado_en IS NULL
+                  AND (disponibilidad <> 'TEMPORADA' OR temporada_desde IS NULL OR temporada_fin IS NULL
+                       OR ?2 BETWEEN temporada_desde AND temporada_fin)""")) {
+            ps.setString(1, productoId);
+            ps.setString(2, java.time.LocalDate.now().toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     /** Revisa todos los productos con límites de una sucursal (ej. al guardar mínimos y máximos). */
