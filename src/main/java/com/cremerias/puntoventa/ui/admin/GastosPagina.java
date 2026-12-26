@@ -242,6 +242,15 @@ public class GastosPagina extends Pagina {
     }
 
     /** Lo último que se usó al registrar: el siguiente gasto nuevo arranca igual (se capturan por tandas). */
+    /** Dentro del mes que se está viendo: con la de hoy, el gasto de un mes pasado se guardaría en otro. */
+    static LocalDate fechaPara(YearMonth visto, LocalDate ultima, LocalDate hoy) {
+        LocalDate propuesta = ultima != null ? ultima : hoy;
+        if (visto == null || YearMonth.from(propuesta).equals(visto)) {
+            return propuesta;
+        }
+        return YearMonth.from(hoy).equals(visto) ? hoy : visto.atEndOfMonth();
+    }
+
     private LocalDate ultimaFecha;
     private CategoriaGasto ultimaCategoria;
     private TipoGasto ultimoTipo;
@@ -255,7 +264,7 @@ public class GastosPagina extends Pagina {
         Dialogo d = new Dialogo(nuevoGasto ? "Nuevo gasto" : "Editar gasto", Formatos.sucursal(s), "mdi2c-cash-minus",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
-        DatePicker fecha = new DatePicker(nuevoGasto ? (ultimaFecha != null ? ultimaFecha : LocalDate.now())
+        DatePicker fecha = new DatePicker(nuevoGasto ? fechaPara(mes.getValue(), ultimaFecha, LocalDate.now())
                 : g.fecha().atZone(ZoneId.systemDefault()).toLocalDate());
         fecha.setEditable(false);
         ComboBox<CategoriaGasto> categoria = new ComboBox<>(FXCollections.observableArrayList(CategoriaGasto.values()));

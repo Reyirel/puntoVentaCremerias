@@ -40,7 +40,6 @@ public final class Impresion {
     private static final Logger log = LoggerFactory.getLogger(Impresion.class);
 
     private static final double PUNTOS_POR_PULGADA = 72.0;
-    private static final double PX_POR_PULGADA = 96.0;
     private static final double ANCHO_ROLLO_MM = 80;
     private static final double TOLERANCIA_ANCHO_MM = 15;
     private static final double TAMANO_FUENTE = 9;
@@ -74,12 +73,11 @@ public final class Impresion {
         }
         Contenido contenido = construirContenido(lineas);
         PageLayout pagina = paginaDeRollo(trabajo.getPrinter());
-        // El ancho del nodo está en px (1/96"); el de la página, en puntos (1/72"). Si no se
-        // convierte a la misma unidad, el ticket se imprime más chico (o más grande) de lo debido.
-        double anchoContenidoPt = contenido.anchoPx * PUNTOS_POR_PULGADA / PX_POR_PULGADA;
-        double escala = Math.min(1, pagina.getPrintableWidth() / anchoContenidoPt);
-        contenido.grupo.setScaleX(escala);
-        contenido.grupo.setScaleY(escala);
+        // JavaFX imprime cada unidad del dibujo como un punto (1/72"), comprobado midiendo lo impreso. Antes se
+        // convertía como si fueran px de pantalla y, con 72 mm útiles, los centavos quedaban fuera del papel.
+        double escala = escala(pagina.getPrintableWidth(), contenido.anchoPx);
+        // Desde la esquina: encogido desde el centro, quedaba corrido a la derecha y se cortaba igual.
+        contenido.grupo.getTransforms().add(new javafx.scene.transform.Scale(escala, escala));
         try {
             if (trabajo.printPage(pagina, contenido.grupo)) {
                 trabajo.endJob();
@@ -91,6 +89,11 @@ public final class Impresion {
             log.error("Error al imprimir", e);
             return "Error al imprimir: " + e.getMessage();
         }
+    }
+
+    /** Cuánto se encoge el ticket para caber en el papel; nunca se agranda. */
+    static double escala(double anchoUtil, double anchoTicket) {
+        return anchoTicket <= 0 ? 1 : Math.min(1, anchoUtil / anchoTicket);
     }
 
     private record Contenido(Group grupo, double anchoPx) {

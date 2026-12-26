@@ -31,37 +31,16 @@
             </StackPane>
             <VBox spacing="2">
                 <Label text="Cremería" styleClass="marca-titulo"/>
-                <Label text="Punto de Venta" styleClass="marca-subtitulo"/>
+                <Label text="Punto de venta" styleClass="marca-subtitulo"/>
+            </VBox>
+            <VBox spacing="2">
+                <Label fx:id="saludo" styleClass="marca-saludo"/>
+                <Label fx:id="fecha" styleClass="marca-fecha"/>
             </VBox>
             <Label styleClass="marca-lema" wrapText="true"
-                   text="Vende, cobra y controla tu tienda aunque se caiga el internet."/>
-            <VBox spacing="16">
-                <HBox styleClass="marca-caracteristica" spacing="14" alignment="CENTER_LEFT">
-                    <StackPane styleClass="marca-caracteristica-icono">
-                        <FontIcon iconLiteral="mdi2w-wifi-off" iconSize="18"/>
-                    </StackPane>
-                    <Label text="Funciona sin conexión a internet"/>
-                </HBox>
-                <HBox styleClass="marca-caracteristica" spacing="14" alignment="CENTER_LEFT">
-                    <StackPane styleClass="marca-caracteristica-icono">
-                        <FontIcon iconLiteral="mdi2s-shield-lock-outline" iconSize="18"/>
-                    </StackPane>
-                    <Label text="Tus datos protegidos y respaldados"/>
-                </HBox>
-                <HBox styleClass="marca-caracteristica" spacing="14" alignment="CENTER_LEFT">
-                    <StackPane styleClass="marca-caracteristica-icono">
-                        <FontIcon iconLiteral="mdi2c-cloud-sync-outline" iconSize="18"/>
-                    </StackPane>
-                    <Label text="Se sincroniza con la nube al reconectar"/>
-                </HBox>
-            </VBox>
+                   text="Si se va el internet, puedes seguir vendiendo: todo se guarda aquí."/>
         </VBox>
 
-        <Label text="© Cremería · v1.0" styleClass="marca-pie" StackPane.alignment="BOTTOM_LEFT">
-            <StackPane.margin>
-                <Insets left="40" bottom="28"/>
-            </StackPane.margin>
-        </Label>
     </StackPane>
 
     <!-- Formulario -->
@@ -77,20 +56,30 @@
             </StackPane.margin>
         </Button>
 
-        <VBox fx:id="formulario" styleClass="login-form" maxWidth="380" maxHeight="-Infinity" spacing="22">
+        <VBox fx:id="formulario" styleClass="login-form" maxWidth="380" maxHeight="-Infinity" spacing="18">
             <VBox spacing="6">
-                <Label text="Bienvenido" styleClass="login-titulo"/>
-                <Label text="Inicia sesión con tu usuario para continuar." styleClass="login-subtitulo"
+                <Label fx:id="titulo" text="Bienvenido" wrapText="true" styleClass="login-titulo"/>
+                <Label fx:id="subtitulo" styleClass="login-subtitulo"
                        wrapText="true"/>
             </VBox>
 
-            <Message fx:id="mensajeError" styleClass="danger" title="No se pudo iniciar sesión">
+            <Message fx:id="mensajeError" styleClass="danger" title="No pudiste entrar">
                 <graphic>
                     <FontIcon iconLiteral="mdi2a-alert-circle-outline"/>
                 </graphic>
             </Message>
 
-            <VBox spacing="8">
+            <VBox fx:id="personas" spacing="8"/>
+
+            <HBox fx:id="elegida" styleClass="login-elegida" spacing="14" alignment="CENTER_LEFT">
+                <Label fx:id="elegidaIniciales" styleClass="login-avatar"/>
+                <VBox spacing="1" minWidth="0">
+                    <Label fx:id="elegidaNombre" styleClass="login-persona-nombre"/>
+                    <Label fx:id="elegidaRol" styleClass="login-persona-rol"/>
+                </VBox>
+            </HBox>
+
+            <VBox fx:id="bloqueUsuario" spacing="8">
                 <Label text="Usuario" styleClass="campo-etiqueta" labelFor="$campoUsuario"/>
                 <CustomTextField fx:id="campoUsuario" promptText="Ej. cajero" styleClass="campo-login">
                     <left>
@@ -99,7 +88,7 @@
                 </CustomTextField>
             </VBox>
 
-            <VBox spacing="8">
+            <VBox fx:id="bloquePassword" spacing="8">
                 <Label text="Contraseña" styleClass="campo-etiqueta" labelFor="$campoPassword"/>
                 <PasswordTextField fx:id="campoPassword" promptText="Tu contraseña" styleClass="campo-login">
                     <left>
@@ -113,16 +102,18 @@
                 </Label>
             </VBox>
 
-            <CheckBox fx:id="recordarUsuario" text="Recordar mi usuario en este equipo"/>
+            <CheckBox fx:id="recordarUsuario" text="Recordarme en esta computadora"/>
 
-            <Button fx:id="botonEntrar" text="Iniciar sesión" onAction="#onEntrar" defaultButton="true"
+            <Button fx:id="botonEntrar" text="Entrar" onAction="#onEntrar" defaultButton="true"
                     maxWidth="Infinity" styleClass="accent, large, boton-entrar">
                 <graphic>
                     <FontIcon iconLiteral="mdi2l-login"/>
                 </graphic>
             </Button>
 
-            <Label text="¿Olvidaste tu contraseña? Pide al administrador que la restablezca."
+            <Button fx:id="otraPersona" maxWidth="Infinity" styleClass="flat, login-otra"/>
+
+            <Label fx:id="ayuda" text="¿Olvidaste tu contraseña? Pídele otra al administrador."
                    styleClass="login-ayuda" wrapText="true"/>
         </VBox>
 

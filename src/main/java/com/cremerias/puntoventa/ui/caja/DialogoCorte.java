@@ -171,7 +171,9 @@ public final class DialogoCorte {
             d.cerrar();
             alCerrar.cerrar(contado, notas.getText());
         };
-        d.agregarBoton("Regresar", null, d::cerrar, "flat");
+        d.agregarBoton("Regresar", null, d::cancelar, "flat");
+        // Contar el cajón lleva su tiempo: un Esc de más no debe borrarlo.
+        d.vigilarCambios(conteo, notas);
         javafx.scene.control.Button botonCerrar =
                 d.agregarBoton("Cerrar turno", "mdi2c-cash-check", cerrar, "accent", "large");
         d.setAlCancelar(d::cerrar);

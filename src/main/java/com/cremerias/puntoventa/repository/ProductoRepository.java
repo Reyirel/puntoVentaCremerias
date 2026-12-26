@@ -255,6 +255,30 @@ public class ProductoRepository {
         }
     }
 
+    /** Código de barras de cada presentación que tiene uno. */
+    public Map<String, String> codigos(Connection c, String productoId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT id, codigo_barras FROM presentaciones WHERE producto_id = ? AND codigo_barras IS NOT NULL")) {
+            ps.setString(1, productoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                Map<String, String> mapa = new HashMap<>();
+                while (rs.next()) {
+                    mapa.put(rs.getString(1), rs.getString(2));
+                }
+                return mapa;
+            }
+        }
+    }
+
+    public void soltarCodigo(Connection c, String presentacionId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE presentaciones SET codigo_barras = NULL, actualizado_en = ? WHERE id = ?")) {
+            ps.setString(1, Tiempo.ahora());
+            ps.setString(2, presentacionId);
+            ps.executeUpdate();
+        }
+    }
+
     public void eliminarPresentacion(Connection c, String id) throws SQLException {
         String ahora = Tiempo.ahora();
         try (PreparedStatement ps = c.prepareStatement("""

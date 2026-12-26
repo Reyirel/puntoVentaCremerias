@@ -256,6 +256,17 @@ public class SurtidoService {
     }
 
     /** Valor de la mercancía al precio de venta de la presentación principal. */
+    /** Las presentaciones que se venderían en menos de lo que costaron; vacío si todas dejan algo. */
+    public static List<String> bajoCosto(ProductoCatalogo producto, Map<String, Long> precios, long costoBaseCentavos) {
+        if (costoBaseCentavos <= 0) {
+            return List.of();
+        }
+        return producto.presentaciones().stream().filter(p -> p.activo() && precios.getOrDefault(p.id(), 0L) > 0)
+                .filter(p -> precios.get(p.id()) < Dinero.importe(costoBaseCentavos, p.factor()))
+                .map(p -> p.nombre() + " a " + Dinero.formatear(precios.get(p.id())) + " y cuesta "
+                        + Dinero.formatear(Dinero.importe(costoBaseCentavos, p.factor()))).toList();
+    }
+
     public static long valorVenta(ProductoCatalogo producto, BigDecimal cantidad, Map<String, Long> precios) {
         Presentacion principal = producto.principal();
         Long precio = principal == null ? null : precios.get(principal.id());

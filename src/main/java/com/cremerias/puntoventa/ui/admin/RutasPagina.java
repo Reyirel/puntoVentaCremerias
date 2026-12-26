@@ -624,8 +624,9 @@ public class RutasPagina extends Pagina {
     }
 
     private void cancelarVenta(VentaRuta v, Dialogo detalle, Jornada j) {
-        DialogoTexto.mostrar(a.dialogos(), "Cancelar la venta " + v.folio(), Dinero.formatear(v.total()),
-                "mdi2c-cancel", "¿Por qué se cancela?", "Ej. Se cobró dos veces", true, "Cancelar venta", motivo ->
+        DialogoTexto.motivo(a.dialogos(), "Cancelar la venta " + v.folio(), Dinero.formatear(v.total()),
+                "mdi2c-cancel", "¿Por qué se cancela?", "Ej. Se cobró dos veces", "Cancelar venta",
+                java.util.List.of("Se cobró dos veces", "Producto equivocado", "El cliente ya no lo quiso"), motivo ->
                         ConexionNube.guardar(a, null, s -> RutasDatos.cancelarVenta(s, v.id(), motivo), r -> {
                             a.avisos().exito("Venta " + v.folio() + " cancelada: la mercancía regresó al camión.");
                             detalle.cerrar();
@@ -957,6 +958,7 @@ public class RutasPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(nueva ? nombre : prefijo);
+        d.vigilarCambios(d.cuerpo());
         a.dialogos().mostrar(d);
     }
 
@@ -1097,6 +1099,7 @@ public class RutasPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(numero);
+        d.vigilarCambios(d.cuerpo());
         a.dialogos().mostrar(d);
     }
 
@@ -1200,6 +1203,7 @@ public class RutasPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(nombre);
+        d.vigilarCambios(d.cuerpo());
         a.dialogos().mostrar(d);
     }
 

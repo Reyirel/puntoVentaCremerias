@@ -244,6 +244,7 @@ public class DistribuidoresPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(nuevo ? persona : pin);
+        d.vigilarCambios(d.cuerpo());
         a.dialogos().mostrar(d);
     }
 

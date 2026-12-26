@@ -80,6 +80,10 @@ public class ProductoAdminService {
                 throw new IllegalArgumentException("El código de inventario " + codigoInventario + " ya lo usa "
                         + codigoInventarioUsado.get() + ".");
             }
+            if (d.id() != null) {
+                // Sus códigos se sueltan primero: así uno puede pasar de una presentación a otra del mismo producto.
+                pasarCodigos(c, d);
+            }
             for (Presentacion p : d.presentaciones()) {
                 var codigoUsado = productos.usoDeCodigo(c, p.codigoBarras(), p.id() == null ? "" : p.id());
                 if (codigoUsado.isPresent()) {
@@ -106,6 +110,9 @@ public class ProductoAdminService {
             productos.guardarTemporada(c, id, temporada);
             if (temporada != null) {
                 productos.cambiarActivo(c, id, temporada.vigente(LocalDate.now(reloj)));
+            } else if (d.disponibilidad() == Disponibilidad.REGULAR) {
+                // Uno que dejó de ser de temporada se quedaría apagado sin forma de volver a prenderlo.
+                productos.cambiarActivo(c, id, true);
             }
             for (String eliminada : d.presentacionesEliminadas()) {
                 productos.eliminarPresentacion(c, eliminada);
@@ -130,6 +137,36 @@ public class ProductoAdminService {
                             + (d.avisoSinVenta() == null ? "" : " · aviso si no se vende en "
                             + d.avisoSinVenta().describir() + " (" + d.avisoSinVenta().destinatarios() + ")"));
         });
+    }
+
+    /** Suelta los códigos que cambian de lugar. Dos que se intercambian no: la nube los rechazaría una y otra vez. */
+    private void pasarCodigos(java.sql.Connection c, Datos d) throws java.sql.SQLException {
+        java.util.Map<String, String> antes = productos.codigos(c, d.id());
+        java.util.Map<String, String> despues = new java.util.HashMap<>();
+        for (Presentacion p : d.presentaciones()) {
+            if (p.id() != null && p.codigoBarras() != null && !p.codigoBarras().isBlank()) {
+                despues.put(p.id(), p.codigoBarras().strip());
+            }
+        }
+        java.util.Map<String, String> duenio = new java.util.HashMap<>();
+        antes.forEach((id, codigo) -> duenio.put(codigo, id));
+        for (String id : despues.keySet()) {
+            String otro = duenio.get(despues.get(id));
+            for (int pasos = 0; otro != null && !otro.equals(id) && pasos < antes.size(); pasos++) {
+                otro = despues.get(otro) == null ? null : duenio.get(despues.get(otro));
+            }
+            if (id.equals(otro) && !despues.get(id).equals(antes.get(id))) {
+                throw new IllegalArgumentException("Para intercambiar dos códigos, quita primero uno, guarda y "
+                        + "después ponlo donde va.");
+            }
+        }
+        Set<String> tocadas = new HashSet<>(d.presentacionesEliminadas());
+        d.presentaciones().stream().map(Presentacion::id).forEach(tocadas::add);
+        for (var e : antes.entrySet()) {
+            if (tocadas.contains(e.getKey()) && !e.getValue().equals(despues.get(e.getKey()))) {
+                productos.soltarCodigo(c, e.getKey());
+            }
+        }
     }
 
     public String cambiarActivo(ProductoCatalogo producto, boolean activo, Usuario quien) {
@@ -310,6 +347,7 @@ public class ProductoAdminService {
     public String eliminar(ProductoCatalogo producto, Usuario quien) {
         return database.enTransaccion(c -> {
             productos.eliminar(c, producto.id());
+            new com.cremerias.puntoventa.repository.OrdenRepository().cerrarDeProducto(c, producto.id(), quien.id());
             return bitacora.registrar(c, AccionBitacora.PRODUCTO_ELIMINADO, quien, dispositivoId, "productos",
                     producto.id(), producto.nombre());
         });
@@ -368,6 +406,9 @@ public class ProductoAdminService {
         }
         if (d.presentaciones().stream().filter(Presentacion::principal).count() != 1) {
             throw new IllegalArgumentException("Marca una sola presentación como principal.");
+        }
+        if (d.presentaciones().stream().anyMatch(p -> p.principal() && !p.activo())) {
+            throw new IllegalArgumentException("La presentación principal está apagada: actívala o marca otra como principal.");
         }
         Set<String> nombres = new HashSet<>();
         Set<String> codigos = new HashSet<>();

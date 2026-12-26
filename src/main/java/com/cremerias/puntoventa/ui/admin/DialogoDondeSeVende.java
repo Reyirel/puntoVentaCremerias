@@ -146,7 +146,11 @@ final class DialogoDondeSeVende {
         List<Fila> libres = filas.stream().filter(f -> !f.dato.asignado()).toList();
         if (libres.size() > 1) {
             CheckBox todas = new CheckBox("Todas las sucursales");
-            todas.setOnAction(e -> libres.forEach(f -> f.casilla.setSelected(todas.isSelected())));
+            todas.setOnAction(e -> {
+                // Se lee antes: al marcar la primera, «Todas» se apaga sola mientras faltan las demás.
+                boolean marcar = todas.isSelected();
+                libres.forEach(f -> f.casilla.setSelected(marcar));
+            });
             libres.forEach(f -> f.casilla.selectedProperty().addListener((o, x, y) ->
                     todas.setSelected(libres.stream().allMatch(l -> l.casilla.isSelected()))));
             contenido.add(todas);

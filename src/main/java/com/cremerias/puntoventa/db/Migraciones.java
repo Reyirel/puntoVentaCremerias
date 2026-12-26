@@ -76,6 +76,19 @@ public class Migraciones {
         aplicarHasta(Integer.MAX_VALUE);
     }
 
+    /** La base ya tiene datos de una versión anterior y le falta alguna migración. */
+    public boolean hayPorAplicar() {
+        return database.con(conexion -> {
+            crearTablaControl(conexion);
+            try (Statement st = conexion.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM schema_migraciones")) {
+                rs.next();
+                int aplicadas = rs.getInt(1);
+                return aplicadas > 0 && aplicadas < MIGRACIONES.size();
+            }
+        });
+    }
+
     /** Aplica las migraciones hasta la versión indicada (inclusive). Visible para probar la migración de bases viejas. */
     void aplicarHasta(int versionMaxima) {
         database.con(conexion -> {

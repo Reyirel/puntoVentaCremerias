@@ -1,8 +1,14 @@
 package com.cremerias.puntoventa.service;
 
 import com.cremerias.puntoventa.db.Database;
+import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.ConfigLocalRepository;
+import com.cremerias.puntoventa.repository.UsuarioRepository;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /** Preferencias de esta terminal guardadas en la base local. */
@@ -10,24 +16,53 @@ public class PreferenciasService {
 
     private final Database database;
     private final ConfigLocalRepository config = new ConfigLocalRepository();
+    private final UsuarioRepository usuarios = new UsuarioRepository();
+    private static final String PERSONAS = "ui.personas_del_equipo";
 
     public PreferenciasService(Database database) {
         this.database = database;
     }
 
-    public Optional<String> ultimoUsuario() {
-        return database.con(c -> config.obtener(c, ConfigLocalRepository.ULTIMO_USUARIO));
+    /** Cuántas personas caben en «¿Quién eres?» sin tener que recorrer la lista. */
+    private static final int MAXIMO_PERSONAS = 5;
+
+    /**
+     * Quienes ya entraron en esta computadora y se dejaron recordar, primero la última. Quien se dio de baja
+     * ya no sale.
+     */
+    public List<Usuario> personasDelEquipo() {
+        return database.con(c -> {
+            List<Usuario> personas = new ArrayList<>();
+            for (String id : idsDePersonas(c)) {
+                usuarios.porId(c, id).filter(Usuario::activo).ifPresent(personas::add);
+            }
+            if (personas.isEmpty()) {
+                // Antes solo se recordaba el último usuario escrito.
+                Optional<String> ultimo = config.obtener(c, ConfigLocalRepository.ULTIMO_USUARIO);
+                if (ultimo.isPresent()) {
+                    usuarios.buscarPorUsuario(c, ultimo.get()).filter(Usuario::activo).ifPresent(personas::add);
+                }
+            }
+            return personas;
+        });
     }
 
-    public void recordarUsuario(String usuario) {
+    /** La persona entró: queda primera en la lista, o sale de ella si no quiere que se le recuerde. */
+    public void recordarPersona(String usuarioId, boolean recordar) {
         database.con(c -> {
-            if (usuario == null) {
-                config.eliminar(c, ConfigLocalRepository.ULTIMO_USUARIO);
-            } else {
-                config.guardar(c, ConfigLocalRepository.ULTIMO_USUARIO, usuario);
+            List<String> ids = new ArrayList<>(idsDePersonas(c));
+            ids.remove(usuarioId);
+            if (recordar) {
+                ids.addFirst(usuarioId);
             }
+            config.guardar(c, PERSONAS, String.join(",", ids.subList(0, Math.min(ids.size(), MAXIMO_PERSONAS))));
+            config.eliminar(c, ConfigLocalRepository.ULTIMO_USUARIO);
             return null;
         });
+    }
+
+    private List<String> idsDePersonas(Connection c) throws SQLException {
+        return config.obtener(c, PERSONAS).filter(v -> !v.isBlank()).map(v -> List.of(v.split(","))).orElse(List.of());
     }
 
     public boolean temaOscuro() {

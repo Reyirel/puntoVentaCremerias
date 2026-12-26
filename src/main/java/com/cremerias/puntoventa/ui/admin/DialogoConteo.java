@@ -57,6 +57,11 @@ final class DialogoConteo {
             this.sistema = sistema;
         }
 
+        /** Borrado y sin escribir de nuevo: no es lo mismo que contar cero. */
+        boolean enBlanco() {
+            return contado.getText() == null || contado.getText().isBlank();
+        }
+
         BigDecimal contado() {
             return Cantidades.desdeCaptura(producto.unidad(), contado.getText()).orElse(BigDecimal.ZERO);
         }
@@ -108,6 +113,7 @@ final class DialogoConteo {
         Label vacio = new Label("Aún no has contado nada. Escanea el primer producto.");
         vacio.getStyleClass().add("campo-ayuda");
 
+        ScrollPane scroll = new ScrollPane(grid);
         Runnable[] recalcular = new Runnable[1];
         Runnable redibujar = () -> {
             grid.getChildren().clear();
@@ -140,6 +146,10 @@ final class DialogoConteo {
             }
             vacio.setVisible(renglones.isEmpty());
             vacio.setManaged(renglones.isEmpty());
+            scroll.setVisible(!renglones.isEmpty());
+            scroll.setManaged(!renglones.isEmpty());
+            // Cambiar de lugar empieza de cero: con algo contado ya no se puede, para no perderlo sin querer.
+            lugar.setDisable(ubicacionFija != null || !renglones.isEmpty());
         };
         recalcular[0] = () -> {
             if (grid.getChildren().isEmpty() && !renglones.isEmpty()) {
@@ -147,6 +157,12 @@ final class DialogoConteo {
             }
             int conDiferencia = 0;
             for (Renglon x : renglones.values()) {
+                if (x.enBlanco()) {
+                    x.diferencia.setText("Escribe cuánto hay");
+                    x.diferencia.getStyleClass().removeAll("texto-exito", "texto-error", "texto-aviso");
+                    conDiferencia++;
+                    continue;
+                }
                 BigDecimal dif = x.diferencia();
                 x.diferencia.setText(dif.signum() == 0 ? "Cuadra"
                         : (dif.signum() > 0 ? "Sobran " : "Faltan ") + Cantidades.formatear(x.producto.unidad(), dif.abs()));
@@ -225,7 +241,8 @@ final class DialogoConteo {
         });
         peso.setOnAction(e -> {
             BigDecimal gramos = Cantidades.desdeCaptura(Unidad.KG, peso.getText()).orElse(BigDecimal.ZERO);
-            if (pesando[0] != null && gramos.signum() > 0) {
+            // «0» también cuenta: es que ya no queda nada.
+            if (pesando[0] != null && peso.getText() != null && !peso.getText().isBlank()) {
                 sumar.accept(pesando[0], gramos);
             }
             pesando[0] = null;
@@ -247,7 +264,6 @@ final class DialogoConteo {
         filaEscaner.setAlignment(Pos.CENTER_LEFT);
         VBox captura = new VBox(6, filaEscaner, lectura, error);
         captura.getStyleClass().add("surtido-captura");
-        ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setPrefViewportHeight(260);
         scroll.getStyleClass().add("scroll-surtido");
@@ -256,10 +272,25 @@ final class DialogoConteo {
         redibujar.run();
 
         Runnable aplicar = () -> {
+            // Lo que se escribió sin dar Enter también cuenta: antes se perdía sin avisar.
+            if (peso.isVisible() && peso.getText() != null && !peso.getText().isBlank()) {
+                peso.fireEvent(new javafx.event.ActionEvent());
+            } else if (escaner.getText() != null && !escaner.getText().isBlank()) {
+                escaner.fireEvent(new javafx.event.ActionEvent());
+                if (error.isVisible() || peso.isVisible()) {
+                    return; // ahí mismo dice qué falta
+                }
+            }
             Sucursal s = lugar.getValue();
             List<Renglon> conDiferencia = renglones.values().stream().filter(x -> x.diferencia().signum() != 0).toList();
             if (renglones.isEmpty()) {
                 d.mostrarError("Escanea al menos un producto.");
+                return;
+            }
+            Renglon falta = renglones.values().stream().filter(Renglon::enBlanco).findFirst().orElse(null);
+            if (falta != null) {
+                d.mostrarError("Escribe cuánto contaste de " + falta.producto.nombre() + ". Si ya no hay, pon 0.");
+                falta.contado.requestFocus();
                 return;
             }
             if (conDiferencia.isEmpty()) {

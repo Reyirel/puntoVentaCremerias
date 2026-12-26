@@ -248,11 +248,11 @@ public class OrdenesPagina extends Pagina {
     }
 
     private void rechazar(OrdenRepository.Orden o) {
-        DialogoTexto.mostrar(a.dialogos(), "Rechazar la orden " + o.folio(),
+        DialogoTexto.motivo(a.dialogos(), "Rechazar la orden " + o.folio(),
                 o.sucursal() + " pide " + cantidad(o, o.cantidadSugerida()) + " de " + o.producto()
                         + ". Se cierra sin surtir; si la sucursal sigue en su mínimo, más adelante se generará otra.",
-                "mdi2c-close-circle-outline", "Motivo del rechazo", "Ej. No hay existencia en el almacén", true,
-                "Rechazar orden", motivo -> a.enFondo("Orden " + o.folio() + " rechazada",
+                "mdi2c-close-circle-outline", "Motivo del rechazo", "Ej. No hay existencia en el almacén",
+                "Rechazar orden", java.util.List.of("No hay en el almacén", "Ya se le mandó", "Ya no lo vende"), motivo -> a.enFondo("Orden " + o.folio() + " rechazada",
                         () -> a.admin().ordenes().rechazar(o, motivo, a.usuario()), this::alMostrar));
     }
 }

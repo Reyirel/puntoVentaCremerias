@@ -68,13 +68,14 @@ final class DialogoHistoriaProducto {
         scroll.setPrefViewportHeight(420);
         scroll.getStyleClass().add("historia-scroll");
 
+        Cargador carga = new Cargador(); // al cambiar de lugar se olvida lo que venía de camino
         Runnable cargar = () -> {
             Sucursal s = lugar.getValue();
             if (s == null) {
                 return;
             }
             lista.getChildren().setAll(new Label("Cargando…"));
-            Cargador.ejecutar(() -> a.admin().historia().historia(p.id(), s.id(), LIMITE),
+            carga.cargar(() -> a.admin().historia().historia(p.id(), s.id(), LIMITE),
                     eventos -> pintar(lista, p, eventos),
                     e -> lista.getChildren().setAll(Ui.texto("No se pudo cargar: " + AdminContexto.mensaje(e),
                             "texto-error")));

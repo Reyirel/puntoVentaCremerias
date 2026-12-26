@@ -317,6 +317,7 @@ final class DialogoDevolucion {
         });
         renglones.stream().filter(x -> !x.cantidad.isDisabled()).findFirst().ifPresent(x -> d.setFocoInicial(x.cantidad));
         d.vigilarCambios(motivo);
+        renglones.forEach(x -> d.vigilarCambios(x.cantidad));
         dialogos.mostrar(d);
     }
 

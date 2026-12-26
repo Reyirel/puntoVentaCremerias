@@ -113,7 +113,7 @@ public class CajaController {
     /** Por debajo de este ancho la cuenta usa letra más chica para no recortar «Total a pagar». */
     private static final double ANCHO_CUENTA_COMPACTA = 760;
     /** "3*" o "3*7501000..." multiplica la cantidad del siguiente producto. */
-    private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:\\.\\d{1,3})?)\\s*\\*\\s*(.*)$");
+    private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*\\*\\s*(.*)$");
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final int MAX_RESULTADOS = 40;
     /** Botón de la columna de acciones; su tecla hace lo mismo. */
@@ -519,9 +519,9 @@ public class CajaController {
 
         esperaBusqueda.setOnFinished(e -> actualizarResultados());
         campoBusqueda.textProperty().addListener((o, antes, ahora) -> {
-            if (ahora != null && ahora.matches("\\d{1,4}(\\.\\d{1,3})?\\s*\\*")) {
+            if (ahora != null && ahora.matches("\\d{1,4}([.,]\\d{1,3})?\\s*\\*")) {
                 Platform.runLater(() -> {
-                    fijarMultiplicador(new BigDecimal(ahora.replace("*", "").strip()));
+                    fijarMultiplicador(new BigDecimal(ahora.replace("*", "").replace(',', '.').strip()));
                     campoBusqueda.clear();
                 });
                 return;
@@ -813,7 +813,7 @@ public class CajaController {
         BigDecimal cantidad = multiplicadorPendiente;
         Matcher m = MULTIPLICADOR.matcher(texto);
         if (m.matches()) {
-            cantidad = new BigDecimal(m.group(1));
+            cantidad = new BigDecimal(m.group(1).replace(',', '.'));
             texto = m.group(2).strip();
             if (texto.isEmpty()) {
                 fijarMultiplicador(cantidad);
@@ -829,6 +829,12 @@ public class CajaController {
             return;
         }
 
+        if (esperaBusqueda.getStatus() == javafx.animation.Animation.Status.RUNNING) {
+            // El lector da Enter antes de que la lista cambie: lo que se ve es de lo escrito antes y se
+            // agregaría un producto que nadie pidió.
+            esperaBusqueda.stop();
+            actualizarResultados();
+        }
         Producto elegido = panelResultados.isVisible() ? listaResultados.getSelectionModel().getSelectedItem() : null;
         if (elegido != null) {
             agregar(elegido, cantidad);
@@ -839,6 +845,13 @@ public class CajaController {
         if (encontrados.size() == 1) {
             agregar(encontrados.getFirst(), cantidad);
         } else if (encontrados.isEmpty()) {
+            // Pudo darse de alta o surtirse desde la última venta: se vuelve a leer antes de decir que no existe.
+            ctx.catalogo().recargar();
+            Optional<CatalogoService.Escaneo> recien = ctx.catalogo().resolverCodigo(texto);
+            if (recien.isPresent()) {
+                agregar(recien.get().producto(), recien.get().cantidad() != null ? recien.get().cantidad() : cantidad);
+                return;
+            }
             Optional<String> sinPrecio = ctx.catalogo().productoSinPrecioAqui(texto);
             avisos.error(sinPrecio.isPresent()
                     ? sinPrecio.get() + " existe, pero aún no se puede vender en esta sucursal: no se le ha "
@@ -927,6 +940,9 @@ public class CajaController {
             return;
         }
         if (existenciaActual(producto).signum() <= 0) {
+            ctx.catalogo().recargar(); // pudo llegar un surtido desde la última venta
+        }
+        if (existenciaActual(producto).signum() <= 0) {
             rechazarPorExistencia(producto.nombre() + " ya no tiene existencia");
             return;
         }
@@ -976,11 +992,19 @@ public class CajaController {
                 renglones.add(new VentaService.Renglon(l.producto(), l.getCantidad()));
             }
         }
-        Optional<VentaService.Faltante> falta = VentaService.faltantes(renglones, this::existenciaActual).stream()
-                .filter(f -> f.productoId().equals(producto.productoId()))
-                .findFirst();
+        Optional<VentaService.Faltante> falta = faltaDe(producto, renglones);
+        if (falta.isPresent()) {
+            ctx.catalogo().recargar();
+            falta = faltaDe(producto, renglones);
+        }
         falta.ifPresent(f -> rechazarPorExistencia(f.mensaje()));
         return falta.isEmpty();
+    }
+
+    private Optional<VentaService.Faltante> faltaDe(Producto producto, List<VentaService.Renglon> renglones) {
+        return VentaService.faltantes(renglones, this::existenciaActual).stream()
+                .filter(f -> f.productoId().equals(producto.productoId()))
+                .findFirst();
     }
 
     private void rechazarPorExistencia(String mensaje) {
@@ -1114,6 +1138,14 @@ public class CajaController {
         quitar(linea);
     }
 
+    /** Cambia con cada venta que se cobra, se cancela o se pone en espera. */
+    private int ventaEnCurso;
+
+    private void vaciarCarrito() {
+        ventaEnCurso++;
+        carrito.vaciar();
+    }
+
     private void quitar(LineaVenta linea) {
         if (linea == null) {
             return;
@@ -1125,7 +1157,12 @@ public class CajaController {
         } else {
             tablaCarrito.getSelectionModel().select(Math.min(indice, carrito.lineas().size() - 1));
         }
+        int venta = ventaEnCurso;
         avisos.conAccion("Se quitó " + linea.producto().nombre() + ".", "Deshacer", () -> {
+            if (venta != ventaEnCurso) {
+                avisos.info("Esa venta ya terminó: no se agregó nada a la de ahora.");
+                return;
+            }
             carrito.lineas().add(Math.min(indice, carrito.lineas().size()), linea);
             resaltar(linea);
         });
@@ -1141,7 +1178,8 @@ public class CajaController {
                 (carrito.lineas().size() == 1 ? "Se quitará el producto capturado." : "Se quitarán los " + carrito.lineas().size()
                         + " productos capturados.") + " Esta venta aún no se ha cobrado.",
                 "Sí, cancelar venta", true, () -> {
-                    carrito.vaciar();
+                    vaciarCarrito();
+                    cambioPendiente = null; // el cambio ya no se cobró: la venta de otro cliente no es suya
                     ocultarUltimo();
                     avisos.info("Venta cancelada.");
                     enfocarBusqueda();
@@ -1163,6 +1201,7 @@ public class CajaController {
             return;
         }
         ocultarResultados();
+        ponerAlDia();
         List<VentaService.Faltante> faltan = VentaService.faltantes(renglonesCarrito(), this::existenciaActual);
         if (!faltan.isEmpty()) {
             DialogoConfirmacion.mostrar(dialogos, "No hay existencia suficiente",
@@ -1194,6 +1233,32 @@ public class CajaController {
         enfocarBusqueda();
     }
 
+    /**
+     * Vuelve a leer precios y existencias y los pone en la venta en curso. Otra caja pudo acabarse lo que
+     * tenía el precio de antes: sin esto se le diría un total al cliente y se cobraría otro.
+     */
+    private void ponerAlDia() {
+        long antes = carrito.total();
+        try {
+            ctx.catalogo().recargar();
+        } catch (RuntimeException e) {
+            log.warn("No se pudieron releer los precios; al guardar se revisan de nuevo", e);
+            return;
+        }
+        if (carrito.vacio()) {
+            return;
+        }
+        int elegida = tablaCarrito.getSelectionModel().getSelectedIndex();
+        carrito.reemplazar(carrito.lineas().stream()
+                .map(l -> ctx.catalogo().porId(l.producto().id()).map(p -> new LineaVenta(p, l.getCantidad())).orElse(l))
+                .toList());
+        tablaCarrito.getSelectionModel().select(elegida);
+        if (carrito.total() != antes) {
+            avisos.advertencia("Un precio cambió mientras capturabas: eran " + Dinero.formatear(antes) + " y ahora son "
+                    + Dinero.formatear(carrito.total()) + ".");
+        }
+    }
+
     private List<VentaService.Renglon> renglonesCarrito() {
         return carrito.lineas().stream()
                 .map(l -> new VentaService.Renglon(l.producto(), l.getCantidad()))
@@ -1201,20 +1266,21 @@ public class CajaController {
     }
 
     private void registrarVenta(List<Pago> pagos) {
+        if (!cajaAbierta()) {
+            return;
+        }
         Ticket ticket;
         try {
             ticket = ctx.ventas().registrar(renglonesCarrito(), pagos, sesion, turno);
         } catch (RuntimeException e) {
             log.error("No se pudo registrar la venta", e);
-            if (e instanceof VentaService.ExistenciaInsuficienteException) {
-                // Otra caja vendió mientras tanto: las siguientes revisiones usan la existencia nueva.
-                ctx.catalogo().recargar();
-            }
+            // Otra caja pudo vender mientras tanto: al volver a cobrar ya van la existencia y el precio nuevos.
+            ponerAlDia();
             DialogoConfirmacion.aviso(dialogos, "No se pudo registrar la venta",
                     mensaje(e) + "\n\nLos productos siguen en pantalla; no se perdió nada.", true);
             return;
         }
-        carrito.vaciar();
+        vaciarCarrito();
         ocultarUltimo();
         ligarCambio(ticket);
         ctx.catalogo().recargar();
@@ -1258,7 +1324,7 @@ public class CajaController {
                         return;
                     }
                     restaurando = true;
-                    carrito.vaciar();
+                    vaciarCarrito();
                     restaurando = false;
                     ocultarUltimo();
                     actualizarContadorEspera();
@@ -1287,7 +1353,7 @@ public class CajaController {
                 return;
             }
             restaurando = true;
-            carrito.vaciar();
+            vaciarCarrito();
             restaurando = false;
             ocultarUltimo();
             actualizarContadorEspera();
@@ -1450,10 +1516,11 @@ public class CajaController {
     }
 
     private void cancelarVentaRegistrada(VentaResumen venta, Runnable refrescar) {
-        DialogoTexto.mostrar(dialogos, "Cancelar venta " + venta.folio(),
+        DialogoTexto.motivo(dialogos, "Cancelar venta " + venta.folio(),
                 "Total " + Dinero.formatear(venta.totalCentavos()) + ". Los productos regresarán al inventario.",
                 "mdi2c-close-circle-outline", "Motivo de la cancelación", "Ej. El cliente devolvió la mercancía",
-                true, "Continuar", motivo -> autorizar("cancelar la venta " + venta.folio(), autorizador -> {
+                "Continuar", List.of("Se cobró dos veces", "Producto equivocado", "El cliente ya no lo quiso"),
+                motivo -> autorizar("cancelar la venta " + venta.folio(), autorizador -> {
                             try {
                                 ctx.ventas().cancelar(venta.id(), turno, sesion.usuario(), autorizador, motivo);
                             } catch (RuntimeException e) {
@@ -1657,7 +1724,8 @@ public class CajaController {
         actualizarInfoTurno();
         actualizarContadorEspera();
         ctx.ventasEspera().autoguardado(sesion.usuario().id()).ifPresent(renglones -> {
-            if (!renglones.isEmpty()) {
+            // Con productos en pantalla no hay nada que recuperar: es la misma venta.
+            if (!renglones.isEmpty() && carrito.vacio()) {
                 restaurando = true;
                 cargarRenglones(renglones);
                 restaurando = false;
@@ -1668,6 +1736,10 @@ public class CajaController {
     }
 
     private boolean cajaAbierta() {
+        if (turno != null && ctx.caja().abiertoPorId(turno.id()).isEmpty()) {
+            // Le hicieron el corte desde otra pantalla u otra computadora: lo que siga va en un turno nuevo.
+            turno = null;
+        }
         if (turno == null) {
             if (ctx.caja().turnoAbierto().isPresent()) {
                 // Otro usuario dejó su turno abierto: se pregunta qué hacer en vez de fallar al abrir uno nuevo.

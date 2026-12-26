@@ -2794,23 +2794,24 @@
 }
 
 .login-marca {
-    -fx-background-color: -grafito;
+    /* El mismo naranja del saludo de Inicio: se reconoce el sistema desde la entrada. */
+    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, -acento, #7A3505);
     -fx-padding: 48 56 48 56;
 }
 
 .login-marca .decoracion {
     -fx-fill: transparent;
-    -fx-stroke: rgba(255, 255, 255, 0.05);
+    -fx-stroke: rgba(255, 255, 255, 0.12);
     -fx-stroke-width: 1;
 }
 
 .login-marca .decoracion-suave {
-    -fx-fill: rgba(180, 83, 9, 0.10);
+    -fx-fill: rgba(255, 255, 255, 0.06);
 }
 
 .marca-logo {
-    -fx-background-color: -acento;
-    -fx-background-radius: 12;
+    -fx-background-color: rgba(255, 255, 255, 0.18);
+    -fx-background-radius: 16;
     -fx-padding: 14;
 }
 
@@ -2826,38 +2827,25 @@
 }
 
 .marca-subtitulo {
-    -fx-text-fill: #AEB6C0;
+    -fx-text-fill: rgba(255, 255, 255, 0.85);
     -fx-font-size: 18px;
 }
 
-.marca-lema {
-    -fx-text-fill: #E5E8EC;
+.marca-saludo {
+    -fx-text-fill: white;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 26px;
+}
+
+.marca-fecha {
+    -fx-text-fill: rgba(255, 255, 255, 0.92);
     -fx-font-size: 16px;
+}
+
+.marca-lema {
+    -fx-text-fill: rgba(255, 255, 255, 0.92);
+    -fx-font-size: 15px;
     -fx-line-spacing: 3px;
-}
-
-.marca-caracteristica .label {
-    -fx-text-fill: #D7DCE2;
-    -fx-font-size: 14px;
-}
-
-.marca-caracteristica-icono {
-    -fx-background-color: rgba(255, 255, 255, 0.06);
-    -fx-background-radius: 8;
-    -fx-min-width: 34;
-    -fx-min-height: 34;
-    -fx-max-width: 34;
-    -fx-max-height: 34;
-}
-
-.marca-caracteristica-icono .ikonli-font-icon {
-    -fx-icon-color: #F2A65A;
-    -fx-icon-size: 17px;
-}
-
-.marca-pie {
-    -fx-text-fill: #808A96;
-    -fx-font-size: 12px;
 }
 
 .login-panel {
@@ -2926,6 +2914,65 @@
 .boton-entrar .progress-indicator > .determinate-indicator > .indicator,
 .boton-entrar .progress-indicator > .spinner {
     -fx-background-color: white;
+}
+
+/* «¿Quién eres?»: cada persona es un botón grande, fácil de tocar. */
+.login-persona {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 12;
+    -fx-border-color: -borde;
+    -fx-border-radius: 12;
+    -fx-padding: 6 14 6 14;
+    -fx-min-height: 56px;
+    -fx-pref-height: 56px;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+
+.login-persona:hover,
+.login-persona:focused {
+    -fx-background-color: -acento-suave;
+    -fx-border-color: -acento;
+}
+
+.login-persona .ikonli-font-icon {
+    -fx-icon-color: -texto-secundario;
+    -fx-icon-size: 20px;
+}
+
+.login-elegida {
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 12;
+    -fx-padding: 12 14 12 14;
+}
+
+.login-avatar {
+    -fx-background-color: -acento;
+    -fx-background-radius: 20;
+    -fx-min-width: 40;
+    -fx-min-height: 40;
+    -fx-max-width: 40;
+    -fx-max-height: 40;
+    -fx-alignment: center;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 14px;
+    -fx-text-fill: white;
+}
+
+.login-persona-nombre {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 15px;
+    -fx-text-fill: -texto;
+}
+
+.login-persona-rol {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -texto-secundario;
+}
+
+.login-otra {
+    -fx-text-fill: -acento-texto;
+    -fx-font-size: 14px;
 }
 
 .login-ayuda {
@@ -3748,6 +3795,15 @@ HBox:con-pendientes .accion-texto {
 
 .lista-espera .list-cell {
     -fx-padding: 10 12 10 12;
+}
+
+/* El elegido, en el naranja suave: en modo oscuro el gris de siempre no dejaba leerlo. */
+.lista-espera .list-cell:filled:selected {
+    -fx-background-color: -acento-suave;
+}
+
+.lista-espera .list-cell:filled:selected .label {
+    -fx-text-fill: -texto;
 }
 
 .espera-icono {

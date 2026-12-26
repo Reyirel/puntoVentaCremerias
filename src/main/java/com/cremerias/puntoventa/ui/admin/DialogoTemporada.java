@@ -80,14 +80,16 @@ final class DialogoTemporada {
             }
             Temporada nueva = new Temporada(desde.getValue(), hasta.getValue(),
                     repetir.isSelected() ? entero(plazo.getText()) : null, repetir.isSelected() ? unidad.getValue() : null);
-            a.guardar(d, "Producto habilitado: " + p.nombre(),
+            a.guardar(d, nueva.desde().isAfter(LocalDate.now())
+                            ? p.nombre() + " se habilitará solo el " + Formatos.FECHA_CORTA.format(nueva.desde())
+                            : "Producto habilitado: " + p.nombre(),
                     () -> a.admin().productos().renovarTemporada(p, nueva, a.usuario()), alGuardar);
         };
         desde.valueProperty().addListener((o, x, y) -> campoDesde.setError(null));
         hasta.valueProperty().addListener((o, x, y) -> campoHasta.setError(null));
         d.vigilarCambios(desde, hasta, repetir, plazo, unidad);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        d.agregarBoton("Habilitar", "mdi2c-check", guardar, "accent");
+        d.agregarBoton("Guardar temporada", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(desde);
         a.dialogos().mostrar(d);

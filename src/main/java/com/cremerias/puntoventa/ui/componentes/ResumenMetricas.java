@@ -72,6 +72,11 @@ public class ResumenMetricas extends HBox {
         pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("oculto"), oculto);
     }
 
+    /** Quita los números para volver a ponerlos; el botón de ocultar se queda (sin él, agregar fallaba). */
+    public void limpiar() {
+        getChildren().retainAll(java.util.List.of(alternar));
+    }
+
     public Metrica agregar(String etiqueta) {
         int i = getChildren().indexOf(alternar);
         if (i > 0) {

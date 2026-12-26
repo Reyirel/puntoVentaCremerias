@@ -113,8 +113,8 @@ final class Formatos {
             case "DEVOLUCION_SUCURSAL_SALIDA" -> "Devuelto al almacén";
             case "DEVOLUCION_SUCURSAL_ENTRADA" -> "Regresó de sucursal";
             case "DEVOLUCION_PROVEEDOR" -> "Devuelto al proveedor";
-            case "TRANSFORMACION_SALIDA" -> "Se usó en transformación";
-            case "TRANSFORMACION_ENTRADA" -> "Producido por transformación";
+            case "TRANSFORMACION_SALIDA" -> "Se convirtió en otro producto";
+            case "TRANSFORMACION_ENTRADA" -> "Salió de otro producto";
             case "DIFERENCIA_SURTIDO" -> "No llegó del surtido";
             case "CANCELACION_SURTIDO" -> "Surtido cancelado";
             default -> tipo;

@@ -242,7 +242,13 @@ public class InventarioSucursalService {
     private static Map<String, VentaProducto> vendidoPorProducto(Connection c, String sucursalId, Instant desde,
                                                                   Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT d.producto_id, SUM(COALESCE(d.cantidad_base, d.cantidad)), SUM(d.importe_centavos)
+                SELECT d.producto_id,
+                       SUM(COALESCE(d.cantidad_base, d.cantidad)
+                           - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
+                                       WHERE y.venta_detalle_id = d.id), 0)),
+                       SUM(d.importe_centavos
+                           - COALESCE((SELECT SUM(y.importe_centavos) FROM devolucion_venta_detalle y
+                                       WHERE y.venta_detalle_id = d.id), 0))
                 FROM venta_detalle d JOIN ventas v ON v.id = d.venta_id
                 WHERE v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?
                 GROUP BY d.producto_id""")) {

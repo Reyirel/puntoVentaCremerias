@@ -256,6 +256,10 @@ public class CatalogoService {
         }
         return CodigoBarras.leerEtiquetaBascula(codigo).flatMap(etiqueta -> {
             Producto pesado = porClave.get(etiqueta.plu());
+            // La báscula manda «00123»; la clave pudo guardarse así, con ceros.
+            for (int largo = etiqueta.plu().length() + 1; pesado == null && largo <= 5; largo++) {
+                pesado = porClave.get("0".repeat(largo - etiqueta.plu().length()) + etiqueta.plu());
+            }
             return pesado == null || pesado.unidad() != Unidad.KG
                     ? Optional.empty()
                     : Optional.of(new Escaneo(pesado, etiqueta.kilos()));

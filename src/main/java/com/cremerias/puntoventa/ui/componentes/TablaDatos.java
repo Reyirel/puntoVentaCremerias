@@ -71,6 +71,10 @@ public class TablaDatos<T> {
     private static final String ANCHO_BASE = "tabla.anchoBase";
     /** Las columnas se encogen hasta este porcentaje de su ancho antes de desplazar la tabla de lado. */
     private static final double ENCOGIMIENTO_MAXIMO = 0.65;
+    /** En un monitor chico, también las columnas flexibles bajan de su mínimo hasta este porcentaje. */
+    private static final double ENCOGIMIENTO_FLEXIBLE = 0.6;
+    /** Lo que mide la columna de acciones cuando sus botones van sin nombre. */
+    private static final String ANCHO_COMPACTO = "tabla.anchoCompacto";
 
     /** Acción de una fila (botón de ícono o entrada del menú «Más acciones»). */
     public record Accion<T>(String icono, Function<T, String> texto, Consumer<T> ejecutar, Predicate<T> visible,
@@ -117,6 +121,8 @@ public class TablaDatos<T> {
     private final Map<TableColumn<T, ?>, Double> flexibles = new LinkedHashMap<>();
     private boolean recreacionPendiente;
     private boolean ajustando;
+    /** No cabe todo: los botones de la fila se quedan solo con su dibujo para no salirse de la pantalla. */
+    private final javafx.beans.property.BooleanProperty compacta = new javafx.beans.property.SimpleBooleanProperty();
     private ScrollBar barraVertical;
     private Estado estado = Estado.CARGANDO;
     private Node nodoCargando = EstadoVacio.cargando("Cargando…");
@@ -407,7 +413,8 @@ public class TablaDatos<T> {
     /**
      * El espacio sobrante se reparte entre las columnas flexibles. Si falta espacio, primero se encogen las
      * demás columnas (hasta {@link #ENCOGIMIENTO_MAXIMO} de su ancho) para que las acciones de la
-     * fila, que van al final, sigan a la vista; solo si aún no cabe, la tabla se desplaza de lado.
+     * fila, que van al final, sigan a la vista; luego los botones pierden su nombre y las flexibles bajan de su
+     * mínimo. Solo si aún no cabe, la tabla se desplaza de lado.
      */
     private void ajustarFlexibles() {
         List<TableColumn<T, ?>> elasticas = flexibles.keySet().stream().filter(TableColumn::isVisible).toList();
@@ -415,6 +422,7 @@ public class TablaDatos<T> {
             return;
         }
         ajustando = true;
+        boolean encogio = false;
         try {
             double disponible = tabla.getWidth() - tabla.snappedLeftInset() - tabla.snappedRightInset()
                     - (barraVertical != null && barraVertical.isVisible() ? barraVertical.getWidth() : 0) - 1;
@@ -430,12 +438,25 @@ public class TablaDatos<T> {
                 }
             }
             double faltante = base + minimos - disponible;
+            double ahorro = tabla.getColumns().stream().filter(TableColumn::isVisible)
+                    .filter(c -> c.getProperties().get(ANCHO_COMPACTO) instanceof Double)
+                    .mapToDouble(c -> anchoBase(c) - (Double) c.getProperties().get(ANCHO_COMPACTO)).sum();
+            boolean sinNombres = ahorro > 0 && faltante > encogible;
+            compacta.set(sinNombres);
+            if (sinNombres) {
+                faltante -= ahorro;
+            }
+            double aunFalta = Math.max(0, faltante - encogible);
+            double menos = minimos <= 0 ? 0 : Math.min(1 - ENCOGIMIENTO_FLEXIBLE, aunFalta / minimos);
+            minimos *= 1 - menos;
             double proporcion = faltante <= 0 || encogible <= 0 ? 0 : Math.min(1, faltante / encogible);
             double otras = 0;
             for (TableColumn<T, ?> c : tabla.getColumns()) {
                 if (c.isVisible() && !flexibles.containsKey(c)) {
-                    double ancho = Math.floor(anchoBase(c) - (anchoBase(c) - limiteEncogido(c)) * proporcion);
+                    double ancho = sinNombres && c.getProperties().get(ANCHO_COMPACTO) instanceof Double corto ? corto
+                            : Math.floor(anchoBase(c) - (anchoBase(c) - limiteEncogido(c)) * proporcion);
                     if (Math.abs(c.getPrefWidth() - ancho) > 0.5) {
+                        encogio |= ancho < c.getPrefWidth();
                         c.setPrefWidth(ancho);
                     }
                     otras += ancho;
@@ -447,13 +468,17 @@ public class TablaDatos<T> {
                 double parte = i == elasticas.size() - 1 ? sobra : Math.floor(sobra / (elasticas.size() - i));
                 sobra -= parte;
                 TableColumn<T, ?> c = elasticas.get(i);
-                double ancho = flexibles.get(c) + parte;
+                double ancho = Math.floor(flexibles.get(c) * (1 - menos)) + parte;
                 if (Math.abs(c.getPrefWidth() - ancho) > 0.5) {
+                    encogio |= ancho < c.getPrefWidth();
                     c.setPrefWidth(ancho);
                 }
             }
         } finally {
             ajustando = false;
+        }
+        if (encogio) {
+            recrearFilasLuego(); // si no, queda una barra de lado que no recorre nada
         }
     }
 
@@ -576,7 +601,7 @@ public class TablaDatos<T> {
         /** Toma el espacio libre de la tabla (normalmente el nombre). Si hay varias, se lo reparten. */
         public Columna<V> flexible(double minimo) {
             flexibles.put(columna, minimo);
-            columna.setMinWidth(minimo);
+            columna.setMinWidth(Math.floor(minimo * ENCOGIMIENTO_FLEXIBLE));
             return this;
         }
 
@@ -873,11 +898,13 @@ public class TablaDatos<T> {
         boolean hayMenu = java.util.Arrays.stream(acciones).anyMatch(Accion::enMenu);
         double ancho = 14 + 34 * (botones + (hayMenu ? 1 : 0));
         String nombre = nombrePrincipal(List.of(acciones));
+        double compacto = ancho;
         if (nombre != null) {
+            c.getProperties().put(ANCHO_COMPACTO, compacto);
             ancho += 16 + nombre.length() * 7.2;
         }
         Columna<T> columna = new Columna<>(c).clase("columna-acciones");
-        columna.ancho(ancho).minimo(ancho);
+        columna.ancho(ancho).minimo(compacto);
         return columna;
     }
 
@@ -1048,7 +1075,8 @@ public class TablaDatos<T> {
                         b.setText(nombre);
                         b.getStyleClass().remove("boton-icono");
                         b.getStyleClass().add("boton-fila-nombre");
-                        b.setContentDisplay(ContentDisplay.LEFT);
+                        b.contentDisplayProperty().bind(javafx.beans.binding.Bindings.when(compacta)
+                                .then(ContentDisplay.GRAPHIC_ONLY).otherwise(ContentDisplay.LEFT));
                         b.setMinWidth(Region.USE_PREF_SIZE);
                     } else {
                         b.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);

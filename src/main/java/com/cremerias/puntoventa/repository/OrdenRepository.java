@@ -134,6 +134,27 @@ public class OrdenRepository {
         }
     }
 
+    /** Cierra lo que seguía pidiendo una sucursal o un producto que ya se eliminó: nadie lo va a surtir. */
+    public void cerrarDeSucursal(Connection c, String sucursalId, String usuarioId) throws SQLException {
+        cerrar(c, "sucursal_id", sucursalId, usuarioId, "La sucursal se eliminó");
+    }
+
+    public void cerrarDeProducto(Connection c, String productoId, String usuarioId) throws SQLException {
+        cerrar(c, "producto_id", productoId, usuarioId, "El producto se eliminó");
+    }
+
+    private static void cerrar(Connection c, String columna, String id, String usuarioId, String motivo)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("UPDATE ordenes_reabastecimiento SET estado = 'RECHAZADA', "
+                + "resuelto_por = ?, resuelto_en = ?, motivo_rechazo = ? WHERE estado = 'PENDIENTE' AND " + columna + " = ?")) {
+            ps.setString(1, usuarioId);
+            ps.setString(2, Tiempo.ahora());
+            ps.setString(3, motivo);
+            ps.setString(4, id);
+            ps.executeUpdate();
+        }
+    }
+
     private static Orden mapear(ResultSet rs) throws SQLException {
         return new Orden(rs.getString("id"), rs.getString("folio"), rs.getString("sucursal_id"), rs.getString("sucursal"),
                 rs.getString("producto_id"), rs.getString("producto"), rs.getString("unidad"),

@@ -41,18 +41,19 @@ final class DialogoVentasTurno {
         tabla.setPlaceholder(new Label("Aún no hay ventas en este turno."));
 
         TableColumn<VentaResumen, String> folio = columna("Folio", v -> v.folio());
-        folio.setPrefWidth(220);
+        folio.setPrefWidth(200);
         TableColumn<VentaResumen, String> hora = columna("Hora", v -> HORA.format(v.fecha().atZone(ZoneId.systemDefault())));
         hora.setPrefWidth(70);
         TableColumn<VentaResumen, String> articulos = columna("Artículos",
                 v -> v.articulos().stripTrailingZeros().toPlainString());
         articulos.setPrefWidth(90);
         TableColumn<VentaResumen, String> metodo = columna("Pago", VentaResumen::metodos);
-        metodo.setPrefWidth(160);
+        metodo.setPrefWidth(140);
         TableColumn<VentaResumen, String> total = columna("Total", v -> Dinero.formatear(v.totalCentavos()));
         total.setPrefWidth(110);
         total.getStyleClass().add("columna-derecha");
         TableColumn<VentaResumen, String> estado = columna("Estado", v -> v.cancelada() ? "Cancelada" : "Pagada");
+        estado.setMinWidth(110); // «Cancelada» completa
         estado.setCellFactory(c -> new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean vacio) {

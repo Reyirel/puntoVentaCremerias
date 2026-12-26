@@ -118,6 +118,16 @@ public class Dialogos {
         return false;
     }
 
+    /** Hay algo capturado sin guardar en alguna de las ventanas abiertas. */
+    public boolean hayCambios() {
+        return abiertos.stream().anyMatch(x -> x.dialogo().conCambios());
+    }
+
+    /** La ventana de hasta arriba, o nulo si no hay ninguna. */
+    public Dialogo deArriba() {
+        return abiertos.isEmpty() ? null : abiertos.getLast().dialogo();
+    }
+
     public boolean hayAbierto() {
         return !abiertos.isEmpty();
     }

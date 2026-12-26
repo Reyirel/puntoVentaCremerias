@@ -4,6 +4,8 @@ import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Unidad;
 
+import com.cremerias.puntoventa.util.CodigoBarras;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -23,7 +25,7 @@ import java.util.regex.Pattern;
  */
 public final class LecturaCodigo {
 
-    private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:\\.\\d{1,3})?)\\s*\\*\\s*(.*)$");
+    private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*\\*\\s*(.*)$");
 
     /**
      * @param cantidadBase cuánto se suma en la unidad base del producto; nulo si hay que pesar
@@ -46,7 +48,7 @@ public final class LecturaCodigo {
         BigDecimal veces = BigDecimal.ONE;
         Matcher m = MULTIPLICADOR.matcher(codigo);
         if (m.matches()) {
-            veces = new BigDecimal(m.group(1));
+            veces = new BigDecimal(m.group(1).replace(',', '.'));
             codigo = m.group(2).strip();
             if (veces.signum() <= 0 || codigo.isEmpty()) {
                 return Optional.empty();
@@ -66,6 +68,18 @@ public final class LecturaCodigo {
         for (ProductoCatalogo p : productos) {
             if (p.activo() && (igual(p.clave(), codigo) || igual(p.codigoInventario(), codigo))) {
                 return Optional.of(lectura(p, p.principal(), veces));
+            }
+        }
+        // Etiqueta de la báscula: trae la clave del producto y su peso, igual que en la caja.
+        Optional<CodigoBarras.EtiquetaBascula> etiqueta = CodigoBarras.leerEtiquetaBascula(codigo);
+        if (etiqueta.isPresent()) {
+            for (ProductoCatalogo p : productos) {
+                if (p.activo() && p.unidad() == Unidad.KG && p.clave() != null
+                        && p.clave().strip().replaceFirst("^0+(?=.)", "").equals(etiqueta.get().plu())) {
+                    return Optional.of(new Lectura(p, p.presentaciones().stream()
+                            .filter(pr -> pr.activo() && pr.granel()).findFirst().orElse(null),
+                            etiqueta.get().kilos().multiply(veces).setScale(3, RoundingMode.HALF_UP)));
+                }
             }
         }
         return Optional.empty();

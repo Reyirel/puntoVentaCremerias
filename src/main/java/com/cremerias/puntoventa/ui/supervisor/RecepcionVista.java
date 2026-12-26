@@ -108,6 +108,19 @@ public class RecepcionVista {
         return sucursalId == null ? 0 : ctx.admin().recepciones().pendientes(sucursalId, supervisor).size();
     }
 
+    /** Suma lo escaneado llenando cada entrada hasta lo enviado; si llegó de más, se ve en la última. */
+    static List<BigDecimal> repartir(List<BigDecimal> enviadas, List<BigDecimal> llevan, BigDecimal leido) {
+        List<BigDecimal> quedan = new ArrayList<>(llevan);
+        BigDecimal falta = leido;
+        for (int i = 0; i < enviadas.size() && falta.signum() > 0; i++) {
+            BigDecimal lugar = enviadas.get(i).subtract(quedan.get(i)).max(BigDecimal.ZERO);
+            BigDecimal pone = i == enviadas.size() - 1 ? falta : falta.min(lugar);
+            quedan.set(i, quedan.get(i).add(pone));
+            falta = falta.subtract(pone);
+        }
+        return quedan;
+    }
+
     private void recibir(RecepcionSurtidoService.PorRecibir p) {
         Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Escribe lo que llegó en buen estado de cada producto. Ya viene lleno con "
                 + "lo enviado: cámbialo solo si falta algo.", "mdi2t-truck-check-outline", Dialogo.Tono.ACENTO);
@@ -250,29 +263,30 @@ public class RecepcionVista {
                 lectura.setText(leida.producto().nombre() + " es a granel: escribe abajo el peso que llegó.");
                 return;
             }
-            // Se suma al primer renglón de ese producto con lugar (un producto puede venir en varios lotes).
-            int destino = -1;
+            // Un producto puede venir en varias entradas: lo leído llena la primera y lo que sobre pasa a la siguiente.
+            List<Integer> suyos = new ArrayList<>();
             for (int i = 0; i < p.lineas().size(); i++) {
-                RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
-                if (!l.productoId().equals(leida.producto().id())) {
-                    continue;
-                }
-                destino = i;
-                BigDecimal actual = leer(l.unidad(), campos.get(i).getText()).orElse(BigDecimal.ZERO);
-                if (actual.compareTo(l.enviada()) < 0) {
-                    break;
+                if (p.lineas().get(i).productoId().equals(leida.producto().id())) {
+                    suyos.add(i);
                 }
             }
-            if (destino < 0) {
+            if (suyos.isEmpty()) {
                 lectura.setText("✗ " + leida.producto().nombre() + " no viene en este surtido: apártalo y avisa al almacén.");
                 return;
             }
-            RecepcionSurtidoService.LineaEnviada l = p.lineas().get(destino);
-            BigDecimal total = leer(l.unidad(), campos.get(destino).getText()).orElse(BigDecimal.ZERO)
-                    .add(leida.cantidadBase());
-            campos.get(destino).setText(escribir(l.unidad(), total));
-            lectura.setText("✓ " + l.producto() + " · van " + Cantidades.formatear(l.unidad(), total) + " de "
-                    + Cantidades.formatear(l.unidad(), l.enviada()));
+            List<BigDecimal> enviadas = suyos.stream().map(i -> p.lineas().get(i).enviada()).toList();
+            List<BigDecimal> llevan = suyos.stream().map(i -> leer(p.lineas().get(i).unidad(), campos.get(i).getText())
+                    .orElse(BigDecimal.ZERO)).toList();
+            List<BigDecimal> quedan = repartir(enviadas, llevan, leida.cantidadBase());
+            RecepcionSurtidoService.LineaEnviada l = p.lineas().get(suyos.getFirst());
+            for (int k = 0; k < suyos.size(); k++) {
+                if (quedan.get(k).compareTo(llevan.get(k)) != 0) {
+                    campos.get(suyos.get(k)).setText(escribir(l.unidad(), quedan.get(k)));
+                }
+            }
+            lectura.setText("✓ " + l.producto() + " · van "
+                    + Cantidades.formatear(l.unidad(), quedan.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) + " de "
+                    + Cantidades.formatear(l.unidad(), enviadas.stream().reduce(BigDecimal.ZERO, BigDecimal::add)));
         });
         TextField notas = new TextField();
         notas.setPromptText("Ej. La caja de crema venía golpeada");
@@ -329,6 +343,9 @@ public class RecepcionVista {
                 confirmar.run();
             }
         });
+        d.vigilarCambios(campos.toArray(TextField[]::new));
+        d.vigilarCambios(motivos.toArray(javafx.scene.Node[]::new));
+        d.vigilarCambios(notas);
         if (!campos.isEmpty()) {
             d.setFocoInicial(campos.getFirst());
         }

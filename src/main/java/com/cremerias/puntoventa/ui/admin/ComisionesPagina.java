@@ -133,7 +133,8 @@ public class ComisionesPagina extends Pagina {
         ganadas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         ganadas.texto("Empleado", ComisionService.Ganada::usuario).ancho(220);
         ganadas.dosLineas("Comisión", g -> g.regla().nombre(), g -> g.regla().descripcion()).flexible(260);
-        ganadas.texto("Periodo", ComisionService.Ganada::periodo).ancho(200);
+        ganadas.texto("Periodo", ComisionService.Ganada::periodo).ancho(200)
+                .ayuda("Una semana partida entre dos meses se paga completa en el mes en que termina.");
         ganadas.texto("Logrado", ComisionService.Ganada::logrado).ancho(150);
         ganadas.dinero("Comisión", ComisionService.Ganada::comisionCentavos).ancho(130).clase("columna-fuerte");
         ganadas.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "Todavía no hay comisiones que mostrar.",
@@ -197,7 +198,7 @@ public class ComisionesPagina extends Pagina {
             for (ComisionService.Ganada g : lista) {
                 porEmpleado.merge(g.usuario(), g.comisionCentavos(), Long::sum);
             }
-            totales.getChildren().clear();
+            totales.limpiar();
             if (!porEmpleado.isEmpty()) {
                 long total = porEmpleado.values().stream().mapToLong(Long::longValue).sum();
                 totales.agregar("Total a pagar").principal().setValor(Dinero.formatear(total))

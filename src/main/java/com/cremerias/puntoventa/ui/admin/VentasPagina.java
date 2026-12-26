@@ -99,7 +99,7 @@ public class VentasPagina extends Pagina {
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
-        barra.buscador("Buscar folio, cajero o forma de pago");
+        barra.buscador("Buscar folio, cajero, pago o «devolución»");
         sucursal = barra.filtro("Sucursal", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre()
                 : Formatos.sucursal(s));
         sucursal.setValue(TODAS);
@@ -114,8 +114,12 @@ public class VentasPagina extends Pagina {
         tabla.texto("Cajero", VentaService.Registro::cajero).flexible(170);
         tabla.texto("Pago", v -> v.metodos().isEmpty() ? "—" : v.metodos()).ancho(150);
         tabla.dinero("Total", VentaService.Registro::totalCentavos).ancho(120);
-        tabla.etiqueta("Estado", VentaService.Registro::cancelada, c -> c ? "Cancelada" : "Completada",
-                c -> c ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.EXITO).ancho(120);
+        tabla.etiqueta("Estado", VentaService.Registro::estado, c -> c,
+                c -> switch (c) {
+                    case "Cancelada" -> Etiqueta.Tono.PELIGRO;
+                    case "Completada" -> Etiqueta.Tono.EXITO;
+                    default -> Etiqueta.Tono.AVISO;
+                }).ancho(140);
         tabla.acciones(Accion.<VentaService.Registro>boton("mdi2r-receipt-text-outline", "Ver ticket", this::verTicket));
         tabla.setVacio(new EstadoVacio("mdi2c-cash-register", "No hay ventas en estas fechas.",
                 "Elige otro periodo en el botón de fechas (Ayer, Últimos 7 días, Este mes…)."));
@@ -165,12 +169,15 @@ public class VentasPagina extends Pagina {
         String t = barra.busqueda();
         boolean canceladas = soloCanceladas.isSelected();
         tabla.setFiltro(v -> (!canceladas || v.cancelada()) && Texto.contiene(t, v.folio(), v.cajero(),
-                        v.metodos(), v.sucursal()));
+                        v.metodos(), v.sucursal(), v.estado()));
         List<VentaService.Registro> todas = tabla.visibles();
         List<VentaService.Registro> validas = todas.stream().filter(v -> !v.cancelada()).toList();
-        long total = validas.stream().mapToLong(VentaService.Registro::totalCentavos).sum();
+        long total = validas.stream().mapToLong(VentaService.Registro::netoCentavos).sum();
+        long devuelto = validas.stream().mapToLong(VentaService.Registro::devueltoCentavos).sum();
         long canceladasN = todas.stream().filter(VentaService.Registro::cancelada).count();
-        metricaTotal.setValor(Dinero.formatear(total)).setContexto(Formatos.periodo(desde.getValue(), hasta.getValue()));
+        metricaTotal.setValor(Dinero.formatear(total)).setContexto(devuelto == 0
+                ? Formatos.periodo(desde.getValue(), hasta.getValue())
+                : "Ya sin " + Dinero.formatear(devuelto) + " de devoluciones");
         // El promedio va como detalle de los tickets: tres números arriba se leen de un vistazo, cuatro no.
         metricaTickets.setValor(validas.size()).setContexto(validas.isEmpty() ? "Sin contar canceladas"
                 : "En promedio " + Dinero.formatear(total / validas.size()) + " cada uno");

@@ -71,4 +71,14 @@ class LecturaCodigoTest {
         assertTrue(LecturaCodigo.interpretar("  ", catalogo).isEmpty());
         assertTrue(LecturaCodigo.interpretar("0*7501000000011", catalogo).isEmpty());
     }
+
+    @Test
+    void laEtiquetaDeLaBasculaTraeElPeso() {
+        List<ProductoCatalogo> conClave = List.of(producto("panela", "Queso panela", "00123", Unidad.KG, true,
+                pres("panela-granel", "panela", "A granel", true, "1", null, true)));
+        String etiqueta = com.cremerias.puntoventa.util.CodigoBarras.completarEan13("200012301250");
+        LecturaCodigo.Lectura l = LecturaCodigo.interpretar(etiqueta, conClave).orElseThrow();
+        assertEquals("panela", l.producto().id());
+        assertEquals(new BigDecimal("1.250"), l.cantidadBase());
+    }
 }

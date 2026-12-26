@@ -87,7 +87,7 @@ public class NominaPagina extends Pagina {
         sucursal.valueProperty().addListener((o, x, y) -> cargar());
         mes = new ComboBox<>(FXCollections.observableArrayList(
                 IntStream.rangeClosed(0, 11).mapToObj(i -> YearMonth.now().minusMonths(i)).toList()));
-        mes.setValue(YearMonth.now());
+        mes.setValue(mesDeLaSemana(LocalDate.now()));
         mes.setConverter(Combos.mes());
         mes.setAccessibleText("Mes");
         mes.valueProperty().addListener((o, x, y) -> cargar());
@@ -246,6 +246,10 @@ public class NominaPagina extends Pagina {
             }
             long sal = salario.centavosOCero();
             long com = comida.centavosOCero();
+            if (nueva && sal + com == 0) {
+                d.mostrarError("Escribe el salario o la comida.");
+                return;
+            }
             a.guardar(d, (nueva ? "Nómina capturada: " : "Nómina actualizada: ") + u.nombreCompleto(),
                     () -> a.admin().nomina().guardar(a.usuario(), s.id(), u.id(), sem, sal, com), this::cargar);
         };
@@ -259,6 +263,11 @@ public class NominaPagina extends Pagina {
     }
 
     /** La semana en la que estamos; en un mes pasado, la última, y en uno que no llega, la primera. */
+    /** El mes donde empezó esta semana: el viernes 2 se paga la semana del lunes 29, no una que no ha empezado. */
+    static YearMonth mesDeLaSemana(LocalDate hoy) {
+        return YearMonth.from(hoy.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)));
+    }
+
     private static LocalDate semanaDeHoy(List<LocalDate> semanas) {
         LocalDate hoy = LocalDate.now();
         return semanas.stream().filter(f -> !f.isAfter(hoy)).reduce((x, y) -> y).orElse(semanas.getFirst());
@@ -380,6 +389,7 @@ public class NominaPagina extends Pagina {
         d.agregarBoton("Guardar la semana", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(campos.values().iterator().next()[0]);
+        d.vigilarCambios(semana, grid);
         a.dialogos().mostrar(d);
     }
 

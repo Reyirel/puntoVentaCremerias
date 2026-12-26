@@ -244,12 +244,14 @@ public class IndicadoresRepository {
 
     /**
      * Kilos vendidos del periodo, en gramos: unidades base vendidas × gramaje neto (gramaje − merma),
-     * igual que {@code ComisionService} para las comisiones por gramaje.
+     * igual que {@code ComisionService} para las comisiones por gramaje. Lo que el cliente devolvió no cuenta.
      */
     public BigDecimal kilosVendidosGramos(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo)
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(SUM(COALESCE(d.cantidad_base, d.cantidad)
+                SELECT COALESCE(SUM((COALESCE(d.cantidad_base, d.cantidad)
+                                 - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
+                                             WHERE y.venta_detalle_id = d.id), 0))
                                  * MAX(0, COALESCE(p.gramaje_gramos, 0) - p.merma_gramos)), 0)
                 FROM venta_detalle d
                 JOIN ventas v ON v.id = d.venta_id
@@ -270,7 +272,9 @@ public class IndicadoresRepository {
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT COALESCE(p.marca, 'Sin marca') AS marca,
-                       SUM(COALESCE(d.cantidad_base, d.cantidad) * MAX(0, COALESCE(p.gramaje_gramos, 0) - p.merma_gramos))
+                       SUM((COALESCE(d.cantidad_base, d.cantidad)
+                                 - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
+                                             WHERE y.venta_detalle_id = d.id), 0)) * MAX(0, COALESCE(p.gramaje_gramos, 0) - p.merma_gramos))
                            AS gramos
                 FROM venta_detalle d
                 JOIN ventas v ON v.id = d.venta_id

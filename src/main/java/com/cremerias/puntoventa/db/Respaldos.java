@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Statement;
@@ -39,7 +40,9 @@ public class Respaldos {
             List<Path> existentes = listar();
             if (!existentes.isEmpty()) {
                 Instant ultimo = Files.getLastModifiedTime(existentes.getFirst()).toInstant();
-                if (Duration.between(ultimo, Instant.now()).compareTo(FRECUENCIA) < 0) {
+                Duration hace = Duration.between(ultimo, Instant.now());
+                // Un respaldo «del futuro» es que el reloj estuvo mal: no debe detener los siguientes.
+                if (!hace.isNegative() && hace.compareTo(FRECUENCIA) < 0) {
                     return;
                 }
             }
@@ -53,14 +56,33 @@ public class Respaldos {
 
     public Path respaldar() {
         Path destino = carpeta.resolve("cremerias_" + LocalDateTime.now().format(FORMATO) + ".db");
-        database.con(conexion -> {
-            try (Statement st = conexion.createStatement()) {
-                st.execute("VACUUM INTO '" + destino.toAbsolutePath().toString().replace("'", "''") + "'");
-            }
-            return null;
-        });
+        // Se escribe con otro nombre y se renombra al terminar: una copia a medias (se fue la luz, se llenó el
+        // disco) no debe contar como el último respaldo.
+        Path parcial = carpeta.resolve("respaldo_en_curso.tmp");
+        try {
+            Files.deleteIfExists(parcial);
+            database.con(conexion -> {
+                try (Statement st = conexion.createStatement()) {
+                    st.execute("VACUUM INTO '" + parcial.toAbsolutePath().toString().replace("'", "''") + "'");
+                }
+                return null;
+            });
+            Files.move(parcial, destino);
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo guardar el respaldo", e);
+        }
         log.info("Respaldo creado en {}", destino);
         return destino;
+    }
+
+    /** Antes de actualizar la base se guarda una copia aunque haya otra de hoy: es la que sirve si algo sale mal. */
+    public void respaldarAntesDeActualizar() {
+        try {
+            respaldar();
+            depurar();
+        } catch (Exception e) {
+            log.warn("No se pudo crear el respaldo antes de actualizar la base", e);
+        }
     }
 
     private List<Path> listar() throws IOException {

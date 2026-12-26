@@ -75,8 +75,10 @@ public class AccesoService {
         return semana;
     }
 
+    /** Sin ningún día laborable no hay horario: puede entrar a cualquier hora (así se le quita). */
     public boolean tieneHorario(Connection c, String usuarioId) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM horarios WHERE usuario_id = ? LIMIT 1")) {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT 1 FROM horarios WHERE usuario_id = ? AND labora = 1 LIMIT 1")) {
             ps.setString(1, usuarioId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
@@ -120,7 +122,8 @@ public class AccesoService {
             long dias = semana.stream().filter(HorarioDia::labora).count();
             return bitacora.registrar(c, AccionBitacora.HORARIO_ACTUALIZADO, quien, dispositivoId, "usuarios",
                     empleado.id(), "Horario de " + empleado.nombreCompleto() + ": "
-                            + EnPalabras.plural(dias, "día laborable", "días laborables"));
+                            + (dias == 0 ? "sin horario, entra a cualquier hora"
+                            : EnPalabras.plural(dias, "día laborable", "días laborables")));
         });
     }
 
@@ -143,11 +146,12 @@ public class AccesoService {
         if (usarPermiso(c, usuario.id())) {
             return Optional.empty();
         }
+        ZonedDateTime ahora = ZonedDateTime.now(reloj);
+        vencerIntentos(c, usuario.id(), ahora.toLocalDate().atStartOfDay(ahora.getZone()).toInstant());
         Optional<Bloqueo> pendiente = pendienteDe(c, usuario.id());
         if (pendiente.isPresent()) {
             return pendiente;
         }
-        ZonedDateTime ahora = ZonedDateTime.now(reloj);
         HorarioDia hoy = horario(c, usuario.id()).get(ahora.getDayOfWeek());
         Instant inicioDelDia = ahora.toLocalDate().atStartOfDay(ahora.getZone()).toInstant();
         boolean yaEntro = existe(c, "SELECT 1 FROM sesiones WHERE usuario_id = ? AND inicio >= ? LIMIT 1",
@@ -161,6 +165,22 @@ public class AccesoService {
     }
 
     /** Al cerrar sesión: si sale antes de tiempo, su siguiente entrada queda bloqueada. */
+    /**
+     * La hora a la que podría salir sin quedar bloqueado, si salir ahora mismo lo dejaría sin acceso.
+     * Solo consulta: sirve para avisarle antes.
+     */
+    public Optional<LocalTime> saleAntesDe(Usuario usuario) {
+        return database.con(c -> {
+            if (!aplica(usuario) || pendienteDe(c, usuario.id()).isPresent()) {
+                return Optional.empty();
+            }
+            ZonedDateTime ahora = ZonedDateTime.now(reloj);
+            HorarioDia hoy = horario(c, usuario.id()).get(ahora.getDayOfWeek());
+            return ReglasHorario.alSalir(hoy, ahora.toLocalTime()).map(m ->
+                    m == ReglasHorario.Motivo.SALIDA_ANTES_DESCANSO ? hoy.descansoInicio() : hoy.salida());
+        });
+    }
+
     public Optional<Bloqueo> registrarSalida(Connection c, Usuario usuario) throws SQLException {
         if (!aplica(usuario) || !tieneHorario(c, usuario.id()) || pendienteDe(c, usuario.id()).isPresent()) {
             return Optional.empty();
@@ -196,6 +216,24 @@ public class AccesoService {
         log.warn("Acceso bloqueado {} para {}: {}", folio, usuario.usuario(), motivo);
         return new Bloqueo(id, folio, usuario.id(), usuario.nombreCompleto(), usuario.sucursalId(), null, motivo,
                 detalle, ahora);
+    }
+
+    /**
+     * Haber intentado entrar otro día en su descanso o después de su salida no bloquea hoy: ese día ya no entró
+     * y con eso basta. Llegar tarde o salir antes sí sigue necesitando permiso.
+     */
+    private void vencerIntentos(Connection c, String usuarioId, Instant inicioDelDia) throws SQLException {
+        String ahora = Tiempo.formatear(reloj.instant());
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE bloqueos_acceso SET estado = 'AUTORIZADO', autorizado_en = ?, usado_en = ?
+                WHERE usuario_id = ? AND estado = 'PENDIENTE' AND fecha < ?
+                  AND motivo IN ('DIA_SIN_HORARIO', 'DESPUES_DE_SALIDA')""")) {
+            ps.setString(1, ahora);
+            ps.setString(2, ahora);
+            ps.setString(3, usuarioId);
+            ps.setString(4, Tiempo.formatear(inicioDelDia));
+            ps.executeUpdate();
+        }
     }
 
     private boolean usarPermiso(Connection c, String usuarioId) throws SQLException {

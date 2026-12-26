@@ -33,9 +33,9 @@ import java.util.List;
  */
 public final class EtiquetaPrecio {
 
-    /** 64 × 34 mm, en puntos (1/72 de pulgada): tres a lo ancho en una hoja carta y una en el rollo de tickets. */
+    /** 64 × 37 mm, en puntos (1/72 de pulgada): tres a lo ancho en una hoja carta y una en el rollo de tickets. */
     static final double ANCHO = 181;
-    static final double ALTO = 96;
+    static final double ALTO = 104;
     private static final double SEPARACION = 6;
 
     private EtiquetaPrecio() {
@@ -44,14 +44,14 @@ public final class EtiquetaPrecio {
     public static Region crear(Producto p) {
         Label nombre = new Label(p.nombre());
         nombre.setWrapText(true);
-        nombre.setMaxHeight(30);
+        nombre.setMaxHeight(32);
         nombre.setMinHeight(0);
         nombre.setAlignment(Pos.CENTER);
         nombre.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: black; -fx-text-alignment: center;");
         Label precio = new Label(Dinero.formatear(p.precioCentavos()));
         precio.setMinHeight(Region.USE_PREF_SIZE);
         precio.setStyle("-fx-font-family: 'Inter Bold'; -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: black;"
-                + " -fx-padding: -4 0 -4 0;");
+                + " -fx-padding: -6 0 -6 0;");
         VBox caja = new VBox(1, nombre, precio);
         if (p.unidad() == Unidad.KG) {
             Label por = new Label("por kilo");

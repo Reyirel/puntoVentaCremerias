@@ -154,6 +154,13 @@ final class DialogoDevolucionSucursal {
                 campoMotivo.setError("Escribe por qué se devuelve.");
                 valido = false;
             }
+            // Lo que ya se eligió sin pulsar «Agregar» también va: antes se perdía sin avisar.
+            if (valido && SelectorProducto.pendiente(producto)) {
+                accionAgregar.run();
+                if (SelectorProducto.pendiente(producto)) {
+                    return; // ahí mismo dice qué falta
+                }
+            }
             if (lineas.isEmpty()) {
                 d.mostrarError("Agrega al menos un producto.");
                 valido = false;

@@ -69,6 +69,7 @@ public class CajaService {
             Permisos.exigirAutorizador(autorizador, turno.sucursalId(), "retirar efectivo");
         }
         database.enTransaccion(c -> {
+            turnos.exigirAbierto(c, turno.id());
             if (tipo == TipoMovimiento.RETIRO) {
                 long disponible = turnos.resumen(c, turno).efectivoEsperado();
                 if (monto > disponible) {

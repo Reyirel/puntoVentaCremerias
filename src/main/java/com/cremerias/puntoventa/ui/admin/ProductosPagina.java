@@ -517,12 +517,20 @@ public class ProductosPagina extends Pagina {
     /** Confirmación con contexto: dice si aún hay existencia en el almacén. */
     private void eliminar(ProductoCatalogo p) {
         String almacen = a.admin().almacen().almacenId();
-        Cargador.ejecutar(() -> a.admin().almacen().existencia(p.id(), almacen), existencia -> {
-            String stock = existencia != null && existencia.signum() > 0
-                    ? " Todavía hay " + Cantidades.formatear(p.unidad(), existencia) + " en el almacén: esa existencia "
-                    + "deja de verse en el inventario."
-                    : "";
-            confirmarEliminar(p, stock);
+        Cargador.ejecutar(() -> {
+            List<String> donde = new ArrayList<>();
+            var enAlmacen = a.admin().almacen().existencia(p.id(), almacen);
+            if (enAlmacen != null && enAlmacen.signum() > 0) {
+                donde.add("Almacén: " + Cantidades.formatear(p.unidad(), enAlmacen));
+            }
+            // También la que ya está en las tiendas: al eliminarlo, las cajas dejan de poder venderla.
+            a.admin().limites().enSucursales(p.id()).stream().filter(e -> e.existencia().signum() > 0)
+                    .forEach(e -> donde.add(e.sucursal().nombre() + ": "
+                            + Cantidades.formatear(p.unidad(), e.existencia())));
+            return donde;
+        }, donde -> {
+            confirmarEliminar(p, donde.isEmpty() ? "" : " Todavía hay existencia y ya no se podrá vender ni ver ("
+                    + String.join(" · ", donde) + ").");
         }, e -> confirmarEliminar(p, ""));
     }
 

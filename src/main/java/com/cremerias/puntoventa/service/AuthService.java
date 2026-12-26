@@ -77,6 +77,11 @@ public class AuthService {
                     return new ResultadoLogin.Rechazado(Motivo.CUENTA_DE_RUTA,
                             "Esta cuenta es de una ruta: se usa en la app del camión, no en la caja.");
                 }
+                if (usuario.rol() != Rol.ADMINISTRADOR && sucursalDeshabilitada(c, usuario.sucursalId())) {
+                    bitacora.registrar(c, usuarioTexto, usuario.id(), dispositivoId, false, "SUCURSAL_INACTIVA");
+                    return new ResultadoLogin.Rechazado(Motivo.USUARIO_INACTIVO, "Tu sucursal está deshabilitada. "
+                            + "Pide a un administrador que la habilite o que te cambie de sucursal.");
+                }
                 Optional<AccesoService.Bloqueo> bloqueo = accesos.verificarEntrada(c, usuario);
                 if (bloqueo.isPresent()) {
                     bitacora.registrar(c, usuarioTexto, usuario.id(), dispositivoId, false, "FUERA_DE_HORARIO");
@@ -134,6 +139,15 @@ public class AuthService {
             return false;
         }
         try (java.sql.PreparedStatement ps = c.prepareStatement("SELECT 1 FROM sucursales WHERE id = ? AND tipo = 'RUTA'")) {
+            ps.setString(1, sucursalId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private static boolean sucursalDeshabilitada(Connection c, String sucursalId) throws SQLException {
+        try (java.sql.PreparedStatement ps = c.prepareStatement("SELECT 1 FROM sucursales WHERE id = ? AND activo = 0")) {
             ps.setString(1, sucursalId);
             try (java.sql.ResultSet rs = ps.executeQuery()) {
                 return rs.next();

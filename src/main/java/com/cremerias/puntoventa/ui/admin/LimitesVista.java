@@ -203,7 +203,7 @@ final class LimitesVista {
                 .flexible(240);
         tabla.cantidad("Existencia", e -> e.fila.existencia(), Editable::unidad).ancho(130);
         editable("Mínimo", e -> e.minimo, "Al llegar aquí, la sucursal pide lo que le falta.");
-        editable("Máximo", e -> e.maximo, "Se pide lo que falta para llegar aquí. En 0: sin control.");
+        editable("Máximo", e -> e.maximo, "Se pide lo que falta para llegar aquí. En 0 no se pide solo.");
         TableColumn<Editable, Editable> estado = new TableColumn<>("Reposición");
         estado.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(f.getValue()));
         estado.setSortable(false);
@@ -483,7 +483,7 @@ final class LimitesVista {
                 });
         long sinControl = filas.stream().filter(e -> e.reposicion() == Reposicion.SIN_CONTROL).count();
         barra.exportar(tabla, "Minimos y maximos");
-        barra.setResultados(Texto.plural(tabla.total(), "producto", "productos") + " · " + sinControl + " sin control");
+        barra.setResultados(Texto.plural(tabla.total(), "producto", "productos") + " · " + sinControl + " sin mínimo");
     }
 
     private void actualizarCambios() {

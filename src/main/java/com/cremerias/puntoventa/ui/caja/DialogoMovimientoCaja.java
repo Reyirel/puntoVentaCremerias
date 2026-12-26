@@ -21,6 +21,9 @@ final class DialogoMovimientoCaja {
         void aceptar(TipoMovimiento tipo, long monto, String concepto);
     }
 
+    /** Cien mil pesos: más que eso es un código escaneado por error, y descuadraba el corte. */
+    private static final long ENTRADA_RARA = 10_000_000;
+
     private DialogoMovimientoCaja() {
     }
 
@@ -75,6 +78,12 @@ final class DialogoMovimientoCaja {
             long valor = monto.centavosOCero();
             if (valor <= 0) {
                 error.setText("Escribe un monto mayor a cero.");
+                error.setVisible(true);
+                monto.requestFocus();
+                return;
+            }
+            if (entrada.isSelected() && valor > ENTRADA_RARA) {
+                error.setText("Es demasiado dinero para la caja: revisa lo que escribiste.");
                 error.setVisible(true);
                 monto.requestFocus();
                 return;

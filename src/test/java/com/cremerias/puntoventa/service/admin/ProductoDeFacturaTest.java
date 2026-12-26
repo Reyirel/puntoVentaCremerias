@@ -80,4 +80,16 @@ class ProductoDeFacturaTest {
         return new ProductoCatalogo(id, nombre, null, "Lácteos", null, null, null, unidad, false,
                 Disponibilidad.values()[0], null, true, List.of(presentaciones), null, null, null);
     }
+
+    @Test
+    void loQueSoloSeVendeEnPaqueteSeCuentaPorPaquetes() {
+        Presentacion paquete = pr("paquete", false, "0.400", "750100000400");
+        ProductoCatalogo panela = producto("panela", "Queso panela 400 g", Unidad.KG, paquete);
+        for (var r : List.of(ProductoDeFactura.encontrar(concepto("750100000400", "PANELA", "H87", "10", "500"), List.of(panela)).orElseThrow(),
+                ProductoDeFactura.de(concepto(null, "PANELA", "H87", "10", "500"), panela))) {
+            assertEquals(paquete, r.presentacion(), "10 paquetes no son 10 kilos");
+            assertEquals(new BigDecimal("10"), r.cantidad());
+        }
+        assertNull(ProductoDeFactura.de(concepto(null, "PANELA", "KGM", "4.5", "500"), panela).presentacion());
+    }
 }

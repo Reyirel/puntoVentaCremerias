@@ -20,6 +20,7 @@ import com.cremerias.puntoventa.repository.ContadorRepository;
 import com.cremerias.puntoventa.repository.InventarioRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.repository.PreciosRepository;
+import com.cremerias.puntoventa.repository.TurnoRepository;
 import com.cremerias.puntoventa.repository.VentaRepository;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
@@ -94,6 +95,7 @@ public class VentaService {
     private final Database database;
     private final String dispositivoId;
     private final VentaRepository ventas = new VentaRepository();
+    private final TurnoRepository turnos = new TurnoRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final LoteRepository lotes = new LoteRepository();
     private final ContadorRepository contadores = new ContadorRepository();
@@ -202,6 +204,7 @@ public class VentaService {
         String ventaId = Ids.nuevo();
 
         long total = database.enTransaccion(c -> {
+            turnos.exigirAbierto(c, turno.id());
             // Se vuelven a leer los lotes: el precio y la existencia salen de la base, no de la pantalla.
             Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
             Map<String, List<LoteRepository.Lote>> lotesPorProducto = new HashMap<>();
@@ -425,7 +428,17 @@ public class VentaService {
     /** Una venta en la consulta de ventas (todas las cajas, por periodo). */
     public record Registro(String id, String folio, java.time.Instant fecha, String sucursal, String cajero,
                            BigDecimal articulos, long totalCentavos, String metodos, boolean cancelada,
-                           String motivoCancelacion) {
+                           String motivoCancelacion, long devueltoCentavos) {
+
+        /** Lo que de verdad quedó de la venta. */
+        public long netoCentavos() {
+            return cancelada ? 0 : totalCentavos - devueltoCentavos;
+        }
+
+        public String estado() {
+            return cancelada ? "Cancelada" : devueltoCentavos <= 0 ? "Completada"
+                    : devueltoCentavos >= totalCentavos ? "Devuelta" : "Con devolución";
+        }
     }
 
     /**
@@ -443,7 +456,9 @@ public class VentaService {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT v.id, v.folio, v.fecha, COALESCE(s.nombre, '—'), COALESCE(u.nombre_completo, '—'),
                            v.articulos, v.total_centavos, v.estado, v.motivo_cancelacion,
-                           (SELECT GROUP_CONCAT(metodo, ',') FROM venta_pagos p WHERE p.venta_id = v.id)
+                           (SELECT GROUP_CONCAT(metodo, ',') FROM venta_pagos p WHERE p.venta_id = v.id),
+                           COALESCE((SELECT SUM(d.reembolso_centavos) FROM devoluciones_venta d
+                                     WHERE d.venta_id = v.id), 0)
                     FROM ventas v
                     LEFT JOIN sucursales s ON s.id = v.sucursal_id
                     LEFT JOIN usuarios u ON u.id = v.usuario_id
@@ -459,7 +474,7 @@ public class VentaService {
                         lista.add(new Registro(rs.getString(1), rs.getString(2), Tiempo.leer(rs.getString(3)),
                                 rs.getString(4), rs.getString(5), BigDecimal.valueOf(rs.getDouble(6)),
                                 rs.getLong(7), metodos(rs.getString(10)), "CANCELADA".equals(rs.getString(8)),
-                                rs.getString(9)));
+                                rs.getString(9), rs.getLong(11)));
                     }
                     return lista;
                 }
@@ -499,6 +514,7 @@ public class VentaService {
             if (!datos.turnoId().equals(turno.id())) {
                 throw new IllegalStateException("Solo se pueden cancelar ventas del turno actual.");
             }
+            turnos.exigirAbierto(c, turno.id());
             if (ventas.tieneDevoluciones(c, ventaId)) {
                 throw new IllegalStateException("La venta ya tiene devoluciones: no se puede cancelar completa.");
             }

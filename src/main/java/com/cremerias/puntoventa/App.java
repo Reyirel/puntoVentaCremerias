@@ -64,8 +64,15 @@ public class App extends Application {
 
     private void abrir(Stage stage) {
         navegador = new Navegador(stage, contexto);
+        navegador.avisarFallas();
         stage.setMinWidth(760);
         stage.setMinHeight(620);
+        stage.setOnCloseRequest(e -> {
+            // Cerrar la ventana también cuenta como salida.
+            if (!navegador.avisarCierre(stage::hide)) {
+                e.consume();
+            }
+        });
         navegador.mostrarLogin();
         stage.centerOnScreen();
         stage.show();

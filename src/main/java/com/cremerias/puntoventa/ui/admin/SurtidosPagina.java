@@ -139,7 +139,7 @@ public class SurtidosPagina extends Pagina {
         tabla.setClave(SurtidoService.Resumen::id);
         tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(116);
         tabla.dosLineas("Folio", SurtidoService.Resumen::folio,
-                s -> s.ordenFolio() == null ? null : "Orden " + s.ordenFolio()).ancho(168).minimo(160);
+                s -> s.ordenFolio() == null ? null : "Orden " + s.ordenFolio()).ancho(168).minimo(148);
         tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> (codigo(s.sucursalId()) == null ? "" : codigo(s.sucursalId()) + " · ")
                 + Texto.plural(s.productos(), "producto", "productos")).flexible(160)
                 .exportar(s -> s.sucursal() + (codigo(s.sucursalId()) == null ? "" : " · " + codigo(s.sucursalId())));
@@ -149,7 +149,7 @@ public class SurtidosPagina extends Pagina {
                 SurtidosPagina::tono).ancho(184);
         var columnaProductos = tabla.numero("Productos", SurtidoService.Resumen::productos, String::valueOf).ancho(92).oculta().siempreEnExcel()
                 .ayuda("Cuántos productos distintos lleva el surtido.");
-        tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(124).minimo(116)
+        tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(116).minimo(104)
                 .ayuda("Lo que sale del almacén, a lo que costó.");
         var columnaInterno = tabla.dinero("Cargo", SurtidoService.Resumen::internoCentavos).ancho(104).oculta()
                 .ayuda("Lo que la sucursal le debe al almacén: lo que costó más tu ganancia.");

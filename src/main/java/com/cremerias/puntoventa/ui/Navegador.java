@@ -175,6 +175,19 @@ public class Navegador {
         return dialogos;
     }
 
+    /** Si algo falla por dentro al pulsar un botón, se dice: antes la pantalla se quedaba callada. */
+    public void avisarFallas() {
+        long[] ultimo = {0};
+        Thread.currentThread().setUncaughtExceptionHandler((hilo, e) -> {
+            org.slf4j.LoggerFactory.getLogger(Navegador.class).error("Falló una acción de la pantalla", e);
+            long ahora = System.nanoTime();
+            if (ultimo[0] == 0 || ahora - ultimo[0] > 5_000_000_000L) {
+                ultimo[0] = ahora;
+                avisos.error(com.cremerias.puntoventa.ui.componentes.Errores.mensaje(null));
+            }
+        });
+    }
+
     public Avisos avisos() {
         return avisos;
     }
@@ -194,7 +207,65 @@ public class Navegador {
         mostrar(cargar("inicio-view.fxml"));
     }
 
+    /** Cierra la sesión; si por la hora se quedaría sin poder volver a entrar, primero se le avisa. */
     public void cerrarSesion() {
+        avisarSalidaAntes("Cerrar sesión", this::salir);
+    }
+
+    /**
+     * Salir antes de la hora bloquea el acceso. Antes nadie se enteraba hasta que ya no podía entrar.
+     *
+     * @return falso si se mostró el aviso y hay que esperar la respuesta
+     */
+    public boolean avisarSalidaAntes(String accion, Runnable seguir) {
+        java.util.Optional<java.time.LocalTime> hora = java.util.Optional.empty();
+        try {
+            hora = contexto.sesionActual().obtener()
+                    .flatMap(s -> contexto.auth().accesos().saleAntesDe(s.usuario()));
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(Navegador.class).warn("No se pudo revisar el horario al salir", e);
+        }
+        if (hora.isEmpty()) {
+            seguir.run();
+            return true;
+        }
+        com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(dialogos, "¿Salir antes de tu hora?",
+                "Según tu horario puedes salir a las " + hora.get() + ". Si sales ahora, para volver a entrar un "
+                        + "supervisor o el administrador tendrá que darte acceso.", accion, true, seguir);
+        return false;
+    }
+
+    /** El aviso de cierre que ya está en pantalla: pulsar la X otra vez no encima otro. */
+    private com.cremerias.puntoventa.ui.componentes.Dialogo avisoDeCierre;
+
+    /**
+     * La X de la ventana: primero avisa si se va a perder algo a medio capturar y luego si es antes de su hora.
+     *
+     * @return falso si hay que esperar la respuesta
+     */
+    public boolean avisarCierre(Runnable cerrar) {
+        if (avisoDeCierre != null && dialogos.deArriba() == avisoDeCierre) {
+            return false;
+        }
+        boolean cierra;
+        if (dialogos.hayCambios()) {
+            com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(dialogos,
+                    "¿Cerrar y perder lo que capturaste?",
+                    "Tienes una ventana abierta con datos sin guardar. Regresa para guardarlos.",
+                    "Cerrar sin guardar", true, () -> {
+                        if (!avisarSalidaAntes("Cerrar el programa", cerrar)) {
+                            avisoDeCierre = dialogos.deArriba();
+                        }
+                    });
+            cierra = false;
+        } else {
+            cierra = avisarSalidaAntes("Cerrar el programa", cerrar);
+        }
+        avisoDeCierre = cierra ? null : dialogos.deArriba();
+        return cierra;
+    }
+
+    private void salir() {
         contexto.sesionActual().obtener().ifPresent(s -> contexto.auth().cerrarSesion(s, "CIERRE_USUARIO"));
         contexto.sesionActual().limpiar();
         contexto.sincronizador().revisarAhora();

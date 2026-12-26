@@ -103,6 +103,11 @@ final class DialogoSurtido {
                     .allMatch(p -> precios.getOrDefault(p.id(), 0L) > 0);
         }
 
+        List<String> bajoCosto() {
+            return costeo == null || base().signum() <= 0 ? List.of()
+                    : SurtidoService.bajoCosto(producto, precios, costeo.costoUnitarioCentavos());
+        }
+
         /** Todos sus precios salieron del margen: nadie los ha escrito ni los tenía la sucursal. */
         boolean todoConMargen() {
             return !automaticos.isEmpty() && preciosCompletos() && producto.presentaciones().stream()
@@ -456,9 +461,14 @@ final class DialogoSurtido {
                 // Hasta que se conoce el costo no se sabe si el margen le va a dar precio.
                 boolean falta = l.costeo != null && l.base().signum() > 0 && !l.preciosCompletos();
                 l.botonPrecios.setText(resumenPrecios(l));
-                String origen = l.promedio ? "Promedio de lo que ya tiene" : l.todoConMargen() ? "Sale de tu margen" : "";
+                boolean pierde = !l.bajoCosto().isEmpty();
+                String origen = pierde ? "Abajo de lo que costó" : l.promedio ? "Promedio de lo que ya tiene" : l.todoConMargen() ? "Sale de tu margen" : "";
                 l.origenPrecios.setText(origen);
                 l.origenPrecios.setVisible(!origen.isEmpty());
+                l.origenPrecios.getStyleClass().removeAll("texto-peligro");
+                if (pierde) {
+                    l.origenPrecios.getStyleClass().add("texto-peligro");
+                }
                 l.botonPrecios.pseudoClassStateChanged(ERROR, falta);
                 long v = SurtidoService.valorVenta(l.producto, l.base(), l.precios);
                 l.venta.setText(Dinero.formatear(v));
@@ -964,11 +974,19 @@ final class DialogoSurtido {
         revisarMinimos.accept(llenar);
 
         boolean[] revisadoConDiferencias = {false};
+        String[] bajoCostoAceptado = {null};
         Runnable[] surtirAhora = new Runnable[1];
         Runnable surtir = () -> {
             if (sucursal.getValue() == null) {
                 campoSucursal.setError("Elige la sucursal que recibe.");
                 return;
+            }
+            // Lo que ya se eligió sin pulsar «Agregar» también va: antes se perdía sin avisar.
+            if (SelectorProducto.pendiente(selector)) {
+                accionAgregar.run();
+                if (SelectorProducto.pendiente(selector)) {
+                    return; // ahí mismo dice qué falta
+                }
             }
             if (lineas.isEmpty()) {
                 d.mostrarError("Agrega al menos un producto al surtido.");
@@ -1025,6 +1043,21 @@ final class DialogoSurtido {
             if (sinPrecio != null) {
                 d.mostrarError("Falta el precio de venta de " + sinPrecio.producto.nombre() + ": escríbelo en su renglón.");
                 sinPrecio.botonPrecios.requestFocus();
+                return;
+            }
+            // Pasa cuando el proveedor subió y se quedó el precio de antes: nadie lo nota hasta el corte.
+            List<String> pierden = enviar.stream().filter(l -> !l.bajoCosto().isEmpty())
+                    .map(l -> l.producto.nombre() + ": " + String.join(", ", l.bajoCosto())).toList();
+            String firma = String.join("|", pierden);
+            if (!pierden.isEmpty() && !firma.equals(bajoCostoAceptado[0])) {
+                int masDeLosQueCaben = pierden.size() - 8;
+                DialogoConfirmacion.mostrar(a.dialogos(), "¿Vender en menos de lo que costó?",
+                        "Con estos precios pierdes dinero:\n\n• " + String.join("\n• ", pierden.stream().limit(8).toList())
+                                + (masDeLosQueCaben > 0 ? "\n• y " + masDeLosQueCaben + " más" : "")
+                                + "\n\nRegresa y toca el precio del renglón para cambiarlo.", "Surtir así", true, () -> {
+                            bajoCostoAceptado[0] = firma;
+                            surtirAhora[0].run();
+                        });
                 return;
             }
             Sucursal destino = sucursal.getValue();

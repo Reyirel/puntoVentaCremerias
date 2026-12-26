@@ -274,7 +274,7 @@ public class UsuariosPagina extends Pagina {
     }
 
     private static void llenarHorario(VBox seccion, Map<DayOfWeek, HorarioDia> mapa) {
-        if (mapa.isEmpty()) {
+        if (mapa.values().stream().noneMatch(HorarioDia::labora)) {
             seccion.getChildren().set(1, Ui.texto("Sin horario: puede entrar a cualquier hora.", "texto-secundario"));
             return;
         }

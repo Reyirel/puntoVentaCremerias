@@ -38,7 +38,8 @@ import java.util.Set;
 public class SucursalesPagina extends Pagina {
 
     /** Contexto real de una sucursal para decidir antes de deshabilitarla o eliminarla. */
-    private record Contexto(long saldoCredito, List<UsuarioService.Fila> empleados, ReglaPrecio.Canal canal) {
+    private record Contexto(long saldoCredito, List<UsuarioService.Fila> empleados, ReglaPrecio.Canal canal,
+                            long conExistencia) {
     }
 
     private record Datos(List<Sucursal> sucursales, List<Avance> avances) {
@@ -211,12 +212,13 @@ public class SucursalesPagina extends Pagina {
         }
 
         cargaDetalle.cargar(() -> contexto(s), c -> {
-            long supervisores = c.empleados().stream().filter(f -> f.usuario().rol() == Rol.SUPERVISOR).count();
+            List<UsuarioService.Fila> activos = c.empleados().stream().filter(f -> f.usuario().activo()).toList();
+            long supervisores = activos.stream().filter(f -> f.usuario().rol() == Rol.SUPERVISOR).count();
             operacion.getChildren().setAll(operacion.getChildren().getFirst(),
                     PanelDetalle.dato("Saldo de crédito con el almacén",
                             c.saldoCredito() > 0 ? Dinero.formatear(c.saldoCredito()) : "Sin adeudo"),
                     PanelDetalle.dato("Canal de precios", s.esAlmacen() ? "—" : c.canal().nombre()),
-                    PanelDetalle.dato("Empleados activos", c.empleados().size() + (supervisores > 0
+                    PanelDetalle.dato("Empleados activos", activos.size() + (supervisores > 0
                             ? " (" + supervisores + (supervisores == 1 ? " supervisor)" : " supervisores)") : "")));
         }, e -> operacion.getChildren().set(1, Ui.texto("No se pudo cargar: " + AdminContexto.mensaje(e), "texto-error")));
     }
@@ -224,8 +226,11 @@ public class SucursalesPagina extends Pagina {
     private Contexto contexto(Sucursal s) {
         long saldo = a.admin().credito().saldo(s.id());
         List<UsuarioService.Fila> empleados = a.admin().usuarios().listar().stream()
-                .filter(f -> s.id().equals(f.usuario().sucursalId()) && f.usuario().activo()).toList();
-        return new Contexto(saldo, empleados, s.esAlmacen() ? null : a.admin().sucursales().canal(s.id()));
+                .filter(f -> s.id().equals(f.usuario().sucursalId())).toList();
+        long conExistencia = s.esAlmacen() ? 0 : a.ctx().inventarioSucursal().listar(s.id()).stream()
+                .filter(f -> f.existencia().signum() > 0).count();
+        return new Contexto(saldo, empleados, s.esAlmacen() ? null : a.admin().sucursales().canal(s.id()),
+                conExistencia);
     }
 
     /** Con qué margen se le cobra lo surtido: como cremería o como ruta de la Sierra. */
@@ -241,7 +246,7 @@ public class SucursalesPagina extends Pagina {
             Label ayuda = Ui.texto(actual.descripcion() + ".", "campo-ayuda");
             canal.valorProperty().addListener((o, x, c) -> ayuda.setText(c.descripcion() + "."));
             d.setContenido(Formulario.campo("Se le surte como", new VBox(6, canal, ayuda)),
-                    Formulario.nota("mdi2i-information-outline", "Los surtidos siguientes se cobran con la ganancia de "
+                    Formulario.nota("mdi2i-information-outline", "Los surtidos siguientes se cobran con la "
                             + "ganancia que pusiste en «Cambiar precios». Los surtidos ya registrados no cambian.", null));
             Runnable guardar = () -> {
                 ReglaPrecio.Canal elegido = canal.getValor();
@@ -285,6 +290,7 @@ public class SucursalesPagina extends Pagina {
         if (nueva) {
             // El código se propone a partir del nombre mientras no lo escriban a mano.
             boolean[] sugerido = {true};
+            List<String> ocupados = a.admin().sucursales().codigosUsados();
             codigo.textProperty().addListener((o, x, y) -> {
                 if (codigo.isFocused()) {
                     sugerido[0] = y == null || y.isBlank();
@@ -292,7 +298,7 @@ public class SucursalesPagina extends Pagina {
             });
             nombre.textProperty().addListener((o, x, y) -> {
                 if (sugerido[0]) {
-                    codigo.setText(sugerirCodigo(y, tabla.datos().stream().map(Sucursal::codigo).toList()));
+                    codigo.setText(sugerirCodigo(y, ocupados));
                 }
             });
         }
@@ -352,7 +358,7 @@ public class SucursalesPagina extends Pagina {
     /** Deshabilitar es reversible y conserva todo; se explica qué deja de pasar. */
     private void cambiarActivo(Sucursal s) {
         DialogoConfirmacion.mostrar(a.dialogos(), s.activo() ? "¿Deshabilitar " + s.nombre() + "?" : "¿Habilitar " + s.nombre() + "?",
-                s.activo() ? "Ya no aparecerá para surtir ni en los listados de sucursales activas. Sus ventas, cortes, "
+                s.activo() ? "Su gente ya no podrá entrar a la caja y no aparecerá para surtir. Sus ventas, cortes, "
                         + "crédito e historial se conservan, y puedes volver a habilitarla cuando quieras."
                         : "Volverá a aparecer para surtir y en los listados de sucursales activas.",
                 s.activo() ? "Deshabilitar" : "Habilitar", false,
@@ -363,14 +369,25 @@ public class SucursalesPagina extends Pagina {
     /** Eliminar la quita del sistema; la confirmación dice qué tiene pendiente. */
     private void eliminar(Sucursal s) {
         Cargador.ejecutar(() -> contexto(s), c -> {
+            if (!c.empleados().isEmpty()) {
+                // El sistema no la deja eliminar así: se dice qué hacer en vez de fallar después de confirmar.
+                DialogoConfirmacion.aviso(a.dialogos(), "Primero mueve a su gente",
+                        s.nombre() + " tiene " + Texto.plural(c.empleados().size(), "usuario", "usuarios") + ": "
+                                + String.join(", ", c.empleados().stream().map(f -> f.usuario().nombreCompleto())
+                                .limit(6).toList()) + (c.empleados().size() > 6 ? "…" : "")
+                                + ".\n\nEn «Usuarios», cámbialos de sucursal o elimínalos. Si solo dejará de operar "
+                                + "por un tiempo, mejor deshabilítala.", false);
+                return;
+            }
             StringBuilder texto = new StringBuilder("Dejará de aparecer en el sistema. Sus ventas, cortes y movimientos "
                     + "se conservan en el historial.");
             if (c.saldoCredito() > 0) {
-                texto.append(" Todavía debe ").append(Dinero.formatear(c.saldoCredito())).append(" de crédito al almacén.");
+                texto.append(" Todavía debe ").append(Dinero.formatear(c.saldoCredito())).append(" al almacén: registra antes su abono, porque después ya no saldrá en Crédito.");
             }
-            if (!c.empleados().isEmpty()) {
-                texto.append(" Tiene ").append(Texto.plural(c.empleados().size(), "empleado activo", "empleados activos"))
-                        .append(" asignados.");
+            if (c.conExistencia() > 0) {
+                texto.append(" Todavía tiene mercancía de ")
+                        .append(Texto.plural(c.conExistencia(), "producto", "productos"))
+                        .append(": regístrala antes como devolución de sucursal o se pierde de vista.");
             }
             if (s.activo()) {
                 texto.append(" Si solo dejará de operar por un tiempo, mejor deshabilítala.");

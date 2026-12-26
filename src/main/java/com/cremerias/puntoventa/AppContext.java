@@ -39,6 +39,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /** Arma los servicios de la aplicación (inyección de dependencias manual). */
 public final class AppContext implements AutoCloseable {
@@ -49,6 +52,11 @@ public final class AppContext implements AutoCloseable {
     private final AuthService auth;
     private final PreferenciasService preferencias;
     private final SesionActual sesionActual = new SesionActual();
+    private final ScheduledExecutorService respaldoDiario = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread hilo = new Thread(r, "respaldo-diario");
+        hilo.setDaemon(true);
+        return hilo;
+    });
     private final Sincronizador sincronizador;
     private final CatalogoService catalogo;
     private final CajaService caja;
@@ -99,10 +107,15 @@ public final class AppContext implements AutoCloseable {
         log.info("Base de datos local: {}", database.archivo());
 
         Respaldos respaldos = new Respaldos(database, AppPaths.respaldos());
+        Migraciones migraciones = new Migraciones(database);
         if (Files.exists(database.archivo())) {
-            respaldos.respaldarSiCorresponde();
+            if (migraciones.hayPorAplicar()) {
+                respaldos.respaldarAntesDeActualizar();
+            } else {
+                respaldos.respaldarSiCorresponde();
+            }
         }
-        new Migraciones(database).aplicar();
+        migraciones.aplicar();
 
         boolean soloLocal = AppPaths.soloLocal();
         ClienteSupabase nube = soloLocal ? null
@@ -183,8 +196,11 @@ public final class AppContext implements AutoCloseable {
             // Una revisión fallida no debe impedir que la app arranque.
             log.warn("No se pudieron revisar las temporadas de productos", e);
         }
-        return new AppContext(database, auth, new PreferenciasService(database), sincronizador, catalogo,
+        AppContext nuevo = new AppContext(database, auth, new PreferenciasService(database), sincronizador, catalogo,
                 new CajaService(database, dispositivoId), administracion, porConectar);
+        // Muchas cajas nunca se apagan: el respaldo diario no puede depender de que alguien abra el programa.
+        nuevo.respaldoDiario.scheduleWithFixedDelay(respaldos::respaldarSiCorresponde, 1, 1, TimeUnit.HOURS);
+        return nuevo;
     }
 
     /**
@@ -354,6 +370,7 @@ public final class AppContext implements AutoCloseable {
 
     @Override
     public void close() {
+        respaldoDiario.shutdown();
         sesionActual.obtener().ifPresent(s -> auth.cerrarSesion(s, "CIERRE_APLICACION"));
         sincronizador.close();
     }

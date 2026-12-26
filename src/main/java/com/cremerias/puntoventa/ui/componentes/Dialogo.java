@@ -382,6 +382,10 @@ public class Dialogo extends VBox {
         }
     }
 
+    boolean conCambios() {
+        return cambios && !cerrado;
+    }
+
     public void marcarCambios() {
         cambios = true;
     }

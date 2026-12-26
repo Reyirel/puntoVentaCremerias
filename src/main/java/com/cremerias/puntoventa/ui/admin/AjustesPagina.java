@@ -341,6 +341,10 @@ public class AjustesPagina extends Pagina {
                 return;
             }
             Cargador.ejecutar(() -> a.admin().almacen().existencia(p.id(), s.id()), ex -> {
+                // Si ya cambiaron de producto o de lugar, esta existencia es de lo anterior.
+                if (p != SelectorProducto.valor(producto) || s != lugar.getValue()) {
+                    return;
+                }
                 actual[0] = ex;
                 vista.run();
             }, e -> vista.run());
@@ -426,10 +430,10 @@ public class AjustesPagina extends Pagina {
         transformaciones.formato("Costo nuevo", TransformacionService.Transformacion::costoUnitarioDestino,
                 (t, v) -> Dinero.formatear(v) + Formatos.porUnidad(t.unidadDestino())).numero().ancho(140);
         transformaciones.texto("Registró", TransformacionService.Transformacion::usuario).ancho(170).oculta();
-        transformaciones.setVacio(new EstadoVacio("mdi2s-swap-horizontal", "No hay transformaciones en estas fechas.",
+        transformaciones.setVacio(new EstadoVacio("mdi2s-swap-horizontal", "No se ha convertido nada en estas fechas.",
                 "Convierte un producto en otro (p. ej. queso entero en paquetes) con «Convertir un producto».")
                 .accion("Convertir un producto", "mdi2p-plus", this::transformar));
-        transformaciones.setSinResultados(EstadoVacio.sinResultados("No encontramos transformaciones con esa búsqueda.",
+        transformaciones.setSinResultados(EstadoVacio.sinResultados("No encontramos nada con esa búsqueda.",
                 barraTransformaciones::limpiar));
         VBox panel = Ui.panelTabla(barraTransformaciones, transformaciones);
         VBox.setVgrow(panel, Priority.ALWAYS);
@@ -439,7 +443,7 @@ public class AjustesPagina extends Pagina {
     private void filtrarTransformaciones() {
         String t = barraTransformaciones.busqueda();
         transformaciones.setFiltro(x -> Texto.contiene(t, x.folio(), x.origen(), x.destino()));
-        barraTransformaciones.exportar(transformaciones, "Transformaciones");        barraTransformaciones.setResultados(Texto.plural(transformaciones.mostrados(), "transformación", "transformaciones"));
+        barraTransformaciones.exportar(transformaciones, "Productos convertidos");        barraTransformaciones.setResultados(Texto.plural(transformaciones.mostrados(), "conversión", "conversiones"));
     }
 
     private void transformar() {
@@ -511,17 +515,32 @@ public class AjustesPagina extends Pagina {
                     + Cantidades.formatear(o.unidad(), cd.get().multiply(eq.get()).setScale(3, RoundingMode.HALF_UP))
                     + " en el producto nuevo. Su costo absorbe la merma.");
         };
+        String[] gramajePuesto = {null};
+        ProductoCatalogo[] preciosDe = {null};
+        Sucursal[] preciosEn = {null};
         Runnable alCambiarDestino = () -> {
             ProductoCatalogo dd = SelectorProducto.valor(destino);
             ProductoCatalogo o = SelectorProducto.valor(origen);
             Sucursal s = lugar.getValue();
-            precios.getChildren().clear();
-            camposPrecio.clear();
             seccionPrecios.setVisible(dd != null && s != null && !s.esAlmacen());
             if (dd != null && o != null && o.unidad() == Unidad.KG && dd.unidad() == Unidad.PZA
-                    && dd.gramajeGramos() != null && dd.gramajeGramos().signum() > 0 && equivalencia.getText().isBlank()) {
-                equivalencia.setText(dd.gramajeGramos().setScale(0, RoundingMode.HALF_UP).toPlainString());
+                    && dd.gramajeGramos() != null && dd.gramajeGramos().signum() > 0
+                    && (equivalencia.getText().isBlank() || equivalencia.getText().equals(gramajePuesto[0]))) {
+                gramajePuesto[0] = dd.gramajeGramos().setScale(0, RoundingMode.HALF_UP).toPlainString();
+                equivalencia.setText(gramajePuesto[0]);
+            } else if (dd != null && gramajePuesto[0] != null && equivalencia.getText().equals(gramajePuesto[0])) {
+                // Era el peso del producto anterior: con otro ya no sirve.
+                gramajePuesto[0] = null;
+                equivalencia.clear();
             }
+            if (dd != null && dd == preciosDe[0] && s == preciosEn[0]) {
+                vista[0].run(); // solo cambió el de origen: los precios ya escritos se quedan
+                return;
+            }
+            preciosDe[0] = dd;
+            preciosEn[0] = s;
+            precios.getChildren().clear();
+            camposPrecio.clear();
             if (dd == null || s == null || s.esAlmacen()) {
                 vista[0].run();
                 return;
@@ -538,6 +557,7 @@ public class AjustesPagina extends Pagina {
                 if (sugerido != null && sugerido > 0) {
                     campo.setCentavos(sugerido);
                 }
+                d.vigilarCambios(campo);
                 camposPrecio.put(p.id(), campo);
                 precios.addRow(fila++, Ui.texto(p.nombre(), "celda-principal"), campo);
             }
@@ -595,11 +615,11 @@ public class AjustesPagina extends Pagina {
             Map<String, Long> preciosDestino = new HashMap<>();
             camposPrecio.forEach((k, v) -> preciosDestino.put(k, v.centavosOCero()));
             String texto = nota.getText();
-            a.guardar(d, "Transformación registrada: " + dd.nombre(), () -> a.ctx().transformaciones().registrar(id, s, o,
+            a.guardar(d, "Listo, se convirtió en " + dd.nombre(), () -> a.ctx().transformaciones().registrar(id, s, o,
                     co.get(), dd, cd.get(), eq.get(), preciosDestino, texto, a.usuario()), this::cargar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        d.agregarBoton("Registrar transformación", "mdi2c-check", guardar, "accent");
+        d.agregarBoton("Convertir", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(origen);

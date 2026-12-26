@@ -103,6 +103,9 @@ public final class TicketTexto {
         out.agregar("Apertura: " + fecha(r.turno().abiertoEn()));
         out.agregar("Cierre:   " + fecha(cierre));
         out.separador();
+        if (r.turno().fondoInicialCentavos() > 0) {
+            out.ambos("Fondo inicial", Dinero.formatear(r.turno().fondoInicialCentavos()));
+        }
         out.ambos("Ventas en efectivo", Dinero.formatear(r.ventasEfectivo()));
         out.ambos("+ Entradas", Dinero.formatear(r.entradas()));
         out.ambos("- Retiros", Dinero.formatear(r.retiros()));
@@ -176,6 +179,8 @@ public final class TicketTexto {
         out.ambos("TOTAL ENVIADO (COSTO)", Dinero.formatear(r.costoCentavos()), Enfasis.DESTACADO);
         out.ambos("Valor a precio de venta", Dinero.formatear(r.ventaCentavos()));
         if (r.formaPago() == com.cremerias.puntoventa.service.admin.SurtidoService.FormaPago.CREDITO) {
+            // Se le cobra el precio interno, que no siempre es el costo: sin esto el saldo no se entiende.
+            out.ambos("Se carga a su crédito", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
             out.ambos("Saldo de crédito", Dinero.formatear(d.saldoCredito()));
         }
         if (d.notas() != null) {

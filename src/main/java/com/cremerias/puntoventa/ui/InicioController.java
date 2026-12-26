@@ -222,6 +222,7 @@ public class InicioController {
         for (int i = 0; i < filas.length; i++) {
             javafx.scene.control.Label tecla = new javafx.scene.control.Label(filas[i][0]);
             tecla.getStyleClass().add("kbd");
+            tecla.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE); // si no, salía «…» en vez de la tecla
             javafx.scene.control.Label que = new javafx.scene.control.Label(filas[i][1]);
             que.setWrapText(true);
             tabla.addRow(i, tecla, que);

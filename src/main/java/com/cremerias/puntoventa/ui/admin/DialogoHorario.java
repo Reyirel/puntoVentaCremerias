@@ -32,7 +32,10 @@ final class DialogoHorario {
                 "Si llega tarde, sale antes o regresa tarde del descanso, su acceso se bloquea hasta que lo autorices.",
                 "mdi2c-clock-edit-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(760);
-        Map<DayOfWeek, HorarioDia> actual = a.ctx().auth().accesos().horario(empleado.id());
+        Map<DayOfWeek, HorarioDia> guardado = a.ctx().auth().accesos().horario(empleado.id());
+        // Sin ningún día laborable no tiene horario: se propone el de costumbre, como a alguien nuevo.
+        boolean tiene = guardado.values().stream().anyMatch(HorarioDia::labora);
+        Map<DayOfWeek, HorarioDia> actual = tiene ? guardado : Map.of();
 
         GridPane grid = new GridPane(14, 10);
         grid.getStyleClass().add("grid-horario");
@@ -82,7 +85,7 @@ final class DialogoHorario {
             }
         });
         Label ayuda = Ui.texto("Horas en formato de 24 h (ej. 09:00, 18:30). Los días sin marcar son de descanso: "
-                + "si entra ese día, su acceso se bloquea.", "campo-ayuda");
+                + "ese día no puede entrar sin tu permiso.", "campo-ayuda");
         d.setContenido(grid, copiar, ayuda);
 
         Runnable guardar = () -> {
@@ -94,6 +97,12 @@ final class DialogoHorario {
                         continue;
                     }
                     boolean conDescanso = f.descanso().isSelected();
+                    if (conDescanso && leer(f.inicio()) == null && leer(f.fin()) == null) {
+                        d.mostrarError(HorarioDia.descanso(f.dia()).nombreDia()
+                                + ": escribe a qué hora empieza y termina el descanso, o quítale la marca.");
+                        f.inicio().requestFocus();
+                        return;
+                    }
                     semana.add(new HorarioDia(f.dia(), true, leer(f.entrada()), leer(f.salida()),
                             conDescanso ? leer(f.inicio()) : null, conDescanso ? leer(f.fin()) : null));
                 }
@@ -101,11 +110,22 @@ final class DialogoHorario {
                 d.mostrarError("Revisa las horas: usa el formato de 24 h, por ejemplo 09:00 o 18:30.");
                 return;
             }
+            if (semana.stream().noneMatch(HorarioDia::labora)) {
+                d.mostrarError("Marca al menos un día." + (tiene ? " Para que entre a cualquier hora, usa «Quitar horario»."
+                        : " Si puede entrar a cualquier hora, cierra esta ventana."));
+                return;
+            }
             a.guardar(d, "Horario guardado: " + empleado.nombreCompleto(),
                     () -> a.ctx().auth().accesos().guardarHorario(empleado, semana, a.usuario()), alGuardar);
         };
         d.vigilarCambios(grid);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        if (tiene) {
+            d.agregarBoton("Quitar horario", "mdi2c-clock-remove-outline", () -> a.guardar(d,
+                    empleado.nombreCompleto() + " ya puede entrar a cualquier hora",
+                    () -> a.ctx().auth().accesos().guardarHorario(empleado, java.util.Arrays.stream(DayOfWeek.values())
+                            .map(HorarioDia::descanso).toList(), a.usuario()), alGuardar), "flat", "danger");
+        }
         d.agregarBoton("Guardar horario", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);

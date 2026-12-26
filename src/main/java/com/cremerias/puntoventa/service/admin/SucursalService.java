@@ -35,6 +35,20 @@ public class SucursalService {
         return database.con(c -> consultar(c, "WHERE eliminado_en IS NULL AND es_almacen = 0"));
     }
 
+    /** Todos los códigos ocupados, también los de sucursales eliminadas: sus folios siguen en el historial. */
+    public List<String> codigosUsados() {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT upper(codigo) FROM sucursales");
+                 ResultSet rs = ps.executeQuery()) {
+                List<String> lista = new ArrayList<>();
+                while (rs.next()) {
+                    lista.add(rs.getString(1));
+                }
+                return lista;
+            }
+        });
+    }
+
     public List<Sucursal> activas() {
         return database.con(c -> consultar(c, "WHERE eliminado_en IS NULL AND es_almacen = 0 AND activo = 1"));
     }
@@ -133,12 +147,13 @@ public class SucursalService {
         }
         return database.enTransaccion(c -> {
             try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT nombre FROM sucursales WHERE codigo = ? COLLATE NOCASE AND id <> ?")) {
+                    "SELECT nombre, eliminado_en FROM sucursales WHERE codigo = ? COLLATE NOCASE AND id <> ?")) {
                 ps.setString(1, cod);
                 ps.setString(2, id == null ? "" : id);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
-                        throw new IllegalArgumentException("El código " + cod + " ya lo usa " + rs.getString(1) + ".");
+                        throw new IllegalArgumentException("El código " + cod + " ya lo usa " + rs.getString(1)
+                                + (rs.getString(2) == null ? "." : ", que se eliminó. Escribe otro."));
                     }
                 }
             }
@@ -220,6 +235,7 @@ public class SucursalService {
                 ps.setString(3, sucursal.id());
                 ps.executeUpdate();
             }
+            new com.cremerias.puntoventa.repository.OrdenRepository().cerrarDeSucursal(c, sucursal.id(), quien.id());
             return bitacora.registrar(c, AccionBitacora.SUCURSAL_ELIMINADA, quien, dispositivoId, "sucursales",
                     sucursal.id(), "Sucursal " + sucursal.nombre() + " (" + sucursal.codigo() + ")");
         });

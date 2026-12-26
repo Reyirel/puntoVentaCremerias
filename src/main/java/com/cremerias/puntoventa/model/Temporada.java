@@ -70,9 +70,10 @@ public record Temporada(LocalDate desde, LocalDate fin, Integer repetirCada, Uni
         Period paso = repetirUnidad.periodo(repetirCada);
         LocalDate nuevoDesde = desde;
         LocalDate nuevoFin = fin;
-        while (!nuevoFin.isAfter(fecha)) {
-            nuevoDesde = nuevoDesde.plus(paso);
-            nuevoFin = nuevoFin.plus(paso);
+        // Siempre desde las fechas originales: sumando mes por mes, un 31 se quedaría en 28 para siempre.
+        for (int vuelta = 1; nuevoFin.isBefore(fecha); vuelta++) {
+            nuevoDesde = desde.plus(paso.multipliedBy(vuelta));
+            nuevoFin = fin.plus(paso.multipliedBy(vuelta));
         }
         return new Temporada(nuevoDesde, nuevoFin, repetirCada, repetirUnidad);
     }

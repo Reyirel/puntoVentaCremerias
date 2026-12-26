@@ -83,7 +83,7 @@ public class ResumenDiaService {
     public Persona persona(String usuarioId, LocalDate desde, LocalDate hasta) {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT v.total, v.tickets, v.canceladas, t.cortes, t.descuadres, t.faltantes, t.sobrantes FROM
+                    SELECT v.total - r.devuelto, v.tickets, v.canceladas, t.cortes, t.descuadres, t.faltantes, t.sobrantes FROM
                       (SELECT COALESCE(SUM(CASE WHEN estado = 'COMPLETADA' THEN total_centavos END), 0) AS total,
                               COALESCE(SUM(estado = 'COMPLETADA'), 0) AS tickets,
                               COALESCE(SUM(estado = 'CANCELADA'), 0) AS canceladas
@@ -92,7 +92,10 @@ public class ResumenDiaService {
                               COALESCE(-SUM(MIN(diferencia_centavos, 0)), 0) AS faltantes,
                               COALESCE(SUM(MAX(diferencia_centavos, 0)), 0) AS sobrantes
                        FROM turnos_caja WHERE usuario_id = ?1 AND estado = 'CERRADO'
-                         AND cerrado_en >= ?2 AND cerrado_en < ?3) t""")) {
+                         AND cerrado_en >= ?2 AND cerrado_en < ?3) t,
+                      (SELECT COALESCE(SUM(d.reembolso_centavos), 0) AS devuelto
+                       FROM devoluciones_venta d JOIN ventas x ON x.id = d.venta_id
+                       WHERE x.usuario_id = ?1 AND d.fecha >= ?2 AND d.fecha < ?3) r""")) {
                 ps.setString(1, usuarioId);
                 ps.setString(2, inicio(desde));
                 ps.setString(3, inicio(hasta.plusDays(1)));

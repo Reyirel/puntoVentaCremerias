@@ -93,7 +93,7 @@ public final class NombreParecido {
             return lista;
         }, lista -> {
             existentes.addAll(lista);
-            if (!campo.getText().isBlank()) {
+            if (campo.getText() != null && !campo.getText().isBlank()) {
                 espera.playFromStart();
             }
         }, e -> { });

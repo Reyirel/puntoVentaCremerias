@@ -25,6 +25,8 @@ import java.util.function.Consumer;
 final class DialogoVentasEspera {
 
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("d 'de' MMMM",
+            java.util.Locale.forLanguageTag("es-MX"));
 
     private DialogoVentasEspera() {
     }
@@ -50,7 +52,10 @@ final class DialogoVentasEspera {
                 icono.getStyleClass().add("espera-icono");
                 Label nota = new Label(v.nota() == null || v.nota().isBlank() ? "Venta en espera" : v.nota());
                 nota.getStyleClass().add("texto-negrita");
-                Label detalle = new Label("Pausada a las " + HORA.format(v.creadoEn().atZone(ZoneId.systemDefault()))
+                Label detalle = new Label((v.creadoEn().atZone(ZoneId.systemDefault()).toLocalDate()
+                        .equals(java.time.LocalDate.now()) ? "Pausada a las " : "Pausada el "
+                        + DIA.format(v.creadoEn().atZone(ZoneId.systemDefault())) + " a las ")
+                        + HORA.format(v.creadoEn().atZone(ZoneId.systemDefault()))
                         + " · " + v.renglones() + (v.renglones() == 1 ? " producto" : " productos"));
                 detalle.getStyleClass().add("texto-secundario");
                 Label total = new Label(Dinero.formatear(v.totalCentavos()));

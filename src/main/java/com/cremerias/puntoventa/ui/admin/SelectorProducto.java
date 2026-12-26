@@ -228,6 +228,12 @@ final class SelectorProducto {
     }
 
     /** Qué decir cuando falta el producto: no es lo mismo no haber escrito nada que escribir algo que tienen varios. */
+    /** Hay algo elegido o escrito que todavía no se agrega a la lista: no se debe perder al registrar. */
+    static boolean pendiente(ComboBox<ProductoCatalogo> combo) {
+        String texto = combo.getEditor().getText();
+        return combo.getValue() != null || texto != null && !texto.isBlank();
+    }
+
     static String falta(ComboBox<ProductoCatalogo> combo) {
         return falta(todos(combo), combo.getEditor().getText());
     }

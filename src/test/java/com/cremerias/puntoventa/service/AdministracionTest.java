@@ -387,6 +387,9 @@ class AdministracionTest {
 
         // Sale a las 11:00, antes de su descanso: su siguiente entrada queda bloqueada.
         reloj.ir(ZonedDateTime.of(2026, 9, 28, 11, 0, 0, 0, ZONA).toInstant());
+        // Se le puede avisar antes de que salga, con la hora a la que sí puede.
+        assertEquals(LocalTime.of(13, 0), auth.accesos().saleAntesDe(sesion.usuario()).orElseThrow());
+        assertTrue(auth.accesos().saleAntesDe(administrador).isEmpty());
         auth.cerrarSesion(sesion, "CIERRE_USUARIO");
         var otro = assertInstanceOf(ResultadoLogin.Rechazado.class,
                 auth.iniciarSesion("cajero", "cajero123".toCharArray(), ModoConexion.OFFLINE));

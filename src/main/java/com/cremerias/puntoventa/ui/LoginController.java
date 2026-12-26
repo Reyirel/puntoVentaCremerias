@@ -6,18 +6,22 @@ import atlantafx.base.controls.PasswordTextField;
 import atlantafx.base.util.Animations;
 import com.cremerias.puntoventa.AppContext;
 import com.cremerias.puntoventa.model.ModoConexion;
+import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.service.ResultadoLogin;
 import com.cremerias.puntoventa.sync.ErrorNube;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -27,7 +31,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 
 public class LoginController {
 
@@ -40,6 +48,19 @@ public class LoginController {
     @FXML private HBox raiz;
     @FXML private StackPane panelMarca;
     @FXML private VBox contenidoMarca;
+    @FXML private Label saludo;
+    @FXML private Label fecha;
+    @FXML private Label titulo;
+    @FXML private Label subtitulo;
+    @FXML private VBox personas;
+    @FXML private HBox elegida;
+    @FXML private Label elegidaIniciales;
+    @FXML private Label elegidaNombre;
+    @FXML private Label elegidaRol;
+    @FXML private Button otraPersona;
+    @FXML private VBox bloqueUsuario;
+    @FXML private VBox bloquePassword;
+    @FXML private Label ayuda;
     @FXML private VBox formulario;
     @FXML private CustomTextField campoUsuario;
     @FXML private PasswordTextField campoPassword;
@@ -50,6 +71,11 @@ public class LoginController {
     @FXML private Button botonTema;
     @FXML private HBox barraEstado;
     private IndicadorConexion indicador;
+
+    /** Los que ya entraron aquí; vacía la primera vez. */
+    private List<Usuario> conocidas = List.of();
+    /** A quien se tocó en la lista; nula si se escribe el usuario. */
+    private Usuario persona;
 
     public LoginController(Navegador navegador) {
         this.navegador = navegador;
@@ -71,18 +97,136 @@ public class LoginController {
         campoUsuario.textProperty().addListener((o, a, b) -> ocultarError());
         campoPassword.passwordProperty().addListener((o, a, b) -> ocultarError());
 
-        navegador.contexto().preferencias().ultimoUsuario().ifPresent(usuario -> {
-            campoUsuario.setText(usuario);
-            recordarUsuario.setSelected(true);
+        for (Region r : List.of(personas, elegida, otraPersona, bloqueUsuario, bloquePassword, recordarUsuario,
+                botonEntrar, ayuda, subtitulo)) {
+            r.managedProperty().bind(r.visibleProperty());
+        }
+        ponerSaludo();
+        conocidas = navegador.contexto().preferencias().personasDelEquipo();
+        conocidas.forEach(u -> personas.getChildren().add(tarjeta(u)));
+        otraPersona.setOnAction(e -> {
+            if (persona != null && conocidas.size() > 1) {
+                elegirDeLaLista();
+            } else if (persona == null && !personas.isVisible()) {
+                volver();
+            } else {
+                escribirUsuario();
+            }
         });
+        formulario.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ESCAPE && otraPersona.isVisible() && !personas.isVisible()) {
+                volver();
+                e.consume();
+            }
+        });
+        volver();
 
         Platform.runLater(() -> {
-            (campoUsuario.getText().isBlank() ? campoUsuario : campoPassword).requestFocus();
+            enfocar();
             Animations.fadeInUp(formulario, Duration.millis(450)).playFromStart();
             if (panelMarca.isVisible()) {
                 Animations.fadeInLeft(contenidoMarca, Duration.millis(600)).playFromStart();
             }
         });
+    }
+
+    // ------------------------------------------------------------------ los tres pasos
+
+    /** Lo primero que se ve: la lista si hay varias personas; si es una sola, directo su contraseña. */
+    private void volver() {
+        if (conocidas.isEmpty()) {
+            escribirUsuario();
+        } else if (conocidas.size() == 1) {
+            elegir(conocidas.getFirst());
+        } else {
+            elegirDeLaLista();
+        }
+    }
+
+    private void elegirDeLaLista() {
+        persona = null;
+        acomodar("¿Quién eres?", "Toca tu nombre para entrar.", true, false);
+        otraPersona.setText("No estoy en la lista");
+    }
+
+    private void elegir(Usuario u) {
+        persona = u;
+        elegidaIniciales.setText(u.iniciales());
+        elegidaNombre.setText(u.nombreCompleto());
+        elegidaRol.setText(u.rol().nombre());
+        acomodar("Hola, " + u.nombreCompleto().strip().split("\\s+")[0], "Escribe tu contraseña.", false, false);
+        recordarUsuario.setSelected(true);
+        otraPersona.setText("No soy yo");
+    }
+
+    private void escribirUsuario() {
+        persona = null;
+        acomodar(conocidas.isEmpty() ? "Bienvenido" : "Entra con tu usuario",
+                conocidas.isEmpty() ? "Escribe tu usuario y tu contraseña." : "La próxima vez ya sales en la lista.", false, true);
+        recordarUsuario.setSelected(true);
+        otraPersona.setText("Regresar");
+    }
+
+    private void acomodar(String queHacer, String detalle, boolean lista, boolean escribir) {
+        titulo.setText(queHacer);
+        subtitulo.setText(detalle);
+        personas.setVisible(lista);
+        elegida.setVisible(!lista && !escribir);
+        bloqueUsuario.setVisible(escribir);
+        bloquePassword.setVisible(!lista);
+        recordarUsuario.setVisible(!lista);
+        botonEntrar.setVisible(!lista);
+        botonEntrar.setDefaultButton(!lista);
+        ayuda.setVisible(!lista);
+        otraPersona.setVisible(!conocidas.isEmpty());
+        campoPassword.setText("");
+        ocultarError();
+        Platform.runLater(this::enfocar);
+    }
+
+    private void enfocar() {
+        if (personas.isVisible()) {
+            personas.getChildren().getFirst().requestFocus();
+        } else if (persona == null && campoUsuario.getText().isBlank()) {
+            campoUsuario.requestFocus();
+        } else {
+            campoPassword.requestFocus();
+        }
+    }
+
+    private Button tarjeta(Usuario u) {
+        Label iniciales = new Label(u.iniciales());
+        iniciales.getStyleClass().add("login-avatar");
+        Label nombre = new Label(u.nombreCompleto());
+        nombre.getStyleClass().add("login-persona-nombre");
+        Label rol = new Label(u.rol().nombre());
+        rol.getStyleClass().add("login-persona-rol");
+        VBox textos = new VBox(1, nombre, rol);
+        textos.setMinWidth(0);
+        HBox.setHgrow(textos, Priority.ALWAYS);
+        HBox fila = new HBox(14, iniciales, textos, new FontIcon("mdi2c-chevron-right"));
+        fila.setAlignment(Pos.CENTER_LEFT);
+        Button b = new Button(null, fila);
+        fila.prefWidthProperty().bind(b.widthProperty().subtract(30));
+        b.getStyleClass().add("login-persona");
+        b.setMaxWidth(Double.MAX_VALUE);
+        b.setAccessibleText("Entrar como " + u.nombreCompleto() + ", " + u.rol().nombre());
+        b.setOnAction(e -> elegir(u));
+        b.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ENTER) {
+                b.fire();
+                e.consume();
+            }
+        });
+        return b;
+    }
+
+    private void ponerSaludo() {
+        LocalDateTime ahora = LocalDateTime.now();
+        int hora = ahora.getHour();
+        saludo.setText(hora < 12 ? "Buenos días" : hora < 19 ? "Buenas tardes" : "Buenas noches");
+        String dia = ahora.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.of("es", "MX")));
+        fecha.setText(Character.toUpperCase(dia.charAt(0)) + dia.substring(1));
     }
 
     private void configurarMostrarPassword() {
@@ -108,7 +252,7 @@ public class LoginController {
 
     @FXML
     private void onEntrar() {
-        String usuario = campoUsuario.getText();
+        String usuario = persona != null ? persona.usuario() : campoUsuario.getText();
         char[] password = campoPassword.getPassword().toCharArray();
 
         if (usuario.isBlank()) {
@@ -157,11 +301,11 @@ public class LoginController {
                 botonEntrar.setText(mensaje);
             }
         });
-        tarea.setOnSucceeded(e -> alTerminar(usuario, tarea.getValue()));
+        tarea.setOnSucceeded(e -> alTerminar(tarea.getValue()));
         tarea.setOnFailed(e -> {
             log.error("Error al iniciar sesión", tarea.getException());
             ocupado(false);
-            mostrarError("No se pudo acceder a la base de datos local. Revisa el registro de errores.");
+            mostrarError("No se pudieron leer los datos de esta caja. Ciérrala, vuelve a abrirla e inténtalo de nuevo.");
         });
 
         ocupado(true);
@@ -228,7 +372,7 @@ public class LoginController {
         return new Ingreso(nuevo, nuevo.auth().iniciarSesion(usuario, password, ModoConexion.ONLINE), null);
     }
 
-    private void alTerminar(String usuario, Ingreso ingreso) {
+    private void alTerminar(Ingreso ingreso) {
         boolean recienConectada = ingreso.contexto() != navegador.contexto();
         if (recienConectada) {
             // La caja se acaba de conectar a la nube: todo sigue con los servicios nuevos.
@@ -239,7 +383,7 @@ public class LoginController {
         }
         switch (ingreso.resultado()) {
             case ResultadoLogin.Exitoso exitoso -> {
-                navegador.contexto().preferencias().recordarUsuario(recordarUsuario.isSelected() ? usuario.strip() : null);
+                navegador.contexto().preferencias().recordarPersona(exitoso.sesion().usuario().id(), recordarUsuario.isSelected());
                 navegador.mostrarInicio(exitoso.sesion());
                 if (ingreso.aviso() != null) {
                     navegador.avisos().info(ingreso.aviso());
@@ -288,7 +432,7 @@ public class LoginController {
             botonEntrar.setText("Verificando…");
         } else {
             botonEntrar.setGraphic(new FontIcon("mdi2l-login"));
-            botonEntrar.setText("Iniciar sesión");
+            botonEntrar.setText("Entrar");
         }
     }
 

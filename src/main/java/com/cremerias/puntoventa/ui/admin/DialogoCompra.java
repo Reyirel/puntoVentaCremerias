@@ -67,6 +67,8 @@ final class DialogoCompra {
         final Label entra = new Label();
         /** Costo de la última compra de este producto en esta presentación, si la hubo. */
         Long ultimoCosto;
+        /** «Subió 12 %»: se ve al escribirlo, para acordarse de revisar el precio de venta. */
+        final Label cambioCosto = new Label();
         /** Se puso al repetir la última compra: si se deja en blanco es que esta vez no llegó. */
         boolean propuesta;
         /** Con qué se recuerda que este renglón de la factura es este producto; null si no hubo que decirlo. */
@@ -269,6 +271,11 @@ final class DialogoCompra {
                 l.importe.setText(Dinero.formatear(importe));
                 l.pagada.pseudoClassStateChanged(ERROR, !l.propuesta && l.enBlanco());
                 l.entra.setText(entra(l, regalo.getValor()));
+                String cambio = cambioDeCosto(l.ultimoCosto, l.costo.centavosOCero());
+                l.cambioCosto.setText(cambio);
+                l.cambioCosto.setVisible(!cambio.isEmpty());
+                l.cambioCosto.setManaged(!cambio.isEmpty());
+                l.cambioCosto.getStyleClass().setAll("label", cambio.startsWith("Subió") ? "texto-aviso" : "texto-exito");
             }
             bloqueRegalo.setVisible(lineas.stream().anyMatch(l -> l.bonificada().signum() > 0));
             ayudaRegalo.setText((regalo.getValor() == CompraService.PoliticaBonificacion.PRORRATEAR
@@ -308,7 +315,7 @@ final class DialogoCompra {
                 l.entra.getStyleClass().setAll("celda-secundaria");
                 l.entra.setWrapText(true);
                 grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(l.producto.categoria(), l.producto.nombre(), new VBox(1, nombre, presentacion, l.entra)), conUnidad(l.pagada, l.unidad()),
-                        conUnidad(l.bonificada, l.unidad()), l.costo, l.importe, quitar);
+                        conUnidad(l.bonificada, l.unidad()), conCambio(l), l.importe, quitar);
             }
             vacio.setVisible(lineas.isEmpty());
             vacio.setManaged(lineas.isEmpty());
@@ -551,6 +558,13 @@ final class DialogoCompra {
                 campoProveedor.setError("Elige el proveedor.");
                 return;
             }
+            // Lo que ya se eligió sin pulsar «Agregar» también va: antes se perdía sin avisar.
+            if (SelectorProducto.pendiente(selector)) {
+                accionAgregar.run();
+                if (SelectorProducto.pendiente(selector)) {
+                    return; // ahí mismo dice qué falta
+                }
+            }
             if (lineas.isEmpty()) {
                 d.mostrarError("Agrega al menos un producto a la compra.");
                 return;
@@ -765,6 +779,23 @@ final class DialogoCompra {
         String pagadoTexto = pagada.signum() == 0 ? "Entran "
                 : "Entran " + Cantidades.formatear(u, pagada) + " a " + Dinero.formatear(costoPor(importe, pagada)) + sufijo + " + ";
         return pagadoTexto + Cantidades.formatear(u, bonificada) + " sin costo";
+    }
+
+    private static VBox conCambio(Linea l) {
+        VBox caja = new VBox(2, l.costo, l.cambioCosto);
+        l.cambioCosto.setMinHeight(Region.USE_PREF_SIZE);
+        caja.setAlignment(Pos.CENTER_LEFT);
+        return caja;
+    }
+
+    /** Cuánto cambió contra la última compra; vacío si es igual, no se ha escrito o es la primera. */
+    static String cambioDeCosto(Long antes, long ahora) {
+        if (antes == null || antes <= 0 || ahora <= 0 || antes == ahora) {
+            return "";
+        }
+        long porcentaje = Math.round(Math.abs(ahora - antes) * 100.0 / antes);
+        return (ahora > antes ? "Subió " : "Bajó ") + (porcentaje == 0 ? Dinero.formatear(Math.abs(ahora - antes))
+                : porcentaje + " %") + "\nAntes " + Dinero.formatear(antes);
     }
 
     private static long costoPor(long importe, BigDecimal cantidad) {

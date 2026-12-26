@@ -230,6 +230,7 @@ public class DescargaChoferesPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(subir);
         d.setFocoInicial(elegir);
+        d.vigilarCambios(d.cuerpo());
         a.dialogos().mostrar(d);
     }
 }

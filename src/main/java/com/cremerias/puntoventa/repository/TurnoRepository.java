@@ -47,6 +47,16 @@ public class TurnoRepository {
         }
     }
 
+    /**
+     * El corte se pudo hacer desde otra pantalla o desde otra computadora: lo que se registre en un turno
+     * cerrado ya no sale en ningún corte.
+     */
+    public void exigirAbierto(Connection c, String turnoId) throws SQLException {
+        if (abiertoPorId(c, turnoId).isEmpty()) {
+            throw new IllegalStateException("A esta caja ya se le hizo el corte. Vuelve a intentarlo: se abre un turno nuevo solo.");
+        }
+    }
+
     public List<Turno> abiertosDeSucursal(Connection c, String sucursalId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(SELECT_TURNO
                 + " WHERE (? IS NULL OR t.sucursal_id = ?) AND t.estado = 'ABIERTO' ORDER BY t.abierto_en")) {

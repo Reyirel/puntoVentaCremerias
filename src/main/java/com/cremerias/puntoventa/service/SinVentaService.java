@@ -25,8 +25,8 @@ import java.util.List;
  *   se avisa a quien eligió el administrador (administrador, supervisor y/o caja).</li>
  *   <li>Si no, se usa el plazo en días de la sucursal y solo lo ve el administrador.</li>
  * </ul>
- * El tiempo se cuenta desde la última venta en esa sucursal (o desde que llegó el primer lote si
- * nunca se ha vendido ahí).
+ * El tiempo se cuenta desde la última venta en esa sucursal, o desde que llegó lo que hay ahora si
+ * fue después (nunca se ha vendido ahí, o se había acabado y se volvió a surtir).
  */
 public class SinVentaService {
 
@@ -64,7 +64,11 @@ public class SinVentaService {
                            (SELECT MIN(l.fecha_ingreso) FROM lotes l
                             WHERE l.sucursal_id = s.id AND l.producto_id = p.id) AS primer_lote,
                            COALESCE(a.dias_sin_venta, ?) AS dias,
-                           p.aviso_plazo, p.aviso_unidad, p.aviso_admin, p.aviso_supervisor, p.aviso_caja
+                           p.aviso_plazo, p.aviso_unidad, p.aviso_admin, p.aviso_supervisor, p.aviso_caja,
+                           (SELECT MIN(l.fecha_ingreso) FROM lotes l
+                            WHERE l.sucursal_id = s.id AND l.producto_id = p.id
+                              AND (SELECT ROUND(SUM(m.cantidad), 3) FROM movimientos_inventario m
+                                   WHERE m.lote_id = l.id) > 0) AS llego_lo_que_hay
                     FROM v_existencias e
                     JOIN sucursales s ON s.id = e.sucursal_id
                     JOIN productos p ON p.id = e.producto_id
@@ -80,6 +84,11 @@ public class SinVentaService {
                     while (rs.next()) {
                         Instant ultima = Tiempo.leer(rs.getString(7));
                         Instant referencia = ultima != null ? ultima : Tiempo.leer(rs.getString(8));
+                        // Si se había acabado y lo volvieron a surtir, cuenta desde que llegó: antes no había qué vender.
+                        Instant llego = Tiempo.leer(rs.getString(15));
+                        if (referencia == null || (llego != null && llego.isAfter(referencia))) {
+                            referencia = llego;
+                        }
                         if (referencia == null) {
                             continue;
                         }

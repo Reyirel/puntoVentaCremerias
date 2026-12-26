@@ -37,6 +37,8 @@ final class DialogoCobro {
     private static final PseudoClass FALTA = PseudoClass.getPseudoClass("falta");
 
     private final long total;
+    private static final long CAMBIO_RARO = 100_000;
+
     private final Dialogo dialogo;
     private final ToggleGroup formas = new ToggleGroup();
     private final StackPane panelForma = new StackPane();
@@ -278,6 +280,12 @@ final class DialogoCobro {
                 etiquetaResultado.setText(e.getMessage());
                 montoResultado.setText("");
             }
+        }
+        // Nadie da más de mil pesos de cambio: es un código escaneado o un cero de más, y Enter lo cobraba.
+        if (valido && pagado - total > CAMBIO_RARO) {
+            valido = false;
+            etiquetaResultado.setText("Es demasiado dinero para esta venta: revisa lo que escribiste");
+            montoResultado.setText("");
         }
         resultado.pseudoClassStateChanged(FALTA, !valido);
         if (botonCobrar != null) {

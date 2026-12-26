@@ -215,7 +215,7 @@ public class ProductosSucursalPagina extends Pagina {
                 .numero().ancho(110).ayuda("Al llegar aquí, la sucursal pide lo que le falta.").columna()));
         columnasInventario.add(secundaria(tabla.formato("Máximo", f -> f.fila().maximo(),
                 (f, v) -> v.signum() == 0 ? "Sin mínimo" : Cantidades.formatear(f.fila().producto().unidad(), v))
-                .numero().ancho(116).ayuda("Lo que se pide es hasta llegar a este máximo. «Sin control» = no se pide solo.")
+                .numero().ancho(116).ayuda("Lo que se pide es hasta llegar a este máximo. «Sin mínimo» = no se pide solo.")
                 .columna()));
         // Todas las filas dicen su estado (una celda vacía parece un error); lo normal va en gris para
         // que las excepciones resalten.

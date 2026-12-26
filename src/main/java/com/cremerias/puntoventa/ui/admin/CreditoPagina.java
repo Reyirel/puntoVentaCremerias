@@ -135,9 +135,9 @@ public class CreditoPagina extends Pagina {
         movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre(), l -> l.movimiento().folio()).flexible(170);
         movimientos.formato("Monto", l -> l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos(),
-                (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(116)
+                (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(116).minimo(108)
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");
-        movimientos.dinero("Saldo", Linea::saldoDespues).ancho(116).ayuda("Saldo que quedó después del movimiento.");
+        movimientos.dinero("Saldo", Linea::saldoDespues).ancho(116).minimo(104).ayuda("Saldo que quedó después del movimiento.");
         movimientos.dosLineas("Nota", l -> l.movimiento().nota() == null || l.movimiento().nota().isBlank()
                 ? "—" : l.movimiento().nota(), l -> "Por " + l.movimiento().usuario()).flexible(160);
         movimientos.setVacio(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos de crédito.",
@@ -233,7 +233,10 @@ public class CreditoPagina extends Pagina {
                             + " · 31–60 " + Dinero.formatear(an.de31a60()) + " · 61–90 " + Dinero.formatear(an.de61a90())
                             + " · +90 " + Dinero.formatear(an.masDe90()));
                 },
-                e -> movimientos.error("No se pudieron cargar los movimientos.", AdminContexto.mensaje(e), () -> mostrar(s)));
+                e -> {
+                    movimientos.error("No se pudieron cargar los movimientos.", AdminContexto.mensaje(e), () -> mostrar(s));
+                    pendientes.error("No se pudieron cargar las notas.", AdminContexto.mensaje(e), () -> mostrar(s));
+                });
     }
 
     /** Saldo después de cada movimiento, recorriendo en orden cronológico. */

@@ -354,7 +354,7 @@ public class PreciosPagina extends Pagina {
     private void formularioRegla(ReglaPrecio r, ProductoCatalogo productoInicial, ReglaPrecio.Canal canalInicial,
                                  Sucursal sucursalInicial) {
         boolean nueva = r == null;
-        Dialogo d = new Dialogo(nueva ? "Nueva ganancia" : "Editar ganancia " + r.folio(),
+        Dialogo d = new Dialogo(nueva ? "Nueva ganancia" : "Editar ganancia",
                 "El porcentaje convierte el costo en precio para el cliente que elijas.", "mdi2p-percent-outline",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(640);
@@ -473,7 +473,7 @@ public class PreciosPagina extends Pagina {
             desde.setValue(r.vigenteDesde());
             conFin.setSelected(r.vigenteHasta() != null);
             hasta.setValue(r.vigenteHasta());
-            notas.setText(r.notas());
+            notas.setText(r.notas() == null ? "" : r.notas());
         } else {
             if (canalInicial != null) {
                 canal.setValor(canalInicial);

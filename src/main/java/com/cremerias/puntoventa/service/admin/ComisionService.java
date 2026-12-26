@@ -261,17 +261,22 @@ public class ComisionService {
     /** Comisiones ganadas entre dos fechas (inclusive), por empleado, regla y periodo. */
     public List<Ganada> calcular(LocalDate desde, LocalDate hasta) {
         List<Regla> reglas = reglas().stream().filter(Regla::activo).toList();
-        List<Venta> ventas = ventas(desde, hasta);
+        LocalDate hoy = Tiempo.leer(Tiempo.ahora()).atZone(ZoneId.systemDefault()).toLocalDate();
+        LocalDate inicio = reglas.stream().map(r -> inicio(r.periodo(), desde)).min(LocalDate::compareTo).orElse(desde);
+        List<Venta> ventas = ventas(inicio, hasta);
         Map<String, BigDecimal> gramajeNeto = gramajesNetos();
         List<Ganada> ganadas = new ArrayList<>();
         for (Regla regla : reglas) {
-            // empleado → periodo → ventas
+            // empleado → periodo → ventas. Una semana o un mes partidos se cuentan completos, donde terminan.
             Map<String, Map<String, List<Venta>>> grupos = new LinkedHashMap<>();
             for (Venta v : ventas) {
                 if (regla.usuarioId() != null && !regla.usuarioId().equals(v.usuarioId())) {
                     continue;
                 }
                 if (regla.sucursalId() != null && !regla.sucursalId().equals(v.sucursalId())) {
+                    continue;
+                }
+                if (!tocaPagar(regla.periodo(), v.dia(), desde, hasta, hoy)) {
                     continue;
                 }
                 grupos.computeIfAbsent(v.usuarioId(), k -> new LinkedHashMap<>())
@@ -333,8 +338,12 @@ public class ComisionService {
         return database.con(c -> {
             Map<String, Venta> ventas = new LinkedHashMap<>();
             try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT v.id, v.usuario_id, u.nombre_completo, v.sucursal_id, v.fecha, v.total_centavos,
-                           d.producto_id, COALESCE(d.cantidad_base, d.cantidad) AS cantidad
+                    SELECT v.id, v.usuario_id, u.nombre_completo, v.sucursal_id, v.fecha,
+                           v.total_centavos - COALESCE((SELECT SUM(x.reembolso_centavos) FROM devoluciones_venta x
+                                                        WHERE x.venta_id = v.id), 0),
+                           d.producto_id, COALESCE(d.cantidad_base, d.cantidad)
+                           - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
+                                       WHERE y.venta_detalle_id = d.id), 0) AS cantidad
                     FROM ventas v
                     JOIN usuarios u ON u.id = v.usuario_id
                     JOIN venta_detalle d ON d.venta_id = v.id
@@ -359,6 +368,31 @@ public class ComisionService {
             }
             return new ArrayList<>(ventas.values());
         });
+    }
+
+    static LocalDate inicio(Periodo periodo, LocalDate dia) {
+        return switch (periodo) {
+            case DIARIO -> dia;
+            case SEMANAL -> dia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            case MENSUAL -> dia.withDayOfMonth(1);
+        };
+    }
+
+    static LocalDate fin(Periodo periodo, LocalDate dia) {
+        return switch (periodo) {
+            case DIARIO -> dia;
+            case SEMANAL -> dia.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+            case MENSUAL -> dia.with(TemporalAdjusters.lastDayOfMonth());
+        };
+    }
+
+    /**
+     * Cada semana o mes se paga una sola vez y completo: en las fechas donde termina. Si todavía va corriendo,
+     * se muestra lo que lleva cuando las fechas llegan hasta hoy.
+     */
+    static boolean tocaPagar(Periodo periodo, LocalDate dia, LocalDate desde, LocalDate hasta, LocalDate hoy) {
+        LocalDate fin = fin(periodo, dia);
+        return !fin.isBefore(desde) && (!fin.isAfter(hasta) || !hasta.isBefore(hoy));
     }
 
     static String periodo(Periodo periodo, LocalDate dia) {

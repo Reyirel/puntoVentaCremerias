@@ -41,7 +41,7 @@ public class UsuarioService {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT u.id, COALESCE(s.nombre, 'Sin sucursal') AS sucursal,
-                           EXISTS (SELECT 1 FROM horarios h WHERE h.usuario_id = u.id) AS con_horario,
+                           EXISTS (SELECT 1 FROM horarios h WHERE h.usuario_id = u.id AND h.labora = 1) AS con_horario,
                            EXISTS (SELECT 1 FROM bloqueos_acceso b WHERE b.usuario_id = u.id AND b.estado = 'PENDIENTE') AS bloqueado
                     FROM usuarios u LEFT JOIN sucursales s ON s.id = u.sucursal_id
                     WHERE u.eliminado_en IS NULL
@@ -89,6 +89,11 @@ public class UsuarioService {
         }
         return database.enTransaccion(c -> {
             validarUsuarioLibre(c, usuario, original.id());
+            // Su turno sigue siendo de la sucursal anterior: vendería con la existencia de una y el corte de otra.
+            if (!sucursalId.equals(original.sucursalId()) && conCajaAbierta(c, original.id())) {
+                throw new IllegalStateException(
+                        "Tiene una caja abierta en su sucursal de ahora. Haz su corte y después cámbialo de sucursal.");
+            }
             try (PreparedStatement ps = c.prepareStatement("""
                     UPDATE usuarios SET nombre_completo = ?, usuario = ?, rol = ?, sucursal_id = ?, actualizado_en = ?
                     WHERE id = ?""")) {
@@ -152,14 +157,8 @@ public class UsuarioService {
             throw new IllegalStateException("No puedes eliminar tu propio usuario.");
         }
         return database.enTransaccion(c -> {
-            try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT 1 FROM turnos_caja WHERE usuario_id = ? AND estado = 'ABIERTO'")) {
-                ps.setString(1, usuario.id());
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        throw new IllegalStateException("El usuario tiene una caja abierta. Haz su corte primero.");
-                    }
-                }
+            if (conCajaAbierta(c, usuario.id())) {
+                throw new IllegalStateException("El usuario tiene una caja abierta. Haz su corte primero.");
             }
             String ahora = Tiempo.ahora();
             // Se libera el nombre de usuario para que pueda volver a usarse; el id conserva el historial.
@@ -175,6 +174,16 @@ public class UsuarioService {
             return bitacora.registrar(c, AccionBitacora.USUARIO_ELIMINADO, quien, dispositivoId, "usuarios",
                     usuario.id(), usuario.nombreCompleto() + " (" + usuario.usuario() + ")");
         });
+    }
+
+    private static boolean conCajaAbierta(Connection c, String usuarioId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT 1 FROM turnos_caja WHERE usuario_id = ? AND estado = 'ABIERTO'")) {
+            ps.setString(1, usuarioId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     private static void validar(String nombre, String usuario, Rol rol, String sucursalId) {

@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-d";
+    static final String EDICION = "2026-12-26-g";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -29,10 +29,20 @@ final class Novedades {
                 "Escribe las palabras en cualquier orden y sin acentos: «oaxaca queso» encuentra «Queso Oaxaca».");
         Novedad deshacer = new Novedad("mdi2u-undo", "Ctrl + Z deshace",
                 "Cuando un aviso diga «Deshacer», también puedes pulsar Ctrl + Z.");
+        Novedad coma = new Novedad("mdi2n-numeric", "«2,5» ya es dos y medio",
+                "En cantidades y dinero la coma vale igual que el punto. Antes no entraba y quedaba 25.");
+        Novedad entrar = new Novedad("mdi2a-account-circle-outline", "Entrar es tocar tu nombre",
+                "Quien ya entró en esta computadora sale en la lista: tocas tu nombre y solo pones tu contraseña.");
         if (rol != Rol.ADMINISTRADOR) {
-            return List.of(buscar, deshacer);
+            return List.of(entrar, coma, buscar, deshacer);
         }
-        return List.of(
+        return List.of(entrar, coma,
+                new Novedad("mdi2t-trending-down", "Te avisa si vas a perder dinero",
+                        "Al comprar ves si el costo subió o bajó, y al surtir te avisa si un precio quedó abajo de lo "
+                                + "que costó."),
+                new Novedad("mdi2h-hand-coin-outline", "Comisiones más justas",
+                        "Lo que un cliente devolvió ya no cuenta, y una semana partida entre dos meses se paga completa "
+                                + "en el mes en que termina."),
                 new Novedad("mdi2t-truck-delivery-outline", "Surte lo que acabas de comprar",
                         "Al registrar una compra, «Surtir lo comprado» abre el surtido con los productos ya puestos."),
                 new Novedad("mdi2m-menu", "El menú es más corto",

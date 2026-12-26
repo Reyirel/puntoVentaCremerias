@@ -27,7 +27,7 @@ public record ProductoDeFactura(ProductoCatalogo producto, Presentacion presenta
             for (ProductoCatalogo p : productos) {
                 for (Presentacion pr : activas(p)) {
                     if (c.codigo().equalsIgnoreCase(pr.codigoBarras())) {
-                        return Optional.of(con(c, p, activas(p).size() > 1 ? pr : null));
+                        return Optional.of(con(c, p, activas(p).size() > 1 || !suelta(pr) ? pr : null));
                     }
                 }
             }
@@ -46,6 +46,11 @@ public record ProductoDeFactura(ProductoCatalogo producto, Presentacion presenta
         boolean kilo = u.equals("kgm") || u.startsWith("kg") || u.startsWith("kilo");
         boolean pieza = u.equals("h87") || u.equals("ea") || u.startsWith("pz") || u.startsWith("pieza");
         if (activas.size() <= 1) {
+            // Solo se vende empacado (paquete de 400 g, caja de 12): lo facturado son paquetes, no kilos ni piezas sueltas.
+            if (!activas.isEmpty() && !suelta(activas.getFirst())
+                    && (p.unidad() == Unidad.KG ? pieza : !pieza && !kilo)) {
+                return con(c, p, activas.getFirst());
+            }
             boolean coincide = p.unidad() == Unidad.KG ? kilo : pieza;
             return coincide ? con(c, p, null) : new ProductoDeFactura(p, null, null, null);
         }
@@ -64,6 +69,11 @@ public record ProductoDeFactura(ProductoCatalogo producto, Presentacion presenta
         boolean sirve = cantidad != null && cantidad.signum() > 0
                 && cantidad.stripTrailingZeros().scale() <= (porPeso ? 3 : 0);
         return new ProductoDeFactura(p, pr, sirve ? cantidad : null, sirve ? c.costoCentavos() : null);
+    }
+
+    /** Se cuenta en la misma unidad que las existencias: a granel, o de una en una. */
+    private static boolean suelta(Presentacion pr) {
+        return pr.granel() || pr.factor().compareTo(BigDecimal.ONE) == 0;
     }
 
     private static boolean mismoNombre(String uno, String otro) {

@@ -62,7 +62,9 @@ public class QueComprarService {
             Instant desde = ahora.minus(Duration.ofDays(DIAS_DE_VENTAS));
             BigDecimal dias = BigDecimal.valueOf(diasConVentas(c, desde, ahora));
             Map<String, BigDecimal> vendido = sumas(c, """
-                    SELECT d.producto_id, SUM(COALESCE(d.cantidad_base, d.cantidad))
+                    SELECT d.producto_id, SUM(COALESCE(d.cantidad_base, d.cantidad)
+                       - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
+                                   WHERE y.venta_detalle_id = d.id), 0))
                     FROM venta_detalle d JOIN ventas v ON v.id = d.venta_id
                     WHERE v.estado = 'COMPLETADA' AND v.fecha >= ? GROUP BY d.producto_id""", Tiempo.formatear(desde));
             Map<String, BigDecimal> existencias = sumas(c,
