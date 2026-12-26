@@ -227,13 +227,13 @@ public class ProductosSucursalPagina extends Pagina {
         // Precios y costos
         columnasPrecios.add(tabla.formato("Precio principal", f -> precioPrincipal(f), (f, v) -> v < 0 ? "Sin precio"
                         : nombrePrincipal(f) + " · " + Dinero.formatear(v)).ancho(190)
-                .ayuda("Precio actual de la presentación principal (del lote más antiguo con existencia).").columna());
+                .ayuda("Precio actual de la presentación principal (de lo más antiguo que le queda).").columna());
         columnasPrecios.add(secundaria(tabla.textoLargo("Otros precios", ProductosSucursalPagina::otrosPrecios).ancho(200)
                 .columna()));
         columnasPrecios.add(secundaria(tabla.dinero("Costo promedio", FilaDetallada::costoPromedioCentavos).ancho(132)
                 .ayuda("Valor del inventario entre la existencia.").columna()));
         columnasPrecios.add(secundaria(tabla.dinero("Valor del inventario", FilaDetallada::valorInventarioCentavos).ancho(150)
-                .ayuda("Existencia de cada lote por su costo.").columna()));
+                .ayuda("Lo que hay, a lo que costó.").columna()));
 
         // Ventas y rotación
         columnasVentas.add(tabla.cantidad("Vendido", FilaDetallada::cantidadVendida, f -> f.fila().producto().unidad())
@@ -554,7 +554,7 @@ public class ProductosSucursalPagina extends Pagina {
                 PanelDetalle.dato("Importe", Dinero.formatear(f.importeVendidoCentavos())),
                 PanelDetalle.dato("Última venta", f.ultimaVenta() == null ? "Nunca" : Formatos.fechaHora(f.ultimaVenta())));
         Temporada t = p.temporada();
-        VBox lotes = PanelDetalle.seccion("Lotes en la sucursal", Ui.texto("Cargando lotes…", "texto-secundario"));
+        VBox lotes = PanelDetalle.seccion("Lo que hay en la sucursal", Ui.texto("Cargando…", "texto-secundario"));
         VBox movimientos = PanelDetalle.seccion("Últimos movimientos", Ui.texto("Cargando movimientos…", "texto-secundario"));
         List<Node> secciones = new ArrayList<>(List.of(existencia, reposicion, precios, costos, ventas, lotes, movimientos));
         if (t != null) {
@@ -587,7 +587,7 @@ public class ProductosSucursalPagina extends Pagina {
                                 Cantidades.formatear(p.unidad(), l.existencia()), null));
                     }
                     lotes.getChildren().set(1, filas.isEmpty()
-                            ? Ui.texto("Sin lotes con existencia.", "texto-secundario") : PanelDetalle.lista(filas));
+                            ? Ui.texto("No le queda nada.", "texto-secundario") : PanelDetalle.lista(filas));
                     List<Node> movs = new ArrayList<>();
                     for (InventarioSucursalService.Movimiento m : d.movimientos()) {
                         String signo = m.cantidad().signum() < 0 ? "−" : "+";
@@ -598,7 +598,7 @@ public class ProductosSucursalPagina extends Pagina {
                             ? Ui.texto("Sin movimientos registrados.", "texto-secundario") : PanelDetalle.lista(movs));
                 },
                 e -> {
-                    lotes.getChildren().set(1, Ui.texto("No se pudieron cargar los lotes.", "texto-error"));
+                    lotes.getChildren().set(1, Ui.texto("No se pudo cargar lo que hay.", "texto-error"));
                     movimientos.getChildren().set(1, Ui.texto("No se pudieron cargar los movimientos.", "texto-error"));
                 });
     }

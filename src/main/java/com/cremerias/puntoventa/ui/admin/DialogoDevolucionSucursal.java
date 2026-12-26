@@ -129,10 +129,19 @@ final class DialogoDevolucionSucursal {
         motivo.setPromptText("Ej. No se vendió, cerca de caducar");
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
+        // Lo de siempre, con un clic en vez de escribirlo.
+        javafx.scene.layout.FlowPane motivos = new javafx.scene.layout.FlowPane(6, 6);
+        for (String m : new String[]{"No se vendió", "Cerca de caducar", "Se mandó de más", "Llegó equivocado"}) {
+            javafx.scene.control.Button chip = new javafx.scene.control.Button(m);
+            chip.getStyleClass().addAll("small", "chip-motivo");
+            chip.setAccessibleText("Motivo: " + m);
+            chip.setOnAction(e -> motivo.setText(m));
+            motivos.getChildren().add(chip);
+        }
         ToggleSwitch acreditar = new ToggleSwitch("Descontarle a la sucursal lo que devuelve");
         acreditar.setSelected(true);
-        d.setContenido(campoOrigen, Formulario.seccionSeparada("Qué regresa", "Sale de los lotes más antiguos de la sucursal.",
-                        captura, error, lista), campoMotivo,
+        d.setContenido(campoOrigen, Formulario.seccionSeparada("Qué regresa", "Sale primero lo más antiguo de la sucursal.",
+                        captura, error, lista), campoMotivo, motivos,
                 new VBox(6, acreditar, Ui.texto("Con una nota de crédito, su saldo baja lo que se le cobró por esa mercancía "
                         + "(precio interno). Nunca deja el saldo en negativo.", "campo-ayuda")));
         Runnable guardar = () -> {

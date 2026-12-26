@@ -57,7 +57,7 @@ public final class GuiasPantallas {
                     e("mdi2c-calculator-variant-outline", "Al final haz tu corte (F9)")),
             List.of(
                     p("mdi2l-login", "Tu turno se abre solo",
-                            "Al entrar con tu usuario, tu turno de caja se abre solo. Arriba ves tu turno; todo lo "
+                            "Al entrar (o con tu primera venta, si eres supervisor) tu turno se abre solo. Arriba lo ves; todo lo "
                                     + "que cobres queda a tu nombre hasta que hagas tu corte."),
                     p("mdi2b-barcode-scan", "Agrega los productos",
                             "Escanea el código de barras y el producto se agrega solo. Si no tiene código, escribe "

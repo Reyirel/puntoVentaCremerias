@@ -263,7 +263,7 @@ public class ComprasPagina extends Pagina {
                         .toPlainString() + " de regalo" : "") + " · " + Dinero.formatear(l.costoUnitarioCentavos()) + " c/u";
                 String entro = "Entró " + Cantidades.formatear(l.unidad(), l.recibidaBase()) + " a "
                         + Dinero.formatear(l.costoBaseCentavos()) + Formatos.porUnidad(l.unidad())
-                        + (l.loteBonificadoId() == null ? "" : " (lo regalado, en lote aparte sin costo)");
+                        + (l.loteBonificadoId() == null ? "" : " (lo regalado, aparte y sin costo)");
                 filas.add(PanelDetalle.filaLista(l.producto(), cantidades + "\n" + entro,
                         Dinero.formatear(l.importeCentavos()), null));
             }
@@ -369,7 +369,7 @@ public class ComprasPagina extends Pagina {
     /** Regresa mercancía al proveedor; {@code compra} la liga a una compra (sale de sus lotes). */
     private void devolver(CompraService.Resumen compra) {
         List<CompraService.Proveedor> lista = proveedores.datos().stream().filter(CompraService.Proveedor::activo).toList();
-        Dialogo d = new Dialogo("Devolver a proveedor", compra == null ? "Al registrarla sale del almacén, de los lotes más antiguos y a su costo."
+        Dialogo d = new Dialogo("Devolver a proveedor", compra == null ? "Al registrarla sale del almacén: primero lo más antiguo, a lo que costó."
                 : "De la compra " + compra.folio() + " · " + compra.proveedor(), "mdi2k-keyboard-return", Dialogo.Tono.ADVERTENCIA);
         d.setPrefWidth(640);
         String devolucionId = Ids.nuevo();
@@ -453,7 +453,7 @@ public class ComprasPagina extends Pagina {
 
         d.setContenido(campoProveedor,
                 Formulario.seccionSeparada("Qué se regresa", compra == null
-                                ? null : "Al registrarla sale del almacén, de los lotes de esa compra.",
+                                ? null : "Al registrarla sale del almacén, de lo que entró con esa compra.",
                         captura, errorCaptura, listaLineas),
                 Formulario.seccionSeparada("Motivo y compensación",
                         "La compensación se acuerda con el proveedor; si aún no se sabe, queda «Por definir».",

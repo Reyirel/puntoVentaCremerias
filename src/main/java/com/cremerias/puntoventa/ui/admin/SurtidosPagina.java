@@ -398,8 +398,8 @@ public class SurtidosPagina extends Pagina {
         motivo.setPromptText("Ej. Se capturó a la sucursal equivocada");
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
-        d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa a los mismos "
-                        + "lotes del almacén. " + (s.formaPago() == SurtidoService.FormaPago.CREDITO
+        d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa al "
+                        + "almacén, a lo que costó. " + (s.formaPago() == SurtidoService.FormaPago.CREDITO
                         ? "El cargo a crédito se cancela con una nota de crédito." : "")
                         + " Solo se puede si la sucursal no lo ha recibido ni vendido.", "peligro"), campoMotivo);
         String cancelacionId = Ids.nuevo();

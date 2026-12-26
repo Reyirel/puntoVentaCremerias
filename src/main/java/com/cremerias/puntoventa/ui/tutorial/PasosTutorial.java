@@ -129,8 +129,8 @@ public final class PasosTutorial {
                         + "en Productos por sucursal.",
                 Ilustraciones::asignar));
         pasos.add(new Paso("Compra: entra al almacén",
-                "En Compras registras lo que trae el proveedor y a qué costo. Cada compra es un lote y siempre sale "
-                        + "primero el más antiguo: el costo es el real y nada se queda viejo en el almacén.",
+                "En Compras registras lo que trae el proveedor y a qué costo. Siempre sale "
+                        + "primero lo más antiguo: el costo es el real y nada se queda viejo en el almacén.",
                 Ilustraciones::peps));
         pasos.add(new Paso("Surte a las sucursales y a las rutas",
                 "En Surtir sucursales mandas mercancía del almacén a cada tienda o camión. «Agregar lo que le falta» lo llena de "

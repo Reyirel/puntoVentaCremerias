@@ -1207,16 +1207,16 @@ final class DialogoSurtido {
             if (sucursal == null) {
                 ayudaModo.setText("Elige la sucursal para poder usar el precio promedio.");
             } else if (!hayPromedio) {
-                ayudaModo.setText(sucursal.nombre() + " aún no tiene lotes de este producto: captura el precio.");
+                ayudaModo.setText(sucursal.nombre() + " aún no ha tenido este producto: escribe el precio.");
             } else if (conPromedio) {
                 ayudaModo.setText((promedio.conExistencia()
-                        ? "Promedio de " + lotes(promedio.lotes()) + " con existencia en " + sucursal.nombre() + "."
-                        : "Ningún lote tiene existencia: promedio de " + lotes(promedio.lotes()) + " anteriores en "
+                        ? "Promedio de " + entradas(promedio.lotes()) + " con existencia en " + sucursal.nombre() + "."
+                        : "Ya no le queda: promedio de " + entradas(promedio.lotes()) + " anteriores en "
                         + sucursal.nombre() + ".")
-                        + (faltan ? " Las presentaciones sin lotes anteriores llevan el precio que captures." : ""));
+                        + (faltan ? " Las presentaciones que nunca ha tenido llevan el precio que escribas." : ""));
             } else {
-                ayudaModo.setText("Escribe el precio de cada presentación. El costo aproximado sale del lote del "
-                        + "almacén que se va a enviar.");
+                ayudaModo.setText("Escribe el precio de cada presentación. El costo aproximado es el de lo que se "
+                        + "va a enviar.");
             }
         };
         modo.selectedToggleProperty().addListener((o, antes, ahora) -> {
@@ -1231,7 +1231,7 @@ final class DialogoSurtido {
             aplicarModo.run();
         });
         aplicarModo.run();
-        d.setContenido(Formulario.campo("Cómo se fija el precio de este lote", selectorModo), grid, ayudaModo);
+        d.setContenido(Formulario.campo("Cómo se fija su precio", selectorModo), grid, ayudaModo);
         Runnable guardar = () -> {
             Map<String, Long> nuevos = new HashMap<>();
             for (Map.Entry<String, CampoDinero> e : campos.entrySet()) {
@@ -1269,7 +1269,7 @@ final class DialogoSurtido {
         a.dialogos().mostrar(d);
     }
 
-    private static String lotes(int n) {
-        return n == 1 ? "1 lote" : n + " lotes";
+    private static String entradas(int n) {
+        return n == 1 ? "1 entrada" : n + " entradas";
     }
 }

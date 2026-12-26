@@ -529,7 +529,7 @@ public class ProductosPagina extends Pagina {
     private void confirmarEliminar(ProductoCatalogo p, String stock) {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar «" + p.nombre() + "»?",
                 "Ya no aparecerá en el catálogo ni en las cajas." + stock
-                        + " Su historial de ventas y lotes se conserva."
+                        + " Su historial de compras y ventas se conserva."
                         + (p.disponibilidad() != Disponibilidad.REGULAR && p.activo()
                         ? " Si solo quieres que deje de venderse por un tiempo, mejor deshabilítalo." : ""),
                 "Eliminar producto", true,

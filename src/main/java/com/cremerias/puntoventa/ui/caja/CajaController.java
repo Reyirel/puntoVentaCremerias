@@ -881,9 +881,6 @@ public class CajaController {
     }
 
     private void mostrarMasVendidos() {
-        if (turno == null && ctx.caja().turnoAbierto().isEmpty()) {
-            return;
-        }
         List<Producto> frecuentes = ctx.catalogo().masVendidos(30, 8);
         if (frecuentes.isEmpty()) {
             avisos.infoUnico("mas-vendidos", "Aún no hay ventas para sugerir lo más vendido. Escribe el nombre del producto.");
@@ -1357,7 +1354,7 @@ public class CajaController {
     // =====================================================================
 
     private void verVentasTurno() {
-        if (!cajaAbierta()) {
+        if (sinTurnoQueVer() || !cajaAbierta()) {
             return;
         }
         Runnable[] refrescar = new Runnable[1];
@@ -1501,8 +1498,27 @@ public class CajaController {
                 : "Entrada de " + Dinero.formatear(monto) + " registrada.");
     }
 
+    /**
+     * Después del corte no se abre otro turno: quedaría uno vacío a nombre de quien ya se va y el siguiente
+     * encontraría la caja ocupada. Si vuelve a vender, se abre solo.
+     */
+    private void turnoTerminado() {
+        enfocarBusqueda();
+        avisos.conAccion("Tu turno quedó cerrado. Si vuelves a vender, se abre otro solo.", "Cerrar sesión",
+                navegador::cerrarSesion);
+    }
+
+    /** Sin turno no hay ventas ni corte que ver: se dice, en vez de abrir uno solo para mostrarlo vacío. */
+    private boolean sinTurnoQueVer() {
+        if (turno == null && ctx.caja().turnoAbierto().isEmpty()) {
+            avisos.info("No hay turno abierto. Se abre solo con la siguiente venta.");
+            return true;
+        }
+        return false;
+    }
+
     private void corteCaja() {
-        if (!cajaAbierta()) {
+        if (sinTurnoQueVer() || !cajaAbierta()) {
             return;
         }
         if (!carrito.vacio()) {
@@ -1529,14 +1545,24 @@ public class CajaController {
             DialogoTicket.mostrar(dialogos, avisos, "Corte de caja realizado",
                     diferencia == 0 ? "La caja cuadró exacto." : (diferencia < 0 ? "Faltante de " : "Sobrante de ")
                             + Dinero.formatear(Math.abs(diferencia)),
-                    texto, this::abrirTurno);
+                    texto, this::turnoTerminado);
         });
     }
 
     private void verificarTurno() {
         Optional<Turno> abierto = ctx.caja().turnoAbierto();
         if (abierto.isEmpty()) {
-            abrirTurno();
+            // El supervisor entra casi siempre a otra cosa: su turno se abre hasta que venda, para no dejar la
+            // caja ocupada. Si dejó una venta a medias, se abre de una vez para recuperarla.
+            boolean vaAVender = sesion.usuario().rol() == com.cremerias.puntoventa.model.Rol.CAJERO
+                    || ctx.ventasEspera().autoguardado(sesion.usuario().id()).filter(r -> !r.isEmpty()).isPresent();
+            if (vaAVender) {
+                abrirTurno();
+            } else {
+                actualizarInfoTurno();
+                actualizarContadorEspera();
+                enfocarBusqueda();
+            }
             return;
         }
         Turno t = abierto.get();
@@ -1614,7 +1640,7 @@ public class CajaController {
         }
     }
 
-    /** El turno se abre solo al entrar: no se captura fondo inicial. */
+    /** El turno se abre solo (el cajero al entrar, el supervisor al vender): no se captura fondo inicial. */
     private void abrirTurno() {
         try {
             turno = ctx.caja().abrir(sesion, 0);
