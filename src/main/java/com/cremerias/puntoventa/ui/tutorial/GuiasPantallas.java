@@ -353,6 +353,9 @@ public final class GuiasPantallas {
                                     "«Existencias» dice cuánto tiene cada una; en «Mínimos y máximos» los "
                                             + "cambias; «Precio y ganancia» y «Ventas y rotación» dicen a cuánto y "
                                             + "qué tanto se vende."),
+                            p("mdi2t-tag-outline", "Cambiar un precio",
+                                    "Toca el producto y pulsa «Cambiar precio…». La caja lo cobra desde la "
+                                            + "siguiente venta, también en lo que ya tenía."),
                             p("mdi2m-magnify", "Busca y filtra",
                                     "Escribe o escanea un producto, o elige una sucursal o un estado "
                                             + "(agotados, en su mínimo, sin surtir…). Toca un renglón para ver su "

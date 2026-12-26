@@ -28,6 +28,7 @@ Las migraciones están en [`migrations/`](migrations/) y se aplican en orden:
 | `…060000_sincronizacion_cajas` | Las cajas sincronizan todo; función `subir_cambios` |
 | `…060100_bajar_cambios` | Función `bajar_cambios` (lo que cambió desde la última vez, por tabla) |
 | `…20261223090000_venta_en_ruta` | Venta en ruta: tipo de sucursal (TIENDA/RUTA), vehículos, chequeo, jornadas, ventas de ruta y bandeja `ruta_envios`. Lo que manda la app del camión: [RUTA.md](RUTA.md) |
+| `…20261226090000_cambiar_precio_en_tienda` | Deja cambiar el precio de lo que ya está en la tienda (`lote_precios.cambiado_en`); gana el cambio más nuevo. Va antes que la versión de la caja que lo use |
 
 Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLite, `src/main/resources/db/migration`), para que la sincronización sea directa. Convenciones:
 

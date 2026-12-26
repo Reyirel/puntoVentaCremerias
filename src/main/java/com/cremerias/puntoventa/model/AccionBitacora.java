@@ -37,6 +37,7 @@ public enum AccionBitacora {
     REGLA_PRECIO_DESACTIVADA("PRE", "Regla de precio desactivada"),
     ESCALA_PRECIO_GUARDADA("ESC", "Escala de mayoreo guardada"),
     ESCALA_PRECIO_DESACTIVADA("ESC", "Escala de mayoreo desactivada"),
+    PRECIO_EN_TIENDA("PRT", "Precio cambiado en tienda"),
     MERMA("MER", "Merma registrada"),
     SURTIDO("SUR", "Surtido a sucursal"),
     RECEPCION_SURTIDO("REC", "Recepción de surtido"),

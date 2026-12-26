@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-g";
+    static final String EDICION = "2026-12-26-h";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -37,6 +37,9 @@ final class Novedades {
             return List.of(entrar, coma, buscar, deshacer);
         }
         return List.of(entrar, coma,
+                new Novedad("mdi2t-tag-outline", "Cambia el precio de lo que ya está en la tienda",
+                        "En «Productos por sucursal» toca un producto y pulsa «Cambiar precio…». Lo puedes cambiar en "
+                                + "todas las sucursales de una vez."),
                 new Novedad("mdi2t-trending-down", "Te avisa si vas a perder dinero",
                         "Al comprar ves si el costo subió o bajó, y al surtir te avisa si un precio quedó abajo de lo "
                                 + "que costó."),

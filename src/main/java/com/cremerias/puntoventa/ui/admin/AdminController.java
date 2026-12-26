@@ -152,6 +152,7 @@ public class AdminController implements ConMenuLateral {
         atajo("Nuevo producto", "productos#nuevo");
         atajo("Elegir qué vende una sucursal", "productos-sucursal#asignar");
         atajo("Mínimos y máximos", "productos-sucursal#limites");
+        atajo("Cambiar el precio en una sucursal", "productos-sucursal#precios");
         atajo("Nueva compra", "compras#nueva");
         atajo("Proveedores", "compras#proveedores");
         atajo("Nuevo surtido", "surtidos#nuevo");

@@ -126,11 +126,13 @@ public class ProductosSucursalPagina extends Pagina {
         limites.descartarCambios();
     }
 
-    /** {@code "limites"} abre los mínimos y máximos; {@code "asignar"}, el formulario para asignar productos. */
+    /** {@code "limites"} abre los mínimos y máximos; {@code "precios"}, los precios; {@code "asignar"}, el formulario para asignar productos. */
     @Override
     public void abrir(String seccion) {
         if ("limites".equals(seccion)) {
             vista.setValor(Vista.LIMITES);
+        } else if ("precios".equals(seccion)) {
+            vista.setValor(Vista.PRECIOS);
         } else if ("asignar".equals(seccion)) {
             asignar(elegida());
         }
@@ -546,6 +548,12 @@ public class ProductosSucursalPagina extends Pagina {
         VBox precios = PanelDetalle.seccion("Precios de venta", filasPrecio.isEmpty()
                 ? Ui.texto(f.fila().surtido() ? "Sin precio: ya no le queda existencia."
                 : "Se le pone al surtirlo por primera vez.", "campo-ayuda") : PanelDetalle.lista(filasPrecio));
+        if (!filasPrecio.isEmpty()) {
+            Button cambiar = Ui.secundario("Cambiar precio…", "mdi2t-tag-outline");
+            cambiar.setOnAction(e -> DialogoPrecioEnTienda.mostrar(a, f,
+                    sucursal.getItems().stream().filter(s -> s.id() != null).toList(), this::cargar));
+            precios.getChildren().add(cambiar);
+        }
         VBox costos = PanelDetalle.seccion("Costo",
                 PanelDetalle.dato("Costo promedio", Dinero.formatear(f.costoPromedioCentavos())),
                 PanelDetalle.dato("Valor del inventario", Dinero.formatear(f.valorInventarioCentavos())));

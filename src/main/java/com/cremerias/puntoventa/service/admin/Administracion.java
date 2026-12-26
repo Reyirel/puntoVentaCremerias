@@ -28,6 +28,7 @@ public class Administracion {
     private final PuestaEnMarchaService puestaEnMarcha;
     private final CompletarDatosService completar;
     private final HistoriaProductoService historia;
+    private final PrecioEnTiendaService precioEnTienda;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
         this.sucursales = new SucursalService(database, dispositivoId);
@@ -51,6 +52,7 @@ public class Administracion {
         this.puestaEnMarcha = new PuestaEnMarchaService(database);
         this.completar = new CompletarDatosService(database, dispositivoId);
         this.historia = new HistoriaProductoService(database);
+        this.precioEnTienda = new PrecioEnTiendaService(database, dispositivoId);
     }
 
     public SucursalService sucursales() {
@@ -69,6 +71,11 @@ public class Administracion {
     /** Todo lo que entró y salió de un producto en un lugar, con cuánto había antes y después. */
     public HistoriaProductoService historia() {
         return historia;
+    }
+
+    /** Cambiar el precio de lo que ya está en la tienda. */
+    public PrecioEnTiendaService precioEnTienda() {
+        return precioEnTienda;
     }
 
     public ProductoAdminService productos() {
