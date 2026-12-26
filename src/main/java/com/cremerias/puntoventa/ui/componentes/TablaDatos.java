@@ -846,9 +846,35 @@ public class TablaDatos<T> {
         long botones = java.util.Arrays.stream(acciones).filter(a -> !a.enMenu()).count();
         boolean hayMenu = java.util.Arrays.stream(acciones).anyMatch(Accion::enMenu);
         double ancho = 14 + 34 * (botones + (hayMenu ? 1 : 0));
+        String nombre = nombrePrincipal(List.of(acciones));
+        if (nombre != null) {
+            ancho += 16 + nombre.length() * 7.2;
+        }
         Columna<T> columna = new Columna<>(c).clase("columna-acciones");
         columna.ancho(ancho).minimo(ancho);
         return columna;
+    }
+
+    /**
+     * La acción principal de la fila (la primera, si no es peligrosa) lleva su nombre escrito y no solo
+     * el ícono: quien empieza no tiene que adivinar qué hace cada dibujito.
+     */
+    private static <T> String nombrePrincipal(List<Accion<T>> acciones) {
+        for (Accion<T> a : acciones) {
+            if (a.enMenu()) {
+                continue;
+            }
+            if (a.peligro()) {
+                return null;
+            }
+            try {
+                String t = a.texto().apply(null);
+                return t == null || t.isBlank() || t.length() > 18 ? null : t;
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static <T> T fila(TableCell<T, ?> celda) {
@@ -963,6 +989,7 @@ public class TablaDatos<T> {
             this.acciones = acciones;
             caja.getStyleClass().add("acciones-fila");
             caja.setAlignment(Pos.CENTER_RIGHT);
+            String nombre = nombrePrincipal(acciones);
             for (Accion<T> a : acciones) {
                 if (a.enMenu()) {
                     if (mas == null) {
@@ -991,7 +1018,15 @@ public class TablaDatos<T> {
                     if (a.peligro()) {
                         b.getStyleClass().add("danger");
                     }
-                    b.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+                    if (nombre != null && botones.isEmpty()) {
+                        b.setText(nombre);
+                        b.getStyleClass().remove("boton-icono");
+                        b.getStyleClass().add("boton-fila-nombre");
+                        b.setContentDisplay(ContentDisplay.LEFT);
+                        b.setMinWidth(Region.USE_PREF_SIZE);
+                    } else {
+                        b.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+                    }
                     b.setTooltip(new Tooltip());
                     b.managedProperty().bind(b.visibleProperty());
                     b.setOnAction(e -> {

@@ -101,7 +101,7 @@ public class HistorialPagina extends Pagina {
     @Override
     protected Node construir() {
         VBox pagina = Ui.pagina("Historial", "Cada acción del sistema con su folio, quién la hizo y desde qué sucursal.");
-        desde = new DatePicker(LocalDate.now().minusDays(7));
+        desde = new DatePicker(LocalDate.now().minusDays(6));
         hasta = new DatePicker(LocalDate.now());
         for (DatePicker p : List.of(desde, hasta)) {
             p.setEditable(false);
@@ -112,7 +112,7 @@ public class HistorialPagina extends Pagina {
         Label al = new Label("al");
         del.getStyleClass().add("etiqueta-filtro");
         al.getStyleClass().add("etiqueta-filtro");
-        HBox periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
+        HBox periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
@@ -165,7 +165,7 @@ public class HistorialPagina extends Pagina {
             return;
         }
         if (d.isAfter(h)) {
-            a.avisos().advertencia("El periodo no es válido: «del» es después de «al».");
+            a.avisos().advertencia("Revisa las fechas: la primera es después de la segunda.");
             return;
         }
         String prefijo = TIPOS.entrySet().stream().filter(e -> e.getValue().equals(tipo.getValue()))

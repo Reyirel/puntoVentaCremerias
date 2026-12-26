@@ -90,7 +90,7 @@ public class PreciosService {
         validar(d);
         return database.enTransaccion(c -> {
             ReglaPrecio anterior = d.id() == null ? null : precios.regla(c, d.id())
-                    .orElseThrow(() -> new IllegalArgumentException("La regla ya no existe."));
+                    .orElseThrow(() -> new IllegalArgumentException("Esa ganancia ya no existe."));
             String id = anterior == null ? Ids.nuevo() : anterior.id();
             String folio = anterior == null
                     ? bitacora.siguienteFolio(c, AccionBitacora.REGLA_PRECIO_GUARDADA.prefijo(), dispositivoId)
@@ -101,7 +101,7 @@ public class PreciosService {
             for (ReglaPrecio otra : precios.reglasDeCanal(c, d.canal())) {
                 if (!otra.id().equals(id) && mismoAlcance(otra, regla) && seCruzan(otra.vigenteDesde(),
                         otra.vigenteHasta(), regla.vigenteDesde(), regla.vigenteHasta())) {
-                    throw new IllegalArgumentException("Ya hay una regla para ese mismo alcance y fechas (folio "
+                    throw new IllegalArgumentException("Ya hay una ganancia para los mismos productos y fechas (folio "
                             + otra.folio() + ", " + porcentaje(otra) + "). Desactívala o cambia las fechas.");
                 }
             }
@@ -114,7 +114,7 @@ public class PreciosService {
                 precios.actualizarRegla(c, regla);
             }
             bitacora.registrar(c, AccionBitacora.REGLA_PRECIO_GUARDADA, quien, dispositivoId, "reglas_precio", id,
-                    (anterior == null ? "Nueva regla " : "Regla editada ") + d.canal().nombre() + ": "
+                    (anterior == null ? "Nueva ganancia " : "Ganancia editada ") + d.canal().nombre() + ": "
                             + porcentaje(regla) + " · " + alcance(c, regla) + " · " + vigencia(regla)
                             + (anterior == null ? "" : " (antes " + porcentaje(anterior) + ", " + vigencia(anterior) + ")"),
                     anterior == null ? folio : bitacora.siguienteFolio(c, AccionBitacora.REGLA_PRECIO_GUARDADA.prefijo(),
@@ -128,7 +128,7 @@ public class PreciosService {
         return database.enTransaccion(c -> {
             precios.desactivarRegla(c, regla.id());
             return bitacora.registrar(c, AccionBitacora.REGLA_PRECIO_DESACTIVADA, quien, dispositivoId, "reglas_precio",
-                    regla.id(), "Regla " + regla.folio() + " desactivada: " + regla.canal().nombre() + " "
+                    regla.id(), "Ganancia " + regla.folio() + " desactivada: " + regla.canal().nombre() + " "
                             + porcentaje(regla) + " · " + alcance(c, regla));
         });
     }

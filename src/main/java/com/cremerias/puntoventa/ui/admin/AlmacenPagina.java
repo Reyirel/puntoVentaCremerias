@@ -104,7 +104,7 @@ public class AlmacenPagina extends Pagina {
         Button registrar = Ui.principal("Nueva compra", "mdi2c-cart-arrow-down");
         registrar.setOnAction(e -> DialogoCompra.abrir(a, this::cargar));
         VBox pagina = Ui.pagina("Inventario del almacén",
-                "Existencias por lote, valuadas al costo. Al surtir sale primero el lote más antiguo.", registrar);
+                "Lo que hay en el almacén y lo que costó. Al surtir sale primero lo más antiguo.", registrar);
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaValor = resumen.agregar("Valor del inventario").principal();
@@ -127,8 +127,8 @@ public class AlmacenPagina extends Pagina {
         tabla.setClave(e -> e.producto().id());
         tabla.producto("Producto", e -> e.producto().nombre(), e -> Formatos.codigos(e.producto(), true), e -> e.producto().categoria()).flexible(220);
         tabla.cantidad("Existencia", AlmacenService.Existencia::existencia, e -> e.producto().unidad()).ancho(120);
-        tabla.numero("Lotes", AlmacenService.Existencia::lotesConExistencia, String::valueOf).ancho(76)
-                .ayuda("Lotes con existencia");
+        tabla.numero("Entradas", AlmacenService.Existencia::lotesConExistencia, String::valueOf).ancho(86)
+                .ayuda("Cuántas compras de este producto todavía tienen mercancía (sale primero la más antigua)").oculta();
         tabla.formato("Costo actual", AlmacenService.Existencia::costoActualCentavos,
                         (e, v) -> e.lotesConExistencia() == 0 ? "—" : Dinero.formatear(v) + Formatos.porUnidad(e.producto().unidad()))
                 .numero().ancho(136)
@@ -215,7 +215,7 @@ public class AlmacenPagina extends Pagina {
         long activos = lista.stream().filter(e -> e.producto().activo()).count();
         long conExistencia = lista.stream().filter(e -> e.producto().activo() && e.existencia().signum() > 0).count();
         long agotados = lista.stream().filter(e -> e.producto().activo() && e.existencia().signum() <= 0).count();
-        metricaValor.setValor(Dinero.formatear(valor)).setContexto("Al costo · " + Texto.plural(lotes, "lote", "lotes")
+        metricaValor.setValor(Dinero.formatear(valor)).setContexto("Lo que costó · " + Texto.plural(lotes, "lote", "lotes")
                 + " con existencia");
         metricaConExistencia.setValor(conExistencia)
                 .setContexto("De " + Texto.plural(activos, "producto activo", "productos activos"));
@@ -280,7 +280,7 @@ public class AlmacenPagina extends Pagina {
         String[] partes = Formatos.cantidadPartida(u, e.existencia());
         VBox existencia = PanelDetalle.cifra("Existencia en el almacén", partes[0], partes[1]);
         VBox datos = new VBox(6,
-                PanelDetalle.dato("Valor al costo", Dinero.formatear(e.valorCentavos())),
+                PanelDetalle.dato("Lo que costó", Dinero.formatear(e.valorCentavos())),
                 PanelDetalle.dato("Costo del lote actual", e.lotesConExistencia() == 0 ? "—"
                         : Dinero.formatear(e.costoActualCentavos()) + Formatos.porUnidad(u)),
                 PanelDetalle.dato("Lotes con existencia", String.valueOf(e.lotesConExistencia())));

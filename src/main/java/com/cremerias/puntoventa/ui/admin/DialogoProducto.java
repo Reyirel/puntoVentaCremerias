@@ -34,9 +34,7 @@ import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /** Alta y edición de un producto con sus presentaciones. */
 final class DialogoProducto {
@@ -85,7 +83,7 @@ final class DialogoProducto {
                 false, false, 0));
     }
 
-    /** Alta de uno o varios productos desde «Asignar productos»: al terminar se regresa a ella. */
+    /** Alta de uno o varios productos desde «Poner mínimos y máximos»: al terminar se regresa a ella. */
     static void nuevosSinSalir(AdminContexto a, Runnable alGuardar) {
         mostrar(a, null, alGuardar, new Alta(null, null, null, null, false, true, 0));
     }
@@ -103,7 +101,7 @@ final class DialogoProducto {
         boolean conBase = base != null;
         Dialogo d = new Dialogo(nuevo ? (modelo != null ? "Nuevo producto (copia de " + modelo.nombre() + ")"
                         : "Nuevo producto") : "Editar producto",
-                nuevo ? "Qué es y cómo se vende. El precio no va aquí: sale solo de tu margen al surtirlo."
+                nuevo ? "Qué es y cómo se vende. El precio no va aquí: sale solo de la ganancia que pusiste, al surtirlo."
                         : p.nombre(),
                 "mdi2p-package-variant-closed", Dialogo.Tono.ACENTO);
         d.setPrefWidth(960);
@@ -165,7 +163,7 @@ final class DialogoProducto {
             campoGramaje.setError(null);
             campoGramaje.ayuda(porKilo ? "Un kilo pesa 1000 g: así déjalo."
                     : g != null && delNombre[0] != null && g.compareTo(delNombre[0]) == 0
-                    ? "Lo dice el nombre; cámbialo si pesa otra cosa." : "Sirve para las comisiones por gramaje.");
+                    ? "Lo dice el nombre; cámbialo si pesa otra cosa." : "Viene en la etiqueta, por ejemplo 400 g. Si pones el peso en el nombre, se llena solo.");
             BigDecimal m = cantidadMerma.gramos().orElse(BigDecimal.ZERO);
             campoMerma.ayuda("De cada " + cadaUno + (g == null || m.signum() <= 0 ? "." : " quedan "
                     + Masa.formatear(g.subtract(m).max(BigDecimal.ZERO)) + " (gramaje neto)."));
@@ -287,7 +285,7 @@ final class DialogoProducto {
             boolean porKilo = unidad.getValor() == Unidad.KG;
             generales.getChildren().remove(campoGramaje);
             seccionMerma.getChildren().remove(campoGramaje);
-            campoGramaje.etiqueta().setText(porKilo ? "Gramaje de un kilo" : "Gramaje (lo que pesa una pieza)");
+            campoGramaje.etiqueta().setText(porKilo ? "Peso de un kilo" : "¿Cuánto pesa una pieza?");
             campoGramaje.setMaxWidth(porKilo ? 300 : Double.MAX_VALUE);
             if (porKilo) {
                 seccionMerma.getChildren().add(campoGramaje);
@@ -413,14 +411,8 @@ final class DialogoProducto {
 
     /** Darlo de alta dos veces partiría su inventario en dos: se avisa, sin impedirlo (puede ser de otra marca). */
     private static void avisarSiSeRepite(AdminContexto a, TextField nombre, Formulario.Campo campo) {
-        Map<String, String> existentes = new HashMap<>();
-        Runnable avisar = () -> campo.ayuda(existentes.get(Texto.normalizar(nombre.getText())));
-        nombre.textProperty().addListener((o, x, y) -> avisar.run());
-        Cargador.ejecutar(() -> a.admin().productos().listar(), lista -> {
-            lista.forEach(p -> existentes.putIfAbsent(Texto.normalizar(p.nombre()), "Ya tienes uno con este nombre"
-                    + (p.marca() == null || p.marca().isBlank() ? "." : ", de marca " + p.marca() + ".")));
-            avisar.run();
-        }, e -> { });
+        com.cremerias.puntoventa.ui.componentes.NombreParecido.vigilar(nombre, campo,
+                () -> a.admin().productos().listar().stream().map(p -> p.nombre()).toList(), null, "un producto");
     }
 
     /** Número entero capturado; 0 si está vacío y el máximo si es demasiado grande. */

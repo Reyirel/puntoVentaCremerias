@@ -8,14 +8,14 @@
 
 .root {
     /* --- Superficies --- */
-    -fondo: #F5F6F8;                /* área de trabajo */
+    -fondo: #F6F2EE;                /* área de trabajo: crema cálido */
     -superficie: #FFFFFF;           /* paneles, tablas, diálogos */
-    -superficie-sutil: #F8F9FB;     /* encabezados de tabla, bloques internos */
-    -superficie-hover: #F1F3F6;
-    -superficie-presionada: #E8EBEF;
-    -borde: #DDE2E7;
-    -borde-sutil: #ECEFF2;          /* separadores de filas */
-    -borde-fuerte: #C5CCD4;
+    -superficie-sutil: #FBF8F5;     /* encabezados de tabla, bloques internos */
+    -superficie-hover: #F7F1EB;
+    -superficie-presionada: #EFE7DF;
+    -borde: #E6DED6;
+    -borde-sutil: #F1EBE5;          /* separadores de filas */
+    -borde-fuerte: #CFC5BB;
 
     /* --- Texto --- */
     -texto: #20242A;                /* 15.6:1 sobre blanco */
@@ -23,14 +23,24 @@
     -texto-tenue: #737D89;          /* solo marcadores de posición y deshabilitado */
     -texto-inverso: #FFFFFF;
 
-    /* --- Navegación lateral (grafito) --- */
-    -nav: #20252B;
-    -nav-hover: #2B323B;
-    -nav-activo: #353D48;
-    -nav-texto: #C5CCD4;            /* 9.5:1 */
-    -nav-texto-activo: #FFFFFF;
-    -nav-titulo: #8D97A3;           /* 5.2:1 */
-    -nav-borde: #2E353E;
+    /* --- Navegación lateral: blanca, con lo elegido en una píldora naranja suave --- */
+    -nav: #FFFFFF;
+    -nav-hover: #FBF4EE;
+    -nav-activo: #FFF1E5;
+    -nav-texto: #3B4350;            /* 10.4:1 */
+    -nav-texto-activo: #843C06;     /* 7.6:1 sobre la píldora */
+    -nav-titulo: #6B7480;           /* 4.8:1 */
+    -nav-borde: #EFE8E1;
+    -nav-icono: #6B7480;
+    -nav-icono-activo: #B45309;
+    -nav-marca-texto: #20242A;
+    -nav-alerta: #9C4708;
+    -nav-foco: #B45309;
+    -nav-neutro-fondo: #EEF0F3;
+    -nav-neutro-texto: #475263;
+    -nav-sombra: rgba(90, 60, 30, 0.10);
+    /* Grafito de la marca: panel del inicio de sesión y avatar. */
+    -grafito: #20252B;
     /* Barra de cambios sin guardar: grafito, contrasta con el área de trabajo clara. */
     -barra-cambios: #20252B;
 

@@ -18,14 +18,19 @@ public final class DialogoConfirmacion {
         texto.setWrapText(true);
         texto.getStyleClass().add("dialogo-texto");
         d.setContenido(texto);
-        d.agregarBoton("Regresar", null, d::cerrar, "flat");
+        Button regresar = d.agregarBoton("Regresar", null, d::cerrar, "flat");
         Button confirmar = d.agregarBoton(textoConfirmar, null, () -> {
             d.cerrar();
             alConfirmar.run();
         }, peligroso ? "danger" : "accent");
         d.setAlCancelar(d::cerrar);
-        d.setAlConfirmar(confirmar::fire);
-        d.setFocoInicial(confirmar);
+        if (peligroso) {
+            // Lo que no tiene vuelta no se aprieta con Enter por costumbre: hay que pulsarlo.
+            d.setFocoInicial(regresar);
+        } else {
+            d.setAlConfirmar(confirmar::fire);
+            d.setFocoInicial(confirmar);
+        }
         dialogos.mostrar(d);
     }
 

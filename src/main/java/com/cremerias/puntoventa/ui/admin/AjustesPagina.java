@@ -130,7 +130,7 @@ public class AjustesPagina extends Pagina {
         pestanaTransformaciones = pestanas.agregar("Transformaciones");
         pestanaNegativos = pestanas.agregar("Existencias negativas");
 
-        desde = new DatePicker(LocalDate.now().minusDays(30));
+        desde = new DatePicker(LocalDate.now().minusDays(29));
         hasta = new DatePicker(LocalDate.now());
         for (DatePicker p : List.of(desde, hasta)) {
             p.setEditable(false);
@@ -141,7 +141,7 @@ public class AjustesPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
-        periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
+        periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         VBox vistaAjustes = construirAjustes();
@@ -177,8 +177,8 @@ public class AjustesPagina extends Pagina {
 
     private VBox construirAjustes() {
         ResumenMetricas resumen = new ResumenMetricas();
-        metricaPerdida = resumen.agregar("Pérdidas al costo").principal();
-        metricaSobrante = resumen.agregar("Sobrantes al costo");
+        metricaPerdida = resumen.agregar("Pérdidas (lo que costó)").principal();
+        metricaSobrante = resumen.agregar("Sobrantes (lo que costó)");
         metricaAjustes = resumen.agregar("Ajustes");
         barraAjustes = new BarraHerramientas();
         barraAjustes.buscador("Buscar folio o producto");
@@ -199,7 +199,7 @@ public class AjustesPagina extends Pagina {
                 + Cantidades.formatear(x.unidad(), v.abs())).numero().ancho(104);
         ajustes.formato("Costo", AjusteService.Ajuste::costoCentavos, (x, v) -> (v < 0 ? "−" : "+")
                 + Dinero.formatear(Math.abs(v))).numero().ancho(112)
-                .ayuda("Valor al costo de los lotes que salieron o entraron.");
+                .ayuda("Lo que costó la mercancía que salió o entró.");
         ajustes.textoLargo("Nota", x -> x.nota() == null ? "" : x.nota()).flexible(170);
         ajustes.texto("Registró", AjusteService.Ajuste::usuario).ancho(170).oculta();
         ajustes.setVacio(new EstadoVacio("mdi2c-clipboard-edit-outline", "No hay ajustes en estas fechas.",
@@ -251,7 +251,7 @@ public class AjustesPagina extends Pagina {
                             Sucursal ubicacionFija, ProductoCatalogo productoFijo, AjusteService.Motivo motivoInicial,
                             Runnable alGuardar) {
         Dialogo d = new Dialogo("Nuevo ajuste de inventario",
-                "Corrige la existencia de un producto con su motivo. Queda en el historial con su valor al costo.",
+                "Corrige la existencia de un producto con su motivo. Queda en el historial con lo que costó.",
                 "mdi2c-clipboard-edit-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(600);
         String ajusteId = Ids.nuevo();
@@ -360,8 +360,8 @@ public class AjustesPagina extends Pagina {
 
         d.setContenido(Formulario.fila(campoLugar, Formulario.campo("Motivo", motivo)), campoProducto,
                 Formulario.fila(campoDireccion, campoCantidad), resumen, campoDocumento, campoNota,
-                Formulario.nota("mdi2i-information-outline", "Lo que sale se toma de los lotes más antiguos; lo que entra, "
-                        + "del lote más reciente. Un ajuste no reemplaza una compra, un surtido ni una devolución.", null));
+                Formulario.nota("mdi2i-information-outline", "Lo que sale se toma de lo más antiguo; lo que entra, "
+                        + "como lo más reciente. Un ajuste no reemplaza una compra, un surtido ni una devolución.", null));
         Runnable guardar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             AjusteService.Motivo m = motivo.getValue();
@@ -681,7 +681,7 @@ public class AjustesPagina extends Pagina {
             return;
         }
         if (d.isAfter(h)) {
-            a.avisos().advertencia("El periodo no es válido: «del» es después de «al».");
+            a.avisos().advertencia("Revisa las fechas: la primera es después de la segunda.");
             return;
         }
         Sucursal filtro = fija != null ? fija : ubicacion.getValue();

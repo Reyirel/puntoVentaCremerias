@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.stream.IntStream;
 
 /** Gastos fijos y variables de cada sucursal (renta, servicios, nómina patronal, etc.). */
@@ -40,6 +41,7 @@ public class GastosPagina extends Pagina {
 
     private final Cargador carga = new Cargador();
     private BarraHerramientas barra;
+    private Button repetir;
     private ComboBox<Sucursal> sucursal;
     private ComboBox<YearMonth> mes;
     private Segmentado<Tipo> tipo;
@@ -68,8 +70,12 @@ public class GastosPagina extends Pagina {
         nuevo = Ui.principal("Nuevo gasto", "mdi2p-plus");
         nuevo.setOnAction(e -> formulario(null));
         nuevo.setDisable(true);
-        VBox pagina = Ui.pagina("Gastos", "Gastos fijos y variables de cada sucursal. Se restan para calcular la utilidad neta.",
-                nuevo);
+        repetir = Ui.secundario("Fijos del mes pasado", "mdi2c-calendar-sync-outline");
+        repetir.setOnAction(e -> repetirFijos());
+        repetir.setDisable(true);
+        repetir.setTooltip(new javafx.scene.control.Tooltip("Registra de una vez la renta, la luz y los demás gastos fijos del mes pasado"));
+        VBox pagina = Ui.pagina("Gastos", "Gastos fijos y variables de cada sucursal. Se restan para calcular lo que ganaste.",
+                repetir, nuevo);
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total del mes").principal();
@@ -110,7 +116,7 @@ public class GastosPagina extends Pagina {
                 Accion.<Gasto>boton("mdi2p-pencil-outline", "Editar", this::formulario),
                 Accion.<Gasto>boton("mdi2t-trash-can-outline", "Eliminar", this::eliminar).peligrosa());
         tabla.setVacio(new EstadoVacio("mdi2c-cash-minus", "No hay gastos en este mes.",
-                "Registra la renta, los servicios y demás gastos para calcular la utilidad neta.")
+                "Registra la renta, los servicios y demás gastos para saber cuánto te queda.")
                 .accion("Nuevo gasto", "mdi2p-plus", () -> formulario(null)));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos gastos con estos filtros.", () -> {
             tipo.setValor(Tipo.TODOS);
@@ -140,6 +146,7 @@ public class GastosPagina extends Pagina {
 
     private void cargar() {
         nuevo.setDisable(sucursal.getValue() == null);
+        repetir.setDisable(sucursal.getValue() == null);
         Sucursal s = sucursal.getValue();
         YearMonth m = mes.getValue();
         if (s == null || m == null) {
@@ -171,13 +178,60 @@ public class GastosPagina extends Pagina {
                 + Texto.plural(tabla.total(), "gasto", "gastos") + " · " + Dinero.formatear(suma));
     }
 
+    /** Los gastos fijos del mes pasado que faltan en este, para registrarlos de un clic (se puede quitar alguno). */
+    private void repetirFijos() {
+        Sucursal s = sucursal.getValue();
+        YearMonth m = mes.getValue();
+        if (s == null || m == null) {
+            return;
+        }
+        Cargador.ejecutar(() -> a.admin().gastos().fijosPorRepetir(a.usuario(), s.id(), m), fijos -> {
+            String nombreMes = m.getMonth().getDisplayName(java.time.format.TextStyle.FULL, new java.util.Locale("es", "MX"));
+            if (fijos.isEmpty()) {
+                a.avisos().info("No hay gastos fijos del mes pasado que falten en " + nombreMes + ".");
+                return;
+            }
+            Dialogo d = new Dialogo("Gastos fijos del mes pasado", "Se registran en " + nombreMes + " con el mismo monto. "
+                    + "Quita la palomita de los que no se repiten.", "mdi2c-calendar-sync-outline", Dialogo.Tono.ACENTO);
+            d.setPrefWidth(560);
+            VBox lista = new VBox(8);
+            java.util.Map<javafx.scene.control.CheckBox, Gasto> marcas = new java.util.LinkedHashMap<>();
+            for (Gasto g : fijos) {
+                javafx.scene.control.CheckBox c = new javafx.scene.control.CheckBox(g.concepto().strip() + " · "
+                        + g.categoria().nombre() + " · " + Dinero.formatear(g.montoCentavos()));
+                c.setSelected(true);
+                c.setWrapText(true);
+                marcas.put(c, g);
+                lista.getChildren().add(c);
+            }
+            Runnable registrar = () -> {
+                List<Gasto> elegidos = marcas.entrySet().stream().filter(e -> e.getKey().isSelected()).map(java.util.Map.Entry::getValue).toList();
+                if (elegidos.isEmpty()) {
+                    d.mostrarError("Marca al menos un gasto, o pulsa «Cancelar».");
+                    return;
+                }
+                d.enviar(() -> a.admin().gastos().repetirFijos(a.usuario(), elegidos, m), hechos -> {
+                    d.cerrar();
+                    a.avisos().exito(Texto.plural(hechos, "gasto fijo registrado", "gastos fijos registrados") + " en " + nombreMes);
+                    cargar();
+                });
+            };
+            d.setContenido(lista);
+            d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+            d.agregarBoton("Registrarlos", "mdi2c-check", registrar, "accent");
+            d.setAlCancelar(d::cerrar);
+            a.dialogos().mostrar(d);
+        }, e -> a.avisos().error(AdminContexto.mensaje(e)));
+    }
+
     private void eliminar(Gasto g) {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar este gasto?",
                 g.categoria().nombre() + ": " + g.concepto() + ", " + Dinero.formatear(g.montoCentavos())
-                        + ". Dejará de contar en la utilidad neta; queda registrado en el historial.",
+                        + ". Dejará de restarse de lo que te queda; queda registrado en el historial.",
                 "Eliminar gasto", true,
-                () -> a.enFondo("Gasto eliminado: " + g.concepto(), () -> a.admin().gastos().eliminar(g, a.usuario()),
-                        this::cargar));
+                () -> a.enFondoConDeshacer("Gasto eliminado: " + g.concepto(),
+                        () -> a.admin().gastos().eliminar(g, a.usuario()), this::cargar,
+                        "Gasto recuperado: " + g.concepto(), () -> a.admin().gastos().restaurar(g, a.usuario())));
     }
 
     /** Lo último que se usó al registrar: el siguiente gasto nuevo arranca igual (se capturan por tandas). */
@@ -257,6 +311,20 @@ public class GastosPagina extends Pagina {
                     d.mostrarError("Este mes ya hay un gasto «" + igual.get().concepto().strip() + "» de "
                             + Dinero.formatear(importe) + " (folio " + igual.get().folio() + "). Si es otro distinto, "
                             + "pulsa «Registrar gasto» otra vez.");
+                    return;
+                }
+                // Un cero de más: mucho más que el último gasto de la misma categoría (este mes o el pasado).
+                java.time.YearMonth mes = java.time.YearMonth.from(dia);
+                var anteriores = new java.util.ArrayList<>(a.admin().gastos().listar(a.usuario(), s.id(), mes));
+                anteriores.addAll(a.admin().gastos().listar(a.usuario(), s.id(), mes.minusMonths(1)));
+                var parecido = anteriores.stream().filter(x -> x.categoria() == categoria.getValue() && x.montoCentavos() > 0)
+                        .max(java.util.Comparator.comparing(x -> x.fecha() == null ? Instant.EPOCH : x.fecha()));
+                if (parecido.isPresent() && importe >= parecido.get().montoCentavos() * 5) {
+                    duplicadoAvisado[0] = true;
+                    d.mostrarError("¿Está bien el monto? Pusiste " + Dinero.formatear(importe) + " y el último gasto de "
+                            + categoria.getValue().nombre().toLowerCase() + " fue de "
+                            + Dinero.formatear(parecido.get().montoCentavos()) + ". Si es correcto, pulsa «Registrar gasto» otra vez.");
+                    campoMonto.setError(null);
                     return;
                 }
             }

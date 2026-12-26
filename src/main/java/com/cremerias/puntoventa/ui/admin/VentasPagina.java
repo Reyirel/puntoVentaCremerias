@@ -52,7 +52,6 @@ public class VentasPagina extends Pagina {
     private TablaDatos<VentaService.Registro> tabla;
     private ResumenMetricas.Metrica metricaTotal;
     private ResumenMetricas.Metrica metricaTickets;
-    private ResumenMetricas.Metrica metricaPromedio;
     private ResumenMetricas.Metrica metricaCanceladas;
 
     public VentasPagina(AdminContexto a) {
@@ -76,7 +75,6 @@ public class VentasPagina extends Pagina {
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Vendido").principal();
         metricaTickets = resumen.agregar("Tickets");
-        metricaPromedio = resumen.agregar("Ticket promedio");
         metricaCanceladas = resumen.agregar("Canceladas");
 
         Pestanas pestanas = new Pestanas();
@@ -97,8 +95,7 @@ public class VentasPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
-        HBox periodo = new HBox(8, del, desde, al, hasta,
-                com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
+        HBox periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
@@ -121,7 +118,7 @@ public class VentasPagina extends Pagina {
                 c -> c ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.EXITO).ancho(120);
         tabla.acciones(Accion.<VentaService.Registro>boton("mdi2r-receipt-text-outline", "Ver ticket", this::verTicket));
         tabla.setVacio(new EstadoVacio("mdi2c-cash-register", "No hay ventas en estas fechas.",
-                "Cambia el periodo con «Del» y «al», o con el botón de atajos."));
+                "Elige otro periodo en el botón de fechas (Ayer, Últimos 7 días, Este mes…)."));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos ventas con estos filtros.", barra::limpiar));
         VBox zona = Ui.panelTabla(barra, tabla);
 
@@ -142,7 +139,7 @@ public class VentasPagina extends Pagina {
             return;
         }
         if (d.isAfter(h)) {
-            a.avisos().advertencia("El periodo no es válido: «del» es después de «al».");
+            a.avisos().advertencia("Revisa las fechas: la primera es después de la segunda.");
             return;
         }
         Sucursal s = sucursal.getValue();
@@ -174,9 +171,9 @@ public class VentasPagina extends Pagina {
         long total = validas.stream().mapToLong(VentaService.Registro::totalCentavos).sum();
         long canceladasN = todas.stream().filter(VentaService.Registro::cancelada).count();
         metricaTotal.setValor(Dinero.formatear(total)).setContexto(Formatos.periodo(desde.getValue(), hasta.getValue()));
-        metricaTickets.setValor(validas.size()).setContexto("Sin contar canceladas");
-        metricaPromedio.setValor(validas.isEmpty() ? "—" : Dinero.formatear(total / validas.size()))
-                .setContexto("Por cada ticket");
+        // El promedio va como detalle de los tickets: tres números arriba se leen de un vistazo, cuatro no.
+        metricaTickets.setValor(validas.size()).setContexto(validas.isEmpty() ? "Sin contar canceladas"
+                : "En promedio " + Dinero.formatear(total / validas.size()) + " cada uno");
         metricaCanceladas.setValor(canceladasN).setContexto("Revisa el motivo en su ticket")
                 .setTono(canceladasN > 0 ? Etiqueta.Tono.AVISO : null);
         barra.exportar(tabla, "Ventas");

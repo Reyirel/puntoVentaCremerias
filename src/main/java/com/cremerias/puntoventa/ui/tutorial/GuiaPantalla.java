@@ -44,6 +44,14 @@ public final class GuiaPantalla {
     private static String pantallaActual;
     /** Mientras el recorrido de bienvenida está abierto no se encima otra guía. */
     private static boolean enEspera;
+    /**
+     * La pantalla actual nunca se ha explicado a esta persona: el botón «¿Cómo se usa?» lo dice. Antes la
+     * guía se abría sola en cada pantalla nueva y, con 30 pantallas, eso era lo que más abrumaba a quien
+     * empezaba: cada clic en el menú le tapaba el trabajo con una explicación.
+     */
+    private static final javafx.beans.property.BooleanProperty NUEVA = new javafx.beans.property.SimpleBooleanProperty(false);
+    /** Las pantallas que son todo el trabajo de alguien (la caja): ahí sí se explica sola la primera vez. */
+    private static final java.util.Set<String> SE_ABRE_SOLA = java.util.Set.of("caja", "sup.caja");
 
     private final GuiasPantallas.Guia guia;
     /** La guía que está en pantalla y de qué pantalla es: al cambiar de pantalla se cierra. */
@@ -152,9 +160,14 @@ public final class GuiaPantalla {
         }
     }
 
+    /** Si la pantalla actual nunca se le ha explicado a esta persona (el botón de ayuda lo resalta). */
+    public static javafx.beans.property.ReadOnlyBooleanProperty pantallaNuevaProperty() {
+        return NUEVA;
+    }
+
     /**
-     * Se entró a una pantalla: queda como la actual y, si esta persona nunca había visto su guía en
-     * esta caja, se le muestra.
+     * Se entró a una pantalla: queda como la actual. Si esta persona nunca había visto su guía, el botón
+     * «¿Cómo se usa?» la ofrece; solo la caja la abre sola, porque es todo el trabajo de quien la usa.
      */
     public static void entrar(String clave) {
         situar(clave);
@@ -162,6 +175,10 @@ public final class GuiaPantalla {
             return;
         }
         if (yaVista(clave)) {
+            return;
+        }
+        if (!SE_ABRE_SOLA.contains(clave)) {
+            NUEVA.set(true);
             return;
         }
         // Después de que la pantalla se dibuja, y sin encimarse a otra ventana (ej. «Caja con turno
@@ -189,6 +206,7 @@ public final class GuiaPantalla {
      */
     public static void situar(String clave) {
         pantallaActual = clave;
+        NUEVA.set(false);
         if (abierta != null && !clave.equals(claveAbierta)) {
             abierta.cerrar();
         }
@@ -204,6 +222,10 @@ public final class GuiaPantalla {
     /** «¿Cómo se usa?»: vuelve a abrir la guía de la pantalla en la que está. */
     public static void mostrarActual() {
         if (pantallaActual != null) {
+            if (preferencias != null && usuarioId != null) {
+                preferencias.guardarGuiaVista(usuarioId, pantallaActual);
+            }
+            NUEVA.set(false);
             mostrar(pantallaActual);
         }
     }

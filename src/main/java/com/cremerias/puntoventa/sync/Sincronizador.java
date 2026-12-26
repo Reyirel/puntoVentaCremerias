@@ -53,6 +53,7 @@ public class Sincronizador implements AutoCloseable {
 
     private final ReadOnlyBooleanWrapper enLinea = new ReadOnlyBooleanWrapper(false);
     private final ReadOnlyIntegerWrapper pendientes = new ReadOnlyIntegerWrapper(0);
+    private final ReadOnlyIntegerWrapper conProblema = new ReadOnlyIntegerWrapper(0);
     private final ReadOnlyObjectWrapper<EstadoNube> estado;
     private final ReadOnlyStringWrapper detalle = new ReadOnlyStringWrapper("");
     /** La nube rechazó la cuenta de esta caja: hay que volver a conectarla. */
@@ -110,6 +111,21 @@ public class Sincronizador implements AutoCloseable {
 
     public boolean enLinea() {
         return enLinea.get();
+    }
+
+    /** Cambios que la nube rechazó varias veces seguidas: se muestran a la persona con qué hacer. */
+    public ReadOnlyIntegerProperty conProblemaProperty() {
+        return conProblema.getReadOnlyProperty();
+    }
+
+    public java.util.List<SyncOutboxRepository.ConProblema> cambiosConProblema() {
+        return database.con(c -> outbox.conProblema(c, 200));
+    }
+
+    /** Vuelve a intentar desde cero lo que la nube rechazó y sincroniza en ese momento. */
+    public void reintentarConProblema() {
+        database.con(outbox::reintentarConProblema);
+        revisarAhora();
     }
 
     public ReadOnlyIntegerProperty pendientesProperty() {
@@ -215,7 +231,7 @@ public class Sincronizador implements AutoCloseable {
             }
             int rechazados = database.con(outbox::contarRechazados);
             String hecho = "Última sincronización: " + LocalTime.now().format(HORA)
-                    + (rechazados > 0 ? "\n" + rechazados + " cambios rechazados por la nube (ver el log)" : "");
+                    + (rechazados > 0 ? "\n" + rechazados + " cambios no se pudieron subir: tócalo para verlos" : "");
             ultimoProblema = null;
             cuentaRechazada = false;
             int quedan = contarPendientes();
@@ -263,6 +279,14 @@ public class Sincronizador implements AutoCloseable {
         }
     }
 
+    private int contarConProblema() {
+        try {
+            return database.con(outbox::contarConProblema);
+        } catch (RuntimeException e) {
+            return conProblema.get();
+        }
+    }
+
     private int contarRechazados() {
         try {
             return database.con(outbox::contarRechazados);
@@ -294,7 +318,9 @@ public class Sincronizador implements AutoCloseable {
     }
 
     private void publicar(boolean conectado, int porSubir, EstadoNube nuevoEstado, String nuevoDetalle) {
+        int problemas = contarConProblema();
         Platform.runLater(() -> {
+            conProblema.set(problemas);
             enLinea.set(conectado);
             pendientes.set(porSubir);
             if (nuevoEstado != null) {

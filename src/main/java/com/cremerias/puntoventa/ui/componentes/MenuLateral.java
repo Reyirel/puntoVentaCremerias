@@ -51,6 +51,23 @@ public class MenuLateral extends VBox {
     private final Map<Label, String> titulosGrupo = new LinkedHashMap<>();
     private final Map<String, String> palabras = new LinkedHashMap<>();
     private final List<Destino> atajos = new ArrayList<>();
+    /** Los grupos que se pliegan, en orden: su encabezado, sus opciones y si está plegado. */
+    private final Map<String, Grupo> grupos = new LinkedHashMap<>();
+    private java.util.function.BiConsumer<String, Boolean> alPlegar = (g, p) -> { };
+
+    private static final class Grupo {
+        final String titulo;
+        final Button encabezado;
+        final FontIcon flecha = new FontIcon("mdi2c-chevron-down");
+        final Label contador = new Label();
+        final List<String> claves = new ArrayList<>();
+        boolean plegado;
+
+        Grupo(String titulo, Button encabezado) {
+            this.titulo = titulo;
+            this.encabezado = encabezado;
+        }
+    }
     private final ReadOnlyStringWrapper grupoActual = new ReadOnlyStringWrapper("");
     private final ReadOnlyStringWrapper paginaActual = new ReadOnlyStringWrapper("");
     private final BooleanProperty compacto = new SimpleBooleanProperty(false);
@@ -136,14 +153,91 @@ public class MenuLateral extends VBox {
         aplicarCompacto();
     }
 
-    /** Título de un grupo de opciones (Almacén, Finanzas...). */
+    /** Título de un grupo de opciones (Almacén, Finanzas...); abierto, salvo que la persona lo pliegue. */
     public void grupo(String titulo) {
+        grupo(titulo, false);
+    }
+
+    /**
+     * Título de un grupo que se pliega con un clic; {@code plegadoAlInicio} es como empieza en una caja
+     * donde nadie lo ha tocado (lo de configuración, que casi no se usa). Plegado, muestra la suma de
+     * sus pendientes para que nada quede escondido.
+     */
+    public void grupo(String titulo, boolean plegadoAlInicio) {
         grupoEnCurso = titulo;
         Label l = new Label(titulo);
-        l.getStyleClass().add("nav-grupo");
-        l.setMaxWidth(Double.MAX_VALUE);
+        l.getStyleClass().add("nav-grupo-texto");
+        l.setMinWidth(0);
         titulosGrupo.put(l, titulo);
-        opciones.getChildren().add(l);
+        Region espacio = new Region();
+        HBox.setHgrow(espacio, Priority.ALWAYS);
+        Button encabezado = new Button();
+        Grupo g = new Grupo(titulo, encabezado);
+        g.contador.getStyleClass().add("nav-contador");
+        g.contador.managedProperty().bind(g.contador.visibleProperty());
+        g.contador.setVisible(false);
+        g.flecha.getStyleClass().add("nav-grupo-flecha");
+        HBox fila = new HBox(6, l, espacio, g.contador, g.flecha);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        encabezado.setGraphic(fila);
+        encabezado.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        encabezado.getStyleClass().setAll("nav-grupo");
+        encabezado.setMaxWidth(Double.MAX_VALUE);
+        fila.prefWidthProperty().bind(encabezado.widthProperty().subtract(20));
+        encabezado.setOnAction(e -> plegar(titulo, !g.plegado, true));
+        g.plegado = plegadoAlInicio;
+        grupos.put(titulo, g);
+        opciones.getChildren().add(encabezado);
+    }
+
+    /** Los títulos de los grupos que se pliegan, en orden. */
+    public List<String> grupos() {
+        return List.copyOf(grupos.keySet());
+    }
+
+    /** Lo que se hace al plegar o abrir un grupo a mano (guardarlo para la próxima vez). */
+    public void setAlPlegar(java.util.function.BiConsumer<String, Boolean> accion) {
+        this.alPlegar = accion;
+    }
+
+    /** Pliega o abre un grupo; {@code aMano} avisa a {@link #setAlPlegar} para recordarlo. */
+    public void plegar(String titulo, boolean plegado, boolean aMano) {
+        Grupo g = grupos.get(titulo);
+        if (g == null) {
+            return;
+        }
+        g.plegado = plegado;
+        aplicarGrupo(g);
+        if (aMano) {
+            alPlegar.accept(titulo, plegado);
+        }
+    }
+
+    private void aplicarGrupo(Grupo g) {
+        boolean c = compacto.get();
+        boolean ocultas = g.plegado && !c;
+        for (String clave : g.claves) {
+            Opcion o = porClave.get(clave);
+            // La pantalla abierta siempre se ve, aunque su grupo esté plegado.
+            boolean ver = !ocultas || o.boton().isSelected();
+            o.boton().setVisible(ver);
+            o.boton().setManaged(ver);
+        }
+        g.flecha.setIconLiteral(g.plegado ? "mdi2c-chevron-right" : "mdi2c-chevron-down");
+        g.encabezado.setAccessibleText(g.titulo + (g.plegado ? ", plegado" : ", abierto"));
+        g.encabezado.setTooltip(new Tooltip(g.plegado ? "Mostrar lo de " + g.titulo : "Plegar " + g.titulo));
+        int pendientes = 0;
+        for (String clave : g.claves) {
+            String t = porClave.get(clave).contador().getText();
+            if (t != null && t.matches("\\d+")) {
+                pendientes += Integer.parseInt(t);
+            } else if (t != null && t.endsWith("+")) {
+                pendientes += 100;
+            }
+        }
+        g.contador.setText(pendientes > 99 ? "99+" : String.valueOf(pendientes));
+        g.contador.setVisible(ocultas && pendientes > 0);
+        g.flecha.setVisible(!c);
     }
 
     /** Opción del menú; la clave también es su id ({@code #nav-clave}) para pruebas y accesos. */
@@ -191,8 +285,26 @@ public class MenuLateral extends VBox {
         boton.setOnAction(e -> accion.run());
         opciones.getChildren().add(boton);
         porClave.put(clave, new Opcion(clave, texto, grupoEnCurso, icono, boton, nombre, detalle, contador, ayuda, punto));
+        Grupo g = grupos.get(grupoEnCurso);
+        if (g != null) {
+            g.claves.add(clave);
+        }
+        boton.selectedProperty().addListener((obs, antes, ahora) -> {
+            Grupo suyo = grupos.get(porClave.get(clave).grupo());
+            if (suyo != null) {
+                aplicarGrupo(suyo);
+            }
+        });
         aplicarCompacto();
         return boton;
+    }
+
+    /** Ícono de la pantalla abierta: el encabezado de la página lo muestra en su cuadro naranja. */
+    private static final javafx.beans.property.StringProperty ICONO_ACTUAL =
+            new javafx.beans.property.SimpleStringProperty();
+
+    public static javafx.beans.property.ReadOnlyStringProperty iconoActualProperty() {
+        return ICONO_ACTUAL;
     }
 
     /** Marca la opción como activa y actualiza la ruta de la barra superior. */
@@ -202,6 +314,7 @@ public class MenuLateral extends VBox {
             return;
         }
         o.boton().setSelected(true);
+        ICONO_ACTUAL.set(o.icono());
         grupoActual.set(o.grupo());
         paginaActual.set(o.texto());
     }
@@ -229,6 +342,10 @@ public class MenuLateral extends VBox {
         String accesible = o.texto() + (n > 0 ? ", " + n + " pendientes" : "");
         o.boton().setAccessibleText(accesible);
         o.ayuda().setText(n > 0 ? o.texto() + " (" + n + ")" : o.texto());
+        Grupo g = grupos.get(o.grupo());
+        if (g != null) {
+            aplicarGrupo(g);
+        }
     }
 
     /** Segunda línea de una opción ("2 en su mínimo"); {@code alerta} la resalta. */
@@ -307,6 +424,7 @@ public class MenuLateral extends VBox {
             altoSegunDetalle(o);
         }
         titulosGrupo.forEach((l, t) -> l.setText(c ? "" : t));
+        grupos.values().forEach(this::aplicarGrupo);
         alternar.setGraphic(new FontIcon("mdi2d-dock-left"));
         alternar.setAccessibleText("Contraer menú");
         alternar.setTooltip(new Tooltip("Dejar solo los íconos del menú"));

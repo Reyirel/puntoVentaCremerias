@@ -66,7 +66,6 @@ public class ComprasPagina extends Pagina {
     private TablaDatos<CompraService.Resumen> compras;
     private ResumenMetricas.Metrica metricaTotal;
     private ResumenMetricas.Metrica metricaCompras;
-    private ResumenMetricas.Metrica metricaBonificadas;
     private ResumenMetricas.Metrica metricaDevuelto;
     private PanelDetalle detalle;
     private MaestroDetalle maestro;
@@ -111,7 +110,7 @@ public class ComprasPagina extends Pagina {
         pestanaProveedores = pestanas.agregar("Proveedores");
         pestanaDevoluciones = pestanas.agregar("Devoluciones a proveedor");
 
-        desde = new DatePicker(LocalDate.now().minusDays(30));
+        desde = new DatePicker(LocalDate.now().minusDays(29));
         hasta = new DatePicker(LocalDate.now());
         for (DatePicker p : List.of(desde, hasta)) {
             p.setEditable(false);
@@ -150,7 +149,7 @@ public class ComprasPagina extends Pagina {
             del.getStyleClass().add("etiqueta-filtro");
             Label al = new Label("al");
             al.getStyleClass().add("etiqueta-filtro");
-            periodoActual = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
+            periodoActual = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
             periodoActual.setAlignment(Pos.CENTER_LEFT);
         }
         if (periodoActual.getParent() instanceof javafx.scene.layout.Pane padre) {
@@ -165,7 +164,6 @@ public class ComprasPagina extends Pagina {
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Comprado").principal();
         metricaCompras = resumen.agregar("Compras");
-        metricaBonificadas = resumen.agregar("Con bonificación");
         metricaDevuelto = resumen.agregar("Devuelto a proveedores");
 
         barraCompras = new BarraHerramientas();
@@ -232,10 +230,11 @@ public class ComprasPagina extends Pagina {
         List<CompraService.Resumen> visibles = compras.visibles();
         metricaTotal.setValor(Dinero.formatear(visibles.stream().mapToLong(CompraService.Resumen::totalCentavos).sum()))
                 .setContexto(periodoTexto());
-        metricaCompras.setValor(visibles.size())
-                .setContexto(Texto.plural(visibles.stream().mapToInt(CompraService.Resumen::lineas).sum(), "línea", "líneas"));
         long conBonificacion = visibles.stream().filter(CompraService.Resumen::conBonificacion).count();
-        metricaBonificadas.setValor(conBonificacion).setContexto("Compras con mercancía regalada");
+        metricaCompras.setValor(visibles.size())
+                .setContexto(conBonificacion == 0
+                        ? Texto.plural(visibles.stream().mapToInt(CompraService.Resumen::lineas).sum(), "producto", "productos")
+                        : conBonificacion + (conBonificacion == 1 ? " con mercancía regalada" : " con mercancía regalada"));
         barraCompras.exportar(compras, "Compras");        barraCompras.setResultados(compras.mostrados() == compras.total() ? Texto.plural(compras.total(), "compra", "compras")
                 : Texto.numero(compras.mostrados()) + " de " + Texto.plural(compras.total(), "compra", "compras"));
     }
@@ -356,7 +355,7 @@ public class ComprasPagina extends Pagina {
         devoluciones.etiqueta("Compensación", CompraService.DevolucionResumen::tratamiento, CompraService.Tratamiento::nombre,
                 t -> t == CompraService.Tratamiento.POR_DEFINIR ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(210);
         devoluciones.dinero("Costo", CompraService.DevolucionResumen::costoCentavos).ancho(120)
-                .ayuda("Lo que valía al costo la mercancía que salió del almacén.");
+                .ayuda("Lo que costó la mercancía que salió del almacén.");
         devoluciones.texto("Registró", CompraService.DevolucionResumen::usuario).ancho(170).oculta();
         devoluciones.setVacio(new EstadoVacio("mdi2k-keyboard-return", "No hay devoluciones a proveedor en estas fechas.",
                 "Si algo llegó mal o caducado, regrésalo con «Devolver a proveedor»."));
@@ -528,7 +527,7 @@ public class ComprasPagina extends Pagina {
             return;
         }
         if (d.isAfter(h)) {
-            a.avisos().advertencia("El periodo no es válido: «del» es después de «al».");
+            a.avisos().advertencia("Revisa las fechas: la primera es después de la segunda.");
             return;
         }
         compras.cargando("Cargando compras…");

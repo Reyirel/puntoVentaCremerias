@@ -45,7 +45,7 @@ final class SiguientePaso {
     /** Después de crear uno solo se pregunta directo ({@link DialogoDondeSeVende#recienCreado}). */
     static void trasVariosProductos(AdminContexto a, int cuantos, Runnable alTerminar) {
         a.avisos().conAccion("Siguiente paso: di en qué sucursales se " + (cuantos == 1 ? "vende el producto que agregaste."
-                : "venden los " + cuantos + " productos que agregaste."), "Asignar productos",
+                : "venden los " + cuantos + " productos que agregaste."), "Poner mínimos y máximos",
                 () -> DialogoAsignar.mostrar(a, null, alTerminar));
     }
 
@@ -99,7 +99,7 @@ final class SiguientePaso {
         }, c -> {
             if (!c.estado().precios()) {
                 a.avisos().conAccion("Siguiente paso: pon cuánto le ganas. Es una sola vez y de ahí sale el precio de venta.",
-                        "Definir margen", () -> DialogoMargen.mostrar(a, () -> trasCompra(a, productos)));
+                        "Poner ganancia", () -> DialogoMargen.mostrar(a, () -> trasCompra(a, productos)));
                 return;
             }
             if (c.ordenes() > 0) {
@@ -116,10 +116,10 @@ final class SiguientePaso {
                         "Elegir sucursales", () -> DialogoDondeSeVende.mostrar(a, p, verSurtidos));
             } else if (!c.sinSucursal().isEmpty()) {
                 a.avisos().conAccion("Siguiente paso: di en qué sucursales se venden los " + c.sinSucursal().size()
-                        + " productos nuevos.", "Asignar productos", () -> DialogoAsignar.mostrar(a, primera, verSurtidos));
+                        + " productos nuevos.", "Poner mínimos y máximos", () -> DialogoAsignar.mostrar(a, primera, verSurtidos));
             } else if (primera != null && c.estado().sinProductos().stream().anyMatch(s -> s.id().equals(primera.id()))) {
                 a.avisos().conAccion("Siguiente paso: di qué productos va a vender " + primera.nombre() + ".",
-                        "Asignar productos", () -> DialogoAsignar.mostrar(a, primera, verSurtidos));
+                        "Poner mínimos y máximos", () -> DialogoAsignar.mostrar(a, primera, verSurtidos));
             } else if (primera != null) {
                 a.avisos().conAccion("Siguiente paso: súrtele a " + primera.nombre() + ", que todavía no tiene mercancía.",
                         "Surtir ahora", () -> DialogoSurtido.paraSucursal(a, primera, verSurtidos));

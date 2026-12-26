@@ -44,6 +44,10 @@
             <center>
                 <StackPane fx:id="contenido" styleClass="contenido-principal"/>
             </center>
+            <bottom>
+                <!-- Barra de abajo, siempre a la vista: tamaño de letra, atajos, versión y hora. -->
+                <HBox fx:id="barraInferior" styleClass="barra-inferior" alignment="CENTER_LEFT" spacing="6"/>
+            </bottom>
         </BorderPane>
     </center>
 </BorderPane>

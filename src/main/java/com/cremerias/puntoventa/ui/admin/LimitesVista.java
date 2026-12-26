@@ -59,7 +59,7 @@ final class LimitesVista {
         REVISAR("Máximo menor que el mínimo", Etiqueta.Tono.PELIGRO),
         EN_MINIMO("En su mínimo", Etiqueta.Tono.AVISO),
         CONTROLADO("Con reposición", Etiqueta.Tono.EXITO),
-        SIN_CONTROL("Sin control", Etiqueta.Tono.NEUTRO);
+        SIN_CONTROL("Sin mínimo", Etiqueta.Tono.NEUTRO);
 
         final String texto;
         final Etiqueta.Tono tono;
@@ -71,7 +71,7 @@ final class LimitesVista {
     }
 
     private enum Filtro {
-        TODOS("Todos los productos"), CON_CONTROL("Con reposición"), SIN_CONTROL("Sin control"),
+        TODOS("Todos los productos"), CON_CONTROL("Con mínimo"), SIN_CONTROL("Sin mínimo"),
         EN_MINIMO("En su mínimo"), MODIFICADOS("Con cambios sin guardar");
 
         final String texto;
@@ -145,7 +145,7 @@ final class LimitesVista {
     private Sucursal sucursalCargada;
     private boolean revirtiendo;
 
-    /** @param alAsignar abre «Asignar productos» para la sucursal que se está viendo */
+    /** @param alAsignar abre «Poner mínimos y máximos» para la sucursal que se está viendo */
     LimitesVista(AdminContexto a, Consumer<Sucursal> alAsignar) {
         this.a = a;
         this.alAsignar = alAsignar;
@@ -212,7 +212,7 @@ final class LimitesVista {
         tabla.marcar("modificada", Editable::modificado);
         tabla.setVacio(new EstadoVacio("mdi2t-tune-vertical", "Esta sucursal aún no tiene productos.",
                 "Elige cuáles va a vender; ahí mismo les pones su mínimo y su máximo.")
-                .accion("Asignar productos", "mdi2p-plus", () -> alAsignar.accept(sucursal.getValue())));
+                .accion("Poner mínimos y máximos", "mdi2p-plus", () -> alAsignar.accept(sucursal.getValue())));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar));
 
         barraCambios = new BarraCambios(this::confirmarDescartar, this::guardar);
@@ -440,7 +440,7 @@ final class LimitesVista {
                 long faltan = lista.stream().filter(f -> !suyos.contains(f.producto().id())).count();
                 if (faltan > 0) {
                     a.avisos().conAccion(de.nombre() + " vende " + Texto.plural(faltan, "producto", "productos") + " que "
-                            + destino.nombre() + " todavía no tiene.", "Asignar productos", () -> alAsignar.accept(destino));
+                            + destino.nombre() + " todavía no tiene.", "Poner mínimos y máximos", () -> alAsignar.accept(destino));
                 }
             }, e -> a.avisos().error(AdminContexto.mensaje(e)));
         };

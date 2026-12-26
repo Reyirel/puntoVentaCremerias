@@ -182,7 +182,7 @@ public class RutasPagina extends Pagina {
      * Mientras la página está a la vista (y sin ninguna ventana abierta encima) vuelve a consultar la
      * nube cada 20 segundos: lo que suben los teléfonos aparece sin pulsar «Actualizar».
      */
-    static void refrescarSolo(Node raiz, Runnable cargar) {
+    public static void refrescarSolo(Node raiz, Runnable cargar) {
         javafx.animation.Timeline t = new javafx.animation.Timeline(new javafx.animation.KeyFrame(
                 javafx.util.Duration.seconds(20), e -> {
                     if (raiz.getScene() != null && raiz.isVisible() && !hayVentana(raiz)) {

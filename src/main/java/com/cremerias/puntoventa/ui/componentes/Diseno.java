@@ -27,7 +27,7 @@ public final class Diseno {
     public static final double ESPACIO_XXL = 32;
 
     public static final double RADIO_CONTROL = 6;
-    public static final double RADIO_PANEL = 10;
+    public static final double RADIO_PANEL = 14;
     public static final double RADIO_DIALOGO = 12;
 
     public static final double ALTO_CONTROL = 36;

@@ -45,7 +45,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * «Asignar productos»: qué va a vender una sucursal, con su mínimo y su máximo de una vez. Se marcan
+ * «Poner mínimos y máximos»: qué va a vender una sucursal, con su mínimo y su máximo de una vez. Se marcan
  * del catálogo o se copian los de otra sucursal. Al guardar, lo que tiene máximo se pide solo.
  */
 final class DialogoAsignar {
@@ -125,7 +125,7 @@ final class DialogoAsignar {
     private DialogoAsignar(AdminContexto a, List<Sucursal> activas, Sucursal elegida, Runnable alTerminar) {
         this.a = a;
         this.alTerminar = alTerminar;
-        d = new Dialogo("Asignar productos", "Marca lo que va a vender y pon su mínimo y su máximo: al llegar al "
+        d = new Dialogo("Poner mínimos y máximos", "Marca lo que va a vender y pon su mínimo y su máximo: al llegar al "
                 + "mínimo, la sucursal pide sola lo que le falta.", "mdi2v-view-list-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(940);
 

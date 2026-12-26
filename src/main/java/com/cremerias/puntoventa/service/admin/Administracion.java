@@ -26,6 +26,8 @@ public class Administracion {
     private final AlertaService alertas;
     private final BitacoraService bitacora;
     private final PuestaEnMarchaService puestaEnMarcha;
+    private final CompletarDatosService completar;
+    private final HistoriaProductoService historia;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
         this.sucursales = new SucursalService(database, dispositivoId);
@@ -47,6 +49,8 @@ public class Administracion {
         this.alertas = new AlertaService(database, reloj, dispositivoId);
         this.bitacora = new BitacoraService(database);
         this.puestaEnMarcha = new PuestaEnMarchaService(database);
+        this.completar = new CompletarDatosService(database, dispositivoId);
+        this.historia = new HistoriaProductoService(database);
     }
 
     public SucursalService sucursales() {
@@ -55,6 +59,16 @@ public class Administracion {
 
     public UsuarioService usuarios() {
         return usuarios;
+    }
+
+    /** Lo que les falta a los productos (código de barras, categoría, costo) y cómo completarlo. */
+    public CompletarDatosService completar() {
+        return completar;
+    }
+
+    /** Todo lo que entró y salió de un producto en un lugar, con cuánto había antes y después. */
+    public HistoriaProductoService historia() {
+        return historia;
     }
 
     public ProductoAdminService productos() {

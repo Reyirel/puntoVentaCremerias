@@ -44,7 +44,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Todo lo de cada sucursal en un solo lugar: qué productos vende («Asignar productos»), cuánto tiene, con
+ * Todo lo de cada sucursal en un solo lugar: qué productos vende («Poner mínimos y máximos»), cuánto tiene, con
  * qué mínimo y máximo, a qué precio y cuánto se vende. La misma lista en varias vistas para que cada
  * columna se lea completa; «Mínimos y máximos» ({@link LimitesVista}) es la única que se edita.
  */
@@ -147,16 +147,16 @@ public class ProductosSucursalPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        Button asignar = Ui.principal("Asignar productos", "mdi2p-playlist-plus");
+        Button asignar = Ui.principal("Poner mínimos y máximos", "mdi2t-tune-variant");
         asignar.setOnAction(e -> asignar(enLimites() ? limites.sucursal() : elegida()));
         VBox pagina = Ui.pagina("Productos por sucursal",
                 "Qué vende cada sucursal, cuánto tiene y con qué mínimo y máximo.", asignar);
 
         limites = new LimitesVista(a, this::asignar);
         vista = new Segmentado<Vista>()
-                .opcion(Vista.INVENTARIO, "Inventario", "mdi2p-package-variant-closed")
+                .opcion(Vista.INVENTARIO, "Existencias", "mdi2p-package-variant-closed")
                 .opcion(Vista.LIMITES, "Mínimos y máximos", "mdi2t-tune-vertical")
-                .opcion(Vista.PRECIOS, "Precios y costos", "mdi2t-tag-outline")
+                .opcion(Vista.PRECIOS, "Precio y ganancia", "mdi2t-tag-outline")
                 .opcion(Vista.VENTAS, "Ventas y rotación", "mdi2c-chart-timeline-variant");
         LocalDate hoy = LocalDate.now();
         desdeVendido = new DatePicker(hoy.minusDays(29));
@@ -214,7 +214,7 @@ public class ProductosSucursalPagina extends Pagina {
                 (f, v) -> f.fila().maximo().signum() == 0 ? "—" : Cantidades.formatear(f.fila().producto().unidad(), v))
                 .numero().ancho(110).ayuda("Al llegar aquí, la sucursal pide lo que le falta.").columna()));
         columnasInventario.add(secundaria(tabla.formato("Máximo", f -> f.fila().maximo(),
-                (f, v) -> v.signum() == 0 ? "Sin control" : Cantidades.formatear(f.fila().producto().unidad(), v))
+                (f, v) -> v.signum() == 0 ? "Sin mínimo" : Cantidades.formatear(f.fila().producto().unidad(), v))
                 .numero().ancho(116).ayuda("Lo que se pide es hasta llegar a este máximo. «Sin control» = no se pide solo.")
                 .columna()));
         // Todas las filas dicen su estado (una celda vacía parece un error); lo normal va en gris para
@@ -335,7 +335,7 @@ public class ProductosSucursalPagina extends Pagina {
         }
         return new EstadoVacio("mdi2s-storefront-outline", s == TODAS ? "Ninguna sucursal tiene productos todavía."
                 : s.nombre() + " todavía no tiene productos.", "Elige cuáles va a vender, con su mínimo y su máximo.")
-                .accion("Asignar productos", "mdi2p-playlist-plus", () -> asignar(elegida()));
+                .accion("Poner mínimos y máximos", "mdi2p-playlist-plus", () -> asignar(elegida()));
     }
 
     /**

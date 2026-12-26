@@ -102,6 +102,16 @@ public class GastoRepository {
         }
     }
 
+    /** Deshace una eliminación: el gasto vuelve a contar. */
+    public void restaurar(Connection c, String id) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE gastos SET eliminado_en = NULL, actualizado_en = ? WHERE id = ?")) {
+            ps.setString(1, Tiempo.ahora());
+            ps.setString(2, id);
+            ps.executeUpdate();
+        }
+    }
+
     private static Gasto mapear(ResultSet rs) throws SQLException {
         return new Gasto(rs.getString(1), rs.getString(2), rs.getString(3), Tiempo.leer(rs.getString(4)),
                 CategoriaGasto.valueOf(rs.getString(5)), TipoGasto.valueOf(rs.getString(6)), rs.getString(7),

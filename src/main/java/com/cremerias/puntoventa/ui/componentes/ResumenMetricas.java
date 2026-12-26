@@ -14,21 +14,75 @@ import org.kordamp.ikonli.javafx.FontIcon;
  */
 public class ResumenMetricas extends HBox {
 
+    /**
+     * Quien quiere la pantalla limpia oculta los números de arriba en todas las listas a la vez; se
+     * recuerda entre sesiones.
+     */
+    private static final javafx.beans.property.BooleanProperty OCULTO = new javafx.beans.property.SimpleBooleanProperty(false);
+    private static java.util.function.Consumer<Boolean> alGuardar = x -> {
+    };
+
+    public static void configurar(boolean oculto, java.util.function.Consumer<Boolean> guardar) {
+        OCULTO.set(oculto);
+        alGuardar = guardar == null ? x -> {
+        } : guardar;
+    }
+
+    private static final String SIEMPRE_OCULTA = "resumen.siempreOculta";
+
+    /** Una métrica que esta pantalla no usa: queda fuera aunque se muestre el resumen. */
+    public static void quitar(javafx.scene.Node metrica) {
+        metrica.getProperties().put(SIEMPRE_OCULTA, Boolean.TRUE);
+        metrica.setVisible(false);
+        metrica.setManaged(false);
+    }
+
+    private final javafx.scene.control.Button alternar = new javafx.scene.control.Button();
+    private final javafx.beans.value.ChangeListener<Boolean> alCambiar = (o, x, y) -> aplicar();
+
     public ResumenMetricas() {
         getStyleClass().add("resumen-metricas");
+        setMinHeight(Region.USE_PREF_SIZE);
         setAlignment(Pos.CENTER_LEFT);
         setFillHeight(true);
+        alternar.getStyleClass().addAll("flat", "boton-resumen");
+        alternar.setMinWidth(Region.USE_PREF_SIZE);
+        alternar.setOnAction(e -> {
+            OCULTO.set(!OCULTO.get());
+            alGuardar.accept(OCULTO.get());
+        });
+        getChildren().add(alternar);
+        OCULTO.addListener(new javafx.beans.value.WeakChangeListener<>(alCambiar));
+        aplicar();
+    }
+
+    private void aplicar() {
+        boolean oculto = OCULTO.get();
+        for (javafx.scene.Node n : getChildren()) {
+            if (n != alternar) {
+                boolean ver = !oculto && !Boolean.TRUE.equals(n.getProperties().get(SIEMPRE_OCULTA));
+                n.setVisible(ver);
+                n.setManaged(ver);
+            }
+        }
+        alternar.setText(oculto ? "Ver resumen" : "Ocultar");
+        alternar.setGraphic(new org.kordamp.ikonli.javafx.FontIcon(oculto ? "mdi2c-chevron-down" : "mdi2e-eye-off-outline"));
+        alternar.setTooltip(new javafx.scene.control.Tooltip(oculto ? "Mostrar los números de arriba" : "Ocultar resumen"));
+        alternar.setAccessibleText(oculto ? "Ver resumen" : "Ocultar resumen");
+        pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("oculto"), oculto);
     }
 
     public Metrica agregar(String etiqueta) {
-        if (!getChildren().isEmpty()) {
+        int i = getChildren().indexOf(alternar);
+        if (i > 0) {
             Region separador = new Region();
             separador.getStyleClass().add("metrica-separador");
-            getChildren().add(separador);
+            getChildren().add(i++, separador);
         }
         Metrica m = new Metrica(etiqueta);
         HBox.setHgrow(m, Priority.ALWAYS);
-        getChildren().add(m);
+        getChildren().add(i, m);
+        aplicar();
         return m;
     }
 
@@ -55,9 +109,53 @@ public class ResumenMetricas extends HBox {
             icono.setVisible(false);
             HBox fila = new HBox(6, valor, icono);
             fila.setAlignment(Pos.CENTER_LEFT);
+            // Cada número en su tarjeta, con un ícono en círculo que dice de qué es sin leer la etiqueta.
+            FontIcon simbolo = new FontIcon(iconoPara(texto));
+            javafx.scene.layout.StackPane insignia = new javafx.scene.layout.StackPane(simbolo);
+            insignia.getStyleClass().add("metrica-insignia");
+            Region espacio = new Region();
+            HBox.setHgrow(espacio, Priority.ALWAYS);
+            HBox arriba = new HBox(8, etiqueta, espacio, insignia);
+            arriba.setAlignment(Pos.CENTER_LEFT);
             setMaxWidth(Double.MAX_VALUE);
             setMinWidth(Region.USE_PREF_SIZE);
-            getChildren().addAll(etiqueta, fila, contexto);
+            getChildren().addAll(arriba, fila, contexto);
+        }
+
+        /** El ícono según de qué es el número: dinero, tickets, cajas, devoluciones… */
+        static String iconoPara(String etiqueta) {
+            String t = Texto.normalizar(etiqueta);
+            if (t.contains("cancel") || t.contains("devuel") || t.contains("no llego")) {
+                return "mdi2u-undo-variant";
+            }
+            if (t.contains("caja")) {
+                return "mdi2c-cash-register";
+            }
+            if (t.contains("credito") || t.contains("debe")) {
+                return "mdi2c-credit-card-outline";
+            }
+            if (t.contains("vend") || t.contains("compr") || t.contains("costo") || t.contains("efectivo")
+                    || t.contains("gast") || t.contains("ganan") || t.contains("total") || t.contains("dinero")
+                    || t.contains("pag") || t.contains("queda") || t.contains("valor") || t.contains("comision")) {
+                return "mdi2c-cash-multiple";
+            }
+            if (t.contains("ticket") || t.contains("corte") || t.contains("venta")) {
+                return "mdi2r-receipt-text-outline";
+            }
+            if (t.contains("surtid") || t.contains("envi")) {
+                return "mdi2t-truck-delivery-outline";
+            }
+            if (t.contains("producto") || t.contains("existencia") || t.contains("inventario") || t.contains("agotad")
+                    || t.contains("minimo")) {
+                return "mdi2p-package-variant-closed";
+            }
+            if (t.contains("sucursal") || t.contains("tienda")) {
+                return "mdi2s-store-outline";
+            }
+            if (t.contains("usuario") || t.contains("persona") || t.contains("emplead") || t.contains("chofer")) {
+                return "mdi2a-account-outline";
+            }
+            return "mdi2c-chart-box-outline";
         }
 
         /**

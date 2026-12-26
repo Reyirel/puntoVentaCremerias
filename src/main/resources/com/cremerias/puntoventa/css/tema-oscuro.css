@@ -25,6 +25,15 @@
     -nav-texto-activo: #FFFFFF;
     -nav-titulo: #808A96;
     -nav-borde: #22282F;
+    -nav-icono: #B9C1CA;
+    -nav-icono-activo: #F2A65A;
+    -nav-marca-texto: #FFFFFF;
+    -nav-alerta: #F2A65A;
+    -nav-foco: #F2A65A;
+    -nav-neutro-fondo: #3A424D;
+    -nav-neutro-texto: #E5E8EC;
+    -nav-sombra: transparent;
+    -grafito: #101317;
     /* Más clara que el fondo oscuro para que la barra de cambios se distinga. */
     -barra-cambios: #2C333C;
 

@@ -89,35 +89,38 @@ public final class GuiasPantallas {
             Map.entry("caja", CAJA),
             Map.entry("sup.caja", CAJA),
 
-            Map.entry("avisos", new Guia("Avisos",
-                    "Es tu lista de pendientes: aquí aparece todo lo que necesita que tú hagas algo. "
-                            + "Revísala al empezar el día y cada que el menú marque un número.",
-                    List.of(e("mdi2b-bell-ring-outline", "Llega un aviso"),
-                            e("mdi2e-eye-outline", "Léelo"),
-                            e("mdi2g-gesture-tap", "Pulsa su botón"),
-                            e("mdi2c-check-circle-outline", "Se quita de la lista")),
+            Map.entry("avisos", new Guia("Inicio",
+                    "Es lo primero que ves: lo que está pendiente, con su número, y lo que haces todos "
+                            + "los días. Revísalo al empezar el día.",
+                    List.of(e("mdi2f-format-list-checks", "Mira «Por hacer»"),
+                            e("mdi2g-gesture-tap", "Toca la tarjeta"),
+                            e("mdi2c-check-circle-outline", "Resuélvelo allá"),
+                            e("mdi2h-home-outline", "Vuelve al Inicio")),
                     List.of(
                             p("mdi2f-flag-checkered", "«Primeros pasos»",
-                                    "Mientras falte algo para empezar a vender, aquí sale qué hacer y en "
+                                    "Mientras falte algo para empezar a vender, arriba sale qué hacer y en "
                                             + "qué orden: sucursales, personal, productos, compra y surtido. Cada "
                                             + "paso tiene su botón y se palomea solo."),
+                            p("mdi2f-format-list-checks", "«Por hacer»",
+                                    "Va en grupos: primero lo urgente, luego lo que se arregla en un momento y "
+                                            + "lo que se captura con la nota en la mano. Toca una tarjeta y te lleva "
+                                            + "a resolverlo; empieza por «Empieza aquí»."),
+                            p("mdi2b-barcode-scan", "Productos sin código o sin categoría",
+                                    "Se completan ahí mismo, uno tras otro: escaneas el código (o eliges la "
+                                            + "categoría), Enter, y aparece el siguiente. «Saltar este» lo deja para "
+                                            + "otro momento."),
                             p("mdi2a-account-lock-outline", "Alguien no pudo entrar",
-                                    "Un empleado quiso entrar fuera de su horario y el sistema no lo "
-                                            + "dejó. Si está bien que trabaje, pulsa «Dar acceso»: podrá entrar una "
-                                            + "vez. Si no, déjalo así."),
-                            p("mdi2c-clipboard-list-outline", "Órdenes por surtir",
-                                    "Cuando a una sucursal se le acaba algo, pide sola lo que le falta. "
-                                            + "«Ir a órdenes» te lleva a revisarlo y decidir qué se le manda."),
+                                    "Un empleado quiso entrar fuera de su horario. Si está bien que trabaje, "
+                                            + "pulsa «Dar acceso»: podrá entrar una vez. Si no, déjalo así."),
                             p("mdi2t-tag-off-outline", "Productos sin venta",
-                                    "Llevan días sin venderse en alguna sucursal. «Productos por "
-                                            + "sucursal» te lleva a verlos, para ofertarlos o regresarlos al "
-                                            + "almacén."),
-                            p("mdi2a-alert-outline", "Inventario que no cuadra",
-                                    "Si algo quedó en negativo o una sucursal recibió menos de lo que se "
-                                            + "le mandó, aquí se avisa para que lo aclares."),
-                            p("mdi2r-refresh", "Se actualiza sola",
-                                    "No hace falta salir y volver a entrar: los avisos de otras cajas "
-                                            + "llegan solos en unos segundos.")))),
+                                    "«Ver cuáles» te enseña los que llevan días sin venderse. «Cambiar cuándo "
+                                            + "avisar» pone cuántos días esperar en cada sucursal."),
+                            p("mdi2g-gesture-tap-button", "«Lo de todos los días»",
+                                    "Abajo están los botones de lo que más se hace: nueva compra, nuevo "
+                                            + "surtido, nuevo producto, ventas de hoy y cortes de caja."),
+                            p("mdi2r-refresh", "Se actualiza solo",
+                                    "No hace falta salir y volver a entrar: lo de otras cajas llega solo en "
+                                            + "unos segundos.")))),
 
             Map.entry("productos", new Guia("Productos",
                     "Aquí está el catálogo: todos los productos que maneja el negocio. Se dan de alta una "
@@ -147,33 +150,41 @@ public final class GuiasPantallas {
                                     "Escribe o escanea en el buscador para encontrarlo. «Editar» cambia "
                                             + "sus datos. Si escaneas uno que no existe, aparece «Nuevo producto» "
                                             + "con el código ya puesto."),
+                            p("mdi2c-checkbox-multiple-marked-outline", "Cambiar varios de un jalón",
+                                    "Pulsa «Marcar varios», palomea los que quieras y abajo elige «Categoría» "
+                                            + "o «Marca» para ponerles la misma a todos. Si te equivocas, pulsa "
+                                            + "«Deshacer» en el aviso."),
+                            p("mdi2h-history", "«Su historia»",
+                                    "En el menú ⋯ de un producto, «Su historia» enseña todo lo que entró y "
+                                            + "salió (compras, surtidos, ventas, ajustes), con cuánto había antes "
+                                            + "y después."),
                             p("mdi2i-information-outline", "Dar de alta no le pone mercancía",
                                     "El producto nace en 0: regístralo en Compras y luego súrtelo a tus "
-                                            + "sucursales. Su precio sale solo de tu margen (Precios y márgenes).")))),
+                                            + "sucursales. Su precio sale solo de tu ganancia («Cambiar precios»).")))),
 
-            Map.entry("precios", new Guia("Precios y márgenes",
+            Map.entry("precios", new Guia("Cambiar precios",
                     "Aquí decides cuánto ganas. Pones un porcentaje sobre el costo y el sistema calcula "
                             + "solo el precio de venta de cada producto.",
                     List.of(e("mdi2c-cart-arrow-down", "Compras a un costo"),
-                            e("mdi2p-percent-outline", "Se le suma tu margen"),
+                            e("mdi2p-percent-outline", "Se le suma tu ganancia"),
                             e("mdi2c-currency-usd", "Sale el precio de venta"),
                             e("mdi2s-storefront-outline", "Llega a las cajas al surtir")),
                     List.of(
-                            p("mdi2p-percent-outline", "El margen",
+                            p("mdi2p-percent-outline", "La ganancia",
                                     "Es el porcentaje que se le suma al costo. Ejemplo: si un producto "
-                                            + "cuesta $20 y el margen es 30 %, se vende en $26."),
-                            p("mdi2s-sitemap-outline", "Tres canales, cada uno con su margen",
+                                            + "cuesta $20 y la ganancia es 30 %, se vende en $26."),
+                            p("mdi2s-sitemap-outline", "Tres tipos de cliente, cada uno con su ganancia",
                                     "«Público en sucursal» es el precio al cliente en la caja. «Bodega a "
                                             + "cremerías» y «Ruta de la Sierra» son lo que se le cobra a una "
                                             + "sucursal o a una ruta por lo que le surtes."),
-                            p("mdi2p-plus-circle-outline", "«Nueva regla»",
-                                    "Pone el margen de todos los productos, de una categoría o de uno "
+                            p("mdi2p-plus-circle-outline", "«Poner ganancia»",
+                                    "Pone la ganancia de todos los productos, de una categoría o de uno "
                                             + "solo; en todas las sucursales o en una, y desde la fecha que digas."),
                             p("mdi2p-package-variant-closed", "«Mayoreo»",
                                     "Para cobrar más barato cuando compran mucho: en esa pestaña, «Nueva "
                                             + "escala» pide desde qué cantidad aplica, el precio y hasta qué fecha."),
                             p("mdi2f-format-list-bulleted", "«Lista de precios»",
-                                    "Los precios de hoy, producto por producto. «Margen de este producto» "
+                                    "Los precios de hoy, producto por producto. «Ganancia de este producto» "
                                             + "le da otro porcentaje solo a ese.")))),
 
             Map.entry("almacen", new Guia("Inventario del almacén",
@@ -250,7 +261,7 @@ public final class GuiasPantallas {
                                     "Pulsa «Nuevo surtido» y elige a qué sucursal o ruta va. Escanea cada producto que "
                                             + "subes al camión; una caja de 12 suma 12 y «3*código» suma 3."),
                             p("mdi2a-arrow-collapse-down", "Atajo: lo que está en su mínimo",
-                                    "«Lo que está en su mínimo» llena el surtido con lo que le hace falta a esa sucursal. "
+                                    "«Agregar lo que le falta» (sale si la sucursal tiene productos en su mínimo) llena el surtido. "
                                             + "Puedes cambiar las cantidades antes de surtir."),
                             p("mdi2c-clipboard-check-outline", "Revisa la carga",
                                     "«Verificar la carga con escáner» te dice qué está completo y qué falta antes de "
@@ -260,7 +271,7 @@ public final class GuiasPantallas {
                                             + "teléfono. Si se te pasó, búscalo aquí y pulsa el botón del código QR de su renglón."),
                             p("mdi2s-storefront-outline", "La sucursal lo recibe",
                                     "Mientras no lo reciben, dice «Por recibir». Si llegó algo de menos o dañado, aparece "
-                                            + "en «Diferencias» para que lo aclares.")))),
+                                            + "en «Lo que no llegó bien» (el botón sale solo cuando hay algo) para que lo aclares.")))),
 
             Map.entry("ordenes", new Guia("Órdenes de reabasto",
                     "Cuando un producto llega a su mínimo en una sucursal, el sistema pide solo lo que le "
@@ -306,7 +317,7 @@ public final class GuiasPantallas {
                                             + "productos o su surtido. Toca la sucursal para ver sus pasos, cada "
                                             + "uno con su botón."),
                             p("mdi2s-sitemap-outline", "«Canal de precios»",
-                                    "Con qué margen se le cobra a la sucursal lo que le surtes. No cambia "
+                                    "Con qué ganancia se le cobra a la sucursal lo que le surtes. No cambia "
                                             + "el precio que paga el cliente en la caja."),
                             p("mdi2p-pencil-outline", "Editar o dar de baja",
                                     "«Editar» (el lápiz) cambia sus datos. Si una sucursal cierra, usa "
@@ -315,18 +326,18 @@ public final class GuiasPantallas {
             Map.entry("productos-sucursal", new Guia("Productos por sucursal",
                     "Aquí dices qué vende cada sucursal y ves cuánto tiene, con qué mínimo y máximo, a "
                             + "qué precio y cuánto ha vendido.",
-                    List.of(e("mdi2p-playlist-plus", "Pulsa «Asignar productos»"),
+                    List.of(e("mdi2p-playlist-plus", "Pulsa «Poner mínimos y máximos»"),
                             e("mdi2s-storefront-outline", "Eliges la sucursal"),
                             e("mdi2c-checkbox-marked-outline", "Marcas lo que va a vender"),
                             e("mdi2t-tune-vertical", "Le pones su mínimo y su máximo")),
                     List.of(
-                            p("mdi2p-playlist-plus", "«Asignar productos»",
+                            p("mdi2p-playlist-plus", "«Poner mínimos y máximos»",
                                     "Elige la sucursal y marca lo que va a vender, con su mínimo y su "
                                             + "máximo. «Copiar de otra sucursal» trae los de una tienda parecida, "
                                             + "para no capturar todo otra vez."),
                             p("mdi2v-view-list", "Cuatro vistas de la misma lista",
-                                    "«Inventario» dice cuánto tiene cada una; en «Mínimos y máximos» los "
-                                            + "cambias; «Precios y costos» y «Ventas y rotación» dicen a cuánto y "
+                                    "«Existencias» dice cuánto tiene cada una; en «Mínimos y máximos» los "
+                                            + "cambias; «Precio y ganancia» y «Ventas y rotación» dicen a cuánto y "
                                             + "qué tanto se vende."),
                             p("mdi2m-magnify", "Busca y filtra",
                                     "Escribe o escanea un producto, o elige una sucursal o un estado "
@@ -374,7 +385,7 @@ public final class GuiasPantallas {
                                     "Con el botón «Devolución» (F7) y el ticket del cliente. Aquí "
                                             + "aparecen con su folio, quién la hizo y por qué."),
                             p("mdi2c-calendar-range", "Filtra por fecha",
-                                    "Usa «Periodo» para ver un día, una semana o un mes.")))),
+                                    "Usa el botón de fechas para ver un día, una semana o un mes.")))),
 
             Map.entry("rutas", new Guia("Rutas y camiones",
                     "Aquí ves lo que hacen los camiones que venden en la calle: qué vendió cada uno, si hizo su chequeo, "
@@ -477,7 +488,7 @@ public final class GuiasPantallas {
                     List.of(e("mdi2c-cash-minus", "Pagas algo"),
                             e("mdi2p-plus-circle-outline", "«Nuevo gasto»"),
                             e("mdi2f-form-textbox", "Qué se pagó y cuánto"),
-                            e("mdi2c-chart-line", "Se resta de la utilidad")),
+                            e("mdi2c-chart-line", "Se resta de la ganancia")),
                     List.of(
                             p("mdi2p-plus-circle-outline", "Anotar un gasto",
                                     "Elige arriba la sucursal y el mes. Pulsa «Nuevo gasto» y escribe qué se pagó, cuánto y "
@@ -495,8 +506,8 @@ public final class GuiasPantallas {
                             e("mdi2r-receipt", "Ves su ticket")),
                     List.of(
                             p("mdi2c-calendar-range", "Elige las fechas y la sucursal",
-                                    "Empieza en «Hoy». Cambia «Del» y «al», o usa el botón de atajos (esta semana, "
-                                            + "este mes…). Arriba eliges una sucursal o todas."),
+                                    "Empieza en «Hoy». Toca ese botón para ver Ayer, Últimos 7 días, Este mes… o «Otras "
+                                            + "fechas» para elegir el día que quieras. Junto eliges una sucursal o todas."),
                             p("mdi2m-magnify", "Busca una venta",
                                     "Escribe el folio del ticket, el nombre del cajero o la forma de pago."),
                             p("mdi2c-close-circle-outline", "«Solo canceladas»",
@@ -571,13 +582,13 @@ public final class GuiasPantallas {
             Map.entry("comisiones", new Guia("Comisiones",
                     "Aquí defines premios para los vendedores: por llegar a una meta o por cada producto vendido. "
                             + "El sistema calcula cuánto le toca a cada quien.",
-                    List.of(e("mdi2p-plus-circle-outline", "«Nueva regla»"),
+                    List.of(e("mdi2p-plus-circle-outline", "«Nueva comisión»"),
                             e("mdi2t-target", "Pones la meta y el premio"),
                             e("mdi2c-cash-register", "Venden"),
                             e("mdi2c-calculator", "«Calcular»")),
                     List.of(
-                            p("mdi2p-plus-circle-outline", "Crear una regla",
-                                    "Pulsa «Nueva regla». Elige si es por meta de venta, por meta de un producto o por "
+                            p("mdi2p-plus-circle-outline", "Crear una comisión",
+                                    "Pulsa «Nueva comisión». Elige si es por meta de venta, por meta de un producto o por "
                                             + "cada pieza vendida, y cuánto se paga."),
                             p("mdi2c-calculator", "«Calcular»",
                                     "En la pestaña «Comisiones ganadas», elige el periodo y pulsa «Calcular»: sale cuánto le "
@@ -595,10 +606,10 @@ public final class GuiasPantallas {
                                             + "semana, este mes o el anterior. Al principio eliges qué sucursal ver."),
                             p("mdi2c-chart-line", "Las tarjetas de arriba",
                                     "Cuánto se vendió, cuánto se ganó (la venta menos lo que costó) y cómo vas contra la "
-                                            + "meta. Más abajo, «Utilidad neta» ya descuenta gastos, nómina y mermas."),
+                                            + "meta. Más abajo, «Lo que te queda» ya descuenta gastos, nómina y mermas."),
                             p("mdi2t-target", "Pon la meta del mes",
                                     "Pulsa «Capturar meta» y escribe cuánto quieres vender. También puedes poner meta de "
-                                            + "kilos, de artículos por ticket y de utilidad."),
+                                            + "kilos, de artículos por ticket y de ganancia."),
                             p("mdi2c-chart-bar", "Las gráficas",
                                     "La venta por día o por mes y, hasta abajo, la comparación entre sucursales, para ver "
                                             + "cuál va mejor.")))),
@@ -613,7 +624,7 @@ public final class GuiasPantallas {
                             p("mdi2m-magnify", "Busca",
                                     "Escribe un folio, un usuario o una palabra para encontrar la acción."),
                             p("mdi2c-calendar-range", "Filtra por fecha",
-                                    "Usa «Periodo» para ver solo un día o una semana."),
+                                    "Usa el botón de fechas para ver solo un día o una semana."),
                             p("mdi2l-lock-outline", "No se puede borrar",
                                     "Nada de lo que aparece aquí se puede cambiar ni borrar.")))),
 
@@ -688,7 +699,7 @@ public final class GuiasPantallas {
                                             + "de la caja."),
                             p("mdi2e-eye-outline", "Lo que ya se regresó",
                                     "Cada devolución con su ticket, quién la hizo y el motivo. Usa "
-                                            + "«Periodo» para ver otras fechas.")))),
+                                            + "el botón de fechas para ver otras.")))),
 
             Map.entry("sup.productos", new Guia("Productos",
                     "Aquí consultas lo que tiene tu tienda: cuánto queda de cada producto y a qué precio se vende.",
@@ -699,7 +710,7 @@ public final class GuiasPantallas {
                                     "Escribe el nombre o escanea el producto."),
                             p("mdi2f-filter-outline", "Filtra por estado",
                                     "«En mínimo»: se están acabando y el sistema ya los pidió al almacén. «Agotados»: ya no "
-                                            + "hay. «Para ofertar»: llevan tiempo sin venderse, conviene ofrecerlos."),
+                                            + "hay. «Se venden poco»: llevan tiempo sin venderse, conviene ofrecerlos."),
                             p("mdi2i-information-outline", "Solo consulta",
                                     "Aquí no se cambia nada: la existencia baja con cada venta y sube con cada surtido del "
                                             + "almacén.")))),

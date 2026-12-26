@@ -45,7 +45,7 @@ import java.util.stream.Stream;
 public class ProductosVista {
 
     private enum Estado {
-        TODOS("Todos los estados"), OFERTAR("Para ofertar"), EN_MINIMO("En mínimo"), AGOTADOS("Agotados"),
+        TODOS("Todos los estados"), OFERTAR("Se venden poco"), EN_MINIMO("En mínimo"), AGOTADOS("Agotados"),
         CON_EXISTENCIA("Con existencia"), SIN_SURTIR("Aún sin surtir");
 
         final String texto;
@@ -79,19 +79,15 @@ public class ProductosVista {
         this.avisos = navegador.avisos();
         this.sucursalId = ctx.sesionActual().obtener().orElseThrow().usuario().sucursalId();
 
-        Button actualizar = Ui.secundario("Actualizar", "mdi2r-refresh");
-        actualizar.setOnAction(e -> {
-            actualizar();
-            avisos.info("Información actualizada.");
-        });
         VBox pagina = Ui.pagina("Productos", sucursalId == null
                 ? "Tu usuario no tiene una sucursal asignada."
-                : ctx.nombreSucursal(sucursalId) + " · solo consulta. La existencia baja con cada venta registrada en caja.",
-                actualizar);
+                : ctx.nombreSucursal(sucursalId) + " · solo consulta. La existencia baja con cada venta registrada en caja y se pone al día sola.");
+        // Sin botón «Actualizar»: se vuelve a leer sola cada 20 segundos mientras está a la vista.
+        com.cremerias.puntoventa.ui.admin.RutasPagina.refrescarSolo(pagina, () -> actualizar(false));
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaProductos = resumen.agregar("Productos").principal();
-        metricaOfertar = resumen.agregar("Para ofertar");
+        metricaOfertar = resumen.agregar("Se venden poco");
         metricaMinimo = resumen.agregar("En su mínimo");
         metricaAgotados = resumen.agregar("Agotados");
 
@@ -102,7 +98,7 @@ public class ProductosVista {
         barra.setAlCambiar(this::filtrar);
         // Tocar una tarjeta muestra solo esos productos (un clic en lugar de abrir el filtro).
         metricaProductos.alPulsar("Ver todos los productos", () -> estado.setValue(Estado.TODOS));
-        metricaOfertar.alPulsar("Ver solo los productos para ofertar", () -> estado.setValue(Estado.OFERTAR));
+        metricaOfertar.alPulsar("Ver solo los que se venden poco", () -> estado.setValue(Estado.OFERTAR));
         metricaMinimo.alPulsar("Ver solo los productos en su mínimo", () -> estado.setValue(Estado.EN_MINIMO));
         metricaAgotados.alPulsar("Ver solo los productos agotados", () -> estado.setValue(Estado.AGOTADOS));
 
@@ -110,7 +106,7 @@ public class ProductosVista {
         tabla.producto("Producto", f -> f.producto().nombre(), ProductosVista::detalle, f -> f.producto().categoria()).flexible(260);
         tabla.cantidad("Existencia", Fila::existencia, f -> f.producto().unidad()).ancho(130);
         tabla.dosLineas("Precio de venta", ProductosVista::precioPrincipal, ProductosVista::otrosPrecios).ancho(240);
-        tabla.formato("Mín. / máx.", Fila::maximo, (f, v) -> v.signum() == 0 ? "Sin control"
+        tabla.formato("Mín. / máx.", Fila::maximo, (f, v) -> v.signum() == 0 ? "Sin mínimo"
                 : Cantidades.formatear(f.producto().unidad(), f.minimo()) + " / " + Cantidades.formatear(f.producto().unidad(), v))
                 .numero().ancho(170).ayuda("Con el máximo en 0, el producto no se pide solo.");
         tabla.nodo("Estado", this::estado).ancho(200).exportar(this::estadoTexto)
@@ -130,11 +126,18 @@ public class ProductosVista {
     }
 
     public void actualizar() {
+        actualizar(true);
+    }
+
+    /** Sin «Cargando…» cuando se pone al día sola, para que la lista no parpadee. */
+    private void actualizar(boolean mostrarCarga) {
         if (sucursalId == null) {
             tabla.setDatos(List.of());
             return;
         }
-        tabla.cargando("Cargando productos…");
+        if (mostrarCarga) {
+            tabla.cargando("Cargando productos…");
+        }
         carga.cargar(() -> new Datos(
                 // Primero los que hay que reabastecer: ahí llega el supervisor desde el aviso de mínimos.
                 // Al final, los que el administrador le asignó y todavía no le llegan.
@@ -148,7 +151,7 @@ public class ProductosVista {
             long agotados = d.filas().stream().filter(Fila::agotado).count();
             metricaProductos.setValor(d.filas().size());
             metricaOfertar.setValor(paraOfertar.size())
-                    .setContexto(paraOfertar.isEmpty() ? "Nada que ofertar" : "Llevan su plazo sin venderse")
+                    .setContexto(paraOfertar.isEmpty() ? "Todo se está vendiendo" : "Conviene ofrecerlos")
                     .setTono(paraOfertar.isEmpty() ? null : Etiqueta.Tono.AVISO);
             metricaMinimo.setValor(enMinimo).setTono(enMinimo > 0 ? Etiqueta.Tono.AVISO : null);
             metricaAgotados.setValor(agotados).setTono(agotados > 0 ? Etiqueta.Tono.PELIGRO : null);
@@ -194,7 +197,7 @@ public class ProductosVista {
         }
         SinVenta s = paraOfertar.get(f.producto().id());
         if (s != null) {
-            Label ofertar = Etiqueta.de("Ofertar · " + AvisoSinVenta.formatear(s.sinVender()), Etiqueta.Tono.AVISO);
+            Label ofertar = Etiqueta.de("Se vende poco · " + AvisoSinVenta.formatear(s.sinVender()), Etiqueta.Tono.AVISO);
             ofertar.setTooltip(new Tooltip("Plazo sin venta: " + s.plazo()));
             chips.getChildren().add(ofertar);
         }

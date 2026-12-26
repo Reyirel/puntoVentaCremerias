@@ -12,6 +12,9 @@ public class ConfigLocalRepository {
     public static final String TEMA = "ui.tema";
     public static final String MOVIMIENTO_REDUCIDO = "ui.movimiento_reducido";
     public static final String MENU_COMPACTO = "ui.menu_compacto";
+    /** Más el nombre del grupo: «1» plegado, «0» abierto. */
+    public static final String MENU_PLEGADO = "ui.menu_plegado.";
+    public static final String RESUMEN_OCULTO = "ui.resumen_oculto";
     public static final String TICKET_NEGRITAS = "ticket.todo_en_negritas";
     public static final String TAMANO_INTERFAZ = "ui.tamano";
     /** «Primeros pasos» encogido a un renglón. */

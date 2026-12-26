@@ -380,7 +380,7 @@ final class DialogoSurtido {
         // Sin margen y sin precio anterior no hay de dónde sacar el precio: se dice una vez, con la salida.
         HBox avisoPrecios = Formulario.nota("mdi2t-tag-off-outline", "", "aviso");
         Label textoPrecios = (Label) avisoPrecios.getChildren().getLast();
-        Button definirMargen = Ui.boton("Definir margen", "mdi2p-percent-outline", "small");
+        Button definirMargen = Ui.boton("Poner ganancia", "mdi2p-percent-outline", "small");
         definirMargen.setMinWidth(Region.USE_PREF_SIZE);
         avisoPrecios.getChildren().add(definirMargen);
         avisoPrecios.setAlignment(Pos.CENTER_LEFT);
@@ -398,7 +398,7 @@ final class DialogoSurtido {
         bloqueCredito.visibleProperty().bind(pago.valorProperty().isEqualTo(Pago.CREDITO));
         bloqueCredito.managedProperty().bind(bloqueCredito.visibleProperty());
         VBox resumen = new VBox(8,
-                Ui.texto("Se envía (al costo)", "surtido-etiqueta"), totalCosto, totalInterno,
+                Ui.texto("Lo que costó lo que se envía", "surtido-etiqueta"), totalCosto, totalInterno,
                 new Separator(),
                 Ui.texto("Valor a precio de venta", "surtido-etiqueta"), totalVenta, numProductos, resumenCarga, bloqueCredito);
         resumen.getStyleClass().add("surtido-resumen");
@@ -429,7 +429,7 @@ final class DialogoSurtido {
             totalVenta.setText(Dinero.formatear(venta));
             avisoPrecios.setVisible(sinPrecio > 0 && sucursal.getValue() != null);
             textoPrecios.setText((sinPrecio == 1 ? "1 producto no tiene" : sinPrecio + " productos no tienen")
-                    + " precio de venta. Escríbelo en su renglón, o define tu margen una sola vez y se calcula solo.");
+                    + " precio de venta. Escríbelo en su renglón, o pon tu ganancia una sola vez y se calcula solo.");
         };
 
         // Lo que no necesita la base se actualiza al instante; el costeo por lotes y el saldo llegan después.
@@ -524,7 +524,7 @@ final class DialogoSurtido {
                 }
                 pintarPrecios.run();
                 totalCosto.setText(Dinero.formatear(costo));
-                totalInterno.setText(s == null ? "" : interno == costo ? "Se le carga a la sucursal al costo"
+                totalInterno.setText(s == null ? "" : interno == costo ? "Se le carga a la sucursal lo que costó"
                         : "Se le carga a la sucursal " + Dinero.formatear(interno) + " (precio interno)");
                 if (c.saldo() != null) {
                     saldoActual.setText("Hoy: " + Dinero.formatear(c.saldo()));
@@ -542,7 +542,7 @@ final class DialogoSurtido {
                 return; // se están agregando varios: se dibuja una sola vez al final
             }
             grid.getChildren().clear();
-            String[] titulos = {"Producto", "Cantidad", "Costo (por lotes)", "Precios en la sucursal",
+            String[] titulos = {"Producto", "Cantidad", "Lo que costó", "Precios en la sucursal",
                     "Valor de venta", ""};
             for (int i = 0; i < titulos.length; i++) {
                 Label t = new Label(titulos[i]);
@@ -740,13 +740,16 @@ final class DialogoSurtido {
         notas.setPromptText("Notas para el ticket (opcional)");
 
         // Llena de un clic lo que la sucursal tiene en su mínimo, hasta su máximo (sin pasar de lo que hay en el almacén).
-        String textoMinimos = "Lo que está en su mínimo";
+        // Solo aparece cuando sirve: una sucursal elegida con productos en su mínimo (antes era un botón gris sin explicación).
+        String textoMinimos = "Agregar lo que le falta";
         Button llenarMinimos = new Button(textoMinimos, new FontIcon("mdi2a-arrow-collapse-up"));
-        llenarMinimos.getStyleClass().add("small");
+        llenarMinimos.getStyleClass().addAll("small", "accent");
         llenarMinimos.setMinWidth(Region.USE_PREF_SIZE);
         llenarMinimos.setTooltip(new javafx.scene.control.Tooltip(
                 "Agrega los productos de esta sucursal que llegaron a su mínimo, con lo que les falta para su máximo"));
         llenarMinimos.setDisable(true);
+        llenarMinimos.setVisible(false);
+        llenarMinimos.managedProperty().bind(llenarMinimos.visibleProperty());
         Cargador minimos = new Cargador();
         Runnable[] llenarAhora = new Runnable[1];
         java.util.function.BiConsumer<Sucursal, Faltantes> llenarCon = (destino, faltantes) -> {
@@ -808,10 +811,14 @@ final class DialogoSurtido {
                 int n = f.enMinimo().size();
                 llenarMinimos.setText(n == 0 ? textoMinimos : textoMinimos + " · " + n);
                 llenarMinimos.setDisable(n == 0);
+                llenarMinimos.setVisible(n > 0);
                 if (agregarlos) {
                     llenarCon.accept(destino, f);
                 }
-            }, e -> llenarMinimos.setDisable(true));
+            }, e -> {
+                llenarMinimos.setDisable(true);
+                llenarMinimos.setVisible(false);
+            });
         };
         llenarAhora[0] = () -> revisarMinimos.accept(true);
         llenarMinimos.setOnAction(e -> {
@@ -1042,7 +1049,7 @@ final class DialogoSurtido {
         Map<String, Long> conMargen = sucursal == null || costoBase == 0 ? Map.of()
                 : a.admin().precios().preciosPublicosSugeridos(l.producto, costoBase, sucursal.id(), LocalDate.now());
         GridPane grid = new GridPane(14, 10);
-        String[] titulos = {"Presentación", "Contiene", "Costo aprox.", "Precio anterior", "Promedio", "Con margen",
+        String[] titulos = {"Presentación", "Contiene", "Costo aprox.", "Precio anterior", "Promedio", "Con ganancia",
                 "Precio de venta"};
         for (int i = 0; i < titulos.length; i++) {
             Label t = new Label(titulos[i]);
@@ -1154,7 +1161,7 @@ final class DialogoSurtido {
         d.agregarBoton("Cancelar", null, d::cerrar, "flat");
         if (!conMargen.isEmpty()) {
             d.separarBotones();
-            d.agregarBoton("Usar precio con margen", "mdi2p-percent-outline", () -> {
+            d.agregarBoton("Usar precio con ganancia", "mdi2p-percent-outline", () -> {
                 fijo.setSelected(true);
                 conMargen.forEach((id, precio) -> {
                     CampoDinero campo = campos.get(id);

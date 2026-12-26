@@ -97,17 +97,17 @@ final class PrimerosPasos {
         p.add(new Paso(e.productos(), "Da de alta tus productos",
                 "Nombre, categoría, si es por pieza o por kilo, y su código de barras. Una sola vez para todas las sucursales.",
                 "Nuevo producto", () -> a.irA().accept("productos#nuevo")));
-        p.add(new Paso(hay && e.sinProductos().isEmpty(), "Di qué vende cada sucursal, con su mínimo y su máximo",
-                falta(e.sinProductos(), "Al llegar a su mínimo, la sucursal pide sola lo que le falta para el máximo."),
-                "Asignar productos", () -> DialogoAsignar.mostrar(a, primera(e.sinProductos()), alCambiar)));
+        // Qué vende cada sucursal no es un paso aparte: lo que se le surte queda como suyo. Sus mínimos y
+        // máximos (para que pida sola) se ponen después, en «Productos por sucursal».
         p.add(new Paso(e.compra(), "Registra tu primera compra",
                 "Así entra la mercancía al almacén, con lo que te costó.",
                 "Nueva compra", () -> DialogoCompra.abrir(a, alCambiar)));
         p.add(new Paso(e.precios(), "Pon cuánto le ganas",
                 "Un porcentaje, una sola vez: con él se calcula solo el precio de venta de cada producto.",
-                "Definir margen", () -> DialogoMargen.mostrar(a, alCambiar)));
+                "Poner ganancia", () -> DialogoMargen.mostrar(a, alCambiar)));
         p.add(new Paso(hay && e.sinSurtir().isEmpty(), "Surte a cada sucursal",
-                falta(e.sinSurtir(), "Al surtirle, la mercancía sale del almacén y su caja ya la puede vender."),
+                falta(e.sinSurtir(), "Al surtirle, la mercancía sale del almacén y su caja ya la puede vender. Lo que le "
+                        + "surtes queda como lo que vende esa sucursal."),
                 "Surtir", () -> surtir(primera(e.sinSurtir()))));
         return p;
     }

@@ -2,6 +2,8 @@ package com.cremerias.puntoventa;
 
 import com.cremerias.puntoventa.ui.Fuentes;
 import com.cremerias.puntoventa.ui.Navegador;
+import com.cremerias.puntoventa.config.AppPaths;
+import com.cremerias.puntoventa.config.InstanciaUnica;
 import com.cremerias.puntoventa.ui.Splash;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -29,6 +31,12 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) {
+        // Una sola caja por computadora: si ya está abierta, se pone al frente y esta se cierra.
+        if (!InstanciaUnica.apartar(AppPaths.home(), () -> Platform.runLater(() -> alFrente(stage)))) {
+            log.info("La caja ya estaba abierta; se trajo al frente");
+            Platform.exit();
+            return;
+        }
         servicios = getHostServices();
         Fuentes.cargar();
         cargarIcono(stage);
@@ -71,8 +79,22 @@ public class App extends Application {
         Platform.exit();
     }
 
+    /** Trae la ventana al frente cuando alguien intenta abrir la caja otra vez. */
+    private static void alFrente(Stage stage) {
+        if (!stage.isShowing()) {
+            return;
+        }
+        stage.setIconified(false);
+        stage.toFront();
+        stage.requestFocus();
+        // Windows a veces no deja robar el foco: un instante "siempre encima" la hace visible.
+        stage.setAlwaysOnTop(true);
+        stage.setAlwaysOnTop(false);
+    }
+
     @Override
     public void stop() {
+        InstanciaUnica.soltar();
         // Al conectar la caja a la nube el navegador pasa a un contexto nuevo.
         AppContext actual = navegador != null ? navegador.contexto() : contexto;
         if (actual != null) {

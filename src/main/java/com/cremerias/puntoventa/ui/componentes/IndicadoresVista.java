@@ -169,7 +169,7 @@ public class IndicadoresVista {
 
     private ScrollPane construir() {
         EncabezadoPagina encabezado = new EncabezadoPagina("Indicadores", sucursalesSeleccionables != null
-                ? "Venta, utilidad y avance de meta de cada sucursal, calculados de las ventas registradas."
+                ? "Venta, ganancia y avance de meta de cada sucursal, calculados de las ventas registradas."
                 : nombreSucursal.apply(usuario.sucursalId()) + " · calculados de las ventas registradas.");
         VBox pagina = new VBox(Diseno.ESPACIO_L, encabezado, construirFiltros());
         pagina.getStyleClass().add("pagina");
@@ -313,8 +313,8 @@ public class IndicadoresVista {
 
     private Node construirTarjetas() {
         tarjetaVenta = new Tarjeta("Venta neta").principal();
-        tarjetaUtilidad = new Tarjeta("Utilidad bruta");
-        tarjetaMargen = new Tarjeta("Margen bruto");
+        tarjetaUtilidad = new Tarjeta("Ganancia de lo vendido");
+        tarjetaMargen = new Tarjeta("Ganancia en %");
         tarjetaMeta = new Tarjeta("Avance de la meta del mes");
         tarjetaMeta.conBarra();
         HBox fila = new HBox(Diseno.ESPACIO_L, tarjetaVenta, tarjetaUtilidad, tarjetaMargen, tarjetaMeta);
@@ -438,13 +438,13 @@ public class IndicadoresVista {
         grid.add(grupoVentas, 0, 0);
         grid.add(grupoKilos, 1, 0);
         if (esAdmin) {
-            grupoUtilidad = new Grupo("Utilidad neta");
-            grupoUtilidad.agregar("bruta", "Utilidad bruta");
+            grupoUtilidad = new Grupo("Lo que te queda");
+            grupoUtilidad.agregar("bruta", "Ganancia de lo vendido");
             grupoUtilidad.agregar("gastos", "Gastos del periodo");
             grupoUtilidad.agregar("nomina", "Nómina del periodo");
             grupoUtilidad.agregar("mermas", "Mermas y caducidades (al costo)");
-            grupoUtilidad.agregar("neta", "Utilidad neta");
-            grupoUtilidad.agregar("margen", "Margen neto");
+            grupoUtilidad.agregar("neta", "Lo que te queda (ya con gastos)");
+            grupoUtilidad.agregar("margen", "Lo que te queda en %");
             grid.add(grupoUtilidad, 0, 1);
             grid.add(grupoInventario, 1, 1);
         } else {
@@ -489,13 +489,13 @@ public class IndicadoresVista {
         tablaConsolidado.dosLineas("Sucursal", f -> f.sucursal().nombre(), f -> f.sucursal().codigo()).flexible(170);
         tablaConsolidado.dinero("Venta", IndicadoresService.ConsolidadoFila::ventaNeta).ancho(120);
         tablaConsolidado.dinero("Costo", IndicadoresService.ConsolidadoFila::costoVenta).ancho(120);
-        tablaConsolidado.dinero("Utilidad bruta", IndicadoresService.ConsolidadoFila::utilidadBruta).ancho(130);
+        tablaConsolidado.dinero("Ganancia", IndicadoresService.ConsolidadoFila::utilidadBruta).ancho(130);
         tablaConsolidado.dinero("Gastos", IndicadoresService.ConsolidadoFila::gastosCentavos).ancho(120);
-        tablaConsolidado.dinero("Utilidad neta", IndicadoresService.ConsolidadoFila::utilidadNeta).ancho(130);
+        tablaConsolidado.dinero("Te queda", IndicadoresService.ConsolidadoFila::utilidadNeta).ancho(130);
         tablaConsolidado.formato("Meta venta", f -> f.cumplimientoPct().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
                 .numero().ancho(110).ayuda("Avance de la meta de venta del mes (solo si el periodo es un mes).");
         tablaConsolidado.formato("Avance total", f -> f.avanceTotalPonderado().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
-                .numero().ancho(110).ayuda("Todas sus metas juntas: venta, kilos, artículos por ticket y utilidad.");
+                .numero().ancho(110).ayuda("Todas sus metas juntas: venta, kilos, artículos por ticket y ganancia.");
         tablaConsolidado.tabla().setPrefHeight(40 + 5 * 44 + 2);
         tablaConsolidado.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales activas.", null).compacto());
         VBox panelTabla = new VBox(tablaConsolidado.tabla());
@@ -624,13 +624,13 @@ public class IndicadoresVista {
         IndicadoresService.Resumen r = d.resumen();
         boolean sinVentas = d.ventas().tickets() == 0;
         periodoTexto.setText(textoPeriodo(d.desde(), d.hasta(), r.diasEnPeriodo())
-                + ". Cuentan solo las ventas completadas; el costo es el real de cada lote vendido.");
+                + ". Cuentan solo las ventas completadas; el costo es lo que de verdad costó lo vendido.");
 
         tarjetaVenta.valor(Dinero.formatear(r.ventaNeta()), sinVentas ? "Sin ventas registradas en el periodo"
                 : Texto.plural(d.ventas().tickets(), "ticket", "tickets") + " · promedio diario " + Dinero.formatear(r.promedioDiario()));
         tarjetaUtilidad.valor(Dinero.formatear(r.utilidadBruta()), "Costo de lo vendido " + Dinero.formatear(r.costoVenta()));
         tarjetaMargen.valor(sinVentas ? "—" : porcentaje(r.margenPct()),
-                sinVentas ? "Sin ventas: no hay margen que calcular" : "Utilidad bruta entre la venta neta");
+                sinVentas ? "Sin ventas: no hay ganancia que calcular" : "Cuánto ganas de cada $100 que vendes");
         tarjetaMargen.sinDato(sinVentas);
         pintarMeta(d);
         pintarGrafica(d);
@@ -876,7 +876,7 @@ public class IndicadoresVista {
                 Formulario.seccionSeparada("Otras metas", "Opcionales. Las que dejes vacías no suman en el avance total.",
                         Formulario.fila(Formulario.opcional("Kilos vendidos", campoKilos),
                                 Formulario.opcional("Artículos por ticket", campoArticulos)),
-                        Formulario.opcional("Utilidad (%)", Formulario.conUnidad(campoUtilidad, "%"))));
+                        Formulario.opcional("Ganancia (%)", Formulario.conUnidad(campoUtilidad, "%"))));
         Runnable guardar = () -> {
             long venta = campoVenta.centavosOCero();
             BigDecimal kilos = campoKilos.gramos().orElse(null);

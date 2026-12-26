@@ -88,7 +88,6 @@ public class CortesController {
     private EncabezadoPagina encabezado;
     private ComboBox<Sucursal> filtroSucursal;
     private ResumenMetricas.Metrica metricaAbiertas;
-    private ResumenMetricas.Metrica metricaVendido;
     private ResumenMetricas.Metrica metricaEfectivo;
     private ResumenMetricas.Metrica metricaCortes;
     private Label contadorAbiertas;
@@ -114,12 +113,9 @@ public class CortesController {
 
     @FXML
     private void initialize() {
-        Button refrescar = new Button("Actualizar", new FontIcon("mdi2r-refresh"));
-        refrescar.setOnAction(e -> {
-            actualizar();
-            avisos.info("Información actualizada.");
-        });
+        // Sin botón «Actualizar»: la pantalla se pone al día sola cada 20 segundos mientras está a la vista.
         encabezado = new EncabezadoPagina("Cortes de caja", null);
+        com.cremerias.puntoventa.ui.admin.RutasPagina.refrescarSolo(encabezado, () -> actualizar(false));
         if (esAdministrador) {
             filtroSucursal = new ComboBox<>();
             filtroSucursal.setAccessibleText("Sucursal");
@@ -135,15 +131,12 @@ public class CortesController {
                     return filtroSucursal.getValue();
                 }
             });
-            encabezado.acciones(filtroSucursal, refrescar);
-        } else {
-            encabezado.acciones(refrescar);
+            encabezado.acciones(filtroSucursal);
         }
         encabezado.setDescripcion(descripcion());
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaAbiertas = resumen.agregar("Cajas abiertas").principal();
-        metricaVendido = resumen.agregar("Vendido en cajas abiertas");
         metricaEfectivo = resumen.agregar("Efectivo por recoger");
         metricaCortes = resumen.agregar("Cortes de hoy");
 
@@ -255,12 +248,19 @@ public class CortesController {
     }
 
     public void actualizar() {
+        actualizar(true);
+    }
+
+    /** Sin «Cargando…» cuando se pone al día sola, para que la tabla no parpadee. */
+    private void actualizar(boolean mostrarCarga) {
         if (sucursalId == null && !esAdministrador) {
             return;
         }
         LocalDate dia = fecha.getValue() == null ? LocalDate.now() : fecha.getValue();
         String sucursal = sucursalId;
-        tablaCortes.cargando("Cargando cortes…");
+        if (mostrarCarga) {
+            tablaCortes.cargando("Cargando cortes…");
+        }
         carga.cargar(() -> new Datos(ctx.caja().abiertosDeSucursal(sucursal), ctx.caja().cortesDelDia(sucursal, LocalDate.now()),
                 ctx.caja().cortesDelDia(sucursal, dia)), this::pintar,
                 e -> tablaCortes.error("No se pudieron cargar los cortes.", Errores.mensaje(e), this::actualizar));
@@ -277,8 +277,8 @@ public class CortesController {
         long vendidoCortes = d.cortesHoy().stream().mapToLong(CorteRealizado::totalVendido).sum();
         long diferencias = d.cortesHoy().stream().mapToLong(CorteRealizado::diferencia).sum();
         metricaAbiertas.setValor(d.abiertas().size())
-                .setContexto(d.abiertas().isEmpty() ? "Todas con su corte" : "Pendientes de corte");
-        metricaVendido.setValor(Dinero.formatear(vendidoAbiertas));
+                .setContexto(d.abiertas().isEmpty() ? "Todas con su corte"
+                        : "Llevan " + Dinero.formatear(vendidoAbiertas) + " vendido");
         metricaEfectivo.setValor(Dinero.formatear(efectivoPorRecoger)).setContexto("Fondo + efectivo + entradas − retiros");
         metricaCortes.setValor(d.cortesHoy().size() + " · " + Dinero.formatear(vendidoCortes))
                 .setContexto(diferencias == 0 ? (d.cortesHoy().isEmpty() ? "Aún no hay cortes hoy" : "Sin diferencias")

@@ -65,7 +65,7 @@ public class PreciosPagina extends Pagina {
 
     /** Filtro de canal, con la opción que no filtra. */
     private enum FiltroCanal {
-        TODOS("Todos los canales", null), PUBLICO("Público en sucursal", ReglaPrecio.Canal.PUBLICO),
+        TODOS("Todos los clientes", null), PUBLICO("Público en sucursal", ReglaPrecio.Canal.PUBLICO),
         BODEGA("Bodega a cremerías", ReglaPrecio.Canal.BODEGA_SUCURSAL),
         RUTA("Ruta de la Sierra", ReglaPrecio.Canal.RUTA_SIERRA);
 
@@ -79,7 +79,7 @@ public class PreciosPagina extends Pagina {
     }
 
     private enum Mostrar {
-        VIGENTES("Vigentes y programadas"), TODAS("Incluir vencidas e inactivas");
+        VIGENTES("Las de hoy y las que vienen"), TODAS("También las que ya terminaron");
 
         final String texto;
 
@@ -157,7 +157,7 @@ public class PreciosPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Precios y márgenes";
+        return "Cambiar precios";
     }
 
     @Override
@@ -169,7 +169,7 @@ public class PreciosPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        nuevo = Ui.principal("Nueva regla", "mdi2p-plus");
+        nuevo = Ui.principal("Poner ganancia", "mdi2p-plus");
         nuevo.setOnAction(e -> {
             if (pestanaMayoreo.isSelected()) {
                 formularioEscala();
@@ -177,11 +177,11 @@ public class PreciosPagina extends Pagina {
                 formularioRegla(null);
             }
         });
-        VBox pagina = Ui.pagina("Precios y márgenes",
+        VBox pagina = Ui.pagina("Cambiar precios",
                 "Cuánto le ganas a lo que compras: de aquí sale el precio de cada producto al surtirlo.", nuevo);
 
         Pestanas pestanas = new Pestanas();
-        pestanaReglas = pestanas.agregar("Márgenes por canal");
+        pestanaReglas = pestanas.agregar("Ganancia por cliente");
         pestanaMayoreo = pestanas.agregar("Mayoreo");
         pestanaLista = pestanas.agregar("Lista de precios");
 
@@ -193,7 +193,7 @@ public class PreciosPagina extends Pagina {
             zona.getChildren().setAll(pestanaReglas.isSelected() ? vistaReglas
                     : pestanaMayoreo.isSelected() ? vistaEscalas : vistaLista);
             nuevo.setVisible(!pestanaLista.isSelected());
-            nuevo.setText(pestanaMayoreo.isSelected() ? "Nueva escala" : "Nueva regla");
+            nuevo.setText(pestanaMayoreo.isSelected() ? "Nueva escala" : "Poner ganancia");
             if (pestanaLista.isSelected()) {
                 cargarLista();
             }
@@ -214,7 +214,7 @@ public class PreciosPagina extends Pagina {
 
         barraReglas = new BarraHerramientas();
         barraReglas.buscador("Buscar producto o categoría");
-        filtroCanal = barraReglas.filtro("Canal", new ComboBox<>(FXCollections.observableArrayList(FiltroCanal.values())),
+        filtroCanal = barraReglas.filtro("Cliente", new ComboBox<>(FXCollections.observableArrayList(FiltroCanal.values())),
                 FiltroCanal.TODOS, f -> f.texto);
         filtroCanal.setValue(FiltroCanal.TODOS);
         mostrarReglas = barraReglas.filtro("Mostrar", new ComboBox<>(FXCollections.observableArrayList(Mostrar.values())),
@@ -224,7 +224,7 @@ public class PreciosPagina extends Pagina {
 
         reglas = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         reglas.setClave(ReglaPrecio::id);
-        reglas.etiqueta("Canal", ReglaPrecio::canal, ReglaPrecio.Canal::nombre, PreciosPagina::tono).ancho(170);
+        reglas.etiqueta("Cliente", ReglaPrecio::canal, ReglaPrecio.Canal::nombre, PreciosPagina::tono).ancho(170);
         reglas.dosLineas("Aplica a", this::alcance, r -> donde(r.sucursalId())).flexible(220);
         reglas.dosLineas("Porcentaje", PreciosService::porcentaje, PreciosPagina::equivalente).ancho(200)
                 .orden(Comparator.comparing((String s) -> s));
@@ -238,10 +238,10 @@ public class PreciosPagina extends Pagina {
                 Accion.<ReglaPrecio>menu("mdi2c-cancel", r -> "Desactivar", this::desactivarRegla)
                         .si(ReglaPrecio::activo).peligrosa());
         reglas.marcar("atenuada", r -> situacion(r) == Situacion.INACTIVA || situacion(r) == Situacion.VENCIDA);
-        reglas.setVacio(new EstadoVacio("mdi2p-percent-outline", "No hay reglas de precio.",
-                "Sin reglas, lo surtido se cobra al costo y no se sugieren precios al público.")
-                .accion("Nueva regla", "mdi2p-plus", () -> formularioRegla(null)));
-        reglas.setSinResultados(EstadoVacio.sinResultados("No encontramos reglas con estos filtros.", barraReglas::limpiar));
+        reglas.setVacio(new EstadoVacio("mdi2p-percent-outline", "No hay ganancias.",
+                "Sin ganancias, lo surtido se cobra a lo que costó y no se sugieren precios al público.")
+                .accion("Poner ganancia", "mdi2p-plus", () -> formularioRegla(null)));
+        reglas.setSinResultados(EstadoVacio.sinResultados("No encontramos ganancias con estos filtros.", barraReglas::limpiar));
         reglas.setAlActivar(r -> {
             if (r.activo()) {
                 formularioRegla(r);
@@ -305,8 +305,8 @@ public class PreciosPagina extends Pagina {
         reglas.setFiltro(r -> (f.canal == null || f.canal == r.canal()) && situacion(r).visible(m)
                 && (t.isEmpty() || Texto.contiene(alcance(r), t) || Texto.contiene(donde(r.sucursalId()), t)
                 || Texto.contiene(r.folio(), t) || Texto.contiene(r.notas(), t)));
-        barraReglas.exportar(reglas, "Margenes");        barraReglas.setResultados(reglas.mostrados() == reglas.total() ? Texto.plural(reglas.total(), "regla", "reglas")
-                : Texto.numero(reglas.mostrados()) + " de " + Texto.plural(reglas.total(), "regla", "reglas"));
+        barraReglas.exportar(reglas, "Ganancias");        barraReglas.setResultados(reglas.mostrados() == reglas.total() ? Texto.plural(reglas.total(), "ganancia", "ganancias")
+                : Texto.numero(reglas.mostrados()) + " de " + Texto.plural(reglas.total(), "ganancia", "ganancias"));
     }
 
     private void actualizarMetricas(List<ReglaPrecio> lista) {
@@ -319,21 +319,21 @@ public class PreciosPagina extends Pagina {
             if (general.isPresent()) {
                 m.setValor(PreciosService.porcentaje(general.get()))
                         .setContexto("General" + (especificas == 0 ? "" : " · " + Texto.plural(especificas,
-                                "regla específica", "reglas específicas")));
+                                "ganancia específica", "ganancias específicas")));
             } else {
-                m.setValor(especificas == 0 ? "Sin regla" : Texto.plural(especificas, "regla", "reglas"))
-                        .setContexto(canal == ReglaPrecio.Canal.PUBLICO ? "Sin regla general: no se sugiere precio"
-                                : "Sin regla general: lo demás se cobra al costo");
+                m.setValor(especificas == 0 ? "Sin ganancia" : Texto.plural(especificas, "ganancia", "ganancias"))
+                        .setContexto(canal == ReglaPrecio.Canal.PUBLICO ? "Sin ganancia general: no se sugiere precio"
+                                : "Sin ganancia general: lo demás se cobra a lo que costó");
             }
         }
     }
 
     private void desactivarRegla(ReglaPrecio r) {
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Desactivar la regla " + r.folio() + "?",
+        DialogoConfirmacion.mostrar(a.dialogos(), "¿Desactivar la ganancia " + r.folio() + "?",
                 PreciosService.porcentaje(r) + " para " + r.canal().nombre().toLowerCase() + " · " + alcance(r) + " · "
                         + donde(r.sucursalId()) + ". Los surtidos y precios ya registrados no cambian; lo que se haga "
-                        + "después usará la siguiente regla que aplique.",
-                "Desactivar", true, () -> a.enFondo("Regla desactivada",
+                        + "después usará la siguiente ganancia que aplique.",
+                "Desactivar", true, () -> a.enFondo("Ganancia desactivada",
                         () -> a.admin().precios().desactivarRegla(r, a.usuario()), this::cargar));
     }
 
@@ -355,8 +355,8 @@ public class PreciosPagina extends Pagina {
     private void formularioRegla(ReglaPrecio r, ProductoCatalogo productoInicial, ReglaPrecio.Canal canalInicial,
                                  Sucursal sucursalInicial) {
         boolean nueva = r == null;
-        Dialogo d = new Dialogo(nueva ? "Nueva regla de precio" : "Editar regla " + r.folio(),
-                "El porcentaje convierte el costo en precio para el canal que elijas.", "mdi2p-percent-outline",
+        Dialogo d = new Dialogo(nueva ? "Nueva ganancia" : "Editar ganancia " + r.folio(),
+                "El porcentaje convierte el costo en precio para el cliente que elijas.", "mdi2p-percent-outline",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(640);
 
@@ -367,7 +367,7 @@ public class PreciosPagina extends Pagina {
         Label ayudaCanal = Ui.texto("", "campo-ayuda");
         Segmentado<ReglaPrecio.Tipo> tipo = new Segmentado<ReglaPrecio.Tipo>()
                 .opcion(ReglaPrecio.Tipo.RECARGO_COSTO, "Sobre el costo")
-                .opcion(ReglaPrecio.Tipo.MARGEN_PRECIO, "Margen sobre el precio");
+                .opcion(ReglaPrecio.Tipo.MARGEN_PRECIO, "Ganancia sobre el precio");
         TextField porcentaje = new TextField();
         Campos.soloNumeros(porcentaje, 2);
         porcentaje.setAlignment(Pos.CENTER_RIGHT);
@@ -442,7 +442,7 @@ public class PreciosPagina extends Pagina {
             }
             if (tipo.getValor() == ReglaPrecio.Tipo.MARGEN_PRECIO && pct.get().compareTo(BigDecimal.valueOf(100)) >= 0) {
                 ejemplo.setText("—");
-                equivalencia.setText("El margen sobre el precio debe ser menor a 100 %.");
+                equivalencia.setText("La ganancia sobre el precio debe ser menor a 100 %.");
                 return;
             }
             ReglaPrecio prueba = new ReglaPrecio(null, null, c, tipo.getValor(), pct.get(), null, null, null, null,
@@ -492,14 +492,14 @@ public class PreciosPagina extends Pagina {
         vista.run();
 
         d.setContenido(
-                Formulario.seccion("Canal y porcentaje", null, new VBox(6, canal, ayudaCanal), tipo,
+                Formulario.seccion("Cliente y porcentaje", null, new VBox(6, canal, ayudaCanal), tipo,
                         campoPorcentaje, resumen),
                 Formulario.seccionSeparada("A qué aplica",
                         "Si a un producto le tocan varias, gana la más particular: la suya, luego la de su categoría y al "
                                 + "final la de todos. La de una sucursal le gana a la de todas.",
                         alcance, campoCategoria, campoProducto, campoPresentacion,
                         Formulario.campo("Sucursal", sucursal)),
-                Formulario.seccionSeparada("Vigencia", "Para cambiar un porcentaje desde una fecha, termina la regla "
+                Formulario.seccionSeparada("Vigencia", "Para cambiar un porcentaje desde una fecha, termina la ganancia "
                                 + "actual y crea otra: así queda el historial.",
                         Formulario.fila(campoDesde, conFin), campoHasta, Formulario.opcional("Notas", notas)));
 
@@ -538,14 +538,14 @@ public class PreciosPagina extends Pagina {
                     porProducto ? p.id() : null, porProducto && pr != null ? pr.id() : null,
                     sucursal.getValue() == null ? null : sucursal.getValue().id(), desde.getValue(),
                     conFin.isSelected() ? hasta.getValue() : null, notas.getText());
-            a.guardar(d, nueva ? "Regla de precio creada" : "Regla de precio actualizada",
+            a.guardar(d, nueva ? "Ganancia guardada" : "Ganancia actualizada",
                     () -> a.admin().precios().guardarRegla(datos, a.usuario()), this::cargar);
         };
         desde.valueProperty().addListener((o, x, y) -> campoDesde.setError(null));
         hasta.valueProperty().addListener((o, x, y) -> campoHasta.setError(null));
         categoria.valueProperty().addListener((o, x, y) -> campoCategoria.setError(null));
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        d.agregarBoton(nueva ? "Crear regla" : "Guardar cambios", "mdi2c-check", guardar, "accent");
+        d.agregarBoton(nueva ? "Crear ganancia" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(porcentaje);
@@ -808,7 +808,7 @@ public class PreciosPagina extends Pagina {
                         (f, v) -> v == 0 ? "Sin costo" : Dinero.formatear(v) + Formatos.porUnidad(f.producto().unidad()))
                 .numero().ancho(124)
                 .ayuda("Costo del lote del almacén que sale primero (o del último lote si no hay existencia).");
-        lista.dosLineas("Regla", f -> f.regla() == null ? "Sin regla" : PreciosService.porcentaje(f.regla()),
+        lista.dosLineas("Ganancia", f -> f.regla() == null ? "Sin ganancia" : PreciosService.porcentaje(f.regla()),
                 f -> f.regla() == null ? sinRegla() : alcance(f.regla())).ancho(176);
         lista.textoLargo("Precio por presentación", f -> f.precios().isEmpty() ? "—" : f.precios().entrySet().stream()
                 .map(e -> e.getKey().nombre() + " " + Dinero.formatear(e.getValue()))
@@ -816,9 +816,9 @@ public class PreciosPagina extends Pagina {
         lista.formato("Utilidad", PreciosPagina::utilidad, (f, v) -> v == null ? "—" : Dinero.formatear(v)
                         + Formatos.porUnidad(f.producto().unidad()))
                 .numero().ancho(116).ayuda("Precio menos costo por unidad del producto, con la presentación principal.");
-        lista.formato("Margen", PreciosPagina::margen, (f, v) -> v == null ? "—" : texto(v) + " %").numero().ancho(86)
+        lista.formato("Ganancia", PreciosPagina::margen, (f, v) -> v == null ? "—" : texto(v) + " %").numero().ancho(86)
                 .ayuda("Utilidad entre precio: la parte del precio que queda de ganancia.");
-        lista.acciones(Accion.<PreciosService.FilaLista>boton("mdi2p-percent-outline", "Margen de este producto",
+        lista.acciones(Accion.<PreciosService.FilaLista>boton("mdi2p-percent-outline", "Ganancia de este producto",
                 this::margenDeProducto));
         lista.setAlActivar(this::margenDeProducto);
         lista.marcar("atenuada", f -> f.costoBaseCentavos() == 0);
@@ -833,7 +833,7 @@ public class PreciosPagina extends Pagina {
     }
 
     private String sinRegla() {
-        return canalLista.getValor() == ReglaPrecio.Canal.PUBLICO ? "Sin precio sugerido" : "Se cobra al costo";
+        return canalLista.getValor() == ReglaPrecio.Canal.PUBLICO ? "Sin precio sugerido" : "Se cobra a lo que costó";
     }
 
     private static Optional<Presentacion> principal(PreciosService.FilaLista f) {
@@ -892,7 +892,7 @@ public class PreciosPagina extends Pagina {
     }
 
     private void cargar() {
-        reglas.cargando("Cargando reglas…");
+        reglas.cargando("Cargando ganancias…");
         escalas.cargando("Cargando escalas…");
         carga.cargar(() -> new Datos(a.admin().precios().reglas(), a.admin().precios().escalas(),
                 a.admin().productos().listar(), a.admin().productos().categorias(), a.admin().sucursales().listar()), d -> {
@@ -918,7 +918,7 @@ public class PreciosPagina extends Pagina {
             filtrarEscalas();
             cargarLista();
         }, e -> {
-            reglas.error("No se pudieron cargar las reglas de precio.", AdminContexto.mensaje(e), this::cargar);
+            reglas.error("No se pudieron cargar las ganancias.", AdminContexto.mensaje(e), this::cargar);
             escalas.error("No se pudieron cargar las escalas.", AdminContexto.mensaje(e), this::cargar);
         });
     }

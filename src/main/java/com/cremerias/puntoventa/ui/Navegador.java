@@ -62,6 +62,7 @@ public class Navegador {
         lienzo.widthProperty().addListener((o, a, b) -> ajustarLienzo());
         lienzo.heightProperty().addListener((o, a, b) -> ajustarLienzo());
         Scene scene = new Scene(lienzo, 1200, 760);
+        com.cremerias.puntoventa.ui.componentes.Accesibilidad.instalar(scene);
         // Ctrl + / Ctrl − / Ctrl 0 en cualquier pantalla, como en un navegador.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (!e.isShortcutDown()) {
@@ -93,6 +94,13 @@ public class Navegador {
         return contexto;
     }
 
+    private final javafx.beans.property.IntegerProperty tamanoVisible = new javafx.beans.property.SimpleIntegerProperty(100);
+
+    /** El tamaño de la interfaz, para quien lo muestre (el botón «Letra» de arriba). */
+    public javafx.beans.property.ReadOnlyIntegerProperty tamanoProperty() {
+        return tamanoVisible;
+    }
+
     /** Tamaño actual de la interfaz, en porcentaje. */
     public int tamano() {
         return tamano;
@@ -116,6 +124,7 @@ public class Navegador {
             tamano = nuevo;
             contexto.preferencias().guardarTamano(nuevo);
         }
+        tamanoVisible.set(tamano);
         ajustarLienzo();
         if (cambio) {
             int aplicado = (int) Math.round(escala.getX() * 100);

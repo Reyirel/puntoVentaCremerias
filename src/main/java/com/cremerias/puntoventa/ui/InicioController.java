@@ -34,11 +34,207 @@ public class InicioController {
     @FXML private HBox marca;
     @FXML private Label marcaLugar;
     @FXML private HBox barraEstado;
+    @FXML private HBox barraInferior;
     @FXML private MenuButton menuUsuario;
     @FXML private StackPane contenido;
 
     public InicioController(Navegador navegador) {
         this.navegador = navegador;
+    }
+
+    private static final int[] TAMANOS = {100, 115, 130, 150};
+    private static final String[] NOMBRES_TAMANO = {"Normal", "Grande", "Más grande", "Muy grande"};
+
+    private static String nombreTamano(int porcentaje) {
+        for (int i = 0; i < TAMANOS.length; i++) {
+            if (TAMANOS[i] == porcentaje) {
+                return NOMBRES_TAMANO[i];
+            }
+        }
+        return porcentaje + " %";
+    }
+
+    /**
+     * Abajo, siempre a la vista: letra más grande, los atajos del teclado, la versión (para decirla cuando se
+     * pide ayuda) y la hora. La barra de arriba queda solo para dónde estás, la conexión y tu usuario.
+     */
+    private boolean esAdministrador() {
+        return navegador.contexto().sesionActual().obtener()
+                .map(x -> x.usuario().rol() == Rol.ADMINISTRADOR).orElse(false);
+    }
+
+    private void armarBarraInferior() {
+        javafx.scene.control.Button atajos = new javafx.scene.control.Button("Atajos");
+        atajos.setGraphic(new FontIcon("mdi2k-keyboard-outline"));
+        atajos.getStyleClass().addAll("flat", "boton-barra-inferior");
+        // F1 solo en el panel: en la caja ya es «Buscar» y al cobrar es «Efectivo».
+        boolean conF1 = esAdministrador();
+        atajos.setTooltip(new javafx.scene.control.Tooltip(conF1 ? "Teclas que ahorran clics (F1)" : "Teclas que ahorran clics"));
+        atajos.setOnAction(e -> mostrarAtajos());
+        javafx.scene.control.Label version = new javafx.scene.control.Label(
+                "Versión " + com.cremerias.puntoventa.util.VersionApp.actual());
+        version.getStyleClass().add("barra-inferior-texto");
+        javafx.scene.control.Label hora = new javafx.scene.control.Label();
+        hora.getStyleClass().add("barra-inferior-texto");
+        java.time.format.DateTimeFormatter formato = java.time.format.DateTimeFormatter.ofPattern(
+                "EEE d 'de' MMMM · HH:mm", java.util.Locale.forLanguageTag("es-MX"));
+        Runnable ponerHora = () -> hora.setText(java.time.LocalDateTime.now().format(formato));
+        ponerHora.run();
+        javafx.animation.Timeline reloj = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(20), e -> ponerHora.run()));
+        reloj.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        reloj.play();
+        hora.sceneProperty().addListener((o, a, escena) -> {
+            if (escena == null) {
+                reloj.stop();
+            }
+        });
+        javafx.scene.layout.Region espacio = new javafx.scene.layout.Region();
+        HBox.setHgrow(espacio, javafx.scene.layout.Priority.ALWAYS);
+        javafx.scene.control.Button nueva = new javafx.scene.control.Button();
+        nueva.setGraphic(new FontIcon("mdi2a-arrow-up-circle-outline"));
+        nueva.getStyleClass().addAll("boton-barra-inferior", "version-nueva");
+        nueva.setVisible(false);
+        nueva.managedProperty().bind(nueva.visibleProperty());
+        barraInferior.getChildren().setAll(botonLetra(), atajos, espacio, nueva, version, separadorInferior(), hora);
+        revisarVersionNueva(nueva);
+        barraInferior.sceneProperty().addListener((o, a, escena) -> {
+            if (escena != null && conF1) {
+                escena.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+                    if (e.getCode() == javafx.scene.input.KeyCode.F1) {
+                        e.consume();
+                        mostrarAtajos();
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * Si la persona administradora avisó de una versión nueva de la caja y esta tiene una anterior, lo dice
+     * abajo junto a la versión. Se revisa al entrar y cada dos horas; sin nube no hace nada.
+     */
+    private void revisarVersionNueva(javafx.scene.control.Button boton) {
+        var proyecto = navegador.contexto().proyectoNube();
+        if (proyecto.isEmpty()) {
+            return;
+        }
+        Runnable revisar = () -> com.cremerias.puntoventa.ui.componentes.Cargador.ejecutar(
+                () -> com.cremerias.puntoventa.sync.VersionNueva.leer(proyecto.get()),
+                ficha -> {
+                    var f = ficha.filter(x -> com.cremerias.puntoventa.sync.VersionNueva.esMasNueva(x.version(),
+                            com.cremerias.puntoventa.util.VersionApp.actual()));
+                    boton.setVisible(f.isPresent());
+                    f.ifPresent(x -> {
+                        boton.setText("Hay versión nueva: " + x.version());
+                        boton.setOnAction(e -> mostrarVersionNueva(x));
+                    });
+                },
+                e -> { });
+        javafx.animation.PauseTransition primera = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(4));
+        primera.setOnFinished(e -> revisar.run());
+        primera.play();
+        javafx.animation.Timeline cada = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.hours(2), e -> revisar.run()));
+        cada.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        cada.play();
+        boton.sceneProperty().addListener((o, a, escena) -> {
+            if (escena == null) {
+                cada.stop();
+            }
+        });
+    }
+
+    private void mostrarVersionNueva(com.cremerias.puntoventa.sync.VersionNueva.Ficha f) {
+        com.cremerias.puntoventa.ui.componentes.Dialogo d = new com.cremerias.puntoventa.ui.componentes.Dialogo(
+                "Hay una versión nueva de la caja", "Esta caja tiene la " + com.cremerias.puntoventa.util.VersionApp.actual()
+                + " y ya salió la " + f.version() + ".", "mdi2a-arrow-up-circle-outline",
+                com.cremerias.puntoventa.ui.componentes.Dialogo.Tono.INFO);
+        javafx.scene.control.Label que = new javafx.scene.control.Label(f.notas() == null
+                ? "Trae mejoras y arreglos." : "Qué trae: " + f.notas());
+        que.setWrapText(true);
+        que.getStyleClass().add("dialogo-texto");
+        javafx.scene.control.Label como = new javafx.scene.control.Label(
+                "Pídele a quien instala el sistema que la ponga en esta computadora. Mientras, puedes seguir "
+                + "trabajando normal: nada se pierde.");
+        como.setWrapText(true);
+        como.getStyleClass().add("texto-secundario");
+        d.setContenido(que, como);
+        d.agregarBoton("Entendido", null, d::cerrar, "accent");
+        d.setAlConfirmar(d::cerrar);
+        navegador.dialogos().mostrar(d);
+    }
+
+    private static javafx.scene.Node separadorInferior() {
+        javafx.scene.control.Label punto = new javafx.scene.control.Label("·");
+        punto.getStyleClass().add("barra-inferior-texto");
+        return punto;
+    }
+
+    private void mostrarAtajos() {
+        boolean admin = esAdministrador();
+        boolean conMenu = lateral.isVisible();
+        com.cremerias.puntoventa.ui.componentes.Dialogo d = new com.cremerias.puntoventa.ui.componentes.Dialogo(
+                "Atajos del teclado", "Ahorran clics. No hace falta aprenderlos: todo se puede hacer con el mouse.",
+                "mdi2k-keyboard-outline", com.cremerias.puntoventa.ui.componentes.Dialogo.Tono.INFO);
+        javafx.scene.layout.GridPane tabla = new javafx.scene.layout.GridPane();
+        tabla.setHgap(16);
+        tabla.setVgap(10);
+        String[][] filas = admin ? new String[][] {
+                {"Ctrl + K", "Ir a cualquier pantalla escribiendo su nombre"},
+                {"Ctrl + F", "Buscar en la lista de la pantalla"},
+                {"F5", "Volver a cargar la pantalla"},
+                {"Enter", "Guardar la ventana abierta"},
+                {"Esc", "Cerrar la ventana abierta sin guardar"},
+                {"F1", "Ver estos atajos"}}
+                : conMenu ? new String[][] {
+                {"Ctrl + K", "Ir a cualquier pantalla escribiendo su nombre"},
+                {"Enter", "Guardar la ventana abierta"},
+                {"Esc", "Cerrar la ventana abierta sin guardar"},
+                {"Las teclas F", "En la caja, cada botón dice su tecla"}}
+                : new String[][] {
+                {"Enter", "Agregar el producto escaneado o confirmar"},
+                {"Esc", "Cerrar la ventana abierta"},
+                {"Las teclas F", "Cada botón de la caja dice su tecla"}};
+        for (int i = 0; i < filas.length; i++) {
+            javafx.scene.control.Label tecla = new javafx.scene.control.Label(filas[i][0]);
+            tecla.getStyleClass().add("kbd");
+            javafx.scene.control.Label que = new javafx.scene.control.Label(filas[i][1]);
+            que.setWrapText(true);
+            tabla.addRow(i, tecla, que);
+        }
+        d.setContenido(tabla);
+        d.agregarBoton("Entendido", null, d::cerrar, "accent");
+        navegador.dialogos().mostrar(d);
+    }
+
+    private javafx.scene.control.MenuButton botonLetra() {
+        javafx.scene.control.MenuButton letra = new javafx.scene.control.MenuButton();
+        letra.setGraphic(new FontIcon("mdi2f-format-size"));
+        letra.getStyleClass().addAll("flat", "boton-letra");
+        javafx.scene.control.ToggleGroup grupo = new javafx.scene.control.ToggleGroup();
+        for (int i = 0; i < TAMANOS.length; i++) {
+            int porcentaje = TAMANOS[i];
+            javafx.scene.control.RadioMenuItem opcion = new javafx.scene.control.RadioMenuItem(NOMBRES_TAMANO[i]);
+            opcion.setToggleGroup(grupo);
+            opcion.setUserData(porcentaje);
+            opcion.setOnAction(e -> navegador.fijarTamano(porcentaje));
+            letra.getItems().add(opcion);
+        }
+        MenuItem ayuda = new MenuItem("También con Ctrl + y Ctrl −");
+        ayuda.setDisable(true);
+        letra.getItems().addAll(new SeparatorMenuItem(), ayuda);
+        Runnable pintar = () -> {
+            int t = navegador.tamano();
+            letra.setText("Letra: " + nombreTamano(t));
+            letra.setAccessibleText("Tamaño de la letra: " + nombreTamano(t));
+            grupo.getToggles().forEach(o -> o.setSelected(o.getUserData().equals(t)));
+        };
+        navegador.tamanoProperty().addListener((o, x, y) -> pintar.run());
+        letra.setOnShowing(e -> pintar.run());
+        pintar.run();
+        letra.setTooltip(new javafx.scene.control.Tooltip("Agranda todo si la pantalla está lejos"));
+        return letra;
     }
 
     @FXML
@@ -48,7 +244,11 @@ public class InicioController {
         Rol rol = sesion.usuario().rol();
         String sucursal = navegador.contexto().nombreSucursal(sesion.usuario().sucursalId());
 
-        barraEstado.getChildren().add(new IndicadorConexion(navegador.contexto().sincronizador()));
+        com.cremerias.puntoventa.ui.componentes.ResumenMetricas.configurar(
+                navegador.contexto().preferencias().resumenOculto(),
+                navegador.contexto().preferencias()::guardarResumenOculto);
+        barraEstado.getChildren().add(new IndicadorConexion(navegador.contexto().sincronizador(), navegador.dialogos()));
+        armarBarraInferior();
         // Guías de cada pantalla: antes de cargar la vista, porque la primera pantalla ya las pide.
         boolean bienvenidaPendiente = !navegador.contexto().preferencias().tutorialVisto(sesion.usuario().id());
         com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.configurar(navegador.dialogos(),

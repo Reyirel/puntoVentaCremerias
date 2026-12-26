@@ -62,6 +62,8 @@ final class DialogoCompra {
         final CampoDinero costo = new CampoDinero().normal();
         final Label importe = new Label();
         final Label entra = new Label();
+        /** Costo de la última compra de este producto en esta presentación, si la hubo. */
+        Long ultimoCosto;
 
         Linea(ProductoCatalogo producto, Presentacion presentacion) {
             this.producto = producto;
@@ -145,7 +147,7 @@ final class DialogoCompra {
                                 boolean decirQueSigue, Runnable alTerminar) {
         // El id se genera al abrir: si «Registrar» se manda dos veces, la compra no se duplica.
         String compraId = Ids.nuevo();
-        Dialogo d = new Dialogo("Nueva compra", "La mercancía entra al almacén como lotes nuevos con el costo de la compra.",
+        Dialogo d = new Dialogo("Nueva compra", "La mercancía entra al almacén con lo que costó.",
                 "mdi2c-cart-arrow-down", Dialogo.Tono.ACENTO);
         d.setPrefWidth(1160);
         d.sceneProperty().addListener((o, x, escena) -> {
@@ -327,6 +329,7 @@ final class DialogoCompra {
             l.costo.textProperty().addListener((o, x, y) -> recalcular[0].run());
             // Propuesta: el costo de la última compra de este producto en esta presentación (casi siempre se repite).
             a.admin().compras().ultimoCosto(p.id(), pr == null ? null : pr.id()).ifPresent(costo -> {
+                l.ultimoCosto = costo;
                 l.costo.setCentavos(costo);
                 l.costo.setTooltip(new Tooltip("Propuesto: el costo de la última compra. Cámbialo si subió o bajó."));
             });
@@ -421,6 +424,9 @@ final class DialogoCompra {
         }
         redibujar[0].run();
 
+        // Un costo con un cero de más (o de menos) se guarda sin que nadie lo note y descuadra los precios:
+        // si cambió mucho contra la última compra, se pregunta una vez.
+        String[] costosRevisados = {null};
         Runnable registrar = () -> {
             if (proveedor.getValue() == null) {
                 campoProveedor.setError("Elige el proveedor.");
@@ -440,6 +446,26 @@ final class DialogoCompra {
                     d.mostrarError("Escribe el costo de " + l.producto.nombre() + " (puede ser 0).");
                     l.costo.requestFocus();
                     return;
+                }
+            }
+            String firma = lineas.stream().map(l -> l.producto.id() + ":" + l.costo.centavosOCero())
+                    .collect(java.util.stream.Collectors.joining(","));
+            if (!firma.equals(costosRevisados[0])) {
+                for (Linea l : lineas) {
+                    long nuevo = l.costo.centavosOCero();
+                    Long antes = l.ultimoCosto;
+                    if (antes == null || antes <= 0 || nuevo <= 0) {
+                        continue;
+                    }
+                    if (nuevo >= antes * 3 || nuevo * 3 <= antes) {
+                        costosRevisados[0] = firma;
+                        d.mostrarError("¿Está bien el costo de " + l.producto.nombre() + "? Pusiste "
+                                + Dinero.formatear(nuevo) + " y la última vez fue " + Dinero.formatear(antes)
+                                + (nuevo > antes ? " (más del triple)." : " (menos de la tercera parte).")
+                                + " Si es correcto, pulsa «Registrar compra» otra vez.");
+                        l.costo.requestFocus();
+                        return;
+                    }
                 }
             }
             CompraService.Proveedor elegido = proveedor.getValue();
@@ -580,6 +606,9 @@ final class DialogoCompra {
             notas.setText(p.notas());
         }
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
+        com.cremerias.puntoventa.ui.componentes.NombreParecido.vigilar(nombre, campoNombre,
+                () -> a.admin().compras().proveedores().stream().map(x -> x.nombre()).toList(),
+                nuevo ? null : p.nombre(), "un proveedor");
         d.setContenido(campoNombre, Formulario.fila(Formulario.opcional("RFC", rfc), Formulario.opcional("Teléfono", telefono)),
                 Formulario.opcional("Contacto", contacto), Formulario.opcional("Notas", notas));
         Runnable guardar = () -> {

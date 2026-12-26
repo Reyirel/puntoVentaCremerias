@@ -227,8 +227,8 @@ public class SucursalesPagina extends Pagina {
             Label ayuda = Ui.texto(actual.descripcion() + ".", "campo-ayuda");
             canal.valorProperty().addListener((o, x, c) -> ayuda.setText(c.descripcion() + "."));
             d.setContenido(Formulario.campo("Se le surte como", new VBox(6, canal, ayuda)),
-                    Formulario.nota("mdi2i-information-outline", "Los surtidos siguientes se cobran con las reglas de "
-                            + "margen de ese canal (Precios y márgenes). Los surtidos ya registrados no cambian.", null));
+                    Formulario.nota("mdi2i-information-outline", "Los surtidos siguientes se cobran con la ganancia de "
+                            + "ganancia que pusiste en «Cambiar precios». Los surtidos ya registrados no cambian.", null));
             Runnable guardar = () -> {
                 ReglaPrecio.Canal elegido = canal.getValor();
                 if (elegido == actual) {
@@ -265,6 +265,9 @@ public class SucursalesPagina extends Pagina {
         Formulario.Campo campoNombre = Formulario.campo("Nombre", nombre);
         codigo.textProperty().addListener((o, x, y) -> campoCodigo.setError(null));
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
+        com.cremerias.puntoventa.ui.componentes.NombreParecido.vigilar(nombre, campoNombre,
+                () -> a.admin().sucursales().listar().stream().map(x -> x.nombre()).toList(),
+                nueva ? null : s.nombre(), "una sucursal");
         if (nueva) {
             // El código se propone a partir del nombre mientras no lo escriban a mano.
             boolean[] sugerido = {true};

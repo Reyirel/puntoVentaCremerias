@@ -20,7 +20,7 @@ import java.util.Optional;
 /**
  * Lo mínimo para tener precios de venta: un solo porcentaje de ganancia para todo lo que se vende en las
  * sucursales. Es la regla general del canal «Público en sucursal»; las demás (por producto, categoría,
- * sucursal o con fechas) se ponen en «Precios y márgenes».
+ * sucursal o con fechas) se ponen en «Cambiar precios».
  */
 final class DialogoMargen {
 
@@ -32,11 +32,11 @@ final class DialogoMargen {
         Cargador.ejecutar(() -> a.admin().precios().reglas().stream()
                 .filter(r -> r.canal() == ReglaPrecio.Canal.PUBLICO && r.especificidad() == 0 && r.vigenteEn(hoy))
                 .findFirst(), actual -> abrir(a, actual.orElse(null), alGuardar),
-                e -> a.avisos().error("No se pudo abrir el margen: " + AdminContexto.mensaje(e)));
+                e -> a.avisos().error("No se pudo abrir la ganancia: " + AdminContexto.mensaje(e)));
     }
 
     private static void abrir(AdminContexto a, ReglaPrecio actual, Runnable alGuardar) {
-        Dialogo d = new Dialogo("Tu margen de ganancia", "Con él se calcula solo el precio de venta cuando surtes un "
+        Dialogo d = new Dialogo("Tu ganancia", "Con él se calcula solo el precio de venta cuando surtes un "
                 + "producto por primera vez. Siempre lo puedes cambiar.", "mdi2p-percent-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(520);
         Segmentado<ReglaPrecio.Tipo> tipo = new Segmentado<ReglaPrecio.Tipo>()
@@ -66,7 +66,7 @@ final class DialogoMargen {
         }
         vista.run();
         d.setContenido(tipo, campo, resumen, Ui.texto("Vale para todos los productos y sucursales. Si alguno lleva otro "
-                + "porcentaje, ponlo en «Precios y márgenes».", "campo-ayuda"));
+                + "porcentaje, ponlo en «Cambiar precios».", "campo-ayuda"));
         Runnable guardar = () -> {
             Optional<ReglaPrecio> nueva = regla(tipo.getValor(), porcentaje.getText());
             if (nueva.isEmpty()) {
@@ -78,11 +78,11 @@ final class DialogoMargen {
                     ReglaPrecio.Canal.PUBLICO, nueva.get().tipo(), nueva.get().porcentaje(), null, null, null, null,
                     actual == null ? LocalDate.now() : actual.vigenteDesde(), actual == null ? null : actual.vigenteHasta(),
                     actual == null ? null : actual.notas());
-            a.guardar(d, "Margen guardado: " + PreciosService.porcentaje(nueva.get()),
+            a.guardar(d, "Ganancia guardada: " + PreciosService.porcentaje(nueva.get()),
                     () -> a.admin().precios().guardarRegla(datos, a.usuario()), alGuardar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        d.agregarBoton("Guardar margen", "mdi2c-check", guardar, "accent");
+        d.agregarBoton("Guardar ganancia", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(porcentaje);

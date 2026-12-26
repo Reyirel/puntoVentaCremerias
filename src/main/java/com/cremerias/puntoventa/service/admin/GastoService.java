@@ -49,6 +49,64 @@ public class GastoService {
         return database.con(c -> gastos.sumar(c, sucursalId, inicio, fin));
     }
 
+    /**
+     * Los gastos fijos del mes anterior que este mes todavía no tiene (mismo concepto y categoría): la
+     * renta y la luz se repiten cada mes y antes había que capturarlas una por una.
+     */
+    public List<Gasto> fijosPorRepetir(Usuario quien, String sucursalId, YearMonth mes) {
+        List<Gasto> esteMes = listar(quien, sucursalId, mes);
+        java.util.Set<String> yaEstan = new java.util.HashSet<>();
+        for (Gasto g : esteMes) {
+            yaEstan.add(claveRepetido(g));
+        }
+        return listar(quien, sucursalId, mes.minusMonths(1)).stream()
+                .filter(g -> g.tipo() == com.cremerias.puntoventa.model.TipoGasto.FIJO)
+                .filter(g -> yaEstan.add(claveRepetido(g)))
+                .toList();
+    }
+
+    /** Registra en {@code mes} una copia de cada gasto fijo, el mismo día del mes (o el último, si no existe). */
+    public int repetirFijos(Usuario quien, List<Gasto> fijos, YearMonth mes) {
+        validarAdmin(quien);
+        ZoneId zona = ZoneId.systemDefault();
+        int hechos = 0;
+        for (Gasto g : fijos) {
+            int dia = g.fecha() == null ? 1 : g.fecha().atZone(zona).getDayOfMonth();
+            Instant fecha = mes.atDay(Math.min(dia, mes.lengthOfMonth())).atStartOfDay(zona).toInstant();
+            guardar(new Gasto(null, null, g.sucursalId(), fecha, g.categoria(), g.tipo(), conMes(g.concepto(), mes),
+                    g.montoCentavos(), g.nota(), null, null), quien);
+            hechos++;
+        }
+        return hechos;
+    }
+
+    private static String claveRepetido(Gasto g) {
+        String concepto = java.text.Normalizer.normalize(g.concepto() == null ? "" : g.concepto().strip(),
+                java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        for (String m : MESES) {
+            concepto = concepto.replaceAll("\\b" + m + "\\b", "");
+        }
+        return g.categoria() + "|" + concepto.replaceAll("\\s+", " ").strip();
+    }
+
+    private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+            "septiembre", "octubre", "noviembre", "diciembre"};
+
+    /** «Renta de noviembre» copiada a diciembre se llama «Renta de diciembre». */
+    static String conMes(String concepto, YearMonth mes) {
+        if (concepto == null) {
+            return null;
+        }
+        String nuevo = MESES[mes.getMonthValue() - 1];
+        String resultado = concepto;
+        for (String m : MESES) {
+            resultado = resultado.replaceAll("\\b" + m + "\\b", nuevo);
+            String mayus = Character.toUpperCase(m.charAt(0)) + m.substring(1);
+            resultado = resultado.replaceAll("\\b" + mayus + "\\b", Character.toUpperCase(nuevo.charAt(0)) + nuevo.substring(1));
+        }
+        return resultado;
+    }
+
     /** Crea (id nulo) o edita un gasto. Devuelve el folio. */
     public String guardar(Gasto g, Usuario quien) {
         validarAdmin(quien);
@@ -75,6 +133,16 @@ public class GastoService {
             gastos.eliminar(c, g.id());
             return bitacora.registrar(c, AccionBitacora.GASTO_ELIMINADO, quien, dispositivoId, "gastos", g.id(),
                     descripcion(g));
+        });
+    }
+
+    /** «Deshacer» justo después de eliminar un gasto por error. */
+    public String restaurar(Gasto g, Usuario quien) {
+        validarAdmin(quien);
+        return database.enTransaccion(c -> {
+            gastos.restaurar(c, g.id());
+            return bitacora.registrar(c, AccionBitacora.GASTO_EDITADO, quien, dispositivoId, "gastos", g.id(),
+                    "Se deshizo la eliminación: " + descripcion(g));
         });
     }
 

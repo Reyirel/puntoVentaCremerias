@@ -68,6 +68,22 @@ public final class Formulario {
             return this;
         }
 
+        /** La ayuda que se ve ahora debajo del campo (vacía si no hay). */
+        public String textoAyuda() {
+            return ayuda.getText();
+        }
+
+        /** Pone la ayuda en color de aviso (por ejemplo, «ya hay uno con un nombre parecido»). */
+        public void marcarAviso(boolean aviso) {
+            if (aviso) {
+                if (!ayuda.getStyleClass().contains("ayuda-aviso")) {
+                    ayuda.getStyleClass().add("ayuda-aviso");
+                }
+            } else {
+                ayuda.getStyleClass().remove("ayuda-aviso");
+            }
+        }
+
         public Label etiqueta() {
             return etiqueta;
         }

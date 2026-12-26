@@ -205,6 +205,31 @@ class SincronizacionTest {
         assertEquals(0, contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL"));
     }
 
+    @Test
+    void losCambiosQueLaNubeSigueRechazandoSeMuestranYSePuedenVolverAIntentar() throws Exception {
+        conDatosDeEjemplo();
+        String rechazado = consultar("SELECT id FROM usuarios WHERE usuario = 'supervisor'");
+        nube.rechazar = f -> f.path("fila").path("id").asText().equals(rechazado);
+        SyncOutboxRepository outbox = new SyncOutboxRepository();
+
+        // Un tropiezo no se muestra: solo cuando ya van varios intentos.
+        new Subida(database).subir(nube);
+        assertEquals(0, (int) database.con(outbox::contarConProblema));
+        for (int i = 1; i < SyncOutboxRepository.INTENTOS_PARA_AVISAR; i++) {
+            new Subida(database).subir(nube);
+        }
+        assertEquals(1, (int) database.con(outbox::contarConProblema));
+        var lista = database.con(c -> outbox.conProblema(c, 10));
+        assertEquals("usuarios", lista.get(0).tabla());
+        assertEquals(rechazado, lista.get(0).registroId());
+
+        // «Volver a intentar», ya corregido en la nube: sube y deja de mostrarse.
+        nube.rechazar = f -> false;
+        assertEquals(1, (int) database.con(outbox::reintentarConProblema));
+        new Subida(database).subir(nube);
+        assertEquals(0, (int) database.con(outbox::contarConProblema));
+    }
+
     // ------------------------------------------------------------------
     // Bajada
     // ------------------------------------------------------------------

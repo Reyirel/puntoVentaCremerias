@@ -70,13 +70,59 @@ public class EstadoCajasPagina extends Pagina {
         return barra.campoBusqueda();
     }
 
+    /**
+     * Publica en la nube que salió una versión nueva de la caja. Cada caja con una anterior lo ve abajo y
+     * sabe que hay que instalarla; no se instala sola.
+     */
+    private void avisarVersionNueva() {
+        com.cremerias.puntoventa.ui.componentes.Dialogo d = new com.cremerias.puntoventa.ui.componentes.Dialogo(
+                "Avisar de una versión nueva", "Las cajas con una versión anterior lo verán abajo, junto a su versión",
+                "mdi2a-arrow-up-circle-outline", com.cremerias.puntoventa.ui.componentes.Dialogo.Tono.ACENTO);
+        d.setPrefWidth(520);
+        TextField version = new TextField(VersionApp.actual());
+        javafx.scene.control.TextArea notas = new javafx.scene.control.TextArea();
+        notas.setPromptText("Ej. Ahora se pueden marcar varios productos y ver la historia de cada uno.");
+        notas.setPrefRowCount(3);
+        notas.setWrapText(true);
+        com.cremerias.puntoventa.ui.componentes.Formulario.Campo campoVersion =
+                com.cremerias.puntoventa.ui.componentes.Formulario.campo("Versión nueva", version)
+                        .ayuda("La que tiene esta computadora: " + VersionApp.actual() + ". Números separados por puntos.");
+        d.setContenido(campoVersion, com.cremerias.puntoventa.ui.componentes.Formulario.opcional("Qué trae", notas));
+        Runnable publicar = () -> {
+            String v = version.getText().strip();
+            if (!v.matches("\\d+(\\.\\d+){0,3}")) {
+                campoVersion.setError("Por ejemplo 1.2.0");
+                return;
+            }
+            ConexionNube.guardar(a, d, sesion -> {
+                sesion.subir(com.cremerias.puntoventa.sync.VersionNueva.BUCKET,
+                        com.cremerias.puntoventa.sync.VersionNueva.RUTA,
+                        com.cremerias.puntoventa.sync.VersionNueva.aJson(v, notas.getText()), "application/json");
+                return true;
+            }, x -> {
+                d.cerrar();
+                a.avisos().exito("Listo: las cajas con una versión anterior a la " + v + " ya lo ven.");
+            });
+        };
+        version.textProperty().addListener((o, x, y) -> campoVersion.setError(null));
+        d.agregarBoton("Cancelar", null, d::cerrar, "flat");
+        d.agregarBoton("Avisar", "mdi2a-arrow-up-circle-outline", publicar, "accent");
+        d.setAlConfirmar(publicar);
+        d.setFocoInicial(version);
+        a.dialogos().mostrar(d);
+    }
+
     @Override
     protected Node construir() {
         Button actualizar = Ui.secundario("Actualizar", "mdi2r-refresh");
         actualizar.setOnAction(e -> cargar());
+        Button avisarVersion = Ui.secundario("Avisar de versión nueva", "mdi2a-arrow-up-circle-outline");
+        avisarVersion.setTooltip(new javafx.scene.control.Tooltip(
+                "Las cajas con una versión anterior lo verán abajo, junto a su versión"));
+        avisarVersion.setOnAction(e -> avisarVersionNueva());
         VBox pagina = Ui.pagina("Estado de las cajas",
                 "Cada computadora avisa a la nube cada minuto: cuál está desconectada, atrasada o sin actualizar.",
-                actualizar);
+                actualizar, avisarVersion);
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaEnLinea = resumen.agregar("En línea").principal();

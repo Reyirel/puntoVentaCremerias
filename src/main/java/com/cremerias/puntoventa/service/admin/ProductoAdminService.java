@@ -144,6 +144,112 @@ public class ProductoAdminService {
         });
     }
 
+    /** Lo que tenían los productos antes de un cambio de varios, para poder deshacerlo. */
+    public record Antes(String id, String nombre, String valor) {
+    }
+
+    /**
+     * Pone la misma categoría a varios productos de un jalón (la crea si no existe). Devuelve lo que tenían
+     * antes para «Deshacer».
+     */
+    public List<Antes> ponerCategoria(List<ProductoCatalogo> lista, String categoria, Usuario quien) {
+        if (categoria == null || categoria.isBlank()) {
+            throw new IllegalArgumentException("Escribe o elige la categoría.");
+        }
+        String nombre = categoria.strip();
+        return database.enTransaccion(c -> {
+            String catId = productos.categoria(c, nombre);
+            List<Antes> antes = new java.util.ArrayList<>();
+            for (ProductoCatalogo p : lista) {
+                antes.add(new Antes(p.id(), p.nombre(), p.categoria()));
+                actualizar(c, "UPDATE productos SET categoria_id = ?, actualizado_en = ? WHERE id = ?", catId, p.id());
+                bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", p.id(),
+                        p.nombre() + " · categoría " + nombre);
+            }
+            return antes;
+        });
+    }
+
+    /** Regresa a cada producto la categoría que tenía (deshacer de {@link #ponerCategoria}). */
+    public void regresarCategorias(List<Antes> antes, Usuario quien) {
+        database.enTransaccion(c -> {
+            for (Antes x : antes) {
+                String catId = x.valor() == null || x.valor().isBlank() ? null : productos.categoria(c, x.valor());
+                actualizar(c, "UPDATE productos SET categoria_id = ?, actualizado_en = ? WHERE id = ?", catId, x.id());
+                bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", x.id(),
+                        x.nombre() + " · se regresó su categoría");
+            }
+            return null;
+        });
+    }
+
+    /** Pone la misma marca a varios productos; vacío la quita. Devuelve lo que tenían antes. */
+    public List<Antes> ponerMarca(List<ProductoCatalogo> lista, String marca, Usuario quien) {
+        String nueva = marca == null || marca.isBlank() ? null : marca.strip();
+        return database.enTransaccion(c -> {
+            List<Antes> antes = new java.util.ArrayList<>();
+            for (ProductoCatalogo p : lista) {
+                antes.add(new Antes(p.id(), p.nombre(), p.marca()));
+                actualizar(c, "UPDATE productos SET marca = ?, actualizado_en = ? WHERE id = ?", nueva, p.id());
+                bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", p.id(),
+                        p.nombre() + (nueva == null ? " · sin marca" : " · marca " + nueva));
+            }
+            return antes;
+        });
+    }
+
+    public void regresarMarcas(List<Antes> antes, Usuario quien) {
+        database.enTransaccion(c -> {
+            for (Antes x : antes) {
+                actualizar(c, "UPDATE productos SET marca = ?, actualizado_en = ? WHERE id = ?", x.valor(), x.id());
+                bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", x.id(),
+                        x.nombre() + " · se regresó su marca");
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Habilita o deshabilita varios. Los regulares se saltan (no se deshabilitan a mano) y los que ya
+     * estaban así no cuentan. Devuelve los ids que sí cambiaron.
+     */
+    public List<String> cambiarActivo(List<ProductoCatalogo> lista, boolean activo, Usuario quien) {
+        return database.enTransaccion(c -> {
+            List<String> cambiados = new java.util.ArrayList<>();
+            for (ProductoCatalogo p : lista) {
+                if (p.disponibilidad() == Disponibilidad.REGULAR || p.activo() == activo) {
+                    continue;
+                }
+                productos.cambiarActivo(c, p.id(), activo);
+                bitacora.registrar(c, activo ? AccionBitacora.PRODUCTO_HABILITADO : AccionBitacora.PRODUCTO_DESHABILITADO,
+                        quien, dispositivoId, "productos", p.id(), p.nombre());
+                cambiados.add(p.id());
+            }
+            return cambiados;
+        });
+    }
+
+    public void regresarActivo(List<String> ids, boolean activoAntes, Usuario quien) {
+        database.enTransaccion(c -> {
+            for (String id : ids) {
+                productos.cambiarActivo(c, id, activoAntes);
+                bitacora.registrar(c, activoAntes ? AccionBitacora.PRODUCTO_HABILITADO
+                        : AccionBitacora.PRODUCTO_DESHABILITADO, quien, dispositivoId, "productos", id, "Se deshizo el cambio");
+            }
+            return null;
+        });
+    }
+
+    private static void actualizar(java.sql.Connection c, String sql, String valor, String id)
+            throws java.sql.SQLException {
+        try (java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, valor);
+            ps.setString(2, com.cremerias.puntoventa.util.Tiempo.ahora());
+            ps.setString(3, id);
+            ps.executeUpdate();
+        }
+    }
+
     /** Habilita de nuevo un producto de temporada ya vencido, con su nueva ventana de fechas. */
     public String renovarTemporada(ProductoCatalogo producto, Temporada nueva, Usuario quien) {
         if (producto.disponibilidad() != Disponibilidad.TEMPORADA) {

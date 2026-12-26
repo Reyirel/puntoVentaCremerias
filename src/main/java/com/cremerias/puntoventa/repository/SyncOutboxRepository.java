@@ -43,6 +43,50 @@ public class SyncOutboxRepository {
         }
     }
 
+    /** Un cambio que la nube no ha aceptado: qué es, cuántas veces se intentó y qué respondió. */
+    public record ConProblema(long id, String tabla, String registroId, int intentos, String error, String creadoEn) {
+    }
+
+    /** A partir de cuántos intentos fallidos un cambio se muestra como problema (no por un tropiezo pasajero). */
+    public static final int INTENTOS_PARA_AVISAR = 3;
+
+    public int contarConProblema(Connection c) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT COUNT(*) FROM sync_outbox
+                WHERE enviado_en IS NULL AND ultimo_error IS NOT NULL AND intentos >= ?""")) {
+            ps.setInt(1, INTENTOS_PARA_AVISAR);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    public List<ConProblema> conProblema(Connection c, int limite) throws SQLException {
+        List<ConProblema> lista = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT id, tabla, registro_id, intentos, ultimo_error, creado_en FROM sync_outbox
+                WHERE enviado_en IS NULL AND ultimo_error IS NOT NULL AND intentos >= ?
+                ORDER BY id LIMIT ?""")) {
+            ps.setInt(1, INTENTOS_PARA_AVISAR);
+            ps.setInt(2, limite);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new ConProblema(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4),
+                            rs.getString(5), rs.getString(6)));
+                }
+            }
+        }
+        return lista;
+    }
+
+    /** «Volver a intentar»: los cambios con problema se reintentan desde cero en la siguiente vuelta. */
+    public int reintentarConProblema(Connection c) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE sync_outbox SET intentos = 0 WHERE enviado_en IS NULL AND ultimo_error IS NOT NULL")) {
+            return ps.executeUpdate();
+        }
+    }
+
     /** Toma hasta {@code limite} cambios pendientes posteriores a {@code despuesDe} y los marca como enviándose. */
     public List<Pendiente> reclamar(Connection c, long despuesDe, int limite) throws SQLException {
         List<Pendiente> pendientes = new ArrayList<>();

@@ -108,13 +108,14 @@ public final class PasosTutorial {
 
     /** En el orden en que se echa a andar el negocio: empezar, dar de alta, comprar, surtir y revisar. */
     private static void pasosAdministrador(List<Paso> pasos) {
-        pasos.add(new Paso("Empieza por Avisos",
+        pasos.add(new Paso("Empieza por el Inicio",
                 "Mientras falte algo para empezar a vender, ahí sale «Primeros pasos»: qué hacer y en qué orden, cada "
-                        + "paso con su botón. Después te llega ahí lo que necesita tu atención, y el número del menú te "
-                        + "dice cuántos pendientes hay.",
+                        + "paso con su botón. Después, «Por hacer» te dice qué está pendiente: toca la tarjeta y te lleva "
+                        + "a resolverlo.",
                 Ilustraciones::avisos));
         pasos.add(new Paso("Todo está en el menú de la izquierda",
-                "Va en el orden en que se trabaja: Sucursales y personal, Productos, Almacén, Rutas, Finanzas y Análisis. "
+                "Arriba lo de todos los días: Almacén, Productos y Ventas y dinero. Rutas y Configuración van plegados al final: "
+                        + "un clic en su nombre los abre. "
                         + "En «Ir a…» (Ctrl+K) escribes lo que buscas o quieres hacer, como «mínimos» o «nuevo usuario», "
                         + "y te lleva. «¿Cómo se usa?» te enseña cada pantalla.",
                 Ilustraciones::menu));
@@ -124,7 +125,7 @@ public final class PasosTutorial {
                 () -> Ilustraciones.autorizacion("¿Puedo hacer un retiro?")));
         pasos.add(new Paso("Después: tus productos y dónde se venden",
                 "Cada producto se da de alta una sola vez. Al crearlo eliges en qué sucursales se vende, con su mínimo y "
-                        + "su máximo. Para asignar muchos de una vez, o copiar los de otra tienda, usa «Asignar productos» "
+                        + "su máximo. Para asignar muchos de una vez, o copiar los de otra tienda, usa «Poner mínimos y máximos» "
                         + "en Productos por sucursal.",
                 Ilustraciones::asignar));
         pasos.add(new Paso("Compra: entra al almacén por lotes",
@@ -132,8 +133,8 @@ public final class PasosTutorial {
                         + "primero el más antiguo: el costo es el real y nada se queda viejo en el almacén.",
                 Ilustraciones::peps));
         pasos.add(new Paso("Surte a las sucursales y a las rutas",
-                "En Surtidos mandas mercancía del almacén a cada tienda o camión. «Lo que está en su mínimo» lo llena de "
-                        + "un clic y el precio sale solo de tu margen, que pones una sola vez.",
+                "En Surtidos mandas mercancía del almacén a cada tienda o camión. «Agregar lo que le falta» lo llena de "
+                        + "un clic y el precio sale solo de tu ganancia, que pones una sola vez.",
                 Ilustraciones::surtido));
         pasos.add(new Paso("Las sucursales piden solas",
                 "Cuando algo llega a su mínimo, la orden aparece en Órdenes de reabasto. Tú decides cuánto se manda o si "

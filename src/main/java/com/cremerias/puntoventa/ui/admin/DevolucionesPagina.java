@@ -104,7 +104,7 @@ public class DevolucionesPagina extends Pagina {
         ResumenMetricas resumen = new ResumenMetricas();
         metricaReembolsado = resumen.agregar("Reembolsado a clientes").principal();
         metricaDevoluciones = resumen.agregar("Devoluciones de clientes");
-        metricaPerdida = resumen.agregar("No vendible (al costo)");
+        metricaPerdida = resumen.agregar("No vendible (lo que costó)");
         metricaSucursales = resumen.agregar("De sucursales al almacén");
 
         Pestanas pestanas = new Pestanas();
@@ -114,11 +114,10 @@ public class DevolucionesPagina extends Pagina {
             pestanas.setVisible(false);
             pestanas.setManaged(false);
             pestanaSucursales.setDisable(true);
-            metricaSucursales.setVisible(false);
-            metricaSucursales.setManaged(false);
+            ResumenMetricas.quitar(metricaSucursales);
         }
 
-        desde = new DatePicker(LocalDate.now().minusDays(30));
+        desde = new DatePicker(LocalDate.now().minusDays(29));
         hasta = new DatePicker(LocalDate.now());
         for (DatePicker p : List.of(desde, hasta)) {
             p.setEditable(false);
@@ -129,7 +128,7 @@ public class DevolucionesPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
-        periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
+        periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barraClientes = new BarraHerramientas();
@@ -179,7 +178,7 @@ public class DevolucionesPagina extends Pagina {
         sucursales.texto("Folio", DevolucionSucursalService.Resumen::folio).ancho(162).minimo(162);
         sucursales.texto("Sucursal", DevolucionSucursalService.Resumen::sucursal).ancho(180);
         sucursales.numero("Productos", DevolucionSucursalService.Resumen::productos, String::valueOf).ancho(96);
-        sucursales.dinero("Al costo", DevolucionSucursalService.Resumen::costoCentavos).ancho(120);
+        sucursales.dinero("Lo que costó", DevolucionSucursalService.Resumen::costoCentavos).ancho(120);
         sucursales.dinero("Nota de crédito", DevolucionSucursalService.Resumen::notaCreditoCentavos).ancho(140)
                 .ayuda("Lo que se le acreditó a la sucursal (precio interno de lo devuelto).");
         sucursales.dosLineas("Motivo", DevolucionSucursalService.Resumen::motivo, d -> "Registró " + d.usuario())
@@ -221,7 +220,7 @@ public class DevolucionesPagina extends Pagina {
             return;
         }
         if (d.isAfter(h)) {
-            a.avisos().advertencia("El periodo no es válido: «del» es después de «al».");
+            a.avisos().advertencia("Revisa las fechas: la primera es después de la segunda.");
             return;
         }
         Sucursal s = fija != null ? fija : sucursal.getValue();
@@ -267,7 +266,7 @@ public class DevolucionesPagina extends Pagina {
                 .setTono(perdida > 0 ? Etiqueta.Tono.AVISO : null);
         metricaSucursales.setValor(Dinero.formatear(sucursales.visibles().stream()
                         .mapToLong(DevolucionSucursalService.Resumen::costoCentavos).sum()))
-                .setContexto(Texto.plural(sucursales.visibles().size(), "devolución", "devoluciones") + " al costo");
+                .setContexto(Texto.plural(sucursales.visibles().size(), "devolución", "devoluciones") + " (lo que costó)");
         barraClientes.exportar(clientes, "Devoluciones de clientes");
         barraClientes.setResultados(Texto.plural(clientes.mostrados(), "devolución", "devoluciones"));
         barraSucursales.exportar(sucursales, "Devoluciones de sucursales");

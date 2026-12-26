@@ -747,7 +747,7 @@
 }
 
 .avatar {
-    -fx-background-color: -nav;
+    -fx-background-color: -grafito;
     -fx-background-radius: 16;
     -fx-min-width: 32;
     -fx-min-height: 32;
@@ -783,6 +783,8 @@
 /* ---------- Navegación lateral grafito ---------- */
 .nav-lateral {
     -fx-background-color: -nav;
+    -fx-background-radius: 0 18 18 0;
+    -fx-effect: dropshadow(gaussian, -nav-sombra, 22, 0, 5, 0);
     -fx-min-width: 244;
     -fx-pref-width: 244;
     -fx-max-width: 244;
@@ -819,11 +821,11 @@
 }
 
 .button.nav-alternar:hover .ikonli-font-icon {
-    -fx-icon-color: #FFFFFF;
+    -fx-icon-color: -nav-marca-texto;
 }
 
 .nav-marca .marca-nombre {
-    -fx-text-fill: #FFFFFF;
+    -fx-text-fill: -nav-marca-texto;
 }
 
 .nav-marca .marca-lugar {
@@ -836,7 +838,7 @@
 }
 
 .nav-scroll .scroll-bar > .thumb {
-    -fx-background-color: #3A424D;
+    -fx-background-color: -nav-neutro-fondo;
 }
 
 .nav-contenido {
@@ -844,11 +846,36 @@
     -fx-spacing: 0;
 }
 
+/* Encabezado de grupo: se pliega con un clic (la flecha dice si está abierto). */
 .nav-grupo {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-width: 0;
+    -fx-padding: 8 8 3 12;
+    -fx-cursor: hand;
+}
+
+.nav-grupo:hover {
+    -fx-background-color: -nav-hover;
+}
+
+.nav-grupo:focused {
+    -fx-background-color: -nav-hover;
+}
+
+.nav-grupo-texto {
     -fx-text-fill: -nav-titulo;
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 12px;
-    -fx-padding: 8 8 3 12;
+}
+
+.nav-grupo:hover .nav-grupo-texto {
+    -fx-text-fill: -nav-texto;
+}
+
+.nav-grupo-flecha {
+    -fx-icon-color: -nav-titulo;
+    -fx-icon-size: 15;
 }
 
 .nav-lateral.compacta .nav-grupo {
@@ -889,12 +916,12 @@
 }
 
 .nav-opcion .nav-detalle.nav-alerta {
-    -fx-text-fill: #F2A65A;
+    -fx-text-fill: -nav-alerta;
     -fx-font-family: "Inter Medium";
 }
 
 .nav-opcion .ikonli-font-icon {
-    -fx-icon-color: -nav-texto;
+    -fx-icon-color: -nav-icono;
     -fx-icon-size: 18px;
 }
 
@@ -913,6 +940,7 @@
 
 .nav-opcion:selected {
     -fx-background-color: -nav-activo;
+    -fx-background-radius: 10;
 }
 
 .nav-opcion:selected .nav-indicador {
@@ -925,16 +953,16 @@
 }
 
 .nav-opcion:selected .ikonli-font-icon {
-    -fx-icon-color: #F2A65A;
+    -fx-icon-color: -nav-icono-activo;
 }
 
 .nav-opcion:focus-visible {
-    -fx-background-color: #F2A65A, -nav-hover;
+    -fx-background-color: -nav-foco, -nav-hover;
     -fx-background-insets: 0, 2;
 }
 
 .nav-opcion:selected:focus-visible {
-    -fx-background-color: #F2A65A, -nav-activo;
+    -fx-background-color: -nav-foco, -nav-activo;
 }
 
 .nav-contador {
@@ -954,12 +982,12 @@
 }
 
 .nav-contador.neutro {
-    -fx-background-color: #3A424D;
-    -fx-text-fill: #E5E8EC;
+    -fx-background-color: -nav-neutro-fondo;
+    -fx-text-fill: -nav-neutro-texto;
 }
 
 .nav-lateral.compacta .nav-contador {
-    -fx-font-size: 10px;
+    -fx-font-size: 11px;
     -fx-padding: 0 4 0 4;
 }
 
@@ -977,7 +1005,7 @@
 }
 
 .nav-pie .nav-pie-valor {
-    -fx-text-fill: #FFFFFF;
+    -fx-text-fill: -nav-marca-texto;
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 13.5px;
 }
@@ -1009,7 +1037,29 @@
 .encabezado-pagina {
     -fx-spacing: 16;
     -fx-alignment: center-left;
-    -fx-min-height: 40;
+    -fx-background-color: -superficie;
+    -fx-background-radius: 14;
+    -fx-border-color: -borde-sutil;
+    -fx-border-radius: 14;
+    -fx-padding: 14 18 14 18;
+    -fx-effect: dropshadow(gaussian, -sombra, 10, 0, 0, 2);
+}
+
+/* Ícono de la pantalla en su cuadro naranja, a la izquierda del título: la cara propia de la cremería. */
+.pagina-icono {
+    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, #C2610F, -acento-presionado);
+    -fx-effect: dropshadow(gaussian, rgba(180, 83, 9, 0.35), 8, 0, 0, 2);
+    -fx-background-radius: 12;
+    -fx-min-width: 42;
+    -fx-min-height: 42;
+    -fx-max-width: 42;
+    -fx-max-height: 42;
+    -fx-alignment: center;
+}
+
+.pagina-icono .ikonli-font-icon {
+    -fx-icon-color: -texto-inverso;
+    -fx-icon-size: 22px;
 }
 
 .pagina-titulo {
@@ -1047,9 +1097,10 @@
 /* Panel blanco genérico */
 .panel {
     -fx-background-color: -superficie;
-    -fx-background-radius: 10;
-    -fx-border-color: -borde;
-    -fx-border-radius: 10;
+    -fx-background-radius: 14;
+    -fx-border-color: -borde-sutil;
+    -fx-border-radius: 14;
+    -fx-effect: dropshadow(gaussian, -sombra, 14, 0, 0, 3);
 }
 
 .panel-encabezado {
@@ -1075,18 +1126,42 @@
 }
 
 /* ---------- Resumen de métricas ---------- */
+/* Cada número en su propia tarjeta blanca, redondeada y con sombra suave. */
 .resumen-metricas {
-    -fx-background-color: -superficie;
-    -fx-background-radius: 10;
-    -fx-border-color: -borde;
-    -fx-border-radius: 10;
-    -fx-padding: 12 0 12 0;
+    -fx-background-color: transparent;
+    -fx-spacing: 14;
+    -fx-padding: 0;
 }
 
 .metrica {
-    -fx-padding: 0 20 0 20;
+    -fx-background-color: -superficie;
+    -fx-background-radius: 14;
+    -fx-border-color: -borde-sutil;
+    -fx-border-radius: 14;
+    -fx-effect: dropshadow(gaussian, -sombra, 14, 0, 0, 3);
+    -fx-padding: 14 16 14 18;
     -fx-spacing: 3;
     -fx-alignment: center-left;
+}
+
+.metrica-insignia {
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 999;
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-max-width: 34;
+    -fx-max-height: 34;
+}
+
+.metrica .metrica-insignia .ikonli-font-icon {
+    -fx-icon-color: -acento-texto;
+    -fx-icon-size: 17px;
+}
+
+.metrica-separador {
+    -fx-min-width: 0;
+    -fx-max-width: 0;
+    -fx-opacity: 0;
 }
 
 .metrica-accion {
@@ -1095,12 +1170,14 @@
 }
 
 .metrica-accion:hover {
-    -fx-background-color: -superficie-hover;
+    -fx-background-color: -superficie;
+    -fx-border-color: -acento-borde;
+    -fx-effect: dropshadow(gaussian, -sombra-fuerte, 18, 0, 0, 5);
 }
 
 .metrica-accion:focused {
     -fx-border-color: -acento;
-    -fx-border-radius: 8;
+    -fx-border-radius: 14;
     -fx-border-width: 2;
 }
 
@@ -1137,18 +1214,15 @@
 .metrica.tono-exito .metrica-valor,
 .metrica.tono-exito .ikonli-font-icon { -fx-text-fill: -exito; -fx-icon-color: -exito; }
 
-.metrica-separador {
-    -fx-background-color: -borde-sutil;
-    -fx-min-width: 1;
-    -fx-max-width: 1;
-}
+
 
 /* ---------- Panel de tabla: barra de herramientas + tabla ---------- */
 .panel-tabla {
     -fx-background-color: -superficie;
-    -fx-background-radius: 10;
-    -fx-border-color: -borde;
-    -fx-border-radius: 10;
+    -fx-background-radius: 14;
+    -fx-border-color: -borde-sutil;
+    -fx-border-radius: 14;
+    -fx-effect: dropshadow(gaussian, -sombra, 14, 0, 0, 3);
 }
 
 .barra-herramientas {
@@ -1286,9 +1360,11 @@
     -fx-background-color: -superficie;
 }
 
+/* Encabezado de tabla en el naranja de la marca: de un vistazo se distingue el título de los datos. */
 .tabla-datos > .column-header-background {
-    -fx-background-color: -borde, -superficie-sutil;
-    -fx-background-insets: 0, 0 0 1 0;
+    -fx-background-color: -acento;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6 6 0 0;
 }
 
 .tabla-datos > .column-header-background .column-header,
@@ -1301,7 +1377,7 @@
 .tabla-datos .column-header .label {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 12.5px;
-    -fx-text-fill: -texto-secundario;
+    -fx-text-fill: -texto-inverso;
     -fx-padding: 0 12 0 12;
     -fx-alignment: center-left;
 }
@@ -1311,11 +1387,15 @@
 }
 
 .tabla-datos .column-header .arrow {
-    -fx-background-color: -acento-texto;
+    -fx-background-color: -texto-inverso;
 }
 
 .tabla-datos .column-header:hover {
-    -fx-background-color: -superficie-hover;
+    -fx-background-color: -acento-hover;
+}
+
+.tabla-datos > .column-header-background > .show-hide-columns-button > .show-hide-column-image {
+    -fx-background-color: -texto-inverso;
 }
 
 .tabla-datos > .column-header-background > .show-hide-columns-button {
@@ -2728,7 +2808,7 @@
 }
 
 .login-marca {
-    -fx-background-color: -nav;
+    -fx-background-color: -grafito;
     -fx-padding: 48 56 48 56;
 }
 
@@ -4281,4 +4361,343 @@ HBox:con-pendientes .accion-texto {
 .paso-numero.paso-hecho .ikonli-font-icon {
     -fx-icon-color: white;
     -fx-icon-size: 15px;
+}
+
+/* ---------- Inicio del administrador ---------- */
+.inicio-encabezado {
+    /* El saludo, en el naranja de la marca: lo primero que se ve dice «cremería». */
+    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, -acento, #7A3505);
+    -fx-background-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(180, 83, 9, 0.28), 16, 0, 0, 4);
+    -fx-padding: 20 24 20 24;
+}
+
+.inicio-saludo {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 24px;
+    -fx-text-fill: -texto-inverso;
+}
+
+.inicio-saludo-sub {
+    -fx-font-size: 13px;
+    -fx-text-fill: rgba(255, 255, 255, 0.92);
+}
+
+.inicio-fecha {
+    -fx-background-color: rgba(255, 255, 255, 0.16);
+    -fx-background-radius: 10;
+    -fx-padding: 8 16 8 16;
+    -fx-min-width: 110;
+}
+
+.inicio-fecha-dia {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 26px;
+    -fx-text-fill: -texto-inverso;
+}
+
+.inicio-fecha-mes {
+    -fx-font-size: 12px;
+    -fx-text-fill: rgba(255, 255, 255, 0.92);
+}
+
+.inicio-seccion {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13px;
+    -fx-text-fill: -texto;
+}
+
+.inicio-seccion-ayuda {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -texto-secundario;
+}
+
+/* Una tarjeta de «Por hacer»: el número grande a la izquierda, qué es y a dónde lleva. */
+.por-hacer-tarjeta {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 10;
+    -fx-border-color: -borde;
+    -fx-border-radius: 10;
+    -fx-padding: 14 16 14 16;
+    -fx-pref-width: 350;
+    -fx-min-height: 84;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+
+.por-hacer-tarjeta:hover {
+    -fx-background-color: -acento-suave;
+    -fx-border-color: -acento-borde;
+}
+
+.por-hacer-tarjeta:focused {
+    -fx-border-color: -foco;
+    -fx-border-width: 2;
+}
+
+.por-hacer-tarjeta.primera {
+    -fx-border-color: -acento-borde;
+}
+
+.por-hacer-numero {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 26px;
+    -fx-text-fill: -texto;
+    -fx-min-width: 44;
+}
+
+.por-hacer-texto {
+    -fx-font-size: 13px;
+    -fx-text-fill: -texto;
+}
+
+.por-hacer-accion {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -acento-texto;
+}
+
+.por-hacer-empieza {
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 999;
+    -fx-padding: 1 8 1 8;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11px;
+    -fx-text-fill: -acento-texto;
+}
+
+/* «Lo de todos los días»: botones grandes que dicen lo que hacen. */
+.accion-rapida {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 10;
+    -fx-border-color: -borde;
+    -fx-border-radius: 10;
+    -fx-padding: 14 16 14 16;
+    -fx-pref-width: 250;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+
+.accion-rapida:hover {
+    -fx-background-color: -superficie-hover;
+    -fx-border-color: -borde-fuerte;
+}
+
+.accion-rapida:focused {
+    -fx-border-color: -foco;
+    -fx-border-width: 2;
+}
+
+.accion-rapida-icono {
+    -fx-icon-color: -acento-texto;
+    -fx-icon-size: 22;
+}
+
+.accion-rapida-titulo {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -texto;
+}
+
+.accion-rapida-detalle {
+    -fx-font-size: 12px;
+    -fx-text-fill: -texto-secundario;
+}
+
+/* «¿Primera vez aquí? Mira cómo se usa»: se ofrece en lugar de abrirse sola. */
+.boton-ayuda-pantalla.nueva {
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 999;
+    -fx-border-color: -acento-borde;
+    -fx-border-radius: 999;
+    -fx-padding: 6 14 6 12;
+}
+
+/* La acción principal de cada fila lleva su nombre escrito. */
+.acciones-fila .button.boton-fila-nombre {
+    -fx-min-height: 32px;
+    -fx-pref-height: 32px;
+    -fx-padding: 0 10 0 8;
+    -fx-graphic-text-gap: 6;
+    -fx-text-fill: -acento;
+    -fx-font-weight: 600;
+}
+.acciones-fila .button.boton-fila-nombre .ikonli-font-icon {
+    -fx-icon-size: 16px;
+    -fx-icon-color: -acento;
+}
+
+/* «Ocultar resumen»: el botón queda al final de los números; oculto, la franja se vuelve una línea. */
+.resumen-metricas .boton-resumen {
+    -fx-padding: 4 8 4 8;
+    -fx-text-fill: -texto-secundario;
+}
+.resumen-metricas .boton-resumen .ikonli-font-icon {
+    -fx-icon-size: 16px;
+    -fx-icon-color: -texto-secundario;
+}
+.resumen-metricas:oculto {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+    -fx-alignment: center-right;
+}
+
+/* Cambios que la nube no aceptó: una franja tenue por cada problema. */
+.renglon-problema {
+    -fx-background-color: -aviso, -aviso-suave;
+    -fx-background-insets: 0, 0 0 0 3;
+    -fx-background-radius: 8;
+}
+.texto-fuerte { -fx-font-weight: bold; }
+.icono-advertencia { -fx-icon-color: -aviso; -fx-icon-size: 20px; }
+.problemas-subir {
+    -fx-background-color: -aviso-suave;
+    -fx-background-radius: 999;
+    -fx-padding: 2 10;
+    -fx-cursor: hand;
+    -fx-text-fill: -texto;
+}
+.problemas-subir .ikonli-font-icon { -fx-icon-color: -aviso; }
+.problemas-subir:hover { -fx-underline: true; }
+
+/* «Por hacer» por clase de trabajo: una columna por grupo, con su título y una raya de color. */
+.por-hacer-columna {
+    -fx-padding: 0 0 0 12;
+    -fx-border-color: transparent transparent transparent -borde;
+    -fx-border-width: 0 0 0 3;
+}
+.por-hacer-columna.grupo-urgente { -fx-border-color: transparent transparent transparent -peligro; }
+.por-hacer-columna.grupo-rapido { -fx-border-color: transparent transparent transparent -acento; }
+.por-hacer-columna.grupo-capturar { -fx-border-color: transparent transparent transparent -aviso; }
+.por-hacer-grupo { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -texto; }
+.por-hacer-grupo-ayuda { -fx-font-size: 12px; -fx-text-fill: -texto-secundario; -fx-padding: 0 0 2 0; }
+.por-hacer-columna .por-hacer-tarjeta { -fx-pref-width: 348; -fx-max-width: 348; }
+
+/* Completar uno tras otro: un producto en grande y un solo campo. */
+.completar-tarjeta {
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 12;
+    -fx-padding: 18 18 18 18;
+}
+.completar-nombre { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -texto; }
+.completar-campo { -fx-font-size: 16px; -fx-pref-height: 40; }
+.completar-listos { -fx-text-fill: -texto-secundario; -fx-font-size: 12px; }
+.completar-listos .ikonli-font-icon { -fx-icon-color: -exito; }
+
+/* Ayuda de un campo que avisa algo (nombre parecido): se distingue sin gritar. */
+.ayuda-aviso {
+    -fx-text-fill: -aviso;
+    -fx-font-weight: bold;
+}
+
+/* Barra de abajo: discreta, siempre a la vista. */
+.barra-inferior {
+    -fx-background-color: -superficie;
+    -fx-border-color: -borde-sutil;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 3 16 3 10;
+    -fx-min-height: 32;
+}
+.barra-inferior-texto { -fx-font-size: 12px; -fx-text-fill: -texto-secundario; }
+.button.boton-barra-inferior { -fx-font-size: 12.5px; -fx-text-fill: -texto-secundario; -fx-padding: 3 8; }
+.button.boton-barra-inferior .ikonli-font-icon { -fx-icon-color: -texto-secundario; -fx-icon-size: 15px; }
+.barra-inferior .boton-letra { -fx-font-size: 12.5px; }
+
+/* Barra de «Marcar varios»: dice cuántos van y qué se les puede hacer de un jalón. */
+.barra-seleccion {
+    -fx-background-color: -superficie;
+    -fx-background-radius: 14;
+    -fx-border-color: -acento;
+    -fx-border-radius: 14;
+    -fx-border-width: 1.5;
+    -fx-padding: 10 14 10 16;
+    -fx-effect: dropshadow(gaussian, -nav-sombra, 14, 0, 0, 3);
+}
+
+.barra-seleccion-cuantos {
+    -fx-font-weight: bold;
+    -fx-text-fill: -texto;
+    -fx-padding: 0 8 0 0;
+}
+
+.barra-seleccion-icono {
+    -fx-icon-color: -acento;
+    -fx-icon-size: 20;
+}
+
+/* «Su historia» de un producto: línea de tiempo con lo que entró y salió. */
+.historia-scroll {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.historia-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.historia-dia {
+    -fx-font-weight: bold;
+    -fx-text-fill: -texto-secundario;
+    -fx-padding: 12 0 4 0;
+}
+
+.historia-renglon {
+    -fx-padding: 8 10 8 4;
+    -fx-border-color: transparent transparent -borde-sutil transparent;
+}
+
+.historia-titulo {
+    -fx-font-weight: bold;
+    -fx-text-fill: -texto;
+}
+
+.historia-punto {
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-max-width: 30;
+    -fx-max-height: 30;
+    -fx-background-radius: 15;
+}
+
+.historia-punto.entra {
+    -fx-background-color: -exito-suave;
+}
+
+.historia-punto.entra .ikonli-font-icon {
+    -fx-icon-color: -exito;
+}
+
+.historia-punto.sale {
+    -fx-background-color: -acento-suave;
+}
+
+.historia-punto.sale .ikonli-font-icon {
+    -fx-icon-color: -acento-texto;
+}
+
+.historia-cantidad {
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+}
+
+.historia-cantidad.entra {
+    -fx-text-fill: -exito;
+}
+
+.historia-cantidad.sale {
+    -fx-text-fill: -texto;
+}
+
+/* «Hay versión nueva» en la barra de abajo: naranja para que se note sin estorbar. */
+.button.boton-barra-inferior.version-nueva {
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 999;
+    -fx-text-fill: -acento-texto;
+    -fx-font-weight: bold;
+    -fx-padding: 3 10 3 8;
+}
+
+.button.boton-barra-inferior.version-nueva .ikonli-font-icon {
+    -fx-icon-color: -acento-texto;
 }

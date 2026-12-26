@@ -56,6 +56,19 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
         }, e -> avisos.error(mensaje(e)));
     }
 
+    /**
+     * Como {@link #enFondo}, pero el aviso trae «Deshacer» unos segundos: borrar por error ya no obliga a
+     * volver a capturar todo.
+     */
+    public void enFondoConDeshacer(String exito, Callable<String> accion, Runnable despues,
+                                   String recuperado, Callable<String> deshacer) {
+        Cargador.ejecutar(accion, folio -> {
+            avisos.conAccion(exito, "Deshacer", () -> enFondo(recuperado, deshacer, despues));
+            refrescarContadores.run();
+            despues.run();
+        }, e -> avisos.error(mensaje(e)));
+    }
+
     public static String mensaje(Throwable e) {
         return Errores.mensaje(e);
     }

@@ -77,6 +77,15 @@ public class PreferenciasService {
         marcar(ConfigLocalRepository.MENU_COMPACTO, compacto);
     }
 
+    /** Si un grupo del menú lateral está plegado; vacío si la persona nunca lo ha tocado en esta caja. */
+    public java.util.Optional<Boolean> grupoPlegado(String grupo) {
+        return database.con(c -> config.obtener(c, ConfigLocalRepository.MENU_PLEGADO + grupo)).map("1"::equals);
+    }
+
+    public void guardarGrupoPlegado(String grupo, boolean plegado) {
+        marcar(ConfigLocalRepository.MENU_PLEGADO + grupo, plegado);
+    }
+
     /** «Primeros pasos» de Avisos encogido a un renglón. */
     public boolean primerosPasosOcultos() {
         return marcada(ConfigLocalRepository.PRIMEROS_PASOS_OCULTOS);
@@ -111,6 +120,15 @@ public class PreferenciasService {
 
     public void guardarGuiaVista(String usuarioId, String pantalla) {
         marcar(ConfigLocalRepository.GUIA_VISTA + pantalla + "." + usuarioId, true);
+    }
+
+    /** Si la persona ocultó el resumen de números de arriba de las listas. */
+    public boolean resumenOculto() {
+        return marcada(ConfigLocalRepository.RESUMEN_OCULTO);
+    }
+
+    public void guardarResumenOculto(boolean oculto) {
+        marcar(ConfigLocalRepository.RESUMEN_OCULTO, oculto);
     }
 
     private boolean marcada(String clave) {

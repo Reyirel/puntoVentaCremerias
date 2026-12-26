@@ -74,7 +74,6 @@ public class SurtidosPagina extends Pagina {
     private ResumenMetricas.Metrica metricaCosto;
     private ResumenMetricas.Metrica metricaSurtidos;
     private ResumenMetricas.Metrica metricaCredito;
-    private ResumenMetricas.Metrica metricaVenta;
     private PanelDetalle detalle;
     private MaestroDetalle maestro;
 
@@ -96,18 +95,21 @@ public class SurtidosPagina extends Pagina {
     protected Node construir() {
         Button nuevo = Ui.principal("Nuevo surtido", "mdi2t-truck-delivery-outline");
         nuevo.setOnAction(e -> DialogoSurtido.nuevo(a, this::cargar));
-        diferencias = Ui.secundario("Diferencias", "mdi2a-alert-circle-outline");
+        diferencias = Ui.secundario("Lo que no llegó bien", "mdi2a-alert-circle-outline");
+        // Solo aparece cuando una sucursal recibió de menos o algo dañado: si no hay nada, no estorba.
+        diferencias.setTooltip(new javafx.scene.control.Tooltip("Lo que las sucursales recibieron de menos o dañado"));
+        diferencias.managedProperty().bind(diferencias.visibleProperty());
+        diferencias.setVisible(false);
         diferencias.setOnAction(e -> diferencias());
         VBox pagina = Ui.pagina("Surtidos a sucursales",
                 "Mercancía que sale del almacén hacia las sucursales, en efectivo o a crédito.", diferencias, nuevo);
 
         ResumenMetricas resumen = new ResumenMetricas();
-        metricaCosto = resumen.agregar("Enviado al costo").principal();
+        metricaCosto = resumen.agregar("Lo que costó lo enviado").principal();
         metricaSurtidos = resumen.agregar("Surtidos");
         metricaCredito = resumen.agregar("A crédito");
-        metricaVenta = resumen.agregar("Valor a precio de venta");
 
-        desde = new DatePicker(LocalDate.now().minusDays(30));
+        desde = new DatePicker(LocalDate.now().minusDays(29));
         hasta = new DatePicker(LocalDate.now());
         for (DatePicker p : List.of(desde, hasta)) {
             p.setEditable(false);
@@ -118,7 +120,7 @@ public class SurtidosPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
-        HBox periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta));
+        HBox periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
@@ -150,7 +152,7 @@ public class SurtidosPagina extends Pagina {
         tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(104)
                 .ayuda("Lo que sale del almacén, al costo de sus lotes.");
         var columnaInterno = tabla.dinero("Cargo", SurtidoService.Resumen::internoCentavos).ancho(104).oculta()
-                .ayuda("Cargo a la sucursal (precio interno): lo que la sucursal le debe al almacén (costo más el margen del canal).");
+                .ayuda("Lo que la sucursal le debe al almacén: lo que costó más tu ganancia.");
         var columnaVenta = tabla.dinero("Valor de venta", SurtidoService.Resumen::ventaCentavos).ancho(132)
                 .ayuda("Lo que vale a los precios que se fijaron en la sucursal.").oculta();
         var columnaUsuario = tabla.texto("Surtió", SurtidoService.Resumen::usuario).ancho(170).oculta();
@@ -262,7 +264,7 @@ public class SurtidosPagina extends Pagina {
             return;
         }
         if (d.isAfter(h)) {
-            a.avisos().advertencia("El periodo no es válido: «del» es después de «al».");
+            a.avisos().advertencia("Revisa las fechas: la primera es después de la segunda.");
             return;
         }
         tabla.cargando("Cargando surtidos…");
@@ -273,8 +275,8 @@ public class SurtidosPagina extends Pagina {
         }, carga -> {
             List<SurtidoService.Resumen> lista = carga.lista();
             estados = carga.estados();
-            diferencias.setText(carga.diferenciasPendientes() == 0 ? "Diferencias"
-                    : "Diferencias (" + carga.diferenciasPendientes() + ")");
+            diferencias.setText("Lo que no llegó bien (" + carga.diferenciasPendientes() + ")");
+            diferencias.setVisible(carga.diferenciasPendientes() > 0);
             diferencias.getStyleClass().remove("warning");
             if (carga.diferenciasPendientes() > 0) {
                 diferencias.getStyleClass().add("warning");
@@ -302,7 +304,6 @@ public class SurtidosPagina extends Pagina {
                 && (p == Pago.TODOS || (p == Pago.CREDITO) == (s.formaPago() == SurtidoService.FormaPago.CREDITO)));
         List<SurtidoService.Resumen> visibles = tabla.visibles();
         long costo = visibles.stream().mapToLong(SurtidoService.Resumen::costoCentavos).sum();
-        long venta = visibles.stream().mapToLong(SurtidoService.Resumen::ventaCentavos).sum();
         List<SurtidoService.Resumen> credito = visibles.stream()
                 .filter(s -> s.formaPago() == SurtidoService.FormaPago.CREDITO).toList();
         metricaCosto.setValor(Dinero.formatear(costo)).setContexto(periodoTexto());
@@ -311,8 +312,7 @@ public class SurtidosPagina extends Pagina {
                 .setContexto(porRecibir == 0 ? "Todos recibidos o aclarados"
                         : Texto.plural(porRecibir, "por recibir en sucursal", "por recibir en sucursal"));
         metricaCredito.setValor(Dinero.formatear(credito.stream().mapToLong(SurtidoService.Resumen::internoCentavos).sum()))
-                .setContexto(Texto.plural(credito.size(), "surtido", "surtidos") + " a crédito, a precio interno");
-        metricaVenta.setValor(Dinero.formatear(venta)).setContexto("A los precios fijados en cada sucursal");
+                .setContexto(Texto.plural(credito.size(), "surtido", "surtidos") + " a crédito");
         barra.exportar(tabla, "Surtidos");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "surtido", "surtidos")
                 : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "surtido", "surtidos"));
     }
@@ -333,9 +333,9 @@ public class SurtidosPagina extends Pagina {
         }
         detalle.setEtiquetas(etiquetas.toArray(Node[]::new));
         VBox cifras = new VBox(6,
-                PanelDetalle.cifra("Enviado al costo", Dinero.formatear(s.costoCentavos()), null),
+                PanelDetalle.cifra("Lo que costó", Dinero.formatear(s.costoCentavos()), null),
                 PanelDetalle.dato("Cargo a la sucursal", Dinero.formatear(s.internoCentavos())),
-                PanelDetalle.dato("Valor a precio de venta", Dinero.formatear(s.ventaCentavos())),
+                PanelDetalle.dato("A precio de venta", Dinero.formatear(s.ventaCentavos())),
                 PanelDetalle.dato("Productos", String.valueOf(s.productos())),
                 PanelDetalle.dato("Surtió", s.usuario()));
         VBox lineas = PanelDetalle.seccion("Productos enviados", Ui.texto("Cargando…", "texto-secundario"));
@@ -438,7 +438,7 @@ public class SurtidosPagina extends Pagina {
                 m -> m == RecepcionSurtidoService.Motivo.DANADO ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(128);
         lista.dinero("Al costo", RecepcionSurtidoService.Diferencia::costoCentavos).ancho(90);
         lista.dinero("Cargo", RecepcionSurtidoService.Diferencia::internoCentavos).ancho(90)
-                .ayuda("Lo que se le cargó a la sucursal por esa cantidad (precio interno).");
+                .ayuda("Lo que se le cobró a la sucursal por esa cantidad.");
         lista.etiqueta("Estado", x -> x.aclarada() ? 1 : 0, v -> v == 0 ? "Por aclarar" : "Aclarada",
                 v -> v == 0 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(118);
         lista.nodo("", x -> {

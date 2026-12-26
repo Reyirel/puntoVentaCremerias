@@ -66,6 +66,13 @@ public class ProductosPagina extends Pagina {
     private EstadoVacio sinResultados;
     private BarraHerramientas barra;
     private ComboBox<Estado> estado;
+    private MarcarVarios marcar;
+    /** El estado se elige con pestañas que dicen cuántos hay; el combo queda solo como valor interno. */
+    private final com.cremerias.puntoventa.ui.componentes.Pestanas pestanasEstado =
+            new com.cremerias.puntoventa.ui.componentes.Pestanas();
+    private javafx.scene.control.ToggleButton pestanaTodos;
+    private javafx.scene.control.ToggleButton pestanaActivos;
+    private javafx.scene.control.ToggleButton pestanaDeshabilitados;
     private ComboBox<String> tipo;
     private ComboBox<String> categoria;
     private ComboBox<String> marca;
@@ -100,9 +107,16 @@ public class ProductosPagina extends Pagina {
 
         barra = new BarraHerramientas();
         barra.buscador("Buscar por nombre o código");
-        estado = barra.filtro("Estado", new ComboBox<>(FXCollections.observableArrayList(Estado.values())),
-                Estado.TODOS, e -> e.texto);
+        estado = new ComboBox<>(FXCollections.observableArrayList(Estado.values()));
         estado.setValue(Estado.TODOS);
+        pestanaTodos = pestanasEstado.agregar("Todos");
+        pestanaActivos = pestanasEstado.agregar("Activos");
+        pestanaDeshabilitados = pestanasEstado.agregar("Deshabilitados");
+        pestanasEstado.seleccionProperty().addListener((o, x, y) -> {
+            estado.setValue(y == pestanaActivos ? Estado.ACTIVOS : y == pestanaDeshabilitados ? Estado.DESHABILITADOS
+                    : Estado.TODOS);
+            filtrar();
+        });
         List<String> tipos = new ArrayList<>(List.of(TODOS_TIPOS));
         for (Disponibilidad d : Disponibilidad.values()) {
             tipos.add(d.nombre());
@@ -144,6 +158,8 @@ public class ProductosPagina extends Pagina {
                 Accion.<ProductoCatalogo>boton("mdi2p-pencil-outline", "Editar", p -> DialogoProducto.mostrar(a, p, this::cargar)),
                 Accion.<ProductoCatalogo>menu("mdi2s-storefront-outline", p -> "¿Dónde se vende?…",
                         p -> DialogoDondeSeVende.mostrar(a, p, this::cargar)),
+                Accion.<ProductoCatalogo>menu("mdi2h-history", p -> "Su historia (entradas y salidas)",
+                        p -> DialogoHistoriaProducto.mostrar(a, p)),
                 Accion.<ProductoCatalogo>menu("mdi2c-content-copy", p -> "Duplicar (otro sabor o tamaño)",
                         p -> DialogoProducto.duplicar(a, p, this::cargar)),
                 Accion.<ProductoCatalogo>menu("mdi2e-eye-off-outline",
@@ -164,6 +180,8 @@ public class ProductosPagina extends Pagina {
                     }
                 });
         tabla.setSinResultados(sinResultados);
+        marcar = new MarcarVarios(a, tabla, this::cargar);
+        barra.agregarDerecha(marcar.boton());
         tabla.marcar("atenuada", p -> !p.activo());
         tabla.setAlActivar(p -> {
             mostrarDetalle(p);
@@ -183,7 +201,7 @@ public class ProductosPagina extends Pagina {
             columnaEstado.columna().setVisible(!reducida);
             columnaAcciones.columna().setVisible(!reducida);
         });
-        pagina.getChildren().add(maestro);
+        pagina.getChildren().addAll(pestanasEstado, maestro, marcar.barra());
         return Ui.ajustable(pagina, maestro, 340);
     }
 
@@ -213,6 +231,11 @@ public class ProductosPagina extends Pagina {
             actualizarOpciones(categoria, TODAS_CATEGORIAS, lista.stream().map(ProductoCatalogo::categoria).toList());
             actualizarOpciones(marca, TODAS_MARCAS, lista.stream().map(ProductoCatalogo::marca).toList());
             tabla.setDatos(lista);
+            long activos = lista.stream().filter(ProductoCatalogo::activo).count();
+            com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanaTodos, lista.size(), false);
+            com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanaActivos, (int) activos, false);
+            com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanaDeshabilitados,
+                    (int) (lista.size() - activos), false);
             filtrar();
             if (maestro.estaAbierto()) {
                 if (tabla.seleccionado() != null) {
@@ -271,6 +294,9 @@ public class ProductosPagina extends Pagina {
             }
         }
         long activos = tabla.datos().stream().filter(ProductoCatalogo::activo).count();
+        if (marcar != null) {
+            marcar.alRecargar();
+        }
         barra.exportar(tabla, "Productos");
         barra.setResultados(tabla.mostrados() == tabla.total()
                 ? Texto.plural(tabla.total(), "producto", "productos") + " · " + activos + (activos == 1 ? " activo" : " activos")
@@ -412,7 +438,9 @@ public class ProductosPagina extends Pagina {
 
         Button editar = Ui.principal("Editar", "mdi2p-pencil-outline");
         editar.setOnAction(e -> DialogoProducto.mostrar(a, p, this::cargar));
-        List<Node> acciones = new ArrayList<>(List.of(editar));
+        Button historia = Ui.secundario("Su historia", "mdi2h-history");
+        historia.setOnAction(e -> DialogoHistoriaProducto.mostrar(a, p));
+        List<Node> acciones = new ArrayList<>(List.of(editar, historia));
         if (p.disponibilidad() != Disponibilidad.REGULAR) {
             Button activar = Ui.secundario(p.activo() ? "Deshabilitar" : "Habilitar",
                     p.activo() ? "mdi2e-eye-off-outline" : "mdi2e-eye-outline");

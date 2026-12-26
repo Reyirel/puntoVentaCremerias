@@ -72,66 +72,74 @@ public class AdminController implements ConMenuLateral {
                 navegador.dialogos(), navegador.avisos(), this::recalcularAvisos, this::ir);
 
         // Lo último es con qué otras palabras se encuentra cada pantalla en «Ir a…» (Ctrl+K).
-        opcion("avisos", "Avisos", "mdi2b-bell-outline", AvisosPagina::new,
-                "primeros pasos, qué sigue, pendientes, productos sin venta, accesos bloqueados");
-        menu.grupo("Sucursales y personal");
-        opcion("sucursales", "Sucursales", "mdi2s-storefront-outline", SucursalesPagina::new,
-                "tiendas, cremerías, canal de precios");
-        opcion("usuarios", "Usuarios y horarios", "mdi2a-account-group-outline", UsuariosPagina::new,
-                "personal, empleados, cajeros, supervisores, roles, contraseñas, accesos");
-        opcion("cajas", "Estado de las cajas", "mdi2m-monitor-dashboard", EstadoCajasPagina::new,
-                "internet, conexión, computadoras, sin actualizar, versión");
-        menu.grupo("Productos");
-        opcion("productos", "Productos", "mdi2p-package-variant-closed", ProductosPagina::new,
-                "catálogo, categorías, presentaciones, códigos de barras, temporada, dónde se vende");
-        opcion("precios", "Precios y márgenes", "mdi2p-percent-outline", PreciosPagina::new,
-                "ganancia, utilidad, canales, mayoreo, descuentos");
-        opcion("productos-sucursal", "Productos por sucursal", "mdi2v-view-list-outline", ProductosSucursalPagina::new,
-                "existencias de una sucursal, límites, rotación");
+        opcion("avisos", "Inicio", "mdi2h-home-outline", AvisosPagina::new,
+                "avisos, primeros pasos, qué sigue, por hacer, pendientes, productos sin venta, accesos bloqueados");
+        // Arriba solo lo de todos los días; lo que se hace de vez en cuando, plegado al final.
         menu.grupo("Almacén");
         opcion("compras", "Compras", "mdi2c-cart-arrow-down", ComprasPagina::new,
-                "mercancía nueva, entradas al almacén, costos");
-        opcion("almacen", "Inventario", "mdi2w-warehouse", AlmacenPagina::new,
-                "existencias del almacén, lotes");
+                "mercancía nueva, entradas al almacén, costos, proveedores");
+        opcion("almacen", "Inventario del almacén", "mdi2w-warehouse", AlmacenPagina::new,
+                "lo que hay en el almacén, lotes, bodega");
         opcion("ordenes", "Órdenes de reabasto", "mdi2c-clipboard-list-outline", OrdenesPagina::new,
                 "pedidos de las sucursales, faltantes, por surtir");
         opcion("surtidos", "Surtidos", "mdi2t-truck-delivery-outline", SurtidosPagina::new,
                 "envíos, mandar mercancía, código QR, recepción");
-        opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", DevolucionesPagina::new,
-                "reembolsos, cambios, regresar mercancía al almacén");
-        opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
-                "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
-        menu.grupo("Rutas");
-        opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new,
-                "choferes, cargas, celular del chofer");
-        opcion("distribuidores", "Distribuidores", "mdi2a-account-hard-hat-outline", DistribuidoresPagina::new,
-                "choferes, encargados, almacenistas, PIN");
-        opcion("descargas", "Descarga choferes", "mdi2c-cellphone-arrow-down", DescargaChoferesPagina::new,
-                "aplicación del teléfono, celular, instalar");
-        menu.grupo("Finanzas");
+        menu.grupo("Productos");
+        opcion("productos", "Productos", "mdi2p-package-variant-closed", ProductosPagina::new,
+                "catálogo, categorías, presentaciones, códigos de barras, temporada, dónde se vende");
+        opcion("precios", "Cambiar precios", "mdi2p-percent-outline", PreciosPagina::new,
+                "ganancia, utilidad, canales, mayoreo, descuentos");
+        opcion("productos-sucursal", "Productos por sucursal", "mdi2v-view-list-outline", ProductosSucursalPagina::new,
+                "existencias de una sucursal, límites, mínimos, máximos, rotación");
+        menu.grupo("Ventas y dinero");
         opcion("ventas", "Ventas", "mdi2r-receipt-text-outline", VentasPagina::new,
                 "tickets, canceladas");
         opcion("cortes", "Cortes de caja", "mdi2c-calculator-variant-outline", CortesPagina::new,
                 "turnos, cajas abiertas, efectivo, sobrantes, faltantes, diferencias");
         opcion("gastos", "Gastos", "mdi2c-cash-minus", GastosPagina::new,
                 "renta, luz, pagos");
+        opcion("indicadores", "Indicadores", "mdi2c-chart-line", IndicadoresPagina::new,
+                "metas, utilidad, ganancias, gráficas, comparación, KPI, análisis");
+        // Lo que se hace de vez en cuando: plegado para que el menú no abrume.
+        menu.grupo("Más tareas", true);
+        opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", DevolucionesPagina::new,
+                "reembolsos, cambios, regresar mercancía al almacén");
+        opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
+                "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
         opcion("credito", "Crédito", "mdi2c-credit-card-clock-outline", CreditoPagina::new,
                 "adeudos, abonos, deudas de las sucursales");
         opcion("nomina", "Nómina", "mdi2a-account-cash-outline", NominaPagina::new,
                 "sueldos, salarios, comida, semanas");
         opcion("comisiones", "Comisiones", "mdi2h-hand-coin-outline", ComisionesPagina::new,
-                "reglas, premios por vender");
-        menu.grupo("Análisis");
-        opcion("indicadores", "Indicadores", "mdi2c-chart-line", IndicadoresPagina::new,
-                "metas, utilidad, ganancias, gráficas, comparación, KPI");
+                "premios por vender, comisión");
+        menu.grupo("Rutas", true);
+        opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new,
+                "choferes, cargas, celular del chofer");
+        opcion("distribuidores", "Distribuidores", "mdi2a-account-hard-hat-outline", DistribuidoresPagina::new,
+                "choferes, encargados, almacenistas, PIN");
+        opcion("descargas", "Descarga choferes", "mdi2c-cellphone-arrow-down", DescargaChoferesPagina::new,
+                "aplicación del teléfono, celular, instalar");
+        menu.grupo("Configuración", true);
+        opcion("sucursales", "Sucursales", "mdi2s-storefront-outline", SucursalesPagina::new,
+                "tiendas, cremerías, canal de precios");
+        opcion("usuarios", "Usuarios y horarios", "mdi2a-account-group-outline", UsuariosPagina::new,
+                "personal, empleados, cajeros, supervisores, roles, contraseñas, accesos");
+        opcion("cajas", "Estado de las cajas", "mdi2m-monitor-dashboard", EstadoCajasPagina::new,
+                "internet, conexión, computadoras, sin actualizar, versión");
         opcion("historial", "Historial", "mdi2h-history", HistorialPagina::new,
                 "movimientos, quién lo hizo, bitácora");
+        // Cada grupo queda como la persona lo dejó en esta caja.
+        var prefs = navegador.contexto().preferencias();
+        for (String g : menu.grupos()) {
+            prefs.grupoPlegado(g).ifPresent(plegado -> menu.plegar(g, plegado, false));
+        }
+        menu.setAlPlegar(prefs::guardarGrupoPlegado);
 
         // Lo que más se hace, para llegar directo desde «Ir a…».
         atajo("Nueva sucursal", "sucursales#nueva");
         atajo("Nuevo usuario", "usuarios#nuevo");
         atajo("Nuevo producto", "productos#nuevo");
-        atajo("Asignar productos a una sucursal", "productos-sucursal#asignar");
+        atajo("Elegir qué vende una sucursal", "productos-sucursal#asignar");
         atajo("Mínimos y máximos", "productos-sucursal#limites");
         atajo("Nueva compra", "compras#nueva");
         atajo("Proveedores", "compras#proveedores");

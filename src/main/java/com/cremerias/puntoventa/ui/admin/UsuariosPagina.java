@@ -260,6 +260,26 @@ public class UsuariosPagina extends Pagina {
         TextField nombre = new TextField(nuevo ? "" : u.nombreCompleto());
         TextField usuario = new TextField(nuevo ? "" : u.usuario());
         usuario.setPromptText("Ej. mlopez");
+        if (nuevo) {
+            // El usuario se propone solo con el nombre (María López → mlopez); si lo escriben a mano, se respeta.
+            java.util.Set<String> ocupados = new java.util.HashSet<>();
+            a.admin().usuarios().listar().forEach(x -> ocupados.add(x.usuario().usuario().toLowerCase(java.util.Locale.ROOT)));
+            boolean[] propio = {false};
+            boolean[] poniendo = {false};
+            usuario.textProperty().addListener((o, x, y) -> {
+                if (!poniendo[0]) {
+                    propio[0] = y != null && !y.isBlank();
+                }
+            });
+            nombre.textProperty().addListener((o, x, y) -> {
+                if (propio[0]) {
+                    return;
+                }
+                poniendo[0] = true;
+                usuario.setText(usuarioPropuesto(y, ocupados));
+                poniendo[0] = false;
+            });
+        }
         PasswordTextField password = new PasswordTextField();
         PasswordTextField confirmar = new PasswordTextField();
         ComboBox<Rol> rolCombo = new ComboBox<>(FXCollections.observableArrayList(Rol.values()));
@@ -297,6 +317,9 @@ public class UsuariosPagina extends Pagina {
             sucursal.getItems().stream().filter(s -> s.id().equals(sucursalId)).findFirst().ifPresent(sucursal::setValue);
         }
         Formulario.Campo campoNombre = Formulario.campo("Nombre completo", nombre);
+        com.cremerias.puntoventa.ui.componentes.NombreParecido.vigilar(nombre, campoNombre,
+                () -> a.admin().usuarios().listar().stream().map(x -> x.usuario().nombreCompleto()).toList(),
+                nuevo ? null : u.nombreCompleto(), "a alguien");
         Formulario.Campo campoUsuario = Formulario.campo("Usuario para iniciar sesión", usuario);
         Formulario.Campo campoPassword = Formulario.campo("Contraseña", password);
         Formulario.Campo campoConfirmar = Formulario.campo("Confirmar contraseña", confirmar);
@@ -444,6 +467,25 @@ public class UsuariosPagina extends Pagina {
     }
 
     /** Alta de un chofer, encargado o almacén: su nombre, su ruta y su PIN, todo de una vez. */
+    /** «María López Pérez» → «mlopez»; si ya existe, «mlopez2». Sin acentos ni espacios. */
+    static String usuarioPropuesto(String nombre, java.util.Set<String> ocupados) {
+        if (nombre == null || nombre.isBlank()) {
+            return "";
+        }
+        String limpio = java.text.Normalizer.normalize(nombre.strip().toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replaceAll("[^a-z0-9 ]", "");
+        String[] partes = limpio.split("\\s+");
+        String base = partes.length == 1 ? partes[0] : partes[0].charAt(0) + partes[1];
+        if (base.isEmpty()) {
+            return "";
+        }
+        String propuesta = base;
+        for (int i = 2; ocupados.contains(propuesta); i++) {
+            propuesta = base + i;
+        }
+        return propuesta;
+    }
+
     private void guardarCamion(Dialogo d, TextField nombre, Formulario.Campo campoNombre, String rolRuta,
                                Sucursal rutaCamion, TextField pin, Formulario.Campo campoPin) {
         boolean valido = true;

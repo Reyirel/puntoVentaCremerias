@@ -29,12 +29,18 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import javafx.scene.layout.Region;
+import com.cremerias.puntoventa.ui.componentes.Dialogo;
 
 /**
- * Inicio del administrador. Mientras falte algo para empezar a vender, primero salen los
- * {@link PrimerosPasos}; después, lo que requiere atención en orden de prioridad (órdenes por
- * surtir, accesos bloqueados y productos sin venta). Solo aparecen las secciones con algo
- * pendiente; si no hay nada, un estado compacto lo dice.
+ * Inicio del administrador: un saludo, «Por hacer» y lo que se hace todos los días.
+ *
+ * <p>«Por hacer» junta en tarjetas todo lo pendiente de las demás pantallas, cada una con su número
+ * real, en una frase y con un clic a donde se resuelve; la primera dice «Empieza aquí». Antes eran
+ * paneles apilados con listas, y lo urgente quedaba abajo de lo que solo era informativo. Mientras
+ * falte algo para empezar a vender, arriba salen los {@link PrimerosPasos}. El plazo de «productos sin
+ * venta» se cambia en una ventanita: era un ajuste en medio del inicio.
  */
 public class AvisosPagina extends Pagina {
 
@@ -43,7 +49,7 @@ public class AvisosPagina extends Pagina {
     /** Todo lo que se muestra, cargado de una vez fuera del hilo de la interfaz. */
     private record Pendientes(List<OrdenRepository.Orden> ordenes, List<AccesoService.Bloqueo> bloqueos,
                               List<SinVentaService.SinVenta> sinVenta, List<Sucursal> sucursales, int negativos,
-                              int diferencias) {
+                              int diferencias, int sinCodigo, int sinCategoria, int sinCosto) {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
@@ -55,14 +61,14 @@ public class AvisosPagina extends Pagina {
 
     private final Cargador carga = new Cargador();
     private final Cargador cargaHoy = new Cargador();
-    private final VBox revisarHoy = new VBox();
     private PrimerosPasos primeros;
+    private final javafx.scene.layout.FlowPane tarjetas = new javafx.scene.layout.FlowPane(12, 12);
+    private VBox porHacer;
     private VBox secciones;
-    private VBox ajustes;
-    private ComboBox<Sucursal> sucursalAviso;
-    private TextField dias;
-    private Label resultadoDias;
+    private VBox panelSinVenta;
     private TablaDatos<SinVentaService.SinVenta> tablaSinVenta;
+    private Pendientes ultimos;
+    private Hoy hoy = new Hoy(0, 0, 0, 0);
 
     public AvisosPagina(AdminContexto a) {
         super(a);
@@ -70,14 +76,14 @@ public class AvisosPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Avisos";
+        return "Inicio";
     }
 
     @Override
     protected Node construir() {
-        VBox pagina = Ui.pagina("Avisos", "Lo que requiere tu atención. Se actualiza sola en cuanto llega algo de otra caja.");
-        secciones = new VBox(Diseno.ESPACIO_L);
-        secciones.getChildren().add(EstadoVacio.cargando("Revisando pendientes…"));
+        VBox pagina = new VBox(Diseno.ESPACIO_L);
+        pagina.getStyleClass().add("pagina");
+        pagina.getChildren().add(saludo());
 
         tablaSinVenta = new TablaDatos<>(Diseno.Densidad.COMPACTA);
         tablaSinVenta.setClave(s -> s.sucursalId() + "/" + s.productoId());
@@ -87,97 +93,306 @@ public class AvisosPagina extends Pagina {
         tablaSinVenta.formato("Sin venderse", SinVentaService.SinVenta::sinVender,
                 (s, v) -> AvisoSinVenta.formatear(v)).ancho(140).clase("columna-fuerte");
         tablaSinVenta.fecha("Última venta", SinVentaService.SinVenta::ultimaVenta, Formatos.FECHA_HORA).ancho(150);
-        tablaSinVenta.texto("Plazo", s -> s.plazo() + (s.avisoDelProducto() ? " (del producto)" : " (de la sucursal)"))
-                .ancho(200);
         tablaSinVenta.tabla().setPrefHeight(48 + 6 * 44);
+        Button ofertar = Ui.boton("Ofertarlos en Productos por sucursal", "mdi2a-arrow-right", "flat", "small");
+        ofertar.setOnAction(e -> a.irA().accept("productos-sucursal"));
+        Button plazo = Ui.boton("Cambiar cuándo avisar", "mdi2c-cog-outline", "flat", "small");
+        plazo.setOnAction(e -> cambiarPlazo());
+        VBox tabla = Ui.panelTabla(null, tablaSinVenta);
+        tabla.getStyleClass().setAll();
+        panelSinVenta = Ui.panel("Productos sin venta", "Llevan su plazo sin venderse en la sucursal: conviene ofertarlos.",
+                new HBox(4, plazo, ofertar), tabla);
+        Diseno.recortarRedondeado(panelSinVenta, Diseno.RADIO_PANEL);
+        panelSinVenta.setId("inicio-sin-venta");
+        mostrar(panelSinVenta, false);
 
-        // Ajuste: plazo de días sin venta por sucursal
-        sucursalAviso = new ComboBox<>();
-        sucursalAviso.setConverter(Combos.sucursal());
-        sucursalAviso.setPromptText("Sucursal");
-        sucursalAviso.valueProperty().addListener((o, x, y) -> cargarDias());
-        dias = new TextField();
-        Campos.soloNumeros(dias, 0);
-        dias.setPrefColumnCount(4);
-        dias.setAlignment(Pos.CENTER_RIGHT);
-        dias.setAccessibleText("Días sin venta");
-        Button guardarDias = Ui.secundario("Guardar", "mdi2c-check");
-        guardarDias.setOnAction(e -> guardarDias());
-        resultadoDias = new Label();
-        resultadoDias.getStyleClass().add("campo-ayuda");
-        Label en = new Label("En");
-        Label si = new Label("avisar si un producto con existencia no se vende en");
-        Label diasTexto = new Label("días");
-        for (Label l : List.of(en, si, diasTexto)) {
-            l.getStyleClass().add("etiqueta-filtro");
-        }
-        HBox fila = new HBox(8, en, sucursalAviso, si, dias, diasTexto, guardarDias);
-        fila.setAlignment(Pos.CENTER_LEFT);
-        ajustes = Ui.panel("Aviso de productos sin venta",
-                "Los productos con aviso propio (se define en el producto) usan su plazo y avisan solo a quien se eligió.",
-                null, fila, resultadoDias);
+        Label tituloPorHacer = new Label("Por hacer");
+        tituloPorHacer.getStyleClass().add("inicio-seccion");
+        Label ayudaPorHacer = new Label("Lo que está pendiente. Da clic para resolverlo.");
+        ayudaPorHacer.getStyleClass().add("inicio-seccion-ayuda");
+        HBox encabezado = new HBox(10, tituloPorHacer, ayudaPorHacer);
+        encabezado.setAlignment(Pos.BASELINE_LEFT);
+        tarjetas.setId("por-hacer");
+        tarjetas.getChildren().add(EstadoVacio.cargando("Revisando pendientes…"));
+        porHacer = new VBox(10, encabezado, tarjetas);
 
-        revisarHoy.setVisible(false);
-        revisarHoy.setManaged(false);
+        secciones = new VBox(Diseno.ESPACIO_L);
         primeros = new PrimerosPasos(a, this::alMostrar);
-        pagina.getChildren().addAll(primeros.nodo(), revisarHoy, secciones, ajustes);
+        pagina.getChildren().addAll(primeros.nodo(), porHacer, secciones, panelSinVenta, accionesRapidas());
         return Ui.desplazable(pagina);
+    }
+
+    /** «Buenos días, Ana» con la fecha: dice de un vistazo dónde está uno. */
+    private Node saludo() {
+        int hora = java.time.LocalTime.now().getHour();
+        String parte = hora < 12 ? "Buenos días" : hora < 19 ? "Buenas tardes" : "Buenas noches";
+        String nombre = a.usuario().nombreCompleto().trim().split("\\s+")[0];
+        Label hola = new Label(parte + ", " + nombre);
+        hola.getStyleClass().add("inicio-saludo");
+        Label sub = new Label("Esto es lo que hay para hoy en tus cremerías.");
+        sub.getStyleClass().add("inicio-saludo-sub");
+        VBox textos = new VBox(2, hola, sub);
+        HBox.setHgrow(textos, Priority.ALWAYS);
+        java.time.LocalDate d = java.time.LocalDate.now();
+        Label dia = new Label(String.valueOf(d.getDayOfMonth()));
+        dia.getStyleClass().add("inicio-fecha-dia");
+        String mes = d.getMonth().getDisplayName(java.time.format.TextStyle.FULL, Locale.forLanguageTag("es-MX"));
+        Label mesAnio = new Label(Character.toUpperCase(mes.charAt(0)) + mes.substring(1) + " " + d.getYear());
+        mesAnio.getStyleClass().add("inicio-fecha-mes");
+        VBox fecha = new VBox(0, dia, mesAnio);
+        fecha.setAlignment(Pos.CENTER);
+        fecha.getStyleClass().add("inicio-fecha");
+        HBox h = new HBox(16, textos, fecha);
+        h.setAlignment(Pos.CENTER_LEFT);
+        h.getStyleClass().add("inicio-encabezado");
+        return h;
+    }
+
+    /** Lo que se hace todos los días, a un clic, con lo que hace cada botón dicho abajo. */
+    private Node accionesRapidas() {
+        Label titulo = new Label("Lo de todos los días");
+        titulo.getStyleClass().add("inicio-seccion");
+        javafx.scene.layout.FlowPane botones = new javafx.scene.layout.FlowPane(12, 12);
+        botones.getChildren().addAll(
+                accion("Nueva compra", "Lo que llegó del proveedor", "mdi2c-cart-arrow-down", "compras#nueva"),
+                accion("Nuevo surtido", "Mandar mercancía a una tienda", "mdi2t-truck-delivery-outline", "surtidos#nuevo"),
+                accion("Nuevo producto", "Darlo de alta una sola vez", "mdi2p-package-variant-plus", "productos#nuevo"),
+                accion("Ventas de hoy", "Tickets de todas las sucursales", "mdi2r-receipt-text-outline", "ventas"),
+                accion("Cortes de caja", "Cómo cerraron los cajeros", "mdi2c-calculator-variant-outline", "cortes"));
+        return new VBox(10, titulo, botones);
+    }
+
+    private Button accion(String titulo, String detalle, String icono, String destino) {
+        FontIcon ico = new FontIcon(icono);
+        ico.getStyleClass().add("accion-rapida-icono");
+        Label t = new Label(titulo);
+        t.getStyleClass().add("accion-rapida-titulo");
+        Label d = new Label(detalle);
+        d.getStyleClass().add("accion-rapida-detalle");
+        d.setWrapText(true);
+        d.setPrefWidth(200);
+        d.setMinHeight(Region.USE_PREF_SIZE);
+        VBox textos = new VBox(2, t, d);
+        HBox contenido = new HBox(12, ico, textos);
+        contenido.setAlignment(Pos.CENTER_LEFT);
+        Button b = new Button(null, contenido);
+        b.getStyleClass().setAll("button", "accion-rapida");
+        b.setAccessibleText(titulo + ". " + detalle);
+        b.setOnAction(e -> a.irA().accept(destino));
+        return b;
     }
 
     @Override
     public void alMostrar() {
         primeros.revisar();
-        cargaHoy.cargar(this::revisarHoy, this::pintarHoy, e -> pintarHoy(new Hoy(0, 0, 0, 0)));
+        cargaHoy.cargar(this::revisarHoy, h -> {
+            hoy = h;
+            pintarPorHacer();
+        }, e -> {
+            hoy = new Hoy(0, 0, 0, 0);
+            pintarPorHacer();
+        });
         carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
                 a.admin().alertas().productosSinVenta(), a.admin().sucursales().tiendas(),
                 a.ctx().reconciliacion().negativos(a.usuario()).size(),
-                a.admin().recepciones().diferencias(true, a.usuario()).size()), this::pintar,
-                e -> secciones.getChildren().setAll(EstadoVacio.error("No se pudieron revisar los pendientes.",
+                a.admin().recepciones().diferencias(true, a.usuario()).size(),
+                a.admin().completar().contarSinCodigo(), a.admin().completar().contarSinCategoria(),
+                a.admin().completar().contarSinCosto()), p -> {
+                    ultimos = p;
+                    pintar(p);
+                },
+                e -> tarjetas.getChildren().setAll(EstadoVacio.error("No se pudieron revisar los pendientes.",
                         AdminContexto.mensaje(e), this::alMostrar)));
     }
 
+    /** Lo que se resuelve aquí mismo: dar acceso y ver qué productos no se venden. */
     private void pintar(Pendientes p) {
         List<Node> nodos = new ArrayList<>();
-        if (p.ordenes().isEmpty() && p.bloqueos().isEmpty() && p.sinVenta().isEmpty() && p.negativos() == 0
-                && p.diferencias() == 0) {
+        if (!p.bloqueos().isEmpty()) {
+            nodos.add(seccionBloqueos(p.bloqueos()));
+        }
+        secciones.getChildren().setAll(nodos);
+        tablaSinVenta.setDatos(p.sinVenta());
+        if (p.sinVenta().isEmpty()) {
+            mostrar(panelSinVenta, false);
+        }
+        pintarPorHacer();
+    }
+
+    /**
+     * Los pendientes se agrupan por la clase de trabajo, no por la pantalla de donde salen: así se sabe qué
+     * hacer primero y qué se hace con la nota en la mano.
+     */
+    private enum Grupo {
+        URGENTE("Atiende primero", "Hay alguien esperando o dinero de por medio."),
+        RAPIDO("Se arreglan en un momento", "Unos cuantos clics, sin salir de aquí."),
+        CAPTURAR("Por capturar", "Ten a la mano la nota, la factura o el conteo."),
+        SEGUIR("Para seguir de cerca", "No urge, pero conviene revisarlo.");
+
+        final String titulo;
+        final String ayuda;
+
+        Grupo(String titulo, String ayuda) {
+            this.titulo = titulo;
+            this.ayuda = ayuda;
+        }
+    }
+
+    /** Una tarjeta pendiente: su número, qué es, a dónde lleva y en qué grupo va. */
+    private record Tarea(Grupo grupo, int numero, String texto, String accion, Runnable ir) {
+    }
+
+    /** Las tarjetas, en el orden en que conviene atenderlas: primero lo que tiene a alguien esperando. */
+    private void pintarPorHacer() {
+        Pendientes p = ultimos;
+        if (p == null) {
+            return;
+        }
+        List<Tarea> t = new ArrayList<>();
+        if (!p.bloqueos().isEmpty()) {
+            t.add(new Tarea(Grupo.URGENTE, p.bloqueos().size(), palabra(p.bloqueos().size(), "persona quiere entrar fuera de su horario",
+                    "personas quieren entrar fuera de su horario"), "Dar acceso", () -> enfocar(secciones)));
+        }
+        if (hoy.cortes() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, hoy.cortes(), palabra(hoy.cortes(), "corte no cuadró hoy", "cortes no cuadraron hoy")
+                    + (hoy.faltante() < 0 ? " (faltan " + com.cremerias.puntoventa.util.Dinero.formatear(-hoy.faltante()) + ")" : ""),
+                    "Ver por qué", () -> a.irA().accept("cortes")));
+        }
+        if (!p.ordenes().isEmpty()) {
+            t.add(new Tarea(Grupo.URGENTE, p.ordenes().size(), palabra(p.ordenes().size(), "sucursal pide mercancía",
+                    "pedidos de mercancía de las sucursales"), "Surtir", () -> a.irA().accept("ordenes")));
+        }
+        if (p.diferencias() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, p.diferencias(), palabra(p.diferencias(), "surtido llegó incompleto",
+                    "surtidos llegaron incompletos"), "Aclarar", () -> a.irA().accept("surtidos")));
+        }
+        if (p.negativos() > 0) {
+            t.add(new Tarea(Grupo.CAPTURAR, p.negativos(), palabra(p.negativos(), "producto quedó con existencia negativa",
+                    "productos quedaron con existencia negativa"), "Corregir", () -> a.irA().accept("ajustes")));
+        }
+        if (hoy.cajas() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, hoy.cajas(), palabra(hoy.cajas(), "caja sin conexión o con errores",
+                    "cajas sin conexión o con errores"), "Ver cajas", () -> a.irA().accept("cajas")));
+        }
+        if (hoy.envios() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, hoy.envios(), palabra(hoy.envios(), "venta de un camión no se pudo registrar",
+                    "ventas de los camiones no se pudieron registrar"), "Revisar", () -> a.irA().accept("rutas")));
+        }
+        if (p.sinCodigo() > 0) {
+            t.add(new Tarea(Grupo.RAPIDO, p.sinCodigo(), palabra(p.sinCodigo(),
+                    "producto por pieza sin código de barras: no se puede escanear",
+                    "productos por pieza sin código de barras: no se pueden escanear"), "Escanear sus códigos",
+                    () -> DialogoCompletarDatos.abrir(a, DialogoCompletarDatos.Que.CODIGO, this::alMostrar)));
+        }
+        if (p.sinCategoria() > 0) {
+            t.add(new Tarea(Grupo.RAPIDO, p.sinCategoria(), palabra(p.sinCategoria(),
+                    "producto sin categoría: no sale en los botones de la caja",
+                    "productos sin categoría: no salen en los botones de la caja"), "Ponerles categoría",
+                    () -> DialogoCompletarDatos.abrir(a, DialogoCompletarDatos.Que.CATEGORIA, this::alMostrar)));
+        }
+        if (p.sinCosto() > 0) {
+            t.add(new Tarea(Grupo.CAPTURAR, p.sinCosto(), palabra(p.sinCosto(),
+                    "producto sin compra registrada: no se sabe cuánto se gana",
+                    "productos sin compra registrada: no se sabe cuánto se gana"), "Registrar su compra",
+                    () -> a.irA().accept("compras")));
+        }
+        if (!p.sinVenta().isEmpty()) {
+            t.add(new Tarea(Grupo.SEGUIR, p.sinVenta().size(), palabra(p.sinVenta().size(), "producto no se vende desde hace días",
+                    "productos no se venden desde hace días"), "Ver cuáles", () -> {
+                        mostrar(panelSinVenta, true);
+                        enfocar(panelSinVenta);
+                    }));
+        }
+        if (t.isEmpty()) {
             Node alDia = todoAlDia();
             // Mientras falten «Primeros pasos» no está todo al día: eso es lo que hay que hacer.
             alDia.visibleProperty().bind(primeros.nodo().visibleProperty().not());
             alDia.managedProperty().bind(alDia.visibleProperty());
-            nodos.add(alDia);
+            tarjetas.getChildren().setAll(alDia);
+            return;
         }
-        if (p.negativos() > 0 || p.diferencias() > 0) {
-            nodos.add(seccionInventario(p.negativos(), p.diferencias()));
+        // Una columna por grupo, en su orden; la primera tarjeta de todas dice «Empieza aquí».
+        List<Node> columnas = new ArrayList<>();
+        boolean primera = true;
+        for (Grupo g : Grupo.values()) {
+            List<Tarea> delGrupo = t.stream().filter(x -> x.grupo() == g).toList();
+            if (delGrupo.isEmpty()) {
+                continue;
+            }
+            Label titulo = new Label(g.titulo);
+            titulo.getStyleClass().add("por-hacer-grupo");
+            Label ayuda = new Label(g.ayuda);
+            ayuda.getStyleClass().add("por-hacer-grupo-ayuda");
+            ayuda.setWrapText(true);
+            VBox columna = new VBox(8, titulo, ayuda);
+            columna.getStyleClass().addAll("por-hacer-columna", "grupo-" + g.name().toLowerCase());
+            columna.setPrefWidth(360);
+            for (Tarea x : delGrupo) {
+                columna.getChildren().add(tarjeta(x, primera));
+                primera = false;
+            }
+            columnas.add(columna);
         }
-        if (!p.ordenes().isEmpty()) {
-            nodos.add(seccionOrdenes(p.ordenes()));
-        }
-        if (!p.bloqueos().isEmpty()) {
-            nodos.add(seccionBloqueos(p.bloqueos()));
-        }
-        if (!p.sinVenta().isEmpty()) {
-            tablaSinVenta.setDatos(p.sinVenta());
-            Button ofertar = Ui.boton("Productos por sucursal", "mdi2a-arrow-right", "flat", "small");
-            ofertar.setOnAction(e -> a.irA().accept("productos-sucursal"));
-            VBox panel = Ui.panel("Productos sin venta · " + p.sinVenta().size(),
-                    "Llevan su plazo sin venderse en la sucursal: conviene ofertarlos.", ofertar);
-            VBox tabla = Ui.panelTabla(null, tablaSinVenta);
-            tabla.getStyleClass().setAll();
-            panel.getChildren().add(tabla);
-            Diseno.recortarRedondeado(panel, Diseno.RADIO_PANEL);
-            nodos.add(panel);
-        }
-        secciones.getChildren().setAll(nodos);
+        tarjetas.getChildren().setAll(columnas);
+    }
 
-        ajustes.setVisible(!p.sucursales().isEmpty()); // sin sucursales no hay a quién ajustarle el plazo
-        ajustes.setManaged(ajustes.isVisible());
-        Sucursal actual = sucursalAviso.getValue();
-        sucursalAviso.setItems(FXCollections.observableArrayList(p.sucursales()));
-        if (actual != null) {
-            p.sucursales().stream().filter(s -> s.id().equals(actual.id())).findFirst().ifPresent(sucursalAviso::setValue);
-        } else if (!p.sucursales().isEmpty()) {
-            sucursalAviso.setValue(p.sucursales().getFirst());
+    /** Solo la palabra, en singular o plural: el número ya va grande en la tarjeta. */
+    private static String palabra(int n, String singular, String plural) {
+        return n == 1 ? singular : plural;
+    }
+
+    private static Node tarjeta(Tarea t, boolean primera) {
+        Label numero = new Label(t.numero() > 999 ? "999+" : String.valueOf(t.numero()));
+        numero.getStyleClass().add("por-hacer-numero");
+        numero.setMinWidth(Region.USE_PREF_SIZE);
+        Label texto = new Label(t.texto());
+        texto.getStyleClass().add("por-hacer-texto");
+        texto.setWrapText(true);
+        // Dentro de un botón el texto no baja de renglón solo: con ancho fijo y alto libre se lee completo.
+        texto.setPrefWidth(270);
+        texto.setMinHeight(Region.USE_PREF_SIZE);
+        Label ir = new Label(t.accion() + " →");
+        ir.getStyleClass().add("por-hacer-accion");
+        VBox textos = new VBox(3);
+        if (primera) {
+            Label empieza = new Label("Empieza aquí");
+            empieza.getStyleClass().add("por-hacer-empieza");
+            textos.getChildren().add(empieza);
         }
+        textos.getChildren().addAll(texto, ir);
+        textos.setMinWidth(0);
+        HBox.setHgrow(textos, Priority.ALWAYS);
+        HBox contenido = new HBox(14, numero, textos);
+        contenido.setAlignment(Pos.CENTER_LEFT);
+        Button b = new Button(null, contenido);
+        b.getStyleClass().setAll("button", "por-hacer-tarjeta");
+        if (primera) {
+            b.getStyleClass().add("primera");
+        }
+        b.setAccessibleText(t.numero() + " " + t.texto() + ". " + t.accion());
+        b.setOnAction(e -> t.ir().run());
+        return b;
+    }
+
+    private static void mostrar(Node n, boolean ver) {
+        n.setVisible(ver);
+        n.setManaged(ver);
+    }
+
+    /** Lleva la vista hasta lo que se resuelve en esta misma pantalla. */
+    private static void enfocar(Node n) {
+        javafx.application.Platform.runLater(() -> {
+            for (Node p = n.getParent(); p != null; p = p.getParent()) {
+                if (p instanceof javafx.scene.control.ScrollPane sp) {
+                    double alto = sp.getContent().getBoundsInLocal().getHeight() - sp.getViewportBounds().getHeight();
+                    if (alto > 0) {
+                        double y = n.localToScene(0, 0).getY() - sp.getContent().localToScene(0, 0).getY();
+                        sp.setVvalue(Math.min(1, Math.max(0, (y - 12) / alto)));
+                    }
+                    return;
+                }
+            }
+        });
     }
 
     /** Cada fuente por separado: si una no responde (sin internet), las demás sí se muestran. */
@@ -212,121 +427,18 @@ public class AvisosPagina extends Pagina {
         return new Hoy(cortes, faltante, cajas, envios);
     }
 
-    private void pintarHoy(Hoy h) {
-        boolean hay = !h.vacio();
-        revisarHoy.setVisible(hay);
-        revisarHoy.setManaged(hay);
-        if (!hay) {
-            revisarHoy.getChildren().clear();
-            return;
-        }
-        VBox lista = new VBox();
-        if (h.cortes() > 0) {
-            lista.getChildren().add(tarea(Texto.plural(h.cortes(), "corte no cuadró hoy", "cortes no cuadraron hoy")
-                            + (h.faltante() < 0 ? " (faltan " + com.cremerias.puntoventa.util.Dinero.formatear(-h.faltante()) + ")" : ""),
-                    "Revisa el motivo que escribió el cajero en cada corte.", "Ver cortes", () -> a.irA().accept("cortes")));
-        }
-        if (h.cajas() > 0) {
-            lista.getChildren().add(tarea(Texto.plural(h.cajas(), "computadora de caja sin conexión o con errores",
-                            "computadoras de caja sin conexión o con errores"),
-                    "Puede estar apagada o sin internet; sus ventas se suben solas al volver.", "Ver cajas",
-                    () -> a.irA().accept("cajas")));
-        }
-        if (h.envios() > 0) {
-            lista.getChildren().add(tarea(Texto.plural(h.envios(), "envío de un camión no se pudo registrar",
-                            "envíos de los camiones no se pudieron registrar"),
-                    "Ahí mismo dice qué pasó y qué hacer; luego pulsa «Reintentar».", "Revisar",
-                    () -> a.irA().accept("rutas")));
-        }
-        VBox panel = Ui.panel("Para revisar hoy", "Lo urgente del día, junto en un solo lugar.", null, lista);
-        quitarRelleno(panel);
-        revisarHoy.getChildren().setAll(panel);
-    }
-
     private Node todoAlDia() {
         Label titulo = new Label("Todo al día");
         titulo.getStyleClass().add("panel-titulo");
-        Label texto = new Label("No hay órdenes por surtir, accesos bloqueados ni productos sin venta.");
+        Label texto = new Label("No hay pedidos por surtir, cortes que no cuadren ni nadie esperando acceso.");
         texto.getStyleClass().add("panel-descripcion");
         texto.setWrapText(true);
         VBox textos = new VBox(2, titulo, texto);
         HBox.setHgrow(textos, Priority.ALWAYS);
-        Button atendidas = Ui.boton("Órdenes atendidas", "mdi2c-clipboard-list-outline", "flat");
-        atendidas.setOnAction(e -> a.irA().accept("ordenes"));
-        Button historial = Ui.boton("Historial", "mdi2h-history", "flat");
-        historial.setOnAction(e -> a.irA().accept("historial"));
-        HBox h = new HBox(14, new FontIcon("mdi2c-check-circle-outline"), textos, atendidas, historial);
+        HBox h = new HBox(14, new FontIcon("mdi2c-check-circle-outline"), textos);
         h.getStyleClass().add("todo-al-dia");
         h.setAlignment(Pos.CENTER_LEFT);
         return h;
-    }
-
-    /** Existencias que quedaron negativas al sincronizar y diferencias de entrega sin aclarar. */
-    private Node seccionInventario(int negativos, int diferencias) {
-        VBox lista = new VBox();
-        if (negativos > 0) {
-            lista.getChildren().add(tarea(Texto.plural(negativos, "producto con existencia negativa",
-                            "productos con existencia negativa"),
-                    "Dos cajas vendieron lo mismo sin conexión. Reacomoda los lotes o cuenta y ajusta.", "Revisar",
-                    () -> a.irA().accept("ajustes")));
-        }
-        if (diferencias > 0) {
-            lista.getChildren().add(tarea(Texto.plural(diferencias, "diferencia de surtido por aclarar",
-                            "diferencias de surtido por aclarar"),
-                    "Una sucursal recibió menos de lo enviado: decide si regresó al almacén o se perdió.", "Aclarar",
-                    () -> a.irA().accept("surtidos")));
-        }
-        VBox panel = Ui.panel("Inventario y surtidos", "Diferencias que no se corrigen solas.", null, lista);
-        quitarRelleno(panel);
-        return panel;
-    }
-
-    private static HBox tarea(String titulo, String detalle, String accion, Runnable ir) {
-        Label t = new Label(titulo);
-        t.getStyleClass().add("tarea-titulo");
-        Label d = new Label(detalle);
-        d.getStyleClass().add("tarea-detalle");
-        d.setWrapText(true);
-        VBox textos = new VBox(2, t, d);
-        textos.setMinWidth(0);
-        HBox.setHgrow(textos, Priority.ALWAYS);
-        Button boton = Ui.boton(accion, null, "small");
-        boton.setOnAction(e -> ir.run());
-        HBox fila = new HBox(12, textos, boton);
-        fila.getStyleClass().add("tarea");
-        fila.setAlignment(Pos.CENTER_LEFT);
-        return fila;
-    }
-
-    private Node seccionOrdenes(List<OrdenRepository.Orden> ordenes) {
-        Button ir = Ui.boton("Ir a órdenes", "mdi2a-arrow-right", "flat", "small");
-        ir.setOnAction(e -> a.irA().accept("ordenes"));
-        VBox lista = new VBox();
-        for (OrdenRepository.Orden o : ordenes.stream().limit(MAXIMO_ORDENES).toList()) {
-            Label producto = new Label(o.producto());
-            producto.getStyleClass().add("tarea-titulo");
-            Label detalle = new Label(o.sucursal() + " · quedan " + cantidad(o, o.existencia()) + " (mínimo "
-                    + cantidad(o, o.minimo()) + ") · " + Formatos.cuando(o.creadoEn()));
-            detalle.getStyleClass().add("tarea-detalle");
-            VBox textos = new VBox(2, producto, detalle);
-            textos.setMinWidth(0);
-            HBox.setHgrow(textos, Priority.ALWAYS);
-            Label pide = Etiqueta.simple("Pide " + cantidad(o, o.cantidadSugerida()), Etiqueta.Tono.ACENTO);
-            Button revisar = Ui.boton("Revisar", null, "small");
-            revisar.setOnAction(e -> a.irA().accept("ordenes"));
-            HBox fila = new HBox(12, textos, pide, revisar);
-            fila.getStyleClass().add("tarea");
-            fila.setAlignment(Pos.CENTER_LEFT);
-            lista.getChildren().add(fila);
-        }
-        VBox panel = Ui.panel("Órdenes por surtir · " + ordenes.size(),
-                "Sucursales que llegaron a su mínimo y esperan su surtido.", ir, lista);
-        if (ordenes.size() > MAXIMO_ORDENES) {
-            Label mas = Ui.texto("Y " + (ordenes.size() - MAXIMO_ORDENES) + " más en Órdenes de reabasto.", "campo-ayuda");
-            panel.getChildren().add(mas);
-        }
-        quitarRelleno(panel);
-        return panel;
     }
 
     private Node seccionBloqueos(List<AccesoService.Bloqueo> bloqueos) {
@@ -363,32 +475,6 @@ public class AvisosPagina extends Pagina {
         }
     }
 
-    private static String cantidad(OrdenRepository.Orden o, java.math.BigDecimal valor) {
-        return Cantidades.formatear(Unidad.valueOf(o.unidad()), valor);
-    }
-
-    private void cargarDias() {
-        Sucursal s = sucursalAviso.getValue();
-        resultadoDias.setText("");
-        if (s == null) {
-            dias.setText("");
-            return;
-        }
-        Cargador.ejecutar(() -> a.admin().alertas().diasSinVenta(s.id()), d -> dias.setText(String.valueOf(d)),
-                e -> resultadoDias.setText("No se pudo leer el plazo: " + AdminContexto.mensaje(e)));
-    }
-
-    private void guardarDias() {
-        Sucursal s = sucursalAviso.getValue();
-        if (s == null) {
-            resultadoDias.setText("Elige la sucursal.");
-            return;
-        }
-        int valor = dias.getText().isBlank() ? 0 : Integer.parseInt(dias.getText());
-        a.enFondo("Plazo de aviso guardado para " + s.nombre() + ": " + Texto.plural(valor, "día", "días"),
-                () -> a.admin().alertas().guardarDiasSinVenta(s, valor, a.usuario()), this::alMostrar);
-    }
-
     private void darAcceso(AccesoService.Bloqueo b) {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Dar acceso a " + b.usuario() + "?",
                 b.motivo().descripcion() + " (" + b.detalle() + ").\n\nPodrá entrar una sola vez: que vuelva a "
@@ -400,5 +486,52 @@ public class AvisosPagina extends Pagina {
                             a.ctx().sincronizador().revisarAhora();
                             alMostrar();
                         }));
+    }
+
+    /** El plazo de «productos sin venta» de cada sucursal, en una ventanita (antes ocupaba el inicio). */
+    private void cambiarPlazo() {
+        List<Sucursal> sucursales = ultimos == null ? List.of() : ultimos.sucursales();
+        if (sucursales.isEmpty()) {
+            a.avisos().info("Primero da de alta una sucursal.");
+            return;
+        }
+        Dialogo d = new Dialogo("Cuándo avisar de productos sin venta",
+                "Si un producto con existencia no se vende en estos días, sale en «Por hacer».",
+                "mdi2c-cog-outline", Dialogo.Tono.ACENTO);
+        ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(sucursales));
+        sucursal.setConverter(Combos.sucursal());
+        sucursal.setMaxWidth(Double.MAX_VALUE);
+        TextField dias = new TextField();
+        Campos.soloNumeros(dias, 0);
+        dias.setPrefColumnCount(4);
+        dias.setAlignment(Pos.CENTER_RIGHT);
+        dias.setAccessibleText("Días sin venta");
+        sucursal.valueProperty().addListener((o, x, s) -> {
+            if (s != null) {
+                Cargador.ejecutar(() -> a.admin().alertas().diasSinVenta(s.id()), v -> dias.setText(String.valueOf(v)),
+                        e -> d.mostrarError("No se pudo leer el plazo: " + AdminContexto.mensaje(e)));
+            }
+        });
+        sucursal.setValue(sucursales.getFirst());
+        Label ayuda = Ui.texto("Los productos con aviso propio (se pone en el producto) usan su plazo.", "campo-ayuda");
+        ayuda.setWrapText(true);
+        d.setContenido(Ui.campo("Sucursal", sucursal), Ui.campo("Días sin venderse", dias), ayuda);
+        d.agregarBoton("Cancelar", null, d::cerrar, "flat");
+        Button guardar = d.agregarBoton("Guardar", "mdi2c-check", () -> {
+            Sucursal s = sucursal.getValue();
+            int valor = dias.getText().isBlank() ? 0 : Integer.parseInt(dias.getText());
+            d.enviar(() -> {
+                a.admin().alertas().guardarDiasSinVenta(s, valor, a.usuario());
+                return null;
+            }, r -> {
+                d.cerrar();
+                a.avisos().exito("Listo: en " + s.nombre() + " se avisará a los " + Texto.plural(valor, "día", "días"));
+                alMostrar();
+            });
+        }, "accent");
+        d.setAlConfirmar(guardar::fire);
+        d.setAlCancelar(d::cerrar);
+        d.setFocoInicial(dias);
+        a.dialogos().mostrar(d);
     }
 }

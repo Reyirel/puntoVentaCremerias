@@ -104,8 +104,8 @@ public final class RecorridosGuiados {
                     "Muchos parecidos: «Duplicar»", Destino.ver(boton("Más acciones")),
                     "Buscar y editar", Destino.ver(indicacion("Buscar")))),
             Map.entry("precios", Map.of(
-                    "El margen", Destino.ver(tabla()),
-                    "Tres canales, cada uno con su margen", Destino.ver(texto("Público en sucursal")))),
+                    "La ganancia", Destino.ver(tabla()),
+                    "Tres tipos de cliente, cada uno con su ganancia", Destino.ver(texto("Público en sucursal")))),
             Map.entry("almacen", Map.of(
                     "Cuánto hay de cada producto", Destino.ver(tabla()),
                     "«Ajustar»", Destino.ver(primero(boton("Ajustar"), boton("Más acciones"))))),
@@ -163,7 +163,7 @@ public final class RecorridosGuiados {
                     "Faltante o sobrante", Destino.ver(texto("Diferencia")),
                     "El detalle", Destino.ver(tabla()))),
             Map.entry("comisiones", Map.of(
-                    "Crear una regla", Destino.ver(boton("Nueva regla")),
+                    "Crear una comisión", Destino.ver(boton("Nueva comisión")),
                     "«Calcular»", Destino.ver(texto("Comisiones ganadas")))),
             Map.entry("historial", Map.of(
                     "Busca", Destino.ver(indicacion("Buscar")),
@@ -231,8 +231,8 @@ public final class RecorridosGuiados {
                                     "Elige la sucursal o la ruta que recibe la mercancía."),
                             mira(indicacion("Escanea el código"), "mdi2b-barcode-scan", "Escanea lo que subes",
                                     "Cada lectura suma uno; una caja de 12 suma 12 y «3*código» suma tres."),
-                            mira(boton("Lo que está en su mínimo"), "mdi2a-arrow-collapse-up", "El atajo",
-                                    "Llena el surtido con lo que le falta a esa sucursal. Puedes cambiar las cantidades."),
+                            mira(boton("Agregar lo que le falta"), "mdi2a-arrow-collapse-up", "El atajo",
+                                    "Sale cuando esa sucursal tiene productos en su mínimo: los agrega con lo que les falta. Puedes cambiar las cantidades."),
                             mira(boton("Verificar la carga"), "mdi2c-clipboard-check-outline", "Revisa la carga",
                                     "En cuanto agregas productos sale «Verificar la carga con escáner»: escaneas lo que "
                                             + "sube al camión y te dice qué está completo y qué falta."),
@@ -242,7 +242,7 @@ public final class RecorridosGuiados {
                     "Atajo: lo que está en su mínimo", OMITIR,
                     "Revisa la carga", OMITIR,
                     "Surtir y el QR para el chofer", Destino.ver(tabla()),
-                    "La sucursal lo recibe", Destino.ver(boton("Diferencias")))),
+                    "La sucursal lo recibe", Destino.ver(tabla()))),
             Map.entry("compras", Map.of(
                     "Registrar una compra", Destino.hacer(boton("Nueva compra"),
                             "Pulsa «Nueva compra» para abrir la ventana. Te enseño cómo se registra.",

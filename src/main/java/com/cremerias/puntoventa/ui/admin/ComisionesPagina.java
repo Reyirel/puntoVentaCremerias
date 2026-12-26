@@ -81,20 +81,20 @@ public class ComisionesPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        Button nueva = Ui.principal("Nueva regla", "mdi2p-plus");
+        Button nueva = Ui.principal("Nueva comisión", "mdi2p-plus");
         nueva.setOnAction(e -> formulario(null));
         VBox pagina = Ui.pagina("Comisiones",
                 "Premios por llegar a una meta de producto o de venta, o por cada cantidad vendida.", nueva);
         pestanas = new Pestanas();
-        pestanaReglas = pestanas.agregar("Reglas");
+        pestanaReglas = pestanas.agregar("Cómo se calculan");
         pestanaGanadas = pestanas.agregar("Comisiones ganadas");
 
         barraReglas = new BarraHerramientas();
-        barraReglas.buscador("Buscar regla, producto o empleado");
+        barraReglas.buscador("Buscar comisión, producto o empleado");
         barraReglas.setAlCambiar(this::filtrar);
         reglas = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         reglas.setClave(ComisionService.Regla::id);
-        reglas.dosLineas("Regla", ComisionService.Regla::nombre, r -> r.tipo().nombre()).flexible(230);
+        reglas.dosLineas("Comisión", ComisionService.Regla::nombre, r -> r.tipo().nombre()).flexible(230);
         reglas.dosLineas("Condición", ComisionService.Regla::descripcion, r -> r.periodo().nombre()).flexible(280)
                 .exportar(ComisionService.Regla::descripcion);
         reglas.texto("Periodo", r -> r.periodo().nombre()).ancho(110).oculta().siempreEnExcel();
@@ -106,9 +106,9 @@ public class ComisionesPagina extends Pagina {
                 Accion.<ComisionService.Regla>boton("mdi2p-pencil-outline", "Editar", this::formulario),
                 Accion.<ComisionService.Regla>boton("mdi2t-trash-can-outline", "Eliminar", this::eliminar).peligrosa());
         reglas.marcar("atenuada", r -> !r.activo());
-        reglas.setVacio(new EstadoVacio("mdi2h-hand-coin-outline", "No hay reglas de comisión.",
-                "Crea la primera con «Nueva regla».").accion("Nueva regla", "mdi2p-plus", () -> formulario(null)));
-        reglas.setSinResultados(EstadoVacio.sinResultados("No encontramos reglas con esa búsqueda.", barraReglas::limpiar));
+        reglas.setVacio(new EstadoVacio("mdi2h-hand-coin-outline", "No hay comisiones.",
+                "Crea la primera con «Nueva comisión».").accion("Nueva comisión", "mdi2p-plus", () -> formulario(null)));
+        reglas.setSinResultados(EstadoVacio.sinResultados("No encontramos comisiones con esa búsqueda.", barraReglas::limpiar));
         reglas.setAlActivar(this::formulario);
         vistaReglas = Ui.panelTabla(barraReglas, reglas);
 
@@ -125,12 +125,12 @@ public class ComisionesPagina extends Pagina {
         del.getStyleClass().add("etiqueta-filtro");
         al.getStyleClass().add("etiqueta-filtro");
         BarraHerramientas barraGanadas = new BarraHerramientas();
-        HBox periodo = new HBox(8, del, desde, al, hasta, com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.crear(desde, hasta), calcular);
+        HBox periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta, calcular);
         periodo.setAlignment(Pos.CENTER_LEFT);
         barraGanadas.agregar(periodo);
         ganadas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         ganadas.texto("Empleado", ComisionService.Ganada::usuario).ancho(220);
-        ganadas.dosLineas("Regla", g -> g.regla().nombre(), g -> g.regla().descripcion()).flexible(260);
+        ganadas.dosLineas("Comisión", g -> g.regla().nombre(), g -> g.regla().descripcion()).flexible(260);
         ganadas.texto("Periodo", ComisionService.Ganada::periodo).ancho(200);
         ganadas.texto("Logrado", ComisionService.Ganada::logrado).ancho(150);
         ganadas.dinero("Comisión", ComisionService.Ganada::comisionCentavos).ancho(130).clase("columna-fuerte");
@@ -153,12 +153,12 @@ public class ComisionesPagina extends Pagina {
 
     @Override
     public void alMostrar() {
-        reglas.cargando("Cargando reglas…");
+        reglas.cargando("Cargando comisiones…");
         carga.cargar(() -> a.admin().comisiones().reglas(), lista -> {
             reglas.setDatos(lista);
             Pestanas.setContador(pestanaReglas, lista.size(), false);
             filtrar();
-        }, e -> reglas.error("No se pudieron cargar las reglas.", AdminContexto.mensaje(e), this::alMostrar));
+        }, e -> reglas.error("No se pudieron cargar las comisiones.", AdminContexto.mensaje(e), this::alMostrar));
     }
 
     private void filtrar() {
@@ -166,7 +166,7 @@ public class ComisionesPagina extends Pagina {
         reglas.setFiltro(r -> t.isEmpty() || Texto.contiene(r.nombre(), t) || Texto.contiene(r.producto(), t)
                 || Texto.contiene(r.usuario(), t) || Texto.contiene(r.sucursal(), t));
         long activas = reglas.datos().stream().filter(ComisionService.Regla::activo).count();
-        barraReglas.exportar(reglas, "Comisiones");        barraReglas.setResultados(Texto.plural(reglas.total(), "regla", "reglas") + " · " + activas
+        barraReglas.exportar(reglas, "Comisiones");        barraReglas.setResultados(Texto.plural(reglas.total(), "comisión", "comisiones") + " · " + activas
                 + (activas == 1 ? " activa" : " activas"));
     }
 
@@ -174,14 +174,14 @@ public class ComisionesPagina extends Pagina {
         LocalDate d = desde.getValue();
         LocalDate h = hasta.getValue();
         if (d == null || h == null || h.isBefore(d)) {
-            a.avisos().advertencia("Revisa las fechas: «del» debe ser antes de «al».");
+            a.avisos().advertencia("Revisa las fechas: la primera debe ser antes de la segunda.");
             return;
         }
         ganadas.setDatos(List.of());
         ganadas.cargando("Calculando comisiones…");
         calculo.cargar(() -> a.admin().comisiones().calcular(d, h), lista -> {
             ganadas.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "Nadie alcanzó comisión en estas fechas.",
-                    "Revisa el periodo o las reglas activas."));
+                    "Revisa el periodo o las comisiones activas."));
             ganadas.setDatos(lista);
             Pestanas.setContador(pestanaGanadas, lista.size(), false);
             Map<String, Long> porEmpleado = new LinkedHashMap<>();
@@ -201,15 +201,16 @@ public class ComisionesPagina extends Pagina {
     }
 
     private void eliminar(ComisionService.Regla r) {
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar la regla «" + r.nombre() + "»?",
-                "Dejará de calcularse. Queda registrada en el historial.", "Eliminar regla", true,
-                () -> a.enFondo("Regla eliminada: " + r.nombre(), () -> a.admin().comisiones().eliminar(r, a.usuario()),
-                        this::alMostrar));
+        DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar la comisión «" + r.nombre() + "»?",
+                "Dejará de calcularse. Queda registrada en el historial.", "Eliminar comisión", true,
+                () -> a.enFondoConDeshacer("Comisión eliminada: " + r.nombre(),
+                        () -> a.admin().comisiones().eliminar(r, a.usuario()), this::alMostrar,
+                        "Comisión recuperada: " + r.nombre(), () -> a.admin().comisiones().restaurar(r, a.usuario())));
     }
 
     private void formulario(ComisionService.Regla r) {
         boolean nueva = r == null;
-        Dialogo d = new Dialogo(nueva ? "Nueva regla de comisión" : "Editar regla", nueva ? null : r.nombre(),
+        Dialogo d = new Dialogo(nueva ? "Nueva comisión" : "Editar comisión", nueva ? null : r.nombre(),
                 "mdi2h-hand-coin-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(660);
         TextField nombre = new TextField(nueva ? "" : r.nombre());
@@ -251,7 +252,7 @@ public class ComisionesPagina extends Pagina {
         sucursal.setConverter(Combos.sucursal());
         sucursal.setValue(nueva || r.sucursalId() == null ? todas
                 : sucursales.stream().filter(s -> r.sucursalId().equals(s.id())).findFirst().orElse(todas));
-        ToggleSwitch activa = new ToggleSwitch("Regla activa");
+        ToggleSwitch activa = new ToggleSwitch("Comisión activa");
         activa.setSelected(nueva || r.activo());
 
         Formulario.Campo campoNombre = Formulario.campo("Nombre", nombre);
@@ -366,7 +367,7 @@ public class ComisionesPagina extends Pagina {
         Runnable guardar = () -> {
             boolean valido = true;
             if (nombre.getText() == null || nombre.getText().isBlank()) {
-                campoNombre.setError("Escribe el nombre de la regla.");
+                campoNombre.setError("Escribe el nombre de la comisión.");
                 valido = false;
             }
             ProductoCatalogo p = SelectorProducto.valor(producto);
@@ -387,11 +388,11 @@ public class ComisionesPagina extends Pagina {
                     tipo.getValue(), medida.getValue(), p == null ? null : p.id(), p == null ? null : p.nombre(),
                     p == null ? null : p.unidad(), meta, importeMeta.centavosOCero(), comision.centavosOCero(),
                     periodo.getValue(), empleado.getValue().id(), null, sucursal.getValue().id(), null, activa.isSelected());
-            a.guardar(d, (nueva ? "Regla creada: " : "Regla actualizada: ") + nombre.getText().strip(),
+            a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + nombre.getText().strip(),
                     () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        d.agregarBoton(nueva ? "Crear regla" : "Guardar cambios", "mdi2c-check", guardar, "accent");
+        d.agregarBoton(nueva ? "Crear comisión" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(nombre);
         d.vigilarCambios(nombre, tipo, producto, medida, gramos, cantidad, importeMeta, comision, periodo, empleado,

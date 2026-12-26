@@ -242,6 +242,22 @@ public class ComisionService {
         });
     }
 
+    /** «Deshacer» justo después de eliminar una comisión por error: vuelve como estaba. */
+    public String restaurar(Regla r, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "recuperar comisiones");
+        return database.enTransaccion(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE reglas_comision SET eliminado_en = NULL, activo = ?, actualizado_en = ? WHERE id = ?")) {
+                ps.setInt(1, r.activo() ? 1 : 0);
+                ps.setString(2, Tiempo.ahora());
+                ps.setString(3, r.id());
+                ps.executeUpdate();
+            }
+            return bitacora.registrar(c, AccionBitacora.REGLA_COMISION_EDITADA, quien, dispositivoId,
+                    "reglas_comision", r.id(), "Se deshizo la eliminación: " + r.nombre());
+        });
+    }
+
     /** Comisiones ganadas entre dos fechas (inclusive), por empleado, regla y periodo. */
     public List<Ganada> calcular(LocalDate desde, LocalDate hasta) {
         List<Regla> reglas = reglas().stream().filter(Regla::activo).toList();
@@ -360,7 +376,7 @@ public class ComisionService {
 
     private static void validar(Regla r) {
         if (r.nombre() == null || r.nombre().isBlank()) {
-            throw new IllegalArgumentException("Escribe un nombre para la regla.");
+            throw new IllegalArgumentException("Escribe un nombre para la comisión.");
         }
         if (r.comisionCentavos() <= 0) {
             throw new IllegalArgumentException("La comisión debe ser mayor a cero.");

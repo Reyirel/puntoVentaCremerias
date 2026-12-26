@@ -59,7 +59,7 @@ class IrATest {
     @Test
     void loQueSeQuiereHacerSeAbreDirecto() throws IOException {
         List<MenuLateral.Destino> menu = menuDelAdministrador();
-        assertEquals("productos-sucursal#asignar", primera(menu, "asignar"));
+        assertEquals("productos-sucursal#asignar", primera(menu, "que vende"));
         assertEquals("productos-sucursal#limites", primera(menu, "maximos"));
         assertEquals("compras#proveedores", primera(menu, "proveedor"));
         assertEquals("usuarios#nuevo", primera(menu, "nuevo usuario"));

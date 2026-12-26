@@ -109,6 +109,41 @@ class GastoServiceTest {
     }
 
     @Test
+    void deshacerLaEliminacionDevuelveElGasto() {
+        gastos.guardar(nuevoGasto(), admin);
+        Gasto creado = gastos.listar(admin, matriz, YearMonth.now()).getFirst();
+        gastos.eliminar(creado, admin);
+        gastos.restaurar(creado, admin);
+        var lista = gastos.listar(admin, matriz, YearMonth.now());
+        assertEquals(1, lista.size());
+        assertEquals(creado.folio(), lista.getFirst().folio());
+        assertThrows(IllegalStateException.class, () -> gastos.restaurar(creado, supervisor));
+    }
+
+    @Test
+    void losFijosDelMesPasadoSeRepitenUnaVezConElMesNuevo() {
+        YearMonth pasado = YearMonth.of(2026, 11);
+        YearMonth esteMes = YearMonth.of(2026, 12);
+        ZoneId zona = ZoneId.systemDefault();
+        Instant dia15 = pasado.atDay(15).atStartOfDay(zona).toInstant();
+        gastos.guardar(new Gasto(null, null, matriz, dia15, CategoriaGasto.RENTA, TipoGasto.FIJO, "Renta de noviembre",
+                500000, null, null, null), admin);
+        gastos.guardar(new Gasto(null, null, matriz, dia15, CategoriaGasto.INDIRECTOS, TipoGasto.VARIABLE, "Bolsas",
+                9000, null, null, null), admin);
+
+        var porRepetir = gastos.fijosPorRepetir(admin, matriz, esteMes);
+        assertEquals(1, porRepetir.size(), "solo los fijos");
+        assertEquals(1, gastos.repetirFijos(admin, porRepetir, esteMes));
+
+        var registrados = gastos.listar(admin, matriz, esteMes);
+        assertEquals(1, registrados.size());
+        assertEquals("Renta de diciembre", registrados.getFirst().concepto());
+        assertEquals(500000, registrados.getFirst().montoCentavos());
+        assertEquals(15, registrados.getFirst().fecha().atZone(zona).getDayOfMonth());
+        assertTrue(gastos.fijosPorRepetir(admin, matriz, esteMes).isEmpty(), "ya no se ofrece otra vez");
+    }
+
+    @Test
     void elMontoDebeSerMayorACero() {
         Gasto invalido = new Gasto(null, null, matriz, hoy(), CategoriaGasto.RENTA, TipoGasto.FIJO,
                 "Renta", 0, null, null, null);

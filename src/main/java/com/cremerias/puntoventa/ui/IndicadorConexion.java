@@ -5,6 +5,7 @@ import com.cremerias.puntoventa.sync.Sincronizador;
 import javafx.beans.binding.Bindings;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
@@ -29,6 +30,14 @@ public class IndicadorConexion extends HBox {
     private final Label pendientes = new Label();
 
     public IndicadorConexion(Sincronizador sincronizador) {
+        this(sincronizador, null);
+    }
+
+    /**
+     * Con {@code dialogos}, los cambios que la nube no aceptó se muestran como un aviso que se toca para ver
+     * qué fue y volver a intentar.
+     */
+    public IndicadorConexion(Sincronizador sincronizador, com.cremerias.puntoventa.ui.componentes.Dialogos dialogos) {
         getStyleClass().add("indicador-conexion");
         setSpacing(8);
         setAlignment(Pos.CENTER_LEFT);
@@ -61,7 +70,25 @@ public class IndicadorConexion extends HBox {
         Tooltip.install(pendientes, new Tooltip(
                 "Guardados de forma segura en este equipo.\nSe suben a la nube en cuanto hay conexión."));
 
-        getChildren().addAll(estado, pendientes);
+        Button problemas = new Button();
+        problemas.setGraphic(new FontIcon("mdi2c-cloud-alert"));
+        problemas.getStyleClass().addAll("problemas-subir", "flat");
+        problemas.textProperty().bind(Bindings.createStringBinding(() -> {
+            int n = sincronizador.conProblemaProperty().get();
+            return n == 1 ? "1 cambio no se pudo subir" : n + " cambios no se pudieron subir";
+        }, sincronizador.conProblemaProperty()));
+        problemas.visibleProperty().bind(sincronizador.conProblemaProperty().greaterThan(0)
+                .and(sincronizador.estadoProperty().isNotEqualTo(EstadoNube.SOLO_LOCAL)));
+        problemas.managedProperty().bind(problemas.visibleProperty());
+        problemas.setTooltip(new Tooltip("Tócalo para ver qué fue y volver a intentar. No se pierde nada."));
+        problemas.setFocusTraversable(dialogos != null);
+        problemas.setOnAction(e -> {
+            if (dialogos != null) {
+                com.cremerias.puntoventa.ui.componentes.DialogoCambiosSinSubir.mostrar(dialogos, sincronizador);
+            }
+        });
+
+        getChildren().addAll(estado, pendientes, problemas);
 
         sincronizador.estadoProperty().addListener((obs, antes, ahora) -> actualizar(ahora));
         actualizar(sincronizador.estadoProperty().get());
@@ -74,13 +101,13 @@ public class IndicadorConexion extends HBox {
             estado.pseudoClassStateChanged(p, false);
         }
         switch (nube) {
-            case SOLO_LOCAL -> texto.setText("Solo en este equipo");
+            case SOLO_LOCAL -> texto.setText("Sin nube · solo esta caja");
             case SIN_CONEXION -> {
                 texto.setText("Sin conexión · trabajo local");
                 estado.pseudoClassStateChanged(SIN_CONEXION, true);
             }
             case SINCRONIZANDO -> {
-                texto.setText("Sincronizando…");
+                texto.setText("Subiendo cambios…");
                 estado.pseudoClassStateChanged(SINCRONIZANDO, true);
             }
             case AL_DIA -> {
@@ -88,7 +115,7 @@ public class IndicadorConexion extends HBox {
                 estado.pseudoClassStateChanged(EN_LINEA, true);
             }
             case ERROR -> {
-                texto.setText("Error al sincronizar");
+                texto.setText("Hay cambios sin subir");
                 estado.pseudoClassStateChanged(ERROR, true);
             }
         }
@@ -98,7 +125,7 @@ public class IndicadorConexion extends HBox {
                     + "Todo se guarda en este equipo y se sube solo cuando vuelva la conexión.";
             case SINCRONIZANDO -> "Subiendo y bajando cambios de la nube. Puedes seguir trabajando.";
             case AL_DIA -> "Conectado a la nube: los cambios se comparten con las demás sucursales.";
-            case ERROR -> "La nube rechazó algunos cambios. Se reintentan solos; si el aviso sigue, avisa al administrador.\n"
+            case ERROR -> "La nube no aceptó algunos cambios. Se reintentan solos; toca el aviso naranja para ver cuáles.\n"
                     + "Puedes seguir vendiendo: nada se pierde.";
         };
         this.explicacion.set(explicacion);
