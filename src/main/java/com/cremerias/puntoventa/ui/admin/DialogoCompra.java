@@ -69,6 +69,9 @@ final class DialogoCompra {
         Long ultimoCosto;
         /** «Subió 12 %»: se ve al escribirlo, para acordarse de revisar el precio de venta. */
         final Label cambioCosto = new Label();
+        final DatePicker caduca = new DatePicker();
+        /** La del renglón de la factura, si se leyó de ahí. */
+        String claveSat;
         /** Se puso al repetir la última compra: si se deja en blanco es que esta vez no llegó. */
         boolean propuesta;
         /** Con qué se recuerda que este renglón de la factura es este producto; null si no hubo que decirlo. */
@@ -314,7 +317,8 @@ final class DialogoCompra {
                 l.importe.getStyleClass().setAll("celda-principal");
                 l.entra.getStyleClass().setAll("celda-secundaria");
                 l.entra.setWrapText(true);
-                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(l.producto.categoria(), l.producto.nombre(), new VBox(1, nombre, presentacion, l.entra)), conUnidad(l.pagada, l.unidad()),
+                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(l.producto.categoria(), l.producto.nombre(), new VBox(1, nombre, presentacion, l.entra, caducidad(l, d))),
+                        conUnidad(l.pagada, l.unidad()),
                         conUnidad(l.bonificada, l.unidad()), conCambio(l), l.importe, quitar);
             }
             vacio.setVisible(lineas.isEmpty());
@@ -451,7 +455,7 @@ final class DialogoCompra {
             }
             lineas.clear();
             porDecir.getChildren().clear();
-            java.util.function.BiConsumer<ProductoDeFactura, String> poner = (r, huella) -> {
+            java.util.function.BiFunction<ProductoDeFactura, String, Linea> poner = (r, huella) -> {
                 Linea l = agregarLinea.apply(r.producto(), r.presentacion());
                 l.huella = huella;
                 if (r.cantidad() != null) {
@@ -461,6 +465,7 @@ final class DialogoCompra {
                     l.costo.setCentavos(r.costoCentavos());
                     l.costo.setTooltip(new Tooltip("Lo que dice la factura, con impuestos y descuentos."));
                 }
+                return l;
             };
             for (FacturaXml.Concepto c : factura.conceptos()) {
                 String huella = ProductoDeFactura.huella(factura.rfc(), c);
@@ -469,13 +474,13 @@ final class DialogoCompra {
                         .map(p -> ProductoDeFactura.de(c, p))
                         .or(() -> ProductoDeFactura.encontrar(c, SelectorProducto.todos(selector)));
                 if (es.isPresent()) {
-                    poner.accept(es.get(), null);
+                    poner.apply(es.get(), null).claveSat = c.claveSat();
                 } else {
                     porDecir.getChildren().add(preguntar(a, c, SelectorProducto.todos(selector), (p, fila) -> {
                         porDecir.getChildren().remove(fila);
                         porDecir.setVisible(porDecir.getChildren().size() > 1);
                         if (p != null) {
-                            poner.accept(ProductoDeFactura.de(c, p), huella);
+                            poner.apply(ProductoDeFactura.de(c, p), huella).claveSat = c.claveSat();
                             redibujar[0].run();
                         }
                     }));
@@ -593,6 +598,13 @@ final class DialogoCompra {
                     return;
                 }
             }
+            for (Linea l : llegaron) {
+                if (l.caduca.getValue() != null && l.caduca.getValue().isBefore(LocalDate.now())) {
+                    d.mostrarError(l.producto.nombre() + ": esa fecha ya pasó. Revisa cuándo caduca.");
+                    l.caduca.requestFocus();
+                    return;
+                }
+            }
             String firma = lineas.stream().map(l -> l.producto.id() + ":" + l.costo.centavosOCero())
                     .collect(java.util.stream.Collectors.joining(","));
             if (!firma.equals(costosRevisados[0])) {
@@ -629,7 +641,7 @@ final class DialogoCompra {
             LocalDate fecha = fechaDocumento.getValue();
             String textoNotas = notas.getText();
             List<CompraService.Linea> datos = llegaron.stream().map(l -> new CompraService.Linea(l.producto, l.presentacion,
-                    l.pagada(), l.bonificada(), l.costo.centavosOCero())).toList();
+                    l.pagada(), l.bonificada(), l.costo.centavosOCero(), l.caduca.getValue(), l.claveSat)).toList();
             CompraService.PoliticaBonificacion comoSeCuenta = bloqueRegalo.isVisible() ? regalo.getValor() : null;
             d.enviar(() -> {
                         if (comoSeCuenta != null && comoSeCuenta != a.admin().compras().politica()) {
@@ -779,6 +791,24 @@ final class DialogoCompra {
         String pagadoTexto = pagada.signum() == 0 ? "Entran "
                 : "Entran " + Cantidades.formatear(u, pagada) + " a " + Dinero.formatear(costoPor(importe, pagada)) + sufijo + " + ";
         return pagadoTexto + Cantidades.formatear(u, bonificada) + " sin costo";
+    }
+
+    /** La fecha es opcional: no ocupa lugar hasta que se pide. */
+    private static Node caducidad(Linea l, Dialogo d) {
+        l.caduca.setEditable(false);
+        l.caduca.setPromptText("Fecha");
+        l.caduca.setPrefWidth(170);
+        l.caduca.setAccessibleText("Cuándo caduca " + l.producto.nombre());
+        javafx.scene.control.Hyperlink anotar = new javafx.scene.control.Hyperlink("Anotar caducidad");
+        anotar.setAccessibleText("Anotar caducidad de " + l.producto.nombre());
+        VBox caja = new VBox(l.caduca.getValue() == null ? anotar : l.caduca);
+        anotar.setOnAction(e -> {
+            caja.getChildren().setAll(l.caduca);
+            d.marcarCambios();
+            l.caduca.requestFocus();
+            l.caduca.show();
+        });
+        return caja;
     }
 
     private static VBox conCambio(Linea l) {

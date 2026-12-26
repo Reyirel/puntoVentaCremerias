@@ -669,6 +669,85 @@ public final class GuiasPantallas {
                                     "La venta por día o por mes y, hasta abajo, la comparación entre sucursales, para ver "
                                             + "cuál va mejor.")))),
 
+            Map.entry("caducidades", new Guia("Caducidades",
+                    "Aquí ves qué está por caducar y dónde está, a tiempo para venderlo.",
+                    List.of(e("mdi2c-cart-arrow-down", "Anotas la fecha en la compra"),
+                            e("mdi2t-truck-delivery-outline", "La sigue hasta la tienda"),
+                            e("mdi2c-calendar-clock", "Inicio te avisa 7 días antes")),
+                    List.of(
+                            p("mdi2c-calendar-plus", "Anótala al comprar",
+                                    "En «Nueva compra», debajo de cada producto, pulsa «Anotar caducidad». Es opcional: úsala en "
+                                            + "lo que se echa a perder."),
+                            p("mdi2c-calendar-edit", "Lo que ya tenías",
+                                    "En «Sin fecha» está el resto de tu mercancía. Toca un renglón para ponerle su fecha."),
+                            p("mdi2s-sale", "Si está por caducar",
+                                    "Mándalo a la tienda donde se vende más o baja su precio en «Productos por sucursal»."),
+                            p("mdi2t-trash-can-outline", "Si ya caducó",
+                                    "«Sacar del inventario» lo descuenta y lo deja anotado como caducidad.")))),
+
+            Map.entry("paquetes", new Guia("Paquetes",
+                    "Para lo que armas con varios productos, como una despensa o una charola.",
+                    List.of(e("mdi2p-package-variant-closed", "Das de alta el paquete"),
+                            e("mdi2f-format-list-bulleted", "Dices qué lleva"),
+                            e("mdi2p-package-variant", "Lo armas"),
+                            e("mdi2t-truck-delivery-outline", "Lo surtes y se vende")),
+                    List.of(
+                            p("mdi2p-package-variant-closed", "Primero es un producto",
+                                    "Dalo de alta en «Productos», por pieza y con su código de barras. La caja lo cobra como "
+                                            + "cualquier otro."),
+                            p("mdi2f-format-list-bulleted", "Qué lleva",
+                                    "Escribe lo de un solo paquete. Lo que va por kilo se escribe en gramos."),
+                            p("mdi2p-package-variant", "Armar",
+                                    "Di cuántos: sale del almacén lo que llevan y entran los paquetes con lo que costaron."),
+                            p("mdi2a-alert-circle-outline", "Fíjate en el número",
+                                    "Armar no se deshace con un botón. Si te equivocas, se corrige en «Ajustes de inventario».")))),
+
+            Map.entry("comparar", new Guia("Comparar",
+                    "Aquí ves si cada tienda vende más o menos que antes, en dinero y en kilos.",
+                    List.of(e("mdi2c-calendar-range", "Eliges el mes"),
+                            e("mdi2c-compare-horizontal", "Contra el año o el mes pasado"),
+                            e("mdi2t-target", "Usas la meta de crecer")),
+                    List.of(
+                            p("mdi2c-compare-horizontal", "Contra qué comparar",
+                                    "El año pasado o el mes pasado. Si el mes va corriendo, se compara hasta el mismo día y "
+                                            + "hora, para que sea parejo."),
+                            p("mdi2w-weight-kilogram", "Fíjate en los kilos",
+                                    "Si subieron los precios, la venta sube aunque se venda lo mismo. Los kilos no engañan."),
+                            p("mdi2t-target", "Crecer 25 %",
+                                    "«Usar +25 % como meta» pone como meta del mes lo que se vendió hace un año más 25 %."),
+                            p("mdi2d-database-off-outline", "«Sin datos»",
+                                    "Todavía no hay ventas guardadas de ese mes. Mientras se cumple un año, compara contra "
+                                            + "el mes pasado.")))),
+
+            Map.entry("cierre", new Guia("Fin de mes",
+                    "Aquí ves si va a alcanzar el dinero al terminar el mes, a tiempo para hacer algo.",
+                    List.of(e("mdi2c-chart-line", "Lo que se vende ahora"),
+                            e("mdi2c-cash-minus", "Menos gastos y sueldos"),
+                            e("mdi2c-calendar-check-outline", "Lo que te quedará")),
+                    List.of(
+                            p("mdi2c-chart-line", "De dónde sale",
+                                    "Toma la venta de las últimas 4 semanas y supone que el resto del mes será igual."),
+                            p("mdi2c-cash-minus", "Lo que falta pagar",
+                                    "Usa los gastos fijos del mes pasado y la última semana de nómina que capturaste."),
+                            p("mdi2a-alert-circle-outline", "Si sale en rojo",
+                                    "Toca la sucursal: te dice cuánto va a faltar y cuánto más habría que vender cada día."),
+                            p("mdi2i-information-outline", "Es un cálculo",
+                                    "Con pocos días de ventas es aproximado. No incluye comisiones ni compras de mercancía.")))),
+
+            Map.entry("mayoreo", new Guia("Mayoreo",
+                    "Aquí ves qué se vende por mayoreo y si te conviene.",
+                    List.of(e("mdi2t-tag-multiple-outline", "Pones el precio por cantidad"),
+                            e("mdi2c-cart-outline", "La caja lo cobra sola"),
+                            e("mdi2c-chart-line", "Aquí ves cuánto dejó")),
+                    List.of(
+                            p("mdi2s-sale", "Descuento",
+                                    "Lo que dejaste de cobrar por no venderlo a precio normal."),
+                            p("mdi2c-cash-plus", "Ganancia",
+                                    "Lo cobrado menos lo que costó. En rojo, ese mayoreo te hace perder: revisa su precio en "
+                                            + "«Cambiar precios»."),
+                            p("mdi2h-help-circle-outline", "«Sin costo»",
+                                    "Parte de esa mercancía entró sin costo. Captúralo en tus compras.")))),
+
             Map.entry("historial", new Guia("Historial",
                     "Aquí queda todo lo que se hace en el sistema: quién lo hizo, cuándo y desde qué "
                             + "sucursal. Sirve para aclarar dudas.",

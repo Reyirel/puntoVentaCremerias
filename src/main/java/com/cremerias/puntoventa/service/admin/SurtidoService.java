@@ -10,6 +10,7 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.InventarioRepository;
+import com.cremerias.puntoventa.repository.CaducidadRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.repository.OrdenRepository;
 import com.cremerias.puntoventa.service.Permisos;
@@ -114,6 +115,7 @@ public class SurtidoService {
     private final AlmacenService almacen;
     private final PreciosService precios;
     private final LoteRepository lotes = new LoteRepository();
+    private final CaducidadRepository caducidades = new CaducidadRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final OrdenRepository ordenes = new OrdenRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
@@ -379,6 +381,7 @@ public class SurtidoService {
             long costoUnitario = BigDecimal.valueOf(costo).divide(l.cantidad(), 0, RoundingMode.HALF_UP).longValue();
             String lote = lotes.insertar(c, folio, l.producto().id(), sucursal.id(), "SURTIDO", surtidoId,
                     l.cantidad(), costoUnitario, quien.id());
+            caducidades.heredar(c, lote, surtidoId, l.producto().id(), quien.id());
             for (Map.Entry<String, Long> precio : l.precios().entrySet()) {
                 lotes.insertarPrecio(c, lote, precio.getKey(), precio.getValue());
             }

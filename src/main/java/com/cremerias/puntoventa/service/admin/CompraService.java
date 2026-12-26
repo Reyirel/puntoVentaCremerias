@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.InventarioRepository;
+import com.cremerias.puntoventa.repository.CaducidadRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.util.Cantidades;
@@ -101,7 +102,13 @@ public class CompraService {
      * @param costoUnitarioCentavos lo que cobra el proveedor por cada unidad comprada
      */
     public record Linea(ProductoCatalogo producto, Presentacion presentacion, BigDecimal cantidadPagada,
-                        BigDecimal cantidadBonificada, long costoUnitarioCentavos) {
+                        BigDecimal cantidadBonificada, long costoUnitarioCentavos, LocalDate caduca, String claveSat) {
+
+        public Linea(ProductoCatalogo producto, Presentacion presentacion, BigDecimal cantidadPagada,
+                     BigDecimal cantidadBonificada, long costoUnitarioCentavos) {
+            this(producto, presentacion, cantidadPagada, cantidadBonificada, costoUnitarioCentavos, null, null);
+        }
+
 
         BigDecimal factor() {
             return presentacion == null ? BigDecimal.ONE : presentacion.factor();
@@ -138,6 +145,7 @@ public class CompraService {
     private final String dispositivoId;
     private final String almacenId;
     private final LoteRepository lotes = new LoteRepository();
+    private final CaducidadRepository caducidades = new CaducidadRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
 
@@ -349,6 +357,13 @@ public class CompraService {
             inventario.registrar(c, l.producto().id(), almacenId, loteBonificado, "COMPRA", bonificadaBase, compraId,
                     quien.id(), "Bonificación de la compra " + folio);
         }
+        if (l.caduca() != null) {
+            caducidades.poner(c, loteId, l.caduca(), quien.id());
+            if (loteBonificado != null) {
+                caducidades.poner(c, loteBonificado, l.caduca(), quien.id());
+            }
+        }
+        ClaveSatService.deFactura(c, l.producto().id(), l.claveSat(), quien.id());
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO compra_detalle (id, compra_id, renglon, producto_id, presentacion_id, factor, cantidad_pagada,
                                             cantidad_bonificada, costo_unitario_centavos, importe_centavos,

@@ -415,6 +415,36 @@ class SincronizacionModulosTest {
         assertEquals(12000, desconectada.ventas.ticket(antes.ventaId()).totalCentavos());
     }
 
+    @Test
+    void lasCaducidadesYLosPaquetesLleganALaOtraCaja() throws Exception {
+        Caja a = new Caja("a");
+        Caja b = new Caja("b");
+        java.util.function.Function<String, String> id = nombre -> a.admin.productos().listar().stream()
+                .filter(p -> p.nombre().equals(nombre)).findFirst().orElseThrow().id();
+        String refresco = id.apply("Refresco de cola 600 ml");
+        String leche = id.apply("Leche entera 1 L");
+        a.admin.clavesSat().guardar(a.administrador, leche, "50131701");
+        a.admin.paquetes().guardar(a.administrador, refresco, List.of(
+                new com.cremerias.puntoventa.service.admin.PaqueteService.Parte(leche, BigDecimal.ONE)));
+        String lote = a.admin.caducidades().listar(a.administrador).getFirst().loteId();
+        LocalDate fecha = LocalDate.now().plusDays(3);
+        a.admin.caducidades().poner(a.administrador, lote, fecha);
+        a.sincronizar(); // la primera vez averigua si la nube ya tiene las tablas nuevas; a la segunda las sube
+        a.sincronizar();
+        b.sincronizar();
+        assertEquals("50131701", b.admin.clavesSat().de(leche).orElseThrow());
+        assertEquals(1, b.admin.paquetes().listar(b.administrador).size());
+        assertEquals(fecha, b.admin.caducidades().listar(b.administrador).getFirst().caduca());
+
+        // Quitar también llega.
+        b.admin.caducidades().poner(b.administrador, lote, null);
+        b.admin.paquetes().quitar(b.administrador, refresco);
+        b.sincronizar();
+        a.sincronizar();
+        assertEquals(0, a.admin.paquetes().listar(a.administrador).size());
+        assertTrue(a.admin.caducidades().listar(a.administrador).stream().allMatch(e -> e.caduca() == null));
+    }
+
     /**
      * Nube en memoria con el comportamiento de {@code subir_cambios} y {@code bajar_cambios}: por llave,
      * solo alta en las tablas sin permiso de cambio, {@code sincronizado_en} lo pone la nube.
@@ -427,7 +457,7 @@ class SincronizacionModulosTest {
                 "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia", "metas_sucursal", "horarios", "bloqueos_acceso",
                 "configuracion_general", "alertas_sucursal", "gastos", "nomina_semanal", "reglas_precio",
                 "escalas_precio", "proveedores", "devoluciones_venta", "surtido_encargados", "sobrantes_surtido",
-                "fotos_surtido");
+                "fotos_surtido", "caducidades_lote", "claves_sat", "componentes_paquete");
 
         private final Map<String, LinkedHashMap<String, ObjectNode>> tablas = new HashMap<>();
         private Instant reloj = Instant.now().minusSeconds(3600);

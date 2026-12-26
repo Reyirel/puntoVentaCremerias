@@ -31,6 +31,7 @@ Las migraciones están en [`migrations/`](migrations/) y se aplican en orden:
 | `…20261226090000_cambiar_precio_en_tienda` | Deja cambiar el precio de lo que ya está en la tienda (`lote_precios.cambiado_en`); gana el cambio más nuevo. Va antes que la versión de la caja que lo use |
 | `…20261226170000_comisiones_por_ganancia` | **Sin aplicar.** Tabla `comisiones_ganancia`: porcentaje de la ganancia, de todo o de una categoría. Solo agrega; las cajas funcionan antes y después de aplicarla |
 | `…20261226190000_llegada_de_surtidos` | **Sin aplicar.** Tablas `surtido_encargados`, `sobrantes_surtido` y `fotos_surtido`, y la función `ver_fotos_surtido`. Solo agrega; las fotos suben, pero las cajas no las bajan: se piden al abrirlas |
+| `…20261226210000_caducidad_sat_y_paquetes` | **Sin aplicar.** Tablas `caducidades_lote`, `claves_sat`, `componentes_paquete` y `paquetes_armados`. Solo agrega; las cajas funcionan antes y después de aplicarla |
 
 Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLite, `src/main/resources/db/migration`), para que la sincronización sea directa. Convenciones:
 

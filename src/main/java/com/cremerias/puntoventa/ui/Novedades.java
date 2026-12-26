@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-o";
+    static final String EDICION = "2026-12-26-q";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -47,6 +47,16 @@ final class Novedades {
             return List.of(fondo, corte, entrar, coma, buscar, deshacer);
         }
         return List.of(
+                new Novedad("mdi2c-calendar-clock", "Que nada se eche a perder",
+                        "En «Nueva compra» anota cuándo caduca. La fecha sigue a la mercancía e Inicio te avisa 7 días antes."),
+                new Novedad("mdi2p-package-variant", "Arma paquetes",
+                        "En «Inventario del almacén», «Paquetes»: di qué lleva una despensa o charola y ármalas. Lo que llevan "
+                                + "se descuenta solo."),
+                new Novedad("mdi2c-calendar-check-outline", "¿Va a alcanzar este mes?",
+                        "En «Indicadores», «Fin de mes» calcula cuánto te quedará. «Comparar» dice si vendes más que antes y "
+                                + "«Mayoreo», cuánto te deja."),
+                new Novedad("mdi2c-calendar-sync-outline", "Los pagos de cada mes no se olvidan",
+                        "Inicio avisa si falta registrar la renta, la luz u otro gasto fijo. Se registran juntos."),
                 new Novedad("mdi2t-truck-check-outline", "Lo que llega de más ya no se pierde",
                         "La tienda anota lo que sobró o vino equivocado y manda fotos; tú decides si se queda o regresa. Y al "
                                 + "surtir puedes anotar quién lo preparó y quién lo lleva."),

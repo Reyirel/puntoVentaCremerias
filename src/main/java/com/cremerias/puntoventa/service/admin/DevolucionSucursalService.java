@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.InventarioRepository;
+import com.cremerias.puntoventa.repository.CaducidadRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.service.DevolucionService.EstadoProducto;
 import com.cremerias.puntoventa.service.Peps;
@@ -50,6 +51,7 @@ public class DevolucionSucursalService {
     private final String dispositivoId;
     private final String almacenId;
     private final LoteRepository lotes = new LoteRepository();
+    private final CaducidadRepository caducidades = new CaducidadRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
     /** Si lo que salió deja al producto en su mínimo, se pide solo al almacén. */
@@ -109,6 +111,7 @@ public class DevolucionSucursalService {
                 long costoUnitario = BigDecimal.valueOf(costo).divide(cantidad, 0, RoundingMode.HALF_UP).longValueExact();
                 loteDestino = lotes.insertar(c, folio, l.producto().id(), almacenId, "ENTRADA", id, cantidad,
                         costoUnitario, quien.id());
+                caducidades.heredar(c, loteDestino, id, l.producto().id(), quien.id());
                 inventario.registrar(c, l.producto().id(), almacenId, loteDestino, "DEVOLUCION_SUCURSAL_ENTRADA",
                         cantidad, id, quien.id(), "Devolución de " + sucursal.nombre());
             }

@@ -7,6 +7,7 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.InventarioRepository;
+import com.cremerias.puntoventa.repository.CaducidadRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.util.Cantidades;
@@ -130,6 +131,7 @@ public class RecepcionSurtidoService {
     private final String dispositivoId;
     private final String almacenId;
     private final LoteRepository lotes = new LoteRepository();
+    private final CaducidadRepository caducidades = new CaducidadRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
     private final ReabastecimientoAutomatico reabastecimiento = new ReabastecimientoAutomatico();
@@ -438,18 +440,21 @@ public class RecepcionSurtidoService {
             if (decision == Decision.REINGRESO_ALMACEN) {
                 String productoId;
                 long costoUnitario;
+                String loteOrigen;
                 try (PreparedStatement ps = c.prepareStatement("""
-                        SELECT d.producto_id, l.costo_unitario_centavos FROM recepcion_surtido_detalle d
+                        SELECT d.producto_id, l.costo_unitario_centavos, l.id FROM recepcion_surtido_detalle d
                         JOIN lotes l ON l.id = d.lote_id WHERE d.id = ?""")) {
                     ps.setString(1, diferencia.recepcionDetalleId());
                     try (ResultSet rs = ps.executeQuery()) {
                         rs.next();
                         productoId = rs.getString(1);
                         costoUnitario = rs.getLong(2);
+                        loteOrigen = rs.getString(3);
                     }
                 }
                 String lote = lotes.insertar(c, folio, productoId, almacenId, "ENTRADA", aclaracionId, diferencia.cantidad(),
                         costoUnitario, quien.id());
+                caducidades.copiar(c, lote, loteOrigen, quien.id());
                 inventario.registrar(c, productoId, almacenId, lote, "DIFERENCIA_SURTIDO", diferencia.cantidad(),
                         aclaracionId, quien.id(), "Regresó del surtido " + diferencia.surtidoFolio());
             }

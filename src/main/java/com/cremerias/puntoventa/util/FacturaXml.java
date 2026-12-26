@@ -36,8 +36,14 @@ public final class FacturaXml {
      * @param codigo    el que le puso el proveedor (a veces es el código de barras), o null
      * @param unidad    la clave del SAT («H87» pieza, «KGM» kilo, «XBX» caja) o la palabra que traiga
      * @param importe   lo que se paga por el renglón: con descuento y con sus impuestos
+     * @param claveSat  la clave de producto del catálogo del SAT, o null si es una factura vieja
      */
-    public record Concepto(String codigo, String descripcion, String unidad, BigDecimal cantidad, BigDecimal importe) {
+    public record Concepto(String codigo, String descripcion, String unidad, BigDecimal cantidad, BigDecimal importe,
+                           String claveSat) {
+
+        public Concepto(String codigo, String descripcion, String unidad, BigDecimal cantidad, BigDecimal importe) {
+            this(codigo, descripcion, unidad, cantidad, importe, null);
+        }
 
         /** Lo que costó cada unidad, en centavos; null si la factura no lo dice. */
         public Long costoCentavos() {
@@ -106,7 +112,8 @@ public final class FacturaXml {
         }
         String unidad = atributo(c, "ClaveUnidad");
         return new Concepto(atributo(c, "NoIdentificacion"), atributo(c, "Descripcion"),
-                unidad != null ? unidad : atributo(c, "Unidad"), numero(atributo(c, "Cantidad")), importe);
+                unidad != null ? unidad : atributo(c, "Unidad"), numero(atributo(c, "Cantidad")), importe,
+                atributo(c, "ClaveProdServ"));
     }
 
     private static BigDecimal suma(Element concepto, String impuesto) {

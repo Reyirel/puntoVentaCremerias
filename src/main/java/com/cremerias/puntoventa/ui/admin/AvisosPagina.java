@@ -52,7 +52,8 @@ public class AvisosPagina extends Pagina {
     private record Pendientes(List<OrdenRepository.Orden> ordenes, List<AccesoService.Bloqueo> bloqueos,
                               List<SinVentaService.SinVenta> sinVenta, List<Sucursal> sucursales, int negativos,
                               int diferencias, int sinCodigo, int sinCategoria, int sinCosto,
-                              int porAcabarse,
+                              int porAcabarse, int porCaducar,
+                              List<com.cremerias.puntoventa.service.admin.ReportesService.PagoPendiente> pagos,
                               List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas) {
     }
 
@@ -214,6 +215,9 @@ public class AvisosPagina extends Pagina {
                 a.admin().completar().contarSinCosto(),
                 new com.cremerias.puntoventa.service.admin.QueComprarService(a.ctx().database())
                         .sugerencias(DIAS_POR_ACABARSE).size(),
+                a.admin().caducidades().porCaducar(a.usuario(), java.time.LocalDate.now(),
+                        com.cremerias.puntoventa.service.admin.CaducidadService.DIAS_DE_AVISO),
+                a.admin().reportes().pagosPendientes(a.usuario(), java.time.LocalDate.now()),
                 com.cremerias.puntoventa.service.admin.EscritosDosFormas.buscar(a.admin().productos().listar())), p -> {
                     ultimos = p;
                     pintar(p);
@@ -287,6 +291,11 @@ public class AvisosPagina extends Pagina {
             t.add(new Tarea(Grupo.URGENTE, p.negativos(), palabra(p.negativos(), "producto se vendió de más: hay que contarlo",
                     "productos se vendieron de más: hay que contarlos"), "Contar", () -> a.irA().accept("ajustes")));
         }
+        if (p.porCaducar() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, p.porCaducar(), palabra(p.porCaducar(),
+                    "producto ya caducó o caduca en estos 7 días", "productos ya caducaron o caducan en estos 7 días"),
+                    "Ver cuáles", () -> a.irA().accept("caducidades")));
+        }
         if (hoy.cajas() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.cajas(), palabra(hoy.cajas(), "caja sin conexión o con errores",
                     "cajas sin conexión o con errores"), "Ver cajas", () -> a.irA().accept("cajas")));
@@ -318,6 +327,12 @@ public class AvisosPagina extends Pagina {
                     "marca o categoría está escrita de dos formas",
                     "marcas o categorías están escritas de dos formas"), "Juntarlas",
                     () -> DialogoJuntarEscritos.abrir(a, p.dosFormas(), this::alMostrar)));
+        }
+        if (!p.pagos().isEmpty()) {
+            t.add(new Tarea(Grupo.CAPTURAR, p.pagos().size(), palabra(p.pagos().size(),
+                    "pago de cada mes sin registrar (renta, luz…)",
+                    "pagos de cada mes sin registrar (renta, luz…)"), "Registrarlos",
+                    () -> DialogoPagosFijos.abrir(a, p.pagos(), java.time.YearMonth.now(), this::alMostrar)));
         }
         if (p.sinCosto() > 0) {
             t.add(new Tarea(Grupo.CAPTURAR, p.sinCosto(), palabra(p.sinCosto(),

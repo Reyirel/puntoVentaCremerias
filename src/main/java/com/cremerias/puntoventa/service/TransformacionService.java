@@ -9,6 +9,7 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.InventarioRepository;
+import com.cremerias.puntoventa.repository.CaducidadRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
@@ -52,6 +53,7 @@ public class TransformacionService {
     private final Database database;
     private final String dispositivoId;
     private final LoteRepository lotes = new LoteRepository();
+    private final CaducidadRepository caducidades = new CaducidadRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
     /** Si lo que salió deja al producto en su mínimo, se pide solo al almacén. */
@@ -135,6 +137,7 @@ public class TransformacionService {
                     }
                 }
             }
+            caducidades.heredar(c, lote, id, origen.id(), quien.id());
             inventario.registrar(c, destino.id(), ubicacion.id(), lote, "TRANSFORMACION_ENTRADA", producido, id, quien.id(),
                     "Transformación " + folio);
             try (PreparedStatement ps = c.prepareStatement("""

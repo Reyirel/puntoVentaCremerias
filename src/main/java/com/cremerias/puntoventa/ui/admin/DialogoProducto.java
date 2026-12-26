@@ -126,6 +126,13 @@ final class DialogoProducto {
         clave.setPromptText("Opcional · PLU de báscula");
         TextField codigoInventario = new TextField(nuevo || p.codigoInventario() == null ? "" : p.codigoInventario());
         codigoInventario.setPromptText("Opcional · control interno");
+        TextField claveSat = new TextField(!conBase ? "" : a.admin().clavesSat().de(base.id()).orElse(""));
+        claveSat.setPromptText("Opcional · 8 números");
+        Campos.soloNumeros(claveSat, 0);
+        Formulario.Campo campoSat = Formulario.campo("Clave del SAT", claveSat)
+                .ayuda("Para facturar. Se llena sola al leer la factura del proveedor.");
+        campoSat.setMaxWidth(300);
+        claveSat.textProperty().addListener((o, x, y) -> campoSat.setError(null));
         Segmentado<Unidad> unidad = new Segmentado<Unidad>()
                 .opcion(Unidad.PZA, "Por pieza", "mdi2p-package-variant-closed")
                 .opcion(Unidad.KG, "Por kilo", "mdi2s-scale");
@@ -310,7 +317,7 @@ final class DialogoProducto {
                 Formulario.seccionSeparada("Claves y disponibilidad", null,
                         Formulario.fila(Formulario.campo("Clave / PLU", clave),
                                 Formulario.campo("Código de inventario", codigoInventario),
-                                Formulario.campo("Disponibilidad", disponibilidad))),
+                                Formulario.campo("Disponibilidad", disponibilidad)), campoSat),
                 seccionTemporada, seccionMerma, seccionAviso);
         boolean kiloDistinto = unidad.getValor() == Unidad.KG && gramaje.gramos().map(g -> g.compareTo(UN_KILO) != 0).orElse(false);
         boolean abiertas = !clave.getText().isBlank() || !codigoInventario.getText().isBlank() || merma.isSelected()
@@ -348,6 +355,16 @@ final class DialogoProducto {
                 gramaje.campo().requestFocus();
                 return;
             }
+            try {
+                com.cremerias.puntoventa.service.admin.ClaveSatService.validar(claveSat.getText());
+            } catch (IllegalArgumentException e) {
+                if (!masOpciones.isVisible()) {
+                    verMas.fire();
+                }
+                campoSat.setError(e.getMessage());
+                claveSat.requestFocus();
+                return;
+            }
             AvisoSinVenta aviso = avisar.isSelected() ? new AvisoSinVenta(entero(plazo.getText()),
                     unidadPlazo.getValue(), avisarAdmin.isSelected(), avisarSupervisor.isSelected(),
                     avisarCaja.isSelected()) : null;
@@ -364,7 +381,11 @@ final class DialogoProducto {
             String categoriaElegida = categoria.getEditor().getText();
             String id = nuevo ? Ids.nuevo() : p.id();
             a.guardar(d, (nuevo ? "Producto creado: " : "Producto actualizado: ") + nombre.getText().strip(),
-                    () -> a.admin().productos().guardar(datos, id, a.usuario()), () -> {
+                    () -> {
+                        String folio = a.admin().productos().guardar(datos, id, a.usuario());
+                        a.admin().clavesSat().guardar(a.usuario(), id, claveSat.getText());
+                        return folio;
+                    }, () -> {
                         alGuardar.run();
                         int seguidos = alta.seguidos() + 1;
                         if (otro) {
@@ -404,7 +425,7 @@ final class DialogoProducto {
                 }
             });
         }
-        d.vigilarCambios(nombre, categoria, marca, clave, codigoInventario, unidad, disponibilidad, merma, gramaje,
+        d.vigilarCambios(nombre, categoria, marca, clave, codigoInventario, claveSat, unidad, disponibilidad, merma, gramaje,
                 cantidadMerma, preparado, avisar, plazo, unidadPlazo, avisarAdmin, avisarSupervisor, avisarCaja, desdeTemporada,
                 hastaTemporada, repetirTemporada, plazoTemporada, unidadTemporada, presentaciones.nodo());
         a.dialogos().mostrar(d);

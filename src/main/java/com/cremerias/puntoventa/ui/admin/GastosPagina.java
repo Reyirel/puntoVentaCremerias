@@ -198,36 +198,8 @@ public class GastosPagina extends Pagina {
                 a.avisos().info("No hay gastos fijos del mes pasado que falten en " + nombreMes + ".");
                 return;
             }
-            Dialogo d = new Dialogo("Gastos fijos del mes pasado", "Se registran en " + nombreMes + " con el mismo monto. "
-                    + "Quita la palomita de los que no se repiten.", "mdi2c-calendar-sync-outline", Dialogo.Tono.ACENTO);
-            d.setPrefWidth(560);
-            VBox lista = new VBox(8);
-            java.util.Map<javafx.scene.control.CheckBox, Gasto> marcas = new java.util.LinkedHashMap<>();
-            for (Gasto g : fijos) {
-                javafx.scene.control.CheckBox c = new javafx.scene.control.CheckBox(g.concepto().strip() + " · "
-                        + g.categoria().nombre() + " · " + Dinero.formatear(g.montoCentavos()));
-                c.setSelected(true);
-                c.setWrapText(true);
-                marcas.put(c, g);
-                lista.getChildren().add(c);
-            }
-            Runnable registrar = () -> {
-                List<Gasto> elegidos = marcas.entrySet().stream().filter(e -> e.getKey().isSelected()).map(java.util.Map.Entry::getValue).toList();
-                if (elegidos.isEmpty()) {
-                    d.mostrarError("Marca al menos un gasto, o pulsa «Cancelar».");
-                    return;
-                }
-                d.enviar(() -> a.admin().gastos().repetirFijos(a.usuario(), elegidos, m), hechos -> {
-                    d.cerrar();
-                    a.avisos().exito(Texto.plural(hechos, "gasto fijo registrado", "gastos fijos registrados") + " en " + nombreMes);
-                    cargar();
-                });
-            };
-            d.setContenido(lista);
-            d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-            d.agregarBoton("Registrarlos", "mdi2c-check", registrar, "accent");
-            d.setAlCancelar(d::cerrar);
-            a.dialogos().mostrar(d);
+            DialogoPagosFijos.abrir(a, fijos.stream().map(g -> new com.cremerias.puntoventa.service.admin.ReportesService
+                    .PagoPendiente(g, s.nombre())).toList(), m, this::cargar);
         }, e -> a.avisos().error(AdminContexto.mensaje(e)));
     }
 

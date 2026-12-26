@@ -33,6 +33,10 @@ public class Administracion {
     private final LlegadaSurtidoService llegadas;
     private final ConteoService conteos;
     private final AsistenciaService asistencia;
+    private final ReportesService reportes;
+    private final CaducidadService caducidades;
+    private final ClaveSatService clavesSat;
+    private final PaqueteService paquetes;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
         this.sucursales = new SucursalService(database, dispositivoId);
@@ -61,6 +65,10 @@ public class Administracion {
         this.llegadas = new LlegadaSurtidoService(database, dispositivoId, surtidos, recepciones);
         this.conteos = new ConteoService(database, reloj, dispositivoId);
         this.asistencia = new AsistenciaService(database, reloj);
+        this.caducidades = new CaducidadService(database);
+        this.clavesSat = new ClaveSatService(database);
+        this.paquetes = new PaqueteService(database, dispositivoId, almacenId);
+        this.reportes = new ReportesService(database, sucursales, gastos, nomina);
     }
 
     public SucursalService sucursales() {
@@ -151,6 +159,24 @@ public class Administracion {
 
     public GastoService gastos() {
         return gastos;
+    }
+
+    public CaducidadService caducidades() {
+        return caducidades;
+    }
+
+    public ClaveSatService clavesSat() {
+        return clavesSat;
+    }
+
+    /** Productos que se arman con otros. */
+    public PaqueteService paquetes() {
+        return paquetes;
+    }
+
+    /** Comparar con el año pasado, mayoreo y cómo cerrará el mes. */
+    public ReportesService reportes() {
+        return reportes;
     }
 
     public NominaService nomina() {

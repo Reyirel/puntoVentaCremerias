@@ -89,6 +89,11 @@ public class AdminController implements ConMenuLateral {
                 "mercancía nueva, entradas al almacén, costos, proveedores");
         opcion("almacen", "Inventario del almacén", "mdi2w-warehouse", AlmacenPagina::new,
                 "lo que hay en el almacén, lotes, bodega");
+        junto("almacen", "almacen", "Lo que hay", null, "");
+        junto("almacen", "caducidades", "Caducidades", CaducidadesPagina::new,
+                "caduca, vence, echar a perder, vencido, fecha de caducidad");
+        junto("almacen", "paquetes", "Paquetes", PaquetesPagina::new,
+                "armar, despensa, charola, combo, kit, productos compuestos, componentes");
         opcion("surtidos", "Surtir sucursales", "mdi2t-truck-delivery-outline", SurtidosPagina::new,
                 "surtidos, envíos, mandar mercancía, código QR, recepción");
         junto("surtidos", "surtidos", "Lo que se mandó", null, "");
@@ -129,6 +134,13 @@ public class AdminController implements ConMenuLateral {
                 "premios por vender, comisión");
         opcion("indicadores", "Indicadores", "mdi2c-chart-line", IndicadoresPagina::new,
                 "metas, utilidad, ganancias, gráficas, comparación, KPI, análisis");
+        junto("indicadores", "indicadores", "Cómo va", null, "");
+        junto("indicadores", "comparar", "Comparar", CompararPagina::new,
+                "año pasado, mes pasado, crecimiento, crecer, kilos");
+        junto("indicadores", "cierre", "Fin de mes", CierreMesPagina::new,
+                "proyección, pronóstico, va a alcanzar, faltará dinero, cierre del mes");
+        junto("indicadores", "mayoreo", "Mayoreo", MayoreoPagina::new,
+                "ventas por volumen, descuentos por cantidad, súper mayoreo");
         // Lo que se hace de vez en cuando: plegado para que el menú no abrume.
         menu.grupo("Configuración", true);
         opcion("sucursales", "Sucursales", "mdi2s-storefront-outline", SucursalesPagina::new,

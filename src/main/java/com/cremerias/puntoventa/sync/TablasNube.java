@@ -20,6 +20,7 @@ final class TablasNube {
             "devoluciones_venta", "devolucion_venta_detalle", "devoluciones_sucursal", "devolucion_sucursal_detalle",
             "recepciones_surtido", "recepcion_surtido_detalle", "aclaraciones_surtido", "cancelaciones_surtido",
             "surtido_encargados", "sobrantes_surtido", "fotos_surtido",
+            "caducidades_lote", "claves_sat", "componentes_paquete", "paquetes_armados",
             "limites_sucursal", "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia",
             "metas_sucursal", "gastos", "nomina_semanal", "horarios", "bloqueos_acceso", "configuracion_general",
             "alertas_sucursal", "bitacora", "sesiones", "bitacora_accesos");
@@ -29,7 +30,7 @@ final class TablasNube {
      * se sincroniza igual y lo de estas se queda en la cola, sin contar como error.
      */
     static final java.util.Set<String> QUIZA_NO_ESTAN = java.util.Set.of("comisiones_ganancia", "surtido_encargados",
-            "sobrantes_surtido");
+            "sobrantes_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "paquetes_armados");
 
     /**
      * Suben pero no bajan: pesan mucho para tenerlas en todas las cajas y se piden al abrirlas. Llegan a la nube en la
