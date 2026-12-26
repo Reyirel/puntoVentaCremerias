@@ -157,7 +157,7 @@ public class BarraHerramientas extends VBox {
 
     /**
      * Botón «Exportar a Excel» para la tabla de la barra: guarda lo que se ve (con los filtros y el
-     * orden actuales) en un CSV que Excel abre directo. Se puede llamar varias veces (p. ej. al
+     * orden actuales) en un archivo de Excel que se guarda solo. Se puede llamar varias veces (p. ej. al
      * cambiar de pestaña): el botón se agrega una sola vez y exporta la última tabla indicada.
      */
     public void exportar(TablaDatos<?> tabla, String nombre) {
@@ -182,41 +182,18 @@ public class BarraHerramientas extends VBox {
             }
             return;
         }
-        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
-        fc.setTitle("Exportar a Excel");
-        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Excel (CSV)", "*.csv"));
-        String base = nombreExportar.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9áéíóúñü]+", "-")
-                .replaceAll("(^-|-$)", "");
-        fc.setInitialFileName(base + "-" + java.time.LocalDate.now() + ".csv");
-        java.io.File carpeta = new java.io.File(System.getProperty("user.home"), "Documents");
-        if (carpeta.isDirectory()) {
-            fc.setInitialDirectory(carpeta);
-        }
-        java.io.File archivo = fc.showSaveDialog(getScene() == null ? null : getScene().getWindow());
-        if (archivo == null) {
-            return;
-        }
-        try {
-            // Con BOM para que Excel respete los acentos.
-            java.nio.file.Files.writeString(archivo.toPath(), "\uFEFF" + tablaExportar.csv(), java.nio.charset.StandardCharsets.UTF_8);
+        String nombre = nombreExportar;
+        List<List<String>> filas = tablaExportar.paraExcel();
+        String que = nombre + " · " + Texto.plural(tablaExportar.mostrados(), "fila", "filas");
+        Cargador.ejecutar(() -> {
+            java.nio.file.Path archivo = ArchivoListo.nuevo(nombre, "xlsx");
+            com.cremerias.puntoventa.util.HojaExcel.escribir(archivo, nombre, filas);
+            return archivo;
+        }, archivo -> Dialogos.de(this).ifPresent(d -> ArchivoListo.mostrar(d, archivo, que)), e -> {
             if (avisos != null) {
-                avisos.conAccion("Se exportaron " + Texto.plural(tablaExportar.mostrados(), "fila", "filas") + " a " + archivo.getName(),
-                        "Abrir", () -> abrir(archivo, avisos));
+                avisos.error("No se pudo guardar el archivo. Revisa que haya espacio en la computadora.");
             }
-        } catch (java.io.IOException ex) {
-            if (avisos != null) {
-                avisos.error("No se pudo guardar el archivo: " + ex.getMessage() + ". ¿Está abierto en Excel?");
-            }
-        }
-    }
-
-    /** Lo abre el programa del equipo (Excel, Numbers…); si no se puede, se dice dónde quedó guardado. */
-    private static void abrir(java.io.File archivo, Avisos avisos) {
-        try {
-            new ProcessBuilder(ordenAbrir(System.getProperty("os.name", ""), archivo.getAbsolutePath())).start();
-        } catch (java.io.IOException e) {
-            avisos.info("No se pudo abrir. El archivo quedó en " + archivo.getAbsolutePath());
-        }
+        });
     }
 
     /** Cada sistema abre un archivo con su propio comando. */

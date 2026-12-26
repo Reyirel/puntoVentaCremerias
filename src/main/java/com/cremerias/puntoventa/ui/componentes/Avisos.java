@@ -113,6 +113,18 @@ public class Avisos {
     }
 
     private static final String CLAVE = "aviso.clave";
+    private static final String DESHACER = "Deshacer";
+
+    /** Ctrl+Z: lo mismo que «Deshacer» en el aviso más reciente que lo ofrece. Falso si no hay ninguno. */
+    public boolean deshacer() {
+        for (int i = contenedor.getChildren().size() - 1; i >= 0; i--) {
+            if (contenedor.getChildren().get(i).getProperties().get(DESHACER) instanceof Button boton) {
+                boton.fire();
+                return true;
+            }
+        }
+        return false;
+    }
 
     private void mostrar(String mensaje, String icono, String tono, String textoAccion, Runnable accion,
                          Duration duracion) {
@@ -133,9 +145,13 @@ public class Avisos {
             Button boton = new Button(textoAccion);
             boton.getStyleClass().addAll("small", "flat", "accent");
             boton.setOnAction(e -> {
-                accion.run();
                 quitar.run();
+                accion.run();
             });
+            if (DESHACER.equals(textoAccion)) {
+                aviso.getProperties().put(DESHACER, boton);
+                boton.setTooltip(new Tooltip("También con Ctrl + Z"));
+            }
             HBox acciones = new HBox(boton);
             acciones.setTranslateX(-10);
             cuerpo.getChildren().add(acciones);

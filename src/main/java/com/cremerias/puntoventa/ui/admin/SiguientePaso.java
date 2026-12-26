@@ -75,9 +75,22 @@ final class SiguientePaso {
         } else if (nuevas.size() == 1) {
             trasAsignar(a, nuevas.getFirst(), true, alTerminar);
         } else {
-            a.avisos().conAccion("Siguiente paso: súrtelo a cada sucursal.", "Ir a Surtidos",
+            a.avisos().conAccion("Siguiente paso: súrtelo a cada sucursal.", "Ir a Surtir",
                     () -> a.irA().accept("surtidos"));
         }
+    }
+
+    /** Con su primera mercancía la sucursal ya puede vender: se dice, o se sigue con la que falta. */
+    static void trasPrimerSurtido(AdminContexto a, Sucursal s, Runnable alTerminar) {
+        Cargador.ejecutar(() -> a.admin().puestaEnMarcha().revisar(), e -> {
+            if (!e.sinSurtir().isEmpty()) {
+                Sucursal otra = e.sinSurtir().getFirst();
+                a.avisos().conAccion(s.nombre() + " ya puede vender. Sigue " + otra.nombre() + ".", "Surtir ahora",
+                        () -> DialogoSurtido.paraSucursal(a, otra, alTerminar));
+            } else {
+                a.avisos().exito("¡Listo! " + s.nombre() + " ya puede vender: su cajero entra con su usuario y escanea.");
+            }
+        }, e -> { });
     }
 
     /** Lo que hay que saber de una compra recién registrada para decir qué sigue. */
@@ -88,7 +101,8 @@ final class SiguientePaso {
      * Lo comprado casi siempre es para surtirlo: se dice qué falta para poder hacerlo (el margen, que sale una
      * sola vez, o en qué sucursal se vende) o qué sucursal lo espera.
      */
-    static void trasCompra(AdminContexto a, Set<String> productos) {
+    static void trasCompra(AdminContexto a, java.util.Map<String, BigDecimal> comprado) {
+        Set<String> productos = comprado.keySet();
         Cargador.ejecutar(() -> {
             long ordenes = a.admin().ordenes().pendientes().stream()
                     .filter(o -> productos.contains(o.productoId())).count();
@@ -99,7 +113,7 @@ final class SiguientePaso {
         }, c -> {
             if (!c.estado().precios()) {
                 a.avisos().conAccion("Siguiente paso: pon cuánto le ganas. Es una sola vez y de ahí sale el precio de venta.",
-                        "Poner ganancia", () -> DialogoMargen.mostrar(a, () -> trasCompra(a, productos)));
+                        "Poner ganancia", () -> DialogoMargen.mostrar(a, () -> trasCompra(a, comprado)));
                 return;
             }
             if (c.ordenes() > 0) {
@@ -123,7 +137,11 @@ final class SiguientePaso {
             } else if (primera != null) {
                 a.avisos().conAccion("Siguiente paso: súrtele a " + primera.nombre() + ", que todavía no tiene mercancía.",
                         "Surtir ahora", () -> DialogoSurtido.paraSucursal(a, primera, verSurtidos));
-            } // si no, es rutina: todas reciben mercancía y nadie espera esta
+            } else {
+                // Rutina: lo comprado casi siempre se reparte; se ofrece ya puesto, sin buscarlo otra vez.
+                a.avisos().conAccion("¿Ya lo vas a repartir? El surtido se abre con lo que compraste.",
+                        "Surtir lo comprado", () -> DialogoSurtido.loComprado(a, comprado, verSurtidos));
+            }
         }, e -> {
             // Es solo una sugerencia: la compra ya quedó registrada.
         });

@@ -1,14 +1,17 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.sync.ErrorNube;
 import com.cremerias.puntoventa.sync.Nube;
 import com.cremerias.puntoventa.sync.NubeAdmin;
 import com.cremerias.puntoventa.sync.PanelNube;
+import com.cremerias.puntoventa.util.Cantidades;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -206,11 +209,22 @@ final class RutasDatos {
                 + "&jornada_id=eq." + jornadaId + "&order=fecha.desc")) {
             String cantidad = texto(f, "cantidad");
             String unidad = texto(f, "unidad");
-            lista.add(new MermaRuta(instante(f, "fecha"), texto(f, "descripcion"),
-                    (cantidad == null ? "" : cantidad) + (unidad == null ? "" : " " + unidad.toLowerCase()),
+            lista.add(new MermaRuta(instante(f, "fecha"), texto(f, "descripcion"), cantidadMerma(cantidad, unidad),
                     texto(f, "motivo"), centavos(f, "importe_centavos")));
         }
         return lista;
+    }
+
+    /** «18 g» y no «0.018 kg»: la merma de las rutas se lee en gramos. */
+    static String cantidadMerma(String cantidad, String unidad) {
+        if (cantidad == null) {
+            return "";
+        }
+        try {
+            return Cantidades.formatear(Unidad.valueOf(unidad), new BigDecimal(cantidad));
+        } catch (IllegalArgumentException | NullPointerException otraUnidad) {
+            return cantidad + (unidad == null ? "" : " " + unidad.toLowerCase());
+        }
     }
 
     static DetalleChequeo chequeo(Nube nube, String chequeoId) throws IOException, ErrorNube {
@@ -415,7 +429,7 @@ final class RutasDatos {
                     "Actívalo en Rutas › Vehículos y pulsa Reintentar."),
             new Explicacion(Pattern.compile("^(No existe la persona|La persona no existe o está desactivada)", Pattern.CASE_INSENSITIVE),
                     "El chofer o encargado de ese envío está dado de baja o ya no existe.",
-                    "Revísalo en Distribuidores y pulsa Reintentar."),
+                    "Revísalo en Choferes y pulsa Reintentar."),
             new Explicacion(Pattern.compile("^La presentación .* no es del producto", Pattern.CASE_INSENSITIVE),
                     "El teléfono tiene un catálogo viejo.",
                     "Pide al chofer que cierre y vuelva a abrir la app para actualizarlo, y pulsa Reintentar."),

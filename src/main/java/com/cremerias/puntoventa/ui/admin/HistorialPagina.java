@@ -52,7 +52,7 @@ public class HistorialPagina extends Pagina {
         TIPOS.put("CMP", "Compras");
         TIPOS.put("DVP", "Devoluciones a proveedor");
         TIPOS.put("ENT", "Entradas al almacén");
-        TIPOS.put("ORD", "Órdenes de reabasto");
+        TIPOS.put("ORD", "Pedidos de sucursales");
         TIPOS.put("SUR", "Surtidos");
         TIPOS.put("REC", "Surtidos recibidos");
         TIPOS.put("ACL", "Diferencias aclaradas");
@@ -205,13 +205,44 @@ public class HistorialPagina extends Pagina {
         Label descripcion = new Label(r.descripcion());
         descripcion.setWrapText(true);
         descripcion.getStyleClass().add("dialogo-texto");
+        VBox antes = new VBox(10, Ui.texto("Buscando…", "texto-secundario"));
+        VBox loDemas = PanelDetalle.seccion("Qué más le pasó", antes);
+        // Lo técnico queda guardado: solo sirve cuando ayuda alguien de soporte.
+        javafx.scene.control.TitledPane soporte = new javafx.scene.control.TitledPane("Datos para soporte", new VBox(8,
+                campo("Tabla", r.entidad()), campo("Registro", r.entidadId()), campo("Acción", r.id())));
+        soporte.setExpanded(false);
+        soporte.getStyleClass().add("panel-soporte");
+        soporte.setAnimated(false);
         detalle.setContenido(
-                PanelDetalle.seccion("Descripción", descripcion),
+                PanelDetalle.seccion("Qué pasó", descripcion),
                 PanelDetalle.seccion("Quién", PanelDetalle.dato("Usuario", r.usuario()),
-                        PanelDetalle.dato("Sucursal", r.sucursal())),
-                PanelDetalle.seccion("Identificadores", campo("Tabla", r.entidad()),
-                        campo("Id del registro", r.entidadId()), campo("Id de la acción", r.id())));
+                        PanelDetalle.dato("Sucursal", r.sucursal())), loDemas, soporte);
         detalle.setAcciones();
+        if (r.entidadId() == null) {
+            loDemas.setVisible(false);
+            loDemas.setManaged(false);
+            return;
+        }
+        LocalDate hoy = LocalDate.now();
+        cargaDemas.cargar(() -> a.admin().bitacora().buscar(hoy.minusYears(1), hoy, r.entidadId(), null), lista -> {
+            List<Node> renglones = lista.stream().filter(x -> !x.id().equals(r.id())).limit(MAS_COSAS)
+                    .map(HistorialPagina::renglon).toList();
+            if (renglones.isEmpty()) {
+                antes.getChildren().setAll(Ui.texto("Nada más en el último año.", "texto-secundario"));
+            } else {
+                antes.getChildren().setAll(renglones);
+            }
+        }, e -> antes.getChildren().setAll(Ui.texto("No se pudo consultar.", "texto-secundario")));
+    }
+
+    private static final int MAS_COSAS = 10;
+    private final Cargador cargaDemas = new Cargador();
+
+    /** «Hace cuánto y quién» arriba; abajo, qué pasó. */
+    private static Node renglon(BitacoraRepository.Registro r) {
+        Label que = new Label(r.descripcion());
+        que.setWrapText(true);
+        return new VBox(1, Ui.texto(Formatos.fechaHora(r.fecha()) + " · " + r.usuario(), "texto-secundario"), que);
     }
 
     /** Valor seleccionable para copiarlo (ids). */

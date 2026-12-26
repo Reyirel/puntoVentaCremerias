@@ -516,7 +516,7 @@ final class LimitesVista {
         Cargador.ejecutar(() -> a.admin().limites().guardar(s, cambios, a.usuario()), g -> {
             barraCambios.ocupado(false);
             a.avisos().exito(Texto.plural(cambios.size(), "producto actualizado", "productos actualizados") + " en "
-                    + s.nombre() + " · Folio " + g.folio());
+                    + s.nombre());
             if (g.ordenesGeneradas() > 0) {
                 a.avisos().conAccion(Texto.plural(g.ordenesGeneradas(), "producto ya está", "productos ya están")
                         + " en su mínimo: se generaron sus órdenes de reabasto.", "Ver órdenes",

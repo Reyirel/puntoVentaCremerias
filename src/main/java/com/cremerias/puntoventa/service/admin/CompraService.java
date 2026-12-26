@@ -447,6 +447,47 @@ public class CompraService {
         });
     }
 
+    /** Lo que se le compró la última vez a un proveedor: cada producto en la presentación en que vino. */
+    public record Comprado(String productoId, String presentacionId) {
+    }
+
+    public List<Comprado> ultimaCompra(String proveedorId) {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT DISTINCT d.producto_id, d.presentacion_id FROM compra_detalle d
+                    WHERE d.compra_id = (SELECT k.id FROM compras k WHERE k.proveedor_id = ?
+                                         ORDER BY k.fecha DESC, k.rowid DESC LIMIT 1)
+                    ORDER BY d.renglon""")) {
+                ps.setString(1, proveedorId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    List<Comprado> lista = new ArrayList<>();
+                    while (rs.next()) {
+                        lista.add(new Comprado(rs.getString(1), rs.getString(2)));
+                    }
+                    return lista;
+                }
+            }
+        });
+    }
+
+    /** La compra que ya se registró con esa nota o factura del mismo proveedor, para no meterla dos veces. */
+    public Optional<Resumen> conDocumento(String proveedorId, String documento) {
+        if (documento == null || documento.isBlank()) {
+            return Optional.empty();
+        }
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement(SELECT_RESUMEN + """
+                     WHERE k.proveedor_id = ? AND UPPER(TRIM(k.documento)) = UPPER(TRIM(?))
+                     ORDER BY k.fecha DESC LIMIT 1""")) {
+                ps.setString(1, proveedorId);
+                ps.setString(2, documento);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? Optional.of(resumen(rs)) : Optional.<Resumen>empty();
+                }
+            }
+        });
+    }
+
     public Detalle detalle(String compraId) {
         return database.con(c -> {
             Resumen resumen;

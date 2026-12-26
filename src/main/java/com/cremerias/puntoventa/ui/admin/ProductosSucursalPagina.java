@@ -448,7 +448,7 @@ public class ProductosSucursalPagina extends Pagina {
         tabla.setFiltro(f -> {
             ProductoCatalogo p = f.fila().producto();
             boolean deTemporada = p.temporada() != null;
-            return (AlmacenPagina.coincide(p, t) || Texto.contiene(p.clave(), t) || Texto.contiene(p.codigoInventario(), t))
+            return (AlmacenPagina.coincide(p, t) || Texto.contiene(t, p.clave(), p.codigoInventario()))
                     && (e.estado == null || f.estado() == e.estado)
                     && (TODAS_CAT.equals(cat) || cat.equals(p.categoria()))
                     && (TODAS_MARCAS.equals(mar) || mar.equals(p.marca()))

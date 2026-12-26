@@ -4,6 +4,9 @@ import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.service.admin.CompraService;
+import com.cremerias.puntoventa.ui.componentes.Texto;
+import com.cremerias.puntoventa.util.FacturaXml;
+import com.cremerias.puntoventa.service.admin.ProductoDeFactura;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
@@ -64,6 +67,14 @@ final class DialogoCompra {
         final Label entra = new Label();
         /** Costo de la última compra de este producto en esta presentación, si la hubo. */
         Long ultimoCosto;
+        /** Se puso al repetir la última compra: si se deja en blanco es que esta vez no llegó. */
+        boolean propuesta;
+        /** Con qué se recuerda que este renglón de la factura es este producto; null si no hubo que decirlo. */
+        String huella;
+
+        boolean enBlanco() {
+            return pagada().signum() <= 0 && bonificada().signum() <= 0;
+        }
 
         Linea(ProductoCatalogo producto, Presentacion presentacion) {
             this.producto = producto;
@@ -166,7 +177,7 @@ final class DialogoCompra {
         Button proveedorNuevo = Ui.secundario("Nuevo", "mdi2p-plus");
         proveedorNuevo.setMinWidth(Region.USE_PREF_SIZE);
         proveedorNuevo.setTooltip(new javafx.scene.control.Tooltip("Dar de alta un proveedor sin salir de la compra"));
-        proveedorNuevo.setOnAction(x -> proveedor(a, null, () -> {
+        Runnable elegirNuevo = () -> {
             List<CompraService.Proveedor> antes = List.copyOf(proveedor.getItems());
             List<CompraService.Proveedor> ahora = a.admin().compras().proveedores().stream()
                     .filter(CompraService.Proveedor::activo).toList();
@@ -174,7 +185,8 @@ final class DialogoCompra {
             ahora.stream().filter(n -> antes.stream().noneMatch(v -> v.id().equals(n.id()))).findFirst()
                     .ifPresent(proveedor::setValue);
             proveedor.requestFocus();
-        }));
+        };
+        proveedorNuevo.setOnAction(x -> proveedor(a, null, elegirNuevo));
         HBox.setHgrow(proveedor, Priority.ALWAYS);
         HBox proveedorConBoton = new HBox(8, proveedor, proveedorNuevo);
         proveedorConBoton.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -248,13 +260,14 @@ final class DialogoCompra {
 
         Runnable[] recalcular = new Runnable[1];
         Runnable[] redibujar = new Runnable[1];
+        Runnable[] alCambiarLineas = {() -> { }};
         recalcular[0] = () -> {
             long suma = 0;
             for (Linea l : lineas) {
                 long importe = l.importeCentavos();
                 suma += importe;
                 l.importe.setText(Dinero.formatear(importe));
-                l.pagada.pseudoClassStateChanged(ERROR, l.pagada().signum() <= 0 && l.bonificada().signum() <= 0);
+                l.pagada.pseudoClassStateChanged(ERROR, !l.propuesta && l.enBlanco());
                 l.entra.setText(entra(l, regalo.getValor()));
             }
             bloqueRegalo.setVisible(lineas.stream().anyMatch(l -> l.bonificada().signum() > 0));
@@ -301,6 +314,7 @@ final class DialogoCompra {
             vacio.setManaged(lineas.isEmpty());
             scroll.setVisible(!lineas.isEmpty());
             scroll.setManaged(!lineas.isEmpty());
+            alCambiarLineas[0].run();
             recalcular[0].run();
         };
 
@@ -407,12 +421,115 @@ final class DialogoCompra {
                         .findFirst().ifPresent(n -> SelectorProducto.agregarYElegir(selector, n));
             });
         });
-        HBox captura = new HBox(8, selector, presentacionNueva, agregar, productoNuevo);
+        // Lo que quita más pasos: que la factura llene la compra, o repetir lo de la última vez.
+        Button leerFactura = Ui.secundario("Leer factura", "mdi2f-file-document-outline");
+        leerFactura.setMinWidth(Region.USE_PREF_SIZE);
+        leerFactura.setTooltip(new Tooltip("Elige el XML de la factura del proveedor y la compra se llena sola"));
+        VBox porDecir = new VBox(8);
+        porDecir.getStyleClass().add("surtido-captura");
+        porDecir.managedProperty().bind(porDecir.visibleProperty());
+        porDecir.setVisible(false);
+        String[] rfcLeido = {null};
+        java.util.function.Consumer<FacturaXml.Factura> llenar = factura -> {
+            rfcLeido[0] = factura.rfc();
+            CompraService.Proveedor suyo = proveedor.getItems().stream()
+                    .filter(p -> factura.rfc() != null && factura.rfc().equalsIgnoreCase(p.rfc())).findFirst()
+                    .or(() -> proveedor.getItems().stream().filter(p -> factura.emisor() != null
+                            && Texto.normalizar(p.nombre()).equals(Texto.normalizar(factura.emisor()))).findFirst())
+                    .orElse(null);
+            proveedor.setValue(suyo);
+            documento.setText(factura.numero() == null ? null : "Factura " + factura.numero());
+            if (factura.fecha() != null) {
+                fechaDocumento.setValue(factura.fecha());
+            }
+            lineas.clear();
+            porDecir.getChildren().clear();
+            java.util.function.BiConsumer<ProductoDeFactura, String> poner = (r, huella) -> {
+                Linea l = agregarLinea.apply(r.producto(), r.presentacion());
+                l.huella = huella;
+                if (r.cantidad() != null) {
+                    l.pagada.setText(r.cantidad().stripTrailingZeros().toPlainString());
+                }
+                if (r.costoCentavos() != null) {
+                    l.costo.setCentavos(r.costoCentavos());
+                    l.costo.setTooltip(new Tooltip("Lo que dice la factura, con impuestos y descuentos."));
+                }
+            };
+            for (FacturaXml.Concepto c : factura.conceptos()) {
+                String huella = ProductoDeFactura.huella(factura.rfc(), c);
+                Optional<ProductoDeFactura> es = a.ctx().preferencias().productoDeFactura(huella)
+                        .flatMap(id -> SelectorProducto.todos(selector).stream().filter(p -> p.id().equals(id)).findFirst())
+                        .map(p -> ProductoDeFactura.de(c, p))
+                        .or(() -> ProductoDeFactura.encontrar(c, SelectorProducto.todos(selector)));
+                if (es.isPresent()) {
+                    poner.accept(es.get(), null);
+                } else {
+                    porDecir.getChildren().add(preguntar(a, c, SelectorProducto.todos(selector), (p, fila) -> {
+                        porDecir.getChildren().remove(fila);
+                        porDecir.setVisible(porDecir.getChildren().size() > 1);
+                        if (p != null) {
+                            poner.accept(ProductoDeFactura.de(c, p), huella);
+                            redibujar[0].run();
+                        }
+                    }));
+                }
+            }
+            int faltan = porDecir.getChildren().size();
+            porDecir.setVisible(faltan > 0);
+            if (faltan > 0) {
+                porDecir.getChildren().addFirst(Ui.texto((faltan == 1 ? "Dinos qué producto es este renglón"
+                        : "Dinos qué producto es cada uno de estos " + faltan + " renglones")
+                        + " de la factura. Solo se pregunta la primera vez.", "campo-ayuda"));
+            }
+            d.marcarCambios();
+            redibujar[0].run();
+            if (!factura.enPesos()) {
+                d.mostrarError("La factura está en " + factura.moneda() + ": revisa los costos, aquí van en pesos.");
+            }
+            if (suyo == null) {
+                proveedor(a, null, factura.emisor(), factura.rfc(), elegirNuevo);
+            }
+        };
+        leerFactura.setOnAction(x -> elegirFactura(d, factura -> {
+            if (lineas.stream().allMatch(Linea::enBlanco)) {
+                llenar.accept(factura);
+            } else {
+                com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(a.dialogos(),
+                        "¿Cambiar lo que ya escribiste?", "La lista de productos se reemplaza por la de la factura.",
+                        "Usar la factura", false, () -> llenar.accept(factura));
+            }
+        }));
+        Button repetir = Ui.secundario("", "mdi2h-history");
+        repetir.managedProperty().bind(repetir.visibleProperty());
+        repetir.setVisible(false);
+        Runnable ofrecerRepetir = () -> {
+            List<CompraService.Comprado> antes = proveedor.getValue() == null || !lineas.isEmpty() ? List.of()
+                    : a.admin().compras().ultimaCompra(proveedor.getValue().id()).stream()
+                    .filter(x -> SelectorProducto.todos(selector).stream().anyMatch(p -> p.id().equals(x.productoId()))).toList();
+            repetir.setVisible(!antes.isEmpty());
+            repetir.setText("Poner lo de su última compra (" + Texto.plural(antes.size(), "producto", "productos") + ")");
+            repetir.setOnAction(x -> {
+                for (CompraService.Comprado c : antes) {
+                    ProductoCatalogo p = SelectorProducto.todos(selector).stream()
+                            .filter(y -> y.id().equals(c.productoId())).findFirst().orElseThrow();
+                    Linea l = agregarLinea.apply(p, p.presentaciones().stream()
+                            .filter(y -> y.activo() && y.id().equals(c.presentacionId())).findFirst().orElse(null));
+                    l.propuesta = true;
+                }
+                d.marcarCambios();
+                redibujar[0].run();
+                Platform.runLater(lineas.getFirst().pagada::requestFocus);
+            });
+        };
+        repetir.setTooltip(new Tooltip("Con su último costo. Escribe cuánto llegó; lo que dejes vacío no se registra."));
+        proveedor.valueProperty().addListener((o, x, y) -> ofrecerRepetir.run());
+
+        HBox captura = new HBox(8, selector, presentacionNueva, agregar, productoNuevo, leerFactura);
         captura.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(selector, Priority.ALWAYS);
         VBox bloqueCaptura = new VBox(6, captura, errorCaptura);
         bloqueCaptura.getStyleClass().add("surtido-captura");
-        VBox izquierda = new VBox(12, cabecera, bloqueCaptura, vacio, scroll, notas);
+        VBox izquierda = new VBox(12, cabecera, bloqueCaptura, porDecir, repetir, vacio, scroll, notas);
         HBox.setHgrow(izquierda, Priority.ALWAYS);
         izquierda.setMinWidth(0);
         d.setContenido(new HBox(20, izquierda, resumen));
@@ -422,11 +539,13 @@ final class DialogoCompra {
             agregarLinea.apply(p, activas.size() <= 1 ? null
                     : activas.contains(p.principal()) ? p.principal() : activas.getFirst());
         }
+        alCambiarLineas[0] = ofrecerRepetir;
         redibujar[0].run();
 
         // Un costo con un cero de más (o de menos) se guarda sin que nadie lo note y descuadra los precios:
         // si cambió mucho contra la última compra, se pregunta una vez.
         String[] costosRevisados = {null};
+        String[] documentoRevisado = {null};
         Runnable registrar = () -> {
             if (proveedor.getValue() == null) {
                 campoProveedor.setError("Elige el proveedor.");
@@ -436,8 +555,20 @@ final class DialogoCompra {
                 d.mostrarError("Agrega al menos un producto a la compra.");
                 return;
             }
-            for (Linea l : lineas) {
-                if (l.pagada().signum() <= 0 && l.bonificada().signum() <= 0) {
+            if (porDecir.isVisible()) {
+                d.mostrarError("Falta decir qué producto son los renglones de la factura que se ven arriba. "
+                        + "Si alguno no lo vas a registrar, quítalo con su «×».");
+                return;
+            }
+            if (lineas.stream().allMatch(Linea::enBlanco)) {
+                d.mostrarError("Escribe cuánto llegó de cada producto.");
+                lineas.getFirst().pagada.requestFocus();
+                return;
+            }
+            // De lo que se puso al repetir la última compra, lo que quedó en blanco esta vez no llegó.
+            List<Linea> llegaron = lineas.stream().filter(l -> !l.propuesta || !l.enBlanco()).toList();
+            for (Linea l : llegaron) {
+                if (l.enBlanco()) {
                     d.mostrarError("Escribe cuánto llegó de " + l.producto.nombre() + ".");
                     l.pagada.requestFocus();
                     return;
@@ -470,9 +601,20 @@ final class DialogoCompra {
             }
             CompraService.Proveedor elegido = proveedor.getValue();
             String doc = documento.getText();
+            String notaRevisada = elegido.id() + ":" + doc;
+            if (!notaRevisada.equals(documentoRevisado[0])) {
+                Optional<CompraService.Resumen> repetida = a.admin().compras().conDocumento(elegido.id(), doc);
+                if (repetida.isPresent()) {
+                    documentoRevisado[0] = notaRevisada;
+                    d.mostrarError("«" + doc.strip() + "» de " + elegido.nombre() + " ya está registrada (folio "
+                            + repetida.get().folio() + ", " + Formatos.fechaHora(repetida.get().fecha())
+                            + "). Si es otra compra, pulsa «Registrar compra» otra vez.");
+                    return;
+                }
+            }
             LocalDate fecha = fechaDocumento.getValue();
             String textoNotas = notas.getText();
-            List<CompraService.Linea> datos = lineas.stream().map(l -> new CompraService.Linea(l.producto, l.presentacion,
+            List<CompraService.Linea> datos = llegaron.stream().map(l -> new CompraService.Linea(l.producto, l.presentacion,
                     l.pagada(), l.bonificada(), l.costo.centavosOCero())).toList();
             CompraService.PoliticaBonificacion comoSeCuenta = bloqueRegalo.isVisible() ? regalo.getValor() : null;
             d.enviar(() -> {
@@ -483,13 +625,23 @@ final class DialogoCompra {
                     },
                     detalle -> {
                         d.cerrar();
+                        // Un proveedor sin RFC se queda con el de su factura: la siguiente ya lo reconoce sola.
+                        if (rfcLeido[0] != null && (elegido.rfc() == null || elegido.rfc().isBlank())) {
+                            Cargador.ejecutar(() -> a.admin().compras().guardarProveedor(elegido.id(), elegido.nombre(),
+                                    rfcLeido[0], elegido.telefono(), elegido.contacto(), elegido.notas(), a.usuario()),
+                                    x -> { }, e -> { });
+                        }
+                        llegaron.stream().filter(l -> l.huella != null).forEach(l ->
+                                a.ctx().preferencias().recordarProductoDeFactura(l.huella, l.producto.id()));
                         a.avisos().exito("Compra registrada · Folio " + detalle.resumen().folio() + " · "
                                 + Dinero.formatear(detalle.resumen().totalCentavos()));
                         a.refrescarContadores().run();
                         alTerminar.run();
                         if (decirQueSigue) {
-                            SiguientePaso.trasCompra(a, datos.stream().map(l -> l.producto().id())
-                                    .collect(java.util.stream.Collectors.toSet()));
+                            SiguientePaso.trasCompra(a, datos.stream().collect(java.util.stream.Collectors.toMap(
+                                    l -> l.producto().id(), l -> l.presentacion() == null ? l.cantidadPagada().add(l.cantidadBonificada())
+                                            : l.cantidadPagada().add(l.cantidadBonificada()).multiply(l.presentacion().factor()),
+                                    java.math.BigDecimal::add)));
                         }
                     });
         };
@@ -540,6 +692,62 @@ final class DialogoCompra {
         a.dialogos().mostrar(d);
     }
 
+    private static void elegirFactura(Dialogo d, java.util.function.Consumer<FacturaXml.Factura> alLeer) {
+        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+        fc.setTitle("Elige la factura del proveedor");
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Factura (XML)", "*.xml", "*.XML"));
+        java.io.File descargas = new java.io.File(System.getProperty("user.home"), "Downloads");
+        if (descargas.isDirectory()) {
+            fc.setInitialDirectory(descargas); // casi siempre llega por correo o WhatsApp
+        }
+        java.io.File archivo = fc.showOpenDialog(d.getScene().getWindow());
+        if (archivo != null) {
+            leerFactura(d, archivo.toPath(), alLeer);
+        }
+    }
+
+    private static void leerFactura(Dialogo d, java.nio.file.Path archivo,
+                                    java.util.function.Consumer<FacturaXml.Factura> alLeer) {
+        Cargador.ejecutar(() -> FacturaXml.leer(archivo), alLeer, e -> d.mostrarError(e instanceof IllegalArgumentException
+                ? e.getMessage() : "No se pudo abrir ese archivo."));
+    }
+
+    /** Un renglón de la factura que no se sabe qué producto es: se elige de la lista, se da de alta o se quita. */
+    private static HBox preguntar(AdminContexto a, FacturaXml.Concepto c, List<ProductoCatalogo> productos,
+                                  java.util.function.BiConsumer<ProductoCatalogo, HBox> alDecidir) {
+        Label que = Ui.texto(c.descripcion() == null ? "Sin nombre" : c.descripcion(), "celda-principal");
+        que.setWrapText(true);
+        Label cuanto = Ui.texto((c.cantidad() == null ? "" : c.cantidad().stripTrailingZeros().toPlainString())
+                + (c.costoCentavos() == null ? "" : " × " + Dinero.formatear(c.costoCentavos())), "celda-secundaria");
+        VBox textos = new VBox(1, que, cuanto);
+        textos.setMinWidth(0);
+        HBox.setHgrow(textos, Priority.ALWAYS);
+        ComboBox<ProductoCatalogo> cual = SelectorProducto.crear(productos);
+        cual.setPromptText("¿Qué producto es?");
+        cual.setPrefWidth(260);
+        Button nuevo = Ui.secundario("Es nuevo", "mdi2p-plus");
+        nuevo.setMinWidth(Region.USE_PREF_SIZE);
+        nuevo.setTooltip(new Tooltip("Darlo de alta sin salir de la compra"));
+        Button quitar = Ui.boton(null, "mdi2c-close", "flat", "boton-icono");
+        quitar.setAccessibleText("No registrar " + c.descripcion());
+        quitar.setTooltip(new Tooltip("No registrar este renglón"));
+        HBox fila = new HBox(8, textos, cual, nuevo, quitar);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        cual.valueProperty().addListener((o, x, p) -> {
+            if (p != null) {
+                Platform.runLater(() -> alDecidir.accept(p, fila));
+            }
+        });
+        nuevo.setOnAction(e -> DialogoProducto.nuevoSinSalir(a, c.descripcion(), () ->
+                a.admin().productos().listar().stream().filter(ProductoCatalogo::activo)
+                        .filter(n -> productos.stream().noneMatch(v -> v.id().equals(n.id()))).findFirst().ifPresent(n -> {
+                            productos.add(n);
+                            alDecidir.accept(n, fila);
+                        })));
+        quitar.setOnAction(e -> alDecidir.accept(null, fila));
+        return fila;
+    }
+
     /** Lo que entra al almacén y a qué costo, según la política de bonificación. */
     private static String entra(Linea l, CompraService.PoliticaBonificacion politica) {
         BigDecimal pagada = l.base(l.pagada());
@@ -585,6 +793,12 @@ final class DialogoCompra {
 
     /** Alta o edición de un proveedor. */
     static void proveedor(AdminContexto a, CompraService.Proveedor p, Runnable alGuardar) {
+        proveedor(a, p, null, null, alGuardar);
+    }
+
+    /** Con el nombre y el RFC que trae su factura ya escritos. */
+    private static void proveedor(AdminContexto a, CompraService.Proveedor p, String nombreFactura, String rfcFactura,
+                                  Runnable alGuardar) {
         boolean nuevo = p == null;
         Dialogo d = new Dialogo(nuevo ? "Nuevo proveedor" : "Editar proveedor", nuevo ? null : p.nombre(),
                 "mdi2t-truck-outline", Dialogo.Tono.ACENTO);
@@ -598,7 +812,10 @@ final class DialogoCompra {
         TextField contacto = new TextField();
         contacto.setPromptText("Persona con quien se trata");
         TextField notas = new TextField();
-        if (p != null) {
+        if (p == null) {
+            nombre.setText(nombreFactura);
+            rfc.setText(rfcFactura);
+        } else {
             nombre.setText(p.nombre());
             rfc.setText(p.rfc());
             telefono.setText(p.telefono());

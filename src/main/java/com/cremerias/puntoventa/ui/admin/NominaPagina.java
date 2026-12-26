@@ -156,7 +156,7 @@ public class NominaPagina extends Pagina {
 
     private void filtrar() {
         String t = barra.busqueda();
-        tabla.setFiltro(n -> t.isEmpty() || Texto.contiene(n.usuario(), t));
+        tabla.setFiltro(n -> Texto.contiene(t, n.usuario()));
         barra.exportar(tabla, "Nomina");        barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros") + " · "
                 + Dinero.formatear(tabla.visibles().stream().mapToLong(Nomina::total).sum()));
     }
@@ -203,8 +203,8 @@ public class NominaPagina extends Pagina {
                 return;
             }
             Optional<Nomina> ya = a.admin().nomina().capturada(a.usuario(), s.id(), u.id(), sem);
-            salario.setCentavos(ya.map(Nomina::salarioCentavos).orElse(0L));
-            comida.setCentavos(ya.map(Nomina::comidaCentavos).orElse(0L));
+            poner(salario, ya.map(Nomina::salarioCentavos).orElse(0L));
+            poner(comida, ya.map(Nomina::comidaCentavos).orElse(0L));
             existente.setText(ya.isPresent() ? "Esa semana ya estaba capturada: al guardar se reemplaza." : "");
             existente.setVisible(ya.isPresent());
         };
@@ -267,7 +267,7 @@ public class NominaPagina extends Pagina {
     /**
      * La semana de todos los empleados de la sucursal en una sola pantalla. Cada renglón viene con lo
      * ya capturado esa semana o, si no hay, con lo de su semana anterior: casi siempre solo se revisa
-     * y se guarda. Los renglones en 0 no se guardan.
+     * y se guarda. Lo que dejes en blanco no se guarda.
      */
     private void semanaCompleta() {
         Sucursal s = sucursal.getValue();
@@ -342,14 +342,15 @@ public class NominaPagina extends Pagina {
                 } else if (base.isPresent()) {
                     copiados++;
                 }
-                e.getValue()[0].setCentavos(base.map(Nomina::salarioCentavos).orElse(0L));
-                e.getValue()[1].setCentavos(base.map(Nomina::comidaCentavos).orElse(0L));
+                // En blanco si nunca se le ha pagado: un 0 escrito estorba al teclear.
+                poner(e.getValue()[0], base.map(Nomina::salarioCentavos).orElse(0L));
+                poner(e.getValue()[1], base.map(Nomina::comidaCentavos).orElse(0L));
             }
             String texto = (yaCapturados > 0 ? Texto.plural(yaCapturados, "empleado ya estaba capturado", "empleados ya estaban capturados")
                     + " (al guardar se reemplaza). " : "")
                     + (copiados > 0 ? Texto.plural(copiados, "renglón viene", "renglones vienen")
                     + " con lo de la semana anterior: corrige lo que cambió. " : "")
-                    + "Los renglones en 0 no se guardan.";
+                    + "Lo que dejes en blanco no se guarda.";
             origen.setText(texto);
         };
         semana.valueProperty().addListener((o, x, y) -> precargar.run());
@@ -380,5 +381,13 @@ public class NominaPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(campos.values().iterator().next()[0]);
         a.dialogos().mostrar(d);
+    }
+
+    private static void poner(CampoDinero campo, long centavos) {
+        if (centavos == 0) {
+            campo.clear();
+        } else {
+            campo.setCentavos(centavos);
+        }
     }
 }

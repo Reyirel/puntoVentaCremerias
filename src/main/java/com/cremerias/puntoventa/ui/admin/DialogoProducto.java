@@ -248,7 +248,8 @@ final class DialogoProducto {
         seccionTemporada.visibleProperty().bind(Bindings.equal(disponibilidad.valueProperty(), Disponibilidad.TEMPORADA));
         seccionTemporada.managedProperty().bind(seccionTemporada.visibleProperty());
 
-        PresentacionesProducto presentaciones = new PresentacionesProducto(unidad.getValor(), d::marcarCambios);
+        PresentacionesProducto presentaciones = new PresentacionesProducto(unidad.getValor(),
+                () -> gramaje.gramos().orElse(null), d::marcarCambios);
         if (conBase) {
             presentaciones.cargar(base.presentaciones(), nuevo);
         } else {
@@ -266,7 +267,7 @@ final class DialogoProducto {
         ToggleSwitch preparado = new ToggleSwitch("Se prepara al venderse y algo se pierde (ej. queso rallado)");
         preparado.setSelected(presentaciones.conMermaProperty().get());
         presentaciones.conMermaProperty().bind(preparado.selectedProperty());
-        Label ayudaPreparado = Ui.texto("Escribe arriba, en cada presentación, qué porcentaje se pierde: al venderla se "
+        Label ayudaPreparado = Ui.texto("Escribe arriba, en cada presentación, cuántos gramos se pierden: al venderla se "
                 + "descuenta además del inventario y queda registrado como merma.", "campo-ayuda");
         ayudaPreparado.visibleProperty().bind(preparado.selectedProperty());
         ayudaPreparado.managedProperty().bind(ayudaPreparado.visibleProperty());

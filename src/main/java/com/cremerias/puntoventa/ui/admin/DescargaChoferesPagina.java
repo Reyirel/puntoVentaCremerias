@@ -52,7 +52,7 @@ public class DescargaChoferesPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Descarga choferes";
+        return "App del teléfono";
     }
 
     @Override
@@ -61,7 +61,7 @@ public class DescargaChoferesPagina extends Pagina {
         publicar.setOnAction(e -> publicar());
         Button actualizar = Ui.secundario("Actualizar", "mdi2r-refresh");
         actualizar.setOnAction(e -> cargar());
-        VBox pagina = Ui.pagina("Descarga choferes",
+        VBox pagina = Ui.pagina("App del teléfono",
                 "La app del teléfono del camión: escanea el código con el teléfono para instalarla.", actualizar, publicar);
         tarjeta.getStyleClass().add("panel");
         tarjeta.setPadding(new javafx.geometry.Insets(20));
@@ -70,7 +70,7 @@ public class DescargaChoferesPagina extends Pagina {
                 paso("2", "Abre el archivo descargado. Si el teléfono lo pide, permite «instalar apps de este origen»."),
                 paso("3", "Entra con el correo y la contraseña de la ruta: se ponen en Rutas y camiones › Rutas, con el "
                         + "celular de su renglón."),
-                paso("4", "El chofer elige su nombre y escribe su PIN (dalo de alta en Distribuidores)."));
+                paso("4", "El chofer elige su nombre y escribe su PIN (dalo de alta en Choferes)."));
         pagina.getChildren().addAll(tarjeta, pasos);
         return Ui.desplazable(pagina);
     }

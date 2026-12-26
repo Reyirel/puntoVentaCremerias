@@ -52,7 +52,7 @@ class GuiasPantallasTest {
 
     @Test
     void cadaPantallaDelMenuTieneSuGuia() throws IOException {
-        List<String> admin = clavesDelMenu("admin/AdminController.java", "\\bopcion\\(\"([a-z-]+)\"", "");
+        List<String> admin = clavesDelMenu("admin/AdminController.java", "\\b(?:opcion\\(|junto\\(\"[a-z-]+\", )\"([a-z-]+)\"", "");
         List<String> supervisor = clavesDelMenu("supervisor/SupervisorController.java",
                 "menu\\.opcion\\(\"([a-z-]+)\"", "sup.");
         assertTrue(admin.size() >= 20, "se leyeron las opciones del administrador: " + admin);

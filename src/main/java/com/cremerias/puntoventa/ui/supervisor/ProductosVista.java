@@ -181,9 +181,8 @@ public class ProductosVista {
 
     private static boolean coincide(Fila f, String texto) {
         var p = f.producto();
-        return Stream.concat(Stream.of(p.nombre(), p.clave(), p.codigoInventario()),
-                        p.presentaciones().stream().map(pr -> pr.codigoBarras()))
-                .anyMatch(v -> Texto.contiene(v, texto));
+        return Texto.contiene(texto, Stream.concat(Stream.of(p.nombre(), p.marca(), p.clave(), p.codigoInventario()),
+                p.presentaciones().stream().map(pr -> pr.codigoBarras())).toArray(String[]::new));
     }
 
     /** Solo las excepciones: sin surtir, agotado, para ofertar (con el tiempo sin venta) o en mínimo. */

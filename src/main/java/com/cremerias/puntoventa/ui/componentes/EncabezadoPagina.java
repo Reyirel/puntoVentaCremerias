@@ -67,7 +67,6 @@ public class EncabezadoPagina extends HBox {
             var nueva = com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.pantallaNuevaProperty();
             Runnable pintar = () -> {
                 boolean n = nueva.get();
-                ayuda.setText(n ? "¿Primera vez aquí? Mira cómo se usa" : "¿Cómo se usa?");
                 ayuda.getStyleClass().remove("nueva");
                 if (n) {
                     ayuda.getStyleClass().add("nueva");

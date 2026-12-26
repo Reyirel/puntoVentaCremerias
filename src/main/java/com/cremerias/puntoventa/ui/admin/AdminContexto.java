@@ -25,7 +25,7 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
     public boolean ejecutar(String exito, Supplier<String> accion) {
         try {
             String folio = accion.get();
-            avisos.exito(exito + (folio == null ? "" : " · Folio " + folio));
+            avisos.exito(conFolio(exito, folio));
             refrescarContadores.run();
             return true;
         } catch (RuntimeException e) {
@@ -41,7 +41,7 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
     public void guardar(Dialogo dialogo, String exito, Callable<String> accion, Runnable despues) {
         dialogo.enviar(accion, folio -> {
             dialogo.cerrar();
-            avisos.exito(exito + (folio == null ? "" : " · Folio " + folio));
+            avisos.exito(conFolio(exito, folio));
             refrescarContadores.run();
             despues.run();
         });
@@ -50,7 +50,7 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
     /** Acción confirmada (deshabilitar, eliminar...) en segundo plano; avisa cómo terminó. */
     public void enFondo(String exito, Callable<String> accion, Runnable despues) {
         Cargador.ejecutar(accion, folio -> {
-            avisos.exito(exito + (folio == null ? "" : " · Folio " + folio));
+            avisos.exito(conFolio(exito, folio));
             refrescarContadores.run();
             despues.run();
         }, e -> avisos.error(mensaje(e)));
@@ -67,6 +67,16 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
             refrescarContadores.run();
             despues.run();
         }, e -> avisos.error(mensaje(e)));
+    }
+
+    /** Movimientos de mercancía o dinero: su folio va en un papel o se busca después. */
+    private static final java.util.Set<String> CON_FOLIO = java.util.Set.of("ENT", "CMP", "DVP", "AJU", "TRA", "MER",
+            "SUR", "CSU", "DVS", "ABN", "NCR", "DEV", "CRT", "CAN", "MOV");
+
+    /** El folio solo se dice si sirve de algo: el de dar de alta un producto o una persona queda en el Historial. */
+    static String conFolio(String exito, String folio) {
+        return folio == null || folio.length() < 3 || !CON_FOLIO.contains(folio.substring(0, 3)) ? exito
+                : exito + " · Folio " + folio;
     }
 
     public static String mensaje(Throwable e) {

@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.service.admin.UsuarioService;
+import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
@@ -55,6 +56,7 @@ public class UsuariosPagina extends Pagina {
 
     private final Cargador carga = new Cargador();
     private final Cargador cargaDetalle = new Cargador();
+    private final Cargador cargaMes = new Cargador();
     private BarraHerramientas barra;
     private ComboBox<String> rol;
     private TablaDatos<UsuarioService.Fila> tabla;
@@ -96,18 +98,18 @@ public class UsuariosPagina extends Pagina {
         tabla.setClave(f -> f.usuario().id());
         tabla.dosLineas("Empleado", f -> f.usuario().nombreCompleto(), f -> "Usuario: " + f.usuario().usuario()).flexible(220);
         tabla.nodo("Rol", f -> Etiqueta.conIcono(f.usuario().rol().nombre(), f.usuario().rol().icono(), Etiqueta.Tono.NEUTRO))
-                .ancho(150).exportar(f -> f.usuario().rol().nombre());
+                .ancho(150).minimo(150).exportar(f -> f.usuario().rol().nombre());
         tabla.textoLargo("Sucursal", UsuarioService.Fila::sucursal).flexible(200);
         var columnaHorario = tabla.etiqueta("Horario", f -> f.usuario().rol() == Rol.ADMINISTRADOR ? 2 : f.tieneHorario() ? 0 : 1,
                 v -> v == 0 ? "Con horario" : v == 1 ? "A cualquier hora" : "Siempre (admin.)",
                 v -> v == 0 ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(150);
-        var columnaEstado = tabla.etiqueta("Estado", UsuariosPagina::estado, e -> e.texto, e -> e.tono).ancho(160);
+        var columnaEstado = tabla.etiqueta("Estado", UsuariosPagina::estado, e -> e.texto, e -> e.tono).ancho(136);
         var columnaAcciones = tabla.acciones(
                 Accion.<UsuarioService.Fila>boton("mdi2p-pencil-outline", "Editar", f -> formulario(f.usuario())),
                 Accion.<UsuarioService.Fila>boton("mdi2c-clock-edit-outline", "Horario",
                         f -> DialogoHorario.mostrar(a, f.usuario(), this::cargar)),
                 Accion.<UsuarioService.Fila>menu("mdi2k-key-outline", f -> "Cambiar contraseña…", f -> password(f.usuario())),
-                Accion.<UsuarioService.Fila>boton("mdi2w-web", "Cuenta web: correo y contraseña para la página web",
+                Accion.<UsuarioService.Fila>menu("mdi2w-web", f -> "Cuenta para la página web…",
                         f -> DialogoCuentasApp.mostrar(a, f.usuario())),
                 Accion.<UsuarioService.Fila>menu("mdi2e-eye-off-outline",
                         f -> f.usuario().activo() ? "Deshabilitar…" : "Habilitar…", f -> cambiarActivo(f.usuario())),
@@ -153,8 +155,17 @@ public class UsuariosPagina extends Pagina {
     }
 
     /** {@code nuevo}, o {@code nuevo:<id de la sucursal>} para que ya salga elegida. */
+    /** El que se pidió desde «Ir a…»: se elige en cuanto cargue la lista. */
+    private String porVer;
+
     @Override
     public void abrir(String seccion) {
+        if (seccion.startsWith("ver:")) {
+            porVer = seccion.substring("ver:".length());
+            barra.limpiar();
+            cargar();
+            return;
+        }
         if (seccion.equals("nuevo")) {
             nuevo(null);
         } else if (seccion.startsWith("nuevo:")) {
@@ -167,6 +178,12 @@ public class UsuariosPagina extends Pagina {
         carga.cargar(() -> a.admin().usuarios().listar(), lista -> {
             tabla.setDatos(lista);
             filtrar();
+            if (porVer != null) {
+                if (tabla.seleccionar(porVer)) {
+                    maestro.abrir();
+                }
+                porVer = null;
+            }
             if (maestro.estaAbierto()) {
                 if (tabla.seleccionado() != null) {
                     mostrarDetalle(tabla.seleccionado());
@@ -180,8 +197,7 @@ public class UsuariosPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         String r = rol.getValue() == null ? TODOS_ROLES : rol.getValue();
-        tabla.setFiltro(f -> (t.isEmpty() || Texto.contiene(f.usuario().nombreCompleto(), t)
-                || Texto.contiene(f.usuario().usuario(), t))
+        tabla.setFiltro(f -> Texto.contiene(t, f.usuario().nombreCompleto(), f.usuario().usuario())
                 && (TODOS_ROLES.equals(r) || f.usuario().rol().nombre().equals(r)));
         long bloqueados = tabla.datos().stream().filter(f -> estado(f) == Estado.BLOQUEADO).count();
         barra.exportar(tabla, "Usuarios");
@@ -199,6 +215,13 @@ public class UsuariosPagina extends Pagina {
                 PanelDetalle.dato("Último acceso", u.ultimoAcceso() == null ? "Nunca" : Formatos.fechaHora(u.ultimoAcceso())),
                 PanelDetalle.dato("Intentos fallidos", String.valueOf(u.intentosFallidos())));
         List<Node> secciones = new ArrayList<>(List.of(datos));
+        VBox mes = PanelDetalle.seccion("Este mes en la caja");
+        mes.setVisible(false);
+        mes.setManaged(false);
+        secciones.add(mes);
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        cargaMes.cargar(() -> new com.cremerias.puntoventa.service.admin.ResumenDiaService(a.ctx().database())
+                .persona(u.id(), hoy.withDayOfMonth(1), hoy), p -> llenarMes(mes, p), err -> { });
         if (u.bloqueado(Instant.now())) {
             secciones.add(Formulario.nota("mdi2l-lock-outline", "Bloqueado por intentos fallidos hasta "
                     + Formatos.fechaHora(u.bloqueadoHasta()) + ". Cambiar su contraseña quita el bloqueo.", "aviso"));
@@ -223,6 +246,31 @@ public class UsuariosPagina extends Pagina {
             cargaDetalle.cargar(() -> a.ctx().auth().accesos().horario(u.id()), mapa -> llenarHorario(horario, mapa),
                     err -> horario.getChildren().set(1, Ui.texto("No se pudo cargar el horario.", "texto-error")));
         }
+    }
+
+    /** Cuánto vendió y cómo le cuadró la caja; quien no cobra no lleva esta parte. */
+    private static void llenarMes(VBox seccion, com.cremerias.puntoventa.service.admin.ResumenDiaService.Persona p) {
+        if (p.tickets() == 0 && p.cortes() == 0 && p.canceladas() == 0) {
+            return;
+        }
+        seccion.getChildren().add(PanelDetalle.dato("Vendió", Dinero.formatear(p.ventas()) + " en "
+                + Texto.plural(p.tickets(), "venta", "ventas")));
+        if (p.canceladas() > 0) {
+            seccion.getChildren().add(PanelDetalle.dato("Canceladas", Texto.plural(p.canceladas(), "venta", "ventas")));
+        }
+        if (p.cortes() > 0) {
+            seccion.getChildren().add(PanelDetalle.dato("Cortes", p.descuadres() == 0
+                    ? p.cortes() == 1 ? "1, y cuadró" : p.cortes() + ", todos cuadraron"
+                    : p.descuadres() + " de " + p.cortes() + " no " + (p.descuadres() == 1 ? "cuadró" : "cuadraron")));
+        }
+        if (p.faltantes() > 0) {
+            seccion.getChildren().add(PanelDetalle.dato("Le faltó", Dinero.formatear(p.faltantes())));
+        }
+        if (p.sobrantes() > 0) {
+            seccion.getChildren().add(PanelDetalle.dato("Le sobró", Dinero.formatear(p.sobrantes())));
+        }
+        seccion.setVisible(true);
+        seccion.setManaged(true);
     }
 
     private static void llenarHorario(VBox seccion, Map<DayOfWeek, HorarioDia> mapa) {

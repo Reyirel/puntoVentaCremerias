@@ -11,7 +11,6 @@ import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
-import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
@@ -39,10 +38,6 @@ public class DistribuidoresPagina extends Pagina {
     private BarraHerramientas barra;
     private TablaDatos<Personal> tabla;
     private ComboBox<String> rol;
-    private ResumenMetricas.Metrica choferes;
-    private ResumenMetricas.Metrica encargados;
-    private ResumenMetricas.Metrica almacen;
-    private ResumenMetricas.Metrica deBaja;
 
     public DistribuidoresPagina(AdminContexto a) {
         super(a);
@@ -50,7 +45,7 @@ public class DistribuidoresPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Distribuidores";
+        return "Choferes";
     }
 
     @Override
@@ -62,13 +57,8 @@ public class DistribuidoresPagina extends Pagina {
     protected Node construir() {
         Button agregar = Ui.principal("Agregar chofer o encargado", "mdi2a-account-plus-outline");
         agregar.setOnAction(e -> editar(null));
-        VBox pagina = Ui.pagina("Distribuidores",
+        VBox pagina = Ui.pagina("Choferes",
                 "Quién puede entrar al teléfono del camión: se elige su nombre y escribe su PIN de 4 números.", agregar);
-        ResumenMetricas resumen = new ResumenMetricas();
-        choferes = resumen.agregar("Choferes").principal();
-        encargados = resumen.agregar("Encargados");
-        almacen = resumen.agregar("Almacén");
-        deBaja = resumen.agregar("Dados de baja");
 
         barra = new BarraHerramientas();
         barra.buscador("Buscar persona o usuario");
@@ -77,9 +67,6 @@ public class DistribuidoresPagina extends Pagina {
         rol = barra.filtro("Es", new ComboBox<>(FXCollections.observableArrayList(opciones)), TODOS,
                 r -> TODOS.equals(r) ? "Todos" : RutasDatos.rolRuta(r));
         rol.setValue(TODOS);
-        choferes.alPulsar("Ver solo choferes", () -> rol.setValue("CHOFER"));
-        encargados.alPulsar("Ver solo encargados", () -> rol.setValue("ENCARGADO"));
-        almacen.alPulsar("Ver solo almacenistas", () -> rol.setValue("ALMACEN"));
         barra.setAlCambiar(this::filtrar);
 
         tabla = new TablaDatos<>(Diseno.Densidad.AMPLIA);
@@ -103,7 +90,7 @@ public class DistribuidoresPagina extends Pagina {
 
         VBox panel = Ui.panelTabla(barra, tabla);
         VBox.setVgrow(panel, Priority.ALWAYS);
-        pagina.getChildren().addAll(resumen, panel);
+        pagina.getChildren().addAll(panel);
         Node raiz = Ui.ajustable(pagina, panel, 300);
         RutasPagina.refrescarSolo(raiz, this::cargar);
         return raiz;
@@ -118,24 +105,16 @@ public class DistribuidoresPagina extends Pagina {
         if (tabla.total() == 0) {     tabla.cargando("Consultando el personal de ruta…"); }
         carga.cargar(() -> RutasDatos.personal(a.ctx().sincronizador().nube()), lista -> {
             tabla.setDatos(lista);
-            choferes.setValor(contar(lista, "CHOFER"));
-            encargados.setValor(contar(lista, "ENCARGADO"));
-            almacen.setValor(contar(lista, "ALMACEN"));
-            deBaja.setValor(lista.stream().filter(p -> !p.activo()).count());
             filtrar();
-        }, e -> tabla.error("No se pudo consultar el personal de ruta.", ConexionNube.explicar(e), this::cargar));
-    }
-
-    private static long contar(List<Personal> lista, String rol) {
-        return lista.stream().filter(p -> p.activo() && rol.equals(p.rol())).count();
+        }, e -> ConexionNube.errorEnTabla(a, tabla, "No se pudo consultar el personal de ruta.", e, this::cargar));
     }
 
     private void filtrar() {
         String t = barra.busqueda();
         String r = rol.getValue() == null ? TODOS : rol.getValue();
-        tabla.setFiltro(p -> (t.isEmpty() || Texto.contiene(p.nombre(), t) || Texto.contiene(p.usuario(), t))
+        tabla.setFiltro(p -> Texto.contiene(t, p.nombre(), p.usuario())
                 && (TODOS.equals(r) || r.equals(p.rol())));
-        barra.exportar(tabla, "Distribuidores");
+        barra.exportar(tabla, "Choferes");
         barra.setResultados(Texto.plural(tabla.mostrados(), "persona", "personas"));
     }
 

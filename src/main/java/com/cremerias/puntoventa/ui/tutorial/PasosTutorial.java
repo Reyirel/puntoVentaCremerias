@@ -114,8 +114,8 @@ public final class PasosTutorial {
                         + "a resolverlo.",
                 Ilustraciones::avisos));
         pasos.add(new Paso("Todo está en el menú de la izquierda",
-                "Arriba lo de todos los días: Almacén, Productos y Ventas y dinero. Rutas y Configuración van plegados al final: "
-                        + "un clic en su nombre los abre. "
+                "Arriba lo de todos los días: Almacén, Productos y Ventas y dinero. Lo que es de lo mismo va junto, con pestañas arriba. "
+                        + "Configuración va plegada al final: un clic en su nombre la abre. "
                         + "En «Ir a…» (Ctrl+K) escribes lo que buscas o quieres hacer, como «mínimos» o «nuevo usuario», "
                         + "y te lleva. «¿Cómo se usa?» te enseña cada pantalla.",
                 Ilustraciones::menu));
@@ -128,16 +128,16 @@ public final class PasosTutorial {
                         + "su máximo. Para asignar muchos de una vez, o copiar los de otra tienda, usa «Poner mínimos y máximos» "
                         + "en Productos por sucursal.",
                 Ilustraciones::asignar));
-        pasos.add(new Paso("Compra: entra al almacén por lotes",
+        pasos.add(new Paso("Compra: entra al almacén",
                 "En Compras registras lo que trae el proveedor y a qué costo. Cada compra es un lote y siempre sale "
                         + "primero el más antiguo: el costo es el real y nada se queda viejo en el almacén.",
                 Ilustraciones::peps));
         pasos.add(new Paso("Surte a las sucursales y a las rutas",
-                "En Surtidos mandas mercancía del almacén a cada tienda o camión. «Agregar lo que le falta» lo llena de "
+                "En Surtir sucursales mandas mercancía del almacén a cada tienda o camión. «Agregar lo que le falta» lo llena de "
                         + "un clic y el precio sale solo de tu ganancia, que pones una sola vez.",
                 Ilustraciones::surtido));
         pasos.add(new Paso("Las sucursales piden solas",
-                "Cuando algo llega a su mínimo, la orden aparece en Órdenes de reabasto. Tú decides cuánto se manda o si "
+                "Cuando algo llega a su mínimo, la orden aparece en Pedidos de sucursales. Tú decides cuánto se manda o si "
                         + "se rechaza. Al surtirla, «Verificar la carga con escáner» compara lo que sube al camión con lo "
                         + "que se pidió.",
                 Ilustraciones::verificarCarga));

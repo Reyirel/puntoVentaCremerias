@@ -118,6 +118,12 @@ public final class GuiasPantallas {
                             p("mdi2g-gesture-tap-button", "«Lo de todos los días»",
                                     "Abajo están los botones de lo que más se hace: nueva compra, nuevo "
                                             + "surtido, nuevo producto, ventas de hoy y cortes de caja."),
+                            p("mdi2c-clipboard-list-outline", "«Qué pedir»",
+                                    "Compara lo que se vende con lo que queda y te dice qué se va a acabar, "
+                                            + "junto por proveedor. Cambia lo que quieras y pulsa «Copiar pedido» "
+                                            + "para pegarlo en WhatsApp."),
+                            p("mdi2c-clipboard-text-outline", "«Resumen del día»",
+                                    "Cuánto vendió cada sucursal y si cuadró su caja, ya escrito para mandarlo."),
                             p("mdi2r-refresh", "Se actualiza solo",
                                     "No hace falta salir y volver a entrar: lo de otras cajas llega solo en "
                                             + "unos segundos.")))),
@@ -142,6 +148,9 @@ public final class GuiasPantallas {
                                     "Al crear un producto te pregunta en qué sucursales se vende, con su "
                                             + "mínimo y su máximo. Después lo cambias con «¿Dónde se vende?», en el "
                                             + "menú ⋯ de su renglón."),
+                            p("mdi2t-tag-text-outline", "Etiquetas de precio",
+                                    "En el menú ⋯ del producto, «Imprimir etiqueta de precio». Para varias a "
+                                            + "la vez, usa «Marcar varios» y luego «Etiquetas»."),
                             p("mdi2c-content-copy", "Muchos parecidos: «Duplicar»",
                                     "Para otro sabor o tamaño, abre el menú ⋯ de uno parecido y elige "
                                             + "«Duplicar»: solo cambias el nombre y los códigos. «Crear y agregar "
@@ -222,6 +231,9 @@ public final class GuiasPantallas {
                             p("mdi2b-barcode-scan", "Agregar lo que llegó",
                                     "Escanea o busca cada producto y escribe cuántos llegaron y a qué costo. Si viene en "
                                             + "caja, elige la presentación «Caja» y el sistema cuenta las piezas."),
+                            p("mdi2f-file-document-outline", "«Leer factura» lo escribe por ti",
+                                    "Si el proveedor te manda su factura en XML, elígela y se ponen solos los productos, "
+                                            + "cuánto llegó y a qué costo. También puedes repetir lo de su última compra."),
                             p("mdi2g-gift-outline", "Mercancía de regalo",
                                     "Si el proveedor te regaló piezas, escríbelas en «Regalado». Ahí mismo eliges si el "
                                             + "costo se reparte entre todo lo que llegó o si lo regalado entra a costo cero."),
@@ -246,7 +258,7 @@ public final class GuiasPantallas {
                                     "Cuando un producto se convierte en otro (por ejemplo un queso en bloque que se "
                                             + "rebana), registra cuánto sale de uno y cuánto entra del otro."),
                             p("mdi2a-alert-outline", "Existencias negativas",
-                                    "Si algo quedó en negativo es porque se vendió más de lo registrado. Cuenta y ajústalo "
+                                    "Si algo quedó en negativo sale una pestaña con ese nombre: es porque se vendió más de lo registrado. Cuenta y ajústalo "
                                             + "para que quede bien.")))),
 
             Map.entry("surtidos", new Guia("Surtidos a sucursales",
@@ -263,18 +275,19 @@ public final class GuiasPantallas {
                                             + "subes al camión; una caja de 12 suma 12 y «3*código» suma 3."),
                             p("mdi2a-arrow-collapse-down", "Atajo: lo que está en su mínimo",
                                     "«Agregar lo que le falta» (sale si la sucursal tiene productos en su mínimo) llena el surtido. "
-                                            + "Puedes cambiar las cantidades antes de surtir."),
+                                            + "Si no tiene mínimos, «Ver lo que hay para mandarle» pone lo del almacén: solo escribe cuánto; "
+                                            + "lo que dejes sin cantidad no se manda."),
                             p("mdi2c-clipboard-check-outline", "Revisa la carga",
                                     "«Verificar la carga con escáner» te dice qué está completo y qué falta antes de "
                                             + "mandarlo. Así no se va nada de más ni de menos."),
                             p("mdi2q-qrcode", "Surtir y el QR para el chofer",
                                     "Al pulsar «Surtir» sale el ticket y un código QR que el chofer escanea con su "
-                                            + "teléfono. Si se te pasó, búscalo aquí y pulsa el botón del código QR de su renglón."),
+                                            + "teléfono. Si se te pasó, búscalo aquí: está en el menú ⋯ de su renglón."),
                             p("mdi2s-storefront-outline", "La sucursal lo recibe",
                                     "Mientras no lo reciben, dice «Por recibir». Si llegó algo de menos o dañado, aparece "
                                             + "en «Lo que no llegó bien» (el botón sale solo cuando hay algo) para que lo aclares.")))),
 
-            Map.entry("ordenes", new Guia("Órdenes de reabasto",
+            Map.entry("ordenes", new Guia("Pedidos de sucursales",
                     "Cuando un producto llega a su mínimo en una sucursal, el sistema pide solo lo que le "
                             + "falta. Aquí llegan esas órdenes y tú decides qué se manda.",
                     List.of(e("mdi2a-arrow-collapse-down", "Un producto llega a su mínimo"),
@@ -397,8 +410,8 @@ public final class GuiasPantallas {
                             e("mdi2c-cash-check", "Revisas que entregue el dinero")),
                     List.of(
                             p("mdi2f-flag-checkered", "Para que salga tu primer camión",
-                                    "Los pasos para empezar, en orden. Cada uno tiene su botón y se palomea solo. "
-                                            + "Cuando todo está listo, desaparece."),
+                                    "Lo que sigue para empezar, con su botón. En cuanto lo haces sale el siguiente; "
+                                            + "cuando todo está listo, desaparece."),
                             p("mdi2r-receipt-text-outline", "«Jornadas»",
                                     "Cada camión que salió: cuánto vendió, su chequeo y si entregó todo el efectivo. Pulsa el ojo "
                                             + "de una jornada para ver sus ventas, la merma y el chequeo."),
@@ -408,7 +421,7 @@ public final class GuiasPantallas {
                             p("mdi2a-alert-outline", "Envíos con error",
                                     "Si un teléfono mandó algo que la nube no pudo registrar, aparece aquí con qué hacer. "
                                             + "Corrige lo que dice y pulsa «Reintentar»."),
-                            p("mdi2s-storefront-outline", "«Pedidos»",
+                            p("mdi2s-storefront-outline", "«Entregas»",
                                     "Los surtidos a sucursales: si siguen en el almacén, van en camino o ya llegaron completos."),
                             p("mdi2m-map-marker-path", "«Rutas»",
                                     "Da de alta cada ruta con su prefijo de folios y su camión. Con el celular de su renglón "
@@ -421,7 +434,7 @@ public final class GuiasPantallas {
                             p("mdi2s-shield-key-outline", "Tu contraseña",
                                     "Para cambiar algo te pide tu contraseña una sola vez; mientras no cierres el sistema ya no "
                                             + "la vuelve a pedir.")))),
-            Map.entry("distribuidores", new Guia("Distribuidores",
+            Map.entry("distribuidores", new Guia("Choferes",
                     "Aquí das de alta a quienes usan el teléfono del camión: choferes, encargados y almacenistas, cada uno "
                             + "con su PIN de 4 números.",
                     List.of(e("mdi2a-account-plus-outline", "Lo agregas aquí con su PIN"),
@@ -438,7 +451,7 @@ public final class GuiasPantallas {
                                     "Pulsa el lápiz. Si dejas el PIN vacío, conserva el que tenía."),
                             p("mdi2a-account-remove-outline", "Dar de baja",
                                     "En el menú ⋯ de la persona. Ya no podrá entrar al teléfono; no se borra nada.")))),
-            Map.entry("descargas", new Guia("Descarga choferes",
+            Map.entry("descargas", new Guia("App del teléfono",
                     "Aquí está la app del teléfono del camión. El chofer escanea el código con su teléfono y la instala.",
                     List.of(e("mdi2c-cloud-upload-outline", "Se publica la app"),
                             e("mdi2q-qrcode", "El chofer escanea el código"),
@@ -517,7 +530,7 @@ public final class GuiasPantallas {
                                     "Abre el ticket completo de la venta: qué se vendió, cuánto y cómo pagaron. Puedes "
                                             + "volver a imprimirlo."),
                             p("mdi2f-file-excel-outline", "Pásalo a Excel",
-                                    "El botón de Excel de la barra guarda la lista tal como la estás viendo.")))),
+                                    "El botón de Excel guarda la lista como la estás viendo y te deja abrirla o pasarla a una USB.")))),
 
             Map.entry("cortes", new Guia("Cortes de caja",
                     "Aquí ves los cierres de caja de cada turno: cuánto se vendió, cuánto efectivo debía haber "
@@ -553,10 +566,13 @@ public final class GuiasPantallas {
                             p("mdi2c-clock-outline", "«Horario»",
                                     "Si le pones horario, solo puede entrar en esas horas. Si intenta fuera, te llega un "
                                             + "aviso para que decidas."),
+                            p("mdi2c-calculator-variant-outline", "Cómo va en la caja",
+                                    "Toca a una persona: ves cuánto ha vendido en el mes y si le han cuadrado sus "
+                                            + "cortes."),
                             p("mdi2k-key-outline", "«Contraseña»",
                                     "Si alguien la olvidó, pónle una nueva aquí."),
-                            p("mdi2w-web", "El globo: «Cuenta web»",
-                                    "Está en su renglón y en su panel. Ahí le das un correo y una contraseña para que "
+                            p("mdi2w-web", "Cuenta para la página web",
+                                    "Está en el menú ⋯ de su renglón y en su panel. Ahí le das un correo y una contraseña para que "
                                             + "entre a la página web."),
                             p("mdi2c-cloud-check-outline", "Sirve en todas las cajas",
                                     "Créalo en una caja conectada («Al día») y en segundos podrá entrar en cualquier "
@@ -586,14 +602,13 @@ public final class GuiasPantallas {
                     List.of(e("mdi2p-plus-circle-outline", "«Nueva comisión»"),
                             e("mdi2t-target", "Pones la meta y el premio"),
                             e("mdi2c-cash-register", "Venden"),
-                            e("mdi2c-calculator", "«Calcular»")),
+                            e("mdi2c-calculator", "Sale cuánto le toca a cada quien")),
                     List.of(
                             p("mdi2p-plus-circle-outline", "Crear una comisión",
                                     "Pulsa «Nueva comisión». Elige si es por meta de venta, por meta de un producto o por "
                                             + "cada pieza vendida, y cuánto se paga."),
-                            p("mdi2c-calculator", "«Calcular»",
-                                    "En la pestaña «Comisiones ganadas», elige el periodo y pulsa «Calcular»: sale cuánto le "
-                                            + "toca a cada empleado.")))),
+                            p("mdi2c-calculator", "«Comisiones ganadas»",
+                                    "En esa pestaña elige las fechas: solo sale cuánto le toca a cada empleado.")))),
 
             Map.entry("indicadores", new Guia("Indicadores",
                     "Aquí ves cómo va el negocio en números: cuánto se vende, cuánto se gana y si llegas a la "

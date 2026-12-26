@@ -36,7 +36,7 @@ final class DialogoMargen {
     }
 
     private static void abrir(AdminContexto a, ReglaPrecio actual, Runnable alGuardar) {
-        Dialogo d = new Dialogo("Tu ganancia", "Con él se calcula solo el precio de venta cuando surtes un "
+        Dialogo d = new Dialogo("Tu ganancia", "Con esto se calcula solo el precio de venta cuando surtes un "
                 + "producto por primera vez. Siempre lo puedes cambiar.", "mdi2p-percent-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(520);
         Segmentado<ReglaPrecio.Tipo> tipo = new Segmentado<ReglaPrecio.Tipo>()

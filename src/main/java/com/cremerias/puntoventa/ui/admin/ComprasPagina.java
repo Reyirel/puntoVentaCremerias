@@ -65,7 +65,6 @@ public class ComprasPagina extends Pagina {
     private ComboBox<CompraService.Proveedor> filtroProveedor;
     private TablaDatos<CompraService.Resumen> compras;
     private ResumenMetricas.Metrica metricaTotal;
-    private ResumenMetricas.Metrica metricaCompras;
     private ResumenMetricas.Metrica metricaDevuelto;
     private PanelDetalle detalle;
     private MaestroDetalle maestro;
@@ -163,7 +162,6 @@ public class ComprasPagina extends Pagina {
     private VBox construirCompras() {
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Comprado").principal();
-        metricaCompras = resumen.agregar("Compras");
         metricaDevuelto = resumen.agregar("Devuelto a proveedores");
 
         barraCompras = new BarraHerramientas();
@@ -225,16 +223,10 @@ public class ComprasPagina extends Pagina {
         String t = barraCompras.busqueda();
         CompraService.Proveedor p = filtroProveedor.getValue() == null ? TODOS : filtroProveedor.getValue();
         compras.setFiltro(c -> (p.id() == null || p.id().equals(c.proveedorId()))
-                && (t.isEmpty() || Texto.contiene(c.folio(), t) || Texto.contiene(c.documento(), t)
-                || Texto.contiene(c.proveedor(), t)));
+                && Texto.contiene(t, c.folio(), c.documento(), c.proveedor()));
         List<CompraService.Resumen> visibles = compras.visibles();
         metricaTotal.setValor(Dinero.formatear(visibles.stream().mapToLong(CompraService.Resumen::totalCentavos).sum()))
                 .setContexto(periodoTexto());
-        long conBonificacion = visibles.stream().filter(CompraService.Resumen::conBonificacion).count();
-        metricaCompras.setValor(visibles.size())
-                .setContexto(conBonificacion == 0
-                        ? Texto.plural(visibles.stream().mapToInt(CompraService.Resumen::lineas).sum(), "producto", "productos")
-                        : conBonificacion + (conBonificacion == 1 ? " con mercancía regalada" : " con mercancía regalada"));
         barraCompras.exportar(compras, "Compras");        barraCompras.setResultados(compras.mostrados() == compras.total() ? Texto.plural(compras.total(), "compra", "compras")
                 : Texto.numero(compras.mostrados()) + " de " + Texto.plural(compras.total(), "compra", "compras"));
     }
@@ -322,10 +314,12 @@ public class ComprasPagina extends Pagina {
         return new VBox(panel);
     }
 
+    /** El proveedor que se pidió desde «Ir a…»: se elige en cuanto cargue la lista. */
+    private String proveedorPorVer;
+
     private void filtrarProveedores() {
         String t = barraProveedores.busqueda();
-        proveedores.setFiltro(p -> t.isEmpty() || Texto.contiene(p.nombre(), t) || Texto.contiene(p.rfc(), t)
-                || Texto.contiene(p.contacto(), t));
+        proveedores.setFiltro(p -> Texto.contiene(t, p.nombre(), p.rfc(), p.contacto()));
         barraProveedores.exportar(proveedores, "Proveedores");        barraProveedores.setResultados(Texto.plural(proveedores.mostrados(), "proveedor", "proveedores"));
     }
 
@@ -368,8 +362,7 @@ public class ComprasPagina extends Pagina {
 
     private void filtrarDevoluciones() {
         String t = barraDevoluciones.busqueda();
-        devoluciones.setFiltro(d -> t.isEmpty() || Texto.contiene(d.folio(), t) || Texto.contiene(d.proveedor(), t)
-                || Texto.contiene(d.motivo(), t) || Texto.contiene(d.compraFolio(), t));
+        devoluciones.setFiltro(d -> Texto.contiene(t, d.folio(), d.proveedor(), d.motivo(), d.compraFolio()));
         barraDevoluciones.exportar(devoluciones, "Devoluciones a proveedor");        barraDevoluciones.setResultados(Texto.plural(devoluciones.mostrados(), "devolución", "devoluciones"));
     }
 
@@ -517,6 +510,11 @@ public class ComprasPagina extends Pagina {
             nuevaCompra();
         } else if ("proveedores".equals(seccion)) {
             pestanaProveedores.setSelected(true);
+        } else if (seccion.startsWith("ver:")) {
+            pestanaProveedores.setSelected(true);
+            barraProveedores.limpiar();
+            proveedorPorVer = seccion.substring("ver:".length());
+            cargar();
         }
     }
 
@@ -552,6 +550,10 @@ public class ComprasPagina extends Pagina {
                     .setTono(porDefinir > 0 ? Etiqueta.Tono.AVISO : null);
             filtrarCompras();
             filtrarProveedores();
+            if (proveedorPorVer != null) {
+                proveedores.seleccionar(proveedorPorVer);
+                proveedorPorVer = null;
+            }
             filtrarDevoluciones();
             if (maestro.estaAbierto() && compras.seleccionado() != null) {
                 mostrarDetalle(compras.seleccionado());

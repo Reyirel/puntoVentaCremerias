@@ -449,7 +449,7 @@ final class DialogoAsignar {
         d.enviar(() -> a.admin().limites().asignar(s, cambios, a.usuario()), g -> {
             d.cerrar();
             a.avisos().exito(Texto.plural(cambios.size(), "producto asignado", "productos asignados") + " a "
-                    + s.nombre() + " · Folio " + g.folio());
+                    + s.nombre());
             a.refrescarContadores().run();
             alTerminar.run();
             SiguientePaso.trasAsignar(a, s, hayEnAlmacen, alTerminar);

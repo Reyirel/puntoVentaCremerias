@@ -17,8 +17,10 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -47,15 +49,48 @@ public final class IrA {
             String palabra = palabra(d, q);
             if (Texto.empieza(d.texto(), q)) {
                 orden.put(new Resultado(d, null), 0);
-            } else if (Texto.contiene(d.texto(), q)) {
+            } else if (Texto.contiene(q, d.texto())) {
                 orden.put(new Resultado(d, null), 1);
             } else if (palabra != null) {
                 orden.put(new Resultado(d, palabra), 2);
-            } else if (Texto.contiene(d.grupo(), q)) {
+            } else if (Texto.contiene(q, d.grupo())) {
                 orden.put(new Resultado(d, null), 3);
             }
         }
         return orden.keySet().stream().sorted(Comparator.comparingInt(orden::get)).toList();
+    }
+
+    /** Cuántos registros se ofrecen: más que eso ya es mejor buscarlo en su pantalla. */
+    private static final int MAXIMO_REGISTROS = 8;
+
+    /**
+     * Las secciones y, después, lo que hay dentro (productos, personas…) desde la segunda letra. Cada registro
+     * dice por qué dato salió cuando no fue por su nombre («Código 7501055300075»).
+     */
+    static List<Resultado> buscar(List<MenuLateral.Destino> destinos, List<MenuLateral.Destino> registros, String texto) {
+        List<Resultado> secciones = buscar(destinos, texto);
+        String q = Texto.normalizar(texto);
+        if (q.length() < 2) {
+            return secciones;
+        }
+        List<Resultado> dentro = registros.stream().filter(d -> Texto.contiene(q, datos(d)))
+                .sorted(Comparator.comparingInt(d -> Texto.empieza(d.texto(), q) ? 0 : Texto.contiene(q, d.texto()) ? 1 : 2))
+                .limit(MAXIMO_REGISTROS)
+                .map(d -> new Resultado(d, porQue(d, q))).toList();
+        return Stream.concat(secciones.stream(), dentro.stream()).toList();
+    }
+
+    private static String[] datos(MenuLateral.Destino d) {
+        return Stream.concat(Stream.of(d.texto()), Stream.of(d.palabras().split(","))).toArray(String[]::new);
+    }
+
+    /** El dato por el que salió, o null si fue por su nombre. */
+    private static String porQue(MenuLateral.Destino d, String q) {
+        if (Texto.contiene(q, d.texto())) {
+            return null;
+        }
+        return Stream.of(d.palabras().split(",")).map(String::strip)
+                .filter(p -> !p.isEmpty() && Texto.contiene(q, p)).findFirst().orElse(null);
     }
 
     /** La primera de sus otras palabras que empieza con lo escrito («max» → «mínimos y máximos»), o null. */
@@ -69,13 +104,15 @@ public final class IrA {
         return null;
     }
 
-    public static void mostrar(Dialogos dialogos, List<MenuLateral.Destino> destinos) {
-        Dialogo d = new Dialogo("Ir a…", "Escribe a dónde quieres ir o qué quieres hacer, y presiona Enter.",
+    public static void mostrar(Dialogos dialogos, List<MenuLateral.Destino> destinos,
+                               Supplier<List<MenuLateral.Destino>> buscarRegistros) {
+        List<MenuLateral.Destino> registros = new ArrayList<>();
+        Dialogo d = new Dialogo("Ir a…", "Escribe a dónde quieres ir o qué buscas, y presiona Enter.",
                 "mdi2c-compass-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(520);
 
         CustomTextField buscar = new CustomTextField();
-        buscar.setPromptText("Ej. surtidos, nuevo usuario, mínimos…");
+        buscar.setPromptText("Ej. surtidos, nuevo usuario, queso oaxaca…");
         buscar.setAccessibleText("Buscar sección");
         buscar.setLeft(new FontIcon("mdi2m-magnify"));
         buscar.getStyleClass().add("ir-a-buscar");
@@ -100,7 +137,7 @@ public final class IrA {
         };
 
         buscar.textProperty().addListener((o, a, texto) -> {
-            visibles.setAll(buscar(destinos, texto));
+            visibles.setAll(buscar(destinos, registros, texto));
             lista.getSelectionModel().selectFirst();
             lista.scrollTo(0);
         });
@@ -132,6 +169,14 @@ public final class IrA {
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(buscar);
         dialogos.mostrar(d);
+        // Llegan un instante después; si ya se escribió algo, se agregan sin mover lo elegido. Si fallan,
+        // «Ir a…» sigue sirviendo para las secciones.
+        Cargador.ejecutar(buscarRegistros::get, encontrados -> {
+            registros.addAll(encontrados);
+            Resultado elegido = lista.getSelectionModel().getSelectedItem();
+            visibles.setAll(buscar(destinos, registros, buscar.getText()));
+            lista.getSelectionModel().select(Math.max(0, visibles.indexOf(elegido)));
+        }, e -> { });
     }
 
     private static final class Celda extends ListCell<Resultado> {

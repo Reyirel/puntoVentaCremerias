@@ -164,8 +164,8 @@ public class VentasPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         boolean canceladas = soloCanceladas.isSelected();
-        tabla.setFiltro(v -> (!canceladas || v.cancelada()) && (t.isEmpty() || Texto.contiene(v.folio(), t)
-                || Texto.contiene(v.cajero(), t) || Texto.contiene(v.metodos(), t) || Texto.contiene(v.sucursal(), t)));
+        tabla.setFiltro(v -> (!canceladas || v.cancelada()) && Texto.contiene(t, v.folio(), v.cajero(),
+                        v.metodos(), v.sucursal()));
         List<VentaService.Registro> todas = tabla.visibles();
         List<VentaService.Registro> validas = todas.stream().filter(v -> !v.cancelada()).toList();
         long total = validas.stream().mapToLong(VentaService.Registro::totalCentavos).sum();

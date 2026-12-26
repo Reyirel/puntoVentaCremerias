@@ -83,7 +83,7 @@ Por decidir:
 
 ## 9. Derivados y transformaciones
 
-- ¿Qué productos se preparan al venderse (rallado, rebanado) y con qué **% de merma** cada uno? Se captura por presentación en el producto.
+- ¿Qué productos se preparan al venderse (rallado, rebanado) y cuántos **gramos se pierden** en cada uno? Se captura por presentación en el producto.
 - En una transformación, ¿la merma del proceso debe quedar en el costo del producto nuevo (como hoy) o registrarse como gasto aparte?
 
 ## 10. Permisos y límites

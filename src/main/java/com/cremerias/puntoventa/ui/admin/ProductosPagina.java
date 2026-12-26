@@ -160,6 +160,8 @@ public class ProductosPagina extends Pagina {
                         p -> DialogoDondeSeVende.mostrar(a, p, this::cargar)),
                 Accion.<ProductoCatalogo>menu("mdi2h-history", p -> "Su historia (entradas y salidas)",
                         p -> DialogoHistoriaProducto.mostrar(a, p)),
+                Accion.<ProductoCatalogo>menu("mdi2t-tag-text-outline", p -> "Imprimir etiqueta de precio",
+                        p -> DialogoEtiquetas.abrir(a, List.of(p))),
                 Accion.<ProductoCatalogo>menu("mdi2c-content-copy", p -> "Duplicar (otro sabor o tamaño)",
                         p -> DialogoProducto.duplicar(a, p, this::cargar)),
                 Accion.<ProductoCatalogo>menu("mdi2e-eye-off-outline",
@@ -216,8 +218,18 @@ public class ProductosPagina extends Pagina {
         cargar();
     }
 
+    /** El que se pidió desde «Ir a…»: se elige en cuanto cargue la lista. */
+    private String porVer;
+
     @Override
     public void abrir(String seccion) {
+        if (seccion.startsWith("ver:")) {
+            porVer = seccion.substring("ver:".length());
+            barra.limpiar();
+            pestanaTodos.setSelected(true);
+            cargar();
+            return;
+        }
         if ("nuevo".equals(seccion)) {
             DialogoProducto.mostrar(a, null, this::cargar);
         }
@@ -237,6 +249,12 @@ public class ProductosPagina extends Pagina {
             com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanaDeshabilitados,
                     (int) (lista.size() - activos), false);
             filtrar();
+            if (porVer != null) {
+                if (tabla.seleccionar(porVer)) {
+                    maestro.abrir();
+                }
+                porVer = null;
+            }
             if (maestro.estaAbierto()) {
                 if (tabla.seleccionado() != null) {
                     mostrarDetalle(tabla.seleccionado());

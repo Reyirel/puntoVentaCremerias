@@ -34,7 +34,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Órdenes de reabasto que generan las sucursales al llegar a su mínimo. Lo normal es surtir de una vez
+ * Pedidos de sucursales que generan las sucursales al llegar a su mínimo. Lo normal es surtir de una vez
  * todo lo que pide una sucursal (un viaje); cada orden también se puede surtir o rechazar por separado.
  */
 public class OrdenesPagina extends Pagina {
@@ -63,7 +63,7 @@ public class OrdenesPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Órdenes de reabasto";
+        return "Pedidos de sucursales";
     }
 
     @Override
@@ -73,7 +73,7 @@ public class OrdenesPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        VBox pagina = Ui.pagina("Órdenes de reabasto",
+        VBox pagina = Ui.pagina("Pedidos de sucursales",
                 "Al llegar a su mínimo, cada sucursal pide sola lo que le falta para su máximo. Tú decides qué se le manda.");
         pestanas = new Pestanas();
         porAprobar = pestanas.agregar("Por surtir");
@@ -104,7 +104,7 @@ public class OrdenesPagina extends Pagina {
 
         atendidas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         atendidas.setClave(OrdenRepository.Orden::id);
-        atendidas.fecha("Generada", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA).ancho(132);
+        atendidas.fecha("Llegó", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA_CORTA).ancho(120);
         atendidas.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).ancho(180);
         atendidas.dosLineas("Producto", OrdenRepository.Orden::producto, OrdenRepository.Orden::folio).flexible(190);
         atendidas.cantidad("Pedía", OrdenRepository.Orden::cantidadSugerida, o -> Unidad.valueOf(o.unidad())).ancho(110);
@@ -219,8 +219,7 @@ public class OrdenesPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         for (TablaDatos<OrdenRepository.Orden> tabla : List.of(pendientes, atendidas)) {
-            tabla.setFiltro(o -> t.isEmpty() || Texto.contiene(o.folio(), t) || Texto.contiene(o.sucursal(), t)
-                    || Texto.contiene(o.producto(), t));
+            tabla.setFiltro(o -> Texto.contiene(t, o.folio(), o.sucursal(), o.producto()));
         }
         TablaDatos<OrdenRepository.Orden> visible = porAprobar.isSelected() ? pendientes : atendidas;
         barra.exportar(visible, "Ordenes de reabasto");

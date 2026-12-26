@@ -118,14 +118,16 @@ public class ComisionesPagina extends Pagina {
         hasta.setEditable(false);
         desde.setPrefWidth(150);
         hasta.setPrefWidth(150);
-        Button calcular = Ui.principal("Calcular", "mdi2c-calculator-variant-outline");
-        calcular.setOnAction(e -> calcular());
+        for (DatePicker p : List.of(desde, hasta)) {
+            p.valueProperty().addListener((o, x, y) -> alCambiarPeriodo.playFromStart());
+        }
+        alCambiarPeriodo.setOnFinished(e -> calcular());
         Label del = new Label("Del");
         Label al = new Label("al");
         del.getStyleClass().add("etiqueta-filtro");
         al.getStyleClass().add("etiqueta-filtro");
         BarraHerramientas barraGanadas = new BarraHerramientas();
-        HBox periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta, calcular);
+        HBox periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
         periodo.setAlignment(Pos.CENTER_LEFT);
         barraGanadas.agregar(periodo);
         ganadas = new TablaDatos<>(Diseno.Densidad.NORMAL);
@@ -134,7 +136,7 @@ public class ComisionesPagina extends Pagina {
         ganadas.texto("Periodo", ComisionService.Ganada::periodo).ancho(200);
         ganadas.texto("Logrado", ComisionService.Ganada::logrado).ancho(150);
         ganadas.dinero("Comisión", ComisionService.Ganada::comisionCentavos).ancho(130).clase("columna-fuerte");
-        ganadas.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "Elige el periodo y presiona «Calcular».",
+        ganadas.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "Todavía no hay comisiones que mostrar.",
                 "Se calcula con las ventas registradas de cada empleado."));
         ganadas.setDatos(List.of());
         totales = new ResumenMetricas();
@@ -145,8 +147,12 @@ public class ComisionesPagina extends Pagina {
         vistaGanadas = new VBox(Diseno.ESPACIO_L, totales, panelGanadas);
 
         zona = new StackPane(vistaReglas);
-        pestanas.seleccionProperty().addListener((o, x, y) ->
-                zona.getChildren().setAll(pestanaReglas.isSelected() ? vistaReglas : vistaGanadas));
+        pestanas.seleccionProperty().addListener((o, x, y) -> {
+            zona.getChildren().setAll(pestanaReglas.isSelected() ? vistaReglas : vistaGanadas);
+            if (pestanaGanadas.isSelected()) {
+                calcular();
+            }
+        });
         pagina.getChildren().addAll(pestanas, zona);
         return Ui.ajustable(pagina, zona, 320);
     }
@@ -163,12 +169,15 @@ public class ComisionesPagina extends Pagina {
 
     private void filtrar() {
         String t = barraReglas.busqueda();
-        reglas.setFiltro(r -> t.isEmpty() || Texto.contiene(r.nombre(), t) || Texto.contiene(r.producto(), t)
-                || Texto.contiene(r.usuario(), t) || Texto.contiene(r.sucursal(), t));
+        reglas.setFiltro(r -> Texto.contiene(t, r.nombre(), r.producto(), r.usuario(), r.sucursal()));
         long activas = reglas.datos().stream().filter(ComisionService.Regla::activo).count();
         barraReglas.exportar(reglas, "Comisiones");        barraReglas.setResultados(Texto.plural(reglas.total(), "comisión", "comisiones") + " · " + activas
                 + (activas == 1 ? " activa" : " activas"));
     }
+
+    /** «Este mes» cambia las dos fechas de un jalón: se espera a la segunda para calcular una sola vez. */
+    private final javafx.animation.PauseTransition alCambiarPeriodo =
+            new javafx.animation.PauseTransition(javafx.util.Duration.millis(150));
 
     private void calcular() {
         LocalDate d = desde.getValue();
@@ -255,7 +264,7 @@ public class ComisionesPagina extends Pagina {
         ToggleSwitch activa = new ToggleSwitch("Comisión activa");
         activa.setSelected(nueva || r.activo());
 
-        Formulario.Campo campoNombre = Formulario.campo("Nombre", nombre);
+        Formulario.Campo campoNombre = Formulario.opcional("Nombre", nombre);
         Formulario.Campo campoCantidad = Formulario.campo("Cantidad", new VBox());
         VBox contenedorCantidad = (VBox) campoCantidad.getChildren().get(1);
         Formulario.Campo campoProducto = Formulario.campo("Producto", producto);
@@ -366,10 +375,6 @@ public class ComisionesPagina extends Pagina {
                         activa));
         Runnable guardar = () -> {
             boolean valido = true;
-            if (nombre.getText() == null || nombre.getText().isBlank()) {
-                campoNombre.setError("Escribe el nombre de la comisión.");
-                valido = false;
-            }
             ProductoCatalogo p = SelectorProducto.valor(producto);
             if (tipo.getValue() != ComisionService.Tipo.META_TOTAL && p == null) {
                 campoProducto.setError(SelectorProducto.falta(producto));
@@ -384,11 +389,15 @@ public class ComisionesPagina extends Pagina {
             }
             BigDecimal meta = medida.getValue() == ComisionService.Medida.GRAMOS ? gramos.gramos().orElse(null)
                     : p == null ? null : Cantidades.desdeCaptura(p.unidad(), cantidad.getText()).orElse(null);
-            var regla = new ComisionService.Regla(nueva ? null : r.id(), nueva ? null : r.folio(), nombre.getText(),
+            // Sin nombre se le pone solo: «Meta de producto: Queso Oaxaca».
+            String llamada = nombre.getText() != null && !nombre.getText().isBlank() ? nombre.getText().strip()
+                    : tipo.getValue().nombre() + (p == null || tipo.getValue() == ComisionService.Tipo.META_TOTAL ? ""
+                    : ": " + p.nombre());
+            var regla = new ComisionService.Regla(nueva ? null : r.id(), nueva ? null : r.folio(), llamada,
                     tipo.getValue(), medida.getValue(), p == null ? null : p.id(), p == null ? null : p.nombre(),
                     p == null ? null : p.unidad(), meta, importeMeta.centavosOCero(), comision.centavosOCero(),
                     periodo.getValue(), empleado.getValue().id(), null, sucursal.getValue().id(), null, activa.isSelected());
-            a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + nombre.getText().strip(),
+            a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + llamada,
                     () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");

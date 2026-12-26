@@ -125,9 +125,16 @@ final class DialogoSurtido {
         }
     }
 
-    /** @param sinMaximo productos de la sucursal sin existencia que no tienen máximo: no se sabe cuánto mandar */
-    private record Faltantes(List<Faltante> enMinimo, int sinMaximo) {
+    /**
+     * @param sinMaximo   productos de la sucursal sin existencia que no tienen máximo: no se sabe cuánto mandar
+     * @param porEscribir los que hay en el almacén y le faltan a la sucursal sin que se sepa cuánto: se ponen en
+     *                    la lista para escribir solo la cantidad (de una sucursal nueva, todo lo del almacén)
+     */
+    private record Faltantes(List<Faltante> enMinimo, int sinMaximo, List<Faltante> porEscribir) {
     }
+
+    /** Más renglones que estos ya no ayudan: mejor se escanea o se busca. */
+    private static final int MAXIMO_POR_ESCRIBIR = 60;
 
     /** Costeo por lotes, precio interno de cada línea y saldo de crédito (fuera del hilo de la interfaz). */
     private record Calculo(Map<Linea, SurtidoService.Costeo> costeos, Map<Linea, Long> internos,
@@ -145,6 +152,23 @@ final class DialogoSurtido {
     /** Surtido nuevo para una sucursal: de entrada trae lo que está en su mínimo. */
     static void paraSucursal(AdminContexto a, Sucursal sucursal, Runnable alTerminar) {
         mostrar(a, sucursal, List.of(), Map.of(), true, alTerminar);
+    }
+
+    /**
+     * Lo que se acaba de comprar, ya puesto. Con una sola sucursal va completo; con varias se elige a cuál y se
+     * escribe cuánto (lo que se deja sin cantidad no se manda).
+     */
+    static void loComprado(AdminContexto a, Map<String, BigDecimal> comprado, Runnable alTerminar) {
+        Cargador.ejecutar(() -> a.admin().almacen().existencias().stream()
+                .filter(e -> comprado.containsKey(e.producto().id()) && e.producto().activo() && e.existencia().signum() > 0)
+                .toList(), hay -> {
+            List<Sucursal> destinos = a.admin().sucursales().activas();
+            boolean unica = destinos.size() == 1;
+            List<Map.Entry<ProductoCatalogo, BigDecimal>> lineas = new ArrayList<>();
+            hay.forEach(e -> lineas.add(Map.entry(e.producto(),
+                    unica ? comprado.get(e.producto().id()).min(e.existencia()) : BigDecimal.ZERO)));
+            mostrar(a, unica ? destinos.getFirst() : null, lineas, Map.of(), false, alTerminar);
+        }, e -> a.avisos().error("No se pudo abrir el surtido: " + AdminContexto.mensaje(e)));
     }
 
     /** Un solo producto para una sucursal, con lo que le falta para su máximo (o 0 para escribirlo). */
@@ -231,15 +255,31 @@ final class DialogoSurtido {
     private static Faltantes faltantes(AdminContexto a, Sucursal s) {
         List<Faltante> enMinimo = new ArrayList<>();
         int sinMaximo = 0;
-        for (var f : a.admin().limites().listar(s.id())) {
+        List<Faltante> porEscribir = new ArrayList<>();
+        Map<String, BigDecimal> hay = new LinkedHashMap<>();
+        List<ProductoCatalogo> enAlmacen = new ArrayList<>();
+        for (var e : a.admin().almacen().existencias()) {
+            if (e.producto().activo() && e.existencia().signum() > 0) {
+                hay.put(e.producto().id(), e.existencia());
+                enAlmacen.add(e.producto());
+            }
+        }
+        var suyos = a.admin().limites().listar(s.id());
+        if (suyos.isEmpty()) {
+            enAlmacen.forEach(p -> porEscribir.add(new Faltante(p, BigDecimal.ZERO, hay.get(p.id()))));
+        }
+        for (var f : suyos) {
             if (f.enMinimo()) {
                 enMinimo.add(new Faltante(f.producto(), f.maximo().subtract(f.existencia()),
                         a.admin().almacen().existencia(f.producto().id(), a.admin().almacen().almacenId())));
             } else if (f.maximo().signum() == 0 && f.existencia().signum() <= 0) {
                 sinMaximo++;
+                if (hay.containsKey(f.producto().id())) {
+                    porEscribir.add(new Faltante(f.producto(), BigDecimal.ZERO, hay.get(f.producto().id())));
+                }
             }
         }
-        return new Faltantes(enMinimo, sinMaximo);
+        return new Faltantes(enMinimo, sinMaximo, porEscribir.size() > MAXIMO_POR_ESCRIBIR ? List.of() : porEscribir);
     }
 
     /**
@@ -414,7 +454,7 @@ final class DialogoSurtido {
             int sinPrecio = 0;
             for (Linea l : lineas) {
                 // Hasta que se conoce el costo no se sabe si el margen le va a dar precio.
-                boolean falta = l.costeo != null && !l.preciosCompletos();
+                boolean falta = l.costeo != null && l.base().signum() > 0 && !l.preciosCompletos();
                 l.botonPrecios.setText(resumenPrecios(l));
                 String origen = l.promedio ? "Promedio de lo que ya tiene" : l.todoConMargen() ? "Sale de tu margen" : "";
                 l.origenPrecios.setText(origen);
@@ -441,7 +481,9 @@ final class DialogoSurtido {
             for (Linea l : lineas) {
                 BigDecimal base = l.base();
                 boolean porCargar = verificando[0] && l.pedido != null;
-                l.cantidad.pseudoClassStateChanged(ERROR, (base.signum() <= 0 && !porCargar)
+                // Sin cantidad todavía no es un error: se está llenando la lista.
+                boolean enBlanco = l.cantidad.getText() == null || l.cantidad.getText().isBlank();
+                l.cantidad.pseudoClassStateChanged(ERROR, (base.signum() <= 0 && !porCargar && !enBlanco)
                         || (l.costeo != null && !l.costeo.suficiente()));
                 if (verificando[0]) {
                     String texto;
@@ -473,7 +515,10 @@ final class DialogoSurtido {
             pintarPrecios.run();
             resumenCarga.setVisible(verificando[0]);
             resumenCarga.setText("Carga verificada: " + completos + " de " + conPedido + " completos");
-            numProductos.setText(lineas.isEmpty() ? "Sin productos" : lineas.size() == 1 ? "1 producto" : lineas.size() + " productos");
+            long conCantidad = lineas.stream().filter(l -> l.base().signum() > 0).count();
+            numProductos.setText(lineas.isEmpty() ? "Sin productos" : conCantidad == lineas.size()
+                    ? Texto.plural(lineas.size(), "producto", "productos")
+                    : conCantidad + " de " + Texto.plural(lineas.size(), "producto", "productos") + " con cantidad");
             List<Linea> copia = List.copyOf(lineas);
             Map<Linea, BigDecimal> cantidades = new HashMap<>();
             copia.forEach(l -> cantidades.put(l, l.base()));
@@ -512,7 +557,8 @@ final class DialogoSurtido {
                     l.costo.setText(Dinero.formatear(l.costeo.costoCentavos()));
                     boolean insuficiente = !l.costeo.suficiente();
                     l.cantidad.pseudoClassStateChanged(ERROR, insuficiente
-                            || (l.base().signum() <= 0 && !(verificando[0] && l.pedido != null)));
+                            || (l.base().signum() <= 0 && !l.cantidad.getText().isBlank()
+                            && !(verificando[0] && l.pedido != null)));
                     l.existencia.setText("En almacén: " + Cantidades.formatear(l.producto.unidad(), l.costeo.disponible()));
                     l.existencia.pseudoClassStateChanged(ERROR, insuficiente);
                     l.interno = c.internos().get(l);
@@ -597,7 +643,8 @@ final class DialogoSurtido {
                 return;
             }
             Linea l = new Linea(p);
-            l.cantidad.setText(Cantidades.aCaptura(p.unidad(), cantidad));
+            l.cantidad.setText(cantidad.signum() == 0 ? "" : Cantidades.aCaptura(p.unidad(), cantidad));
+            l.cantidad.setPromptText("0");
             Campos.soloNumeros(l.cantidad, 0);
             l.cantidad.setPrefColumnCount(5);
             l.cantidad.setAlignment(Pos.CENTER_RIGHT);
@@ -772,9 +819,36 @@ final class DialogoSurtido {
                 escaneando[0] = false;
                 enBloque[0] = false;
             }
+            int porEscribir = 0;
+            if (agregados == 0 && sinAlmacen.isEmpty()) {
+                // No se sabe cuánto le toca, pero sí qué hay para mandarle: se pone y solo se escribe la cantidad.
+                boolean unica = destinos.size() == 1;
+                escaneando[0] = true;
+                enBloque[0] = true;
+                try {
+                    for (Faltante f : faltantes.porEscribir()) {
+                        if (lineas.stream().noneMatch(l -> l.producto.id().equals(f.producto().id()))) {
+                            agregarLinea.accept(f.producto(), unica ? f.enAlmacen() : BigDecimal.ZERO);
+                            porEscribir++;
+                        }
+                    }
+                } finally {
+                    escaneando[0] = false;
+                    enBloque[0] = false;
+                }
+            }
             redibujar[0].run();
             if (agregados > 0) {
                 d.marcarCambios();
+            }
+            if (porEscribir > 0) {
+                ultimaLectura.setText(destinos.size() == 1
+                        ? "Aquí está lo que hay en el almacén: cambia la cantidad, o quita lo que no vas a mandar."
+                        : "Esto hay en el almacén: escribe cuánto le mandas. Lo que dejes sin cantidad no se manda.");
+                ultimaLectura.setVisible(true);
+                llenarMinimos.setVisible(false); // ya está todo en la lista
+                lineas.getFirst().cantidad.requestFocus();
+                return;
             }
             String sinMaximo = faltantes.sinMaximo() == 0 ? "" : " " + Texto.plural(faltantes.sinMaximo(),
                     "producto no tiene máximo: agrégalo", "productos no tienen máximo: agrégalos")
@@ -808,9 +882,10 @@ final class DialogoSurtido {
             }
             minimos.cargar(() -> faltantes(a, destino), f -> {
                 int n = f.enMinimo().size();
-                llenarMinimos.setText(n == 0 ? textoMinimos : textoMinimos + " · " + n);
-                llenarMinimos.setDisable(n == 0);
-                llenarMinimos.setVisible(n > 0);
+                int otros = f.porEscribir().size();
+                llenarMinimos.setText(n > 0 ? textoMinimos + " · " + n : "Ver lo que hay para mandarle · " + otros);
+                llenarMinimos.setDisable(n + otros == 0);
+                llenarMinimos.setVisible(n + otros > 0);
                 if (agregarlos) {
                     llenarCon.accept(destino, f);
                 }
@@ -939,21 +1014,28 @@ final class DialogoSurtido {
                     return;
                 }
             }
-            Linea sinPrecio = lineas.stream().filter(l -> !l.preciosCompletos()).findFirst().orElse(null);
+            // Lo que se dejó sin cantidad no se manda (al verificar la carga ya se quitó arriba).
+            List<Linea> enviar = lineas.stream().filter(l -> !l.cantidad.getText().isBlank()).toList();
+            if (enviar.isEmpty()) {
+                d.mostrarError("Escribe cuánto mandas de al menos un producto.");
+                lineas.getFirst().cantidad.requestFocus();
+                return;
+            }
+            Linea sinPrecio = enviar.stream().filter(l -> !l.preciosCompletos()).findFirst().orElse(null);
             if (sinPrecio != null) {
                 d.mostrarError("Falta el precio de venta de " + sinPrecio.producto.nombre() + ": escríbelo en su renglón.");
                 sinPrecio.botonPrecios.requestFocus();
                 return;
             }
             Sucursal destino = sucursal.getValue();
-            List<SurtidoService.Linea> datos = lineas.stream()
+            List<SurtidoService.Linea> datos = enviar.stream()
                     .map(l -> new SurtidoService.Linea(l.producto, l.base(), l.precios)).toList();
             SurtidoService.FormaPago forma = pago.getValor() == Pago.CREDITO ? SurtidoService.FormaPago.CREDITO
                     : SurtidoService.FormaPago.EFECTIVO;
             String textoNotas = notas.getText();
             // Se aprueban solo las órdenes cuyo producto sigue en el surtido; las demás quedan pendientes.
             java.util.Set<String> surtidos = new java.util.HashSet<>();
-            lineas.forEach(l -> surtidos.add(l.producto.id()));
+            enviar.forEach(l -> surtidos.add(l.producto.id()));
             List<String> ordenIds = new ArrayList<>(ordenes.entrySet().stream().filter(e -> surtidos.contains(e.getValue()))
                     .map(Map.Entry::getKey).toList());
             // Si la sucursal ya tenía órdenes pendientes de estos productos, este surtido las atiende:
@@ -966,7 +1048,15 @@ final class DialogoSurtido {
                 }
             }
             int extra = atendidasExtra;
-            d.enviar(() -> a.admin().surtidos().registrarConOrdenes(destino, forma, datos, textoNotas, a.usuario(), ordenIds), detalle -> {
+            boolean[] estrenando = {false};
+            // Sin camiones nadie escanea el QR: se ahorra esa ventana (sigue en el menú ⋯ del surtido).
+            boolean[] hayRutas = {true};
+            d.enviar(() -> {
+                hayRutas[0] = !a.admin().sucursales().rutas().isEmpty();
+                estrenando[0] = a.admin().puestaEnMarcha().revisar().sinSurtir().stream()
+                        .anyMatch(s -> s.id().equals(destino.id()));
+                return a.admin().surtidos().registrarConOrdenes(destino, forma, datos, textoNotas, a.usuario(), ordenIds);
+            }, detalle -> {
                 d.cerrar();
                 a.avisos().exito((!aprobando ? "Surtido registrado" : ordenIds.size() > 1 ? ordenIds.size()
                         + " órdenes surtidas" : "Orden surtida") + " · Folio "
@@ -976,9 +1066,11 @@ final class DialogoSurtido {
                 a.refrescarContadores().run();
                 a.ctx().sincronizador().revisarAhora();
                 alTerminar.run();
-                // Al cerrar el ticket sale el QR del pedido para que el chofer lo escanee (sucursal o ruta).
-                Runnable mostrarQr = () -> com.cremerias.puntoventa.ui.componentes.DialogoQrPedido.mostrar(a.dialogos(),
-                        "Surtido " + detalle.resumen().folio() + " · " + detalle.resumen().sucursal(), datos, null);
+                // Al cerrar el ticket sale el QR del pedido para que el chofer lo escanee, si hay camiones.
+                boolean estrena = estrenando[0];
+                Runnable despues = estrena ? () -> SiguientePaso.trasPrimerSurtido(a, destino, alTerminar) : () -> { };
+                Runnable mostrarQr = !hayRutas[0] ? despues : () -> com.cremerias.puntoventa.ui.componentes.DialogoQrPedido.mostrar(a.dialogos(),
+                        "Surtido " + detalle.resumen().folio() + " · " + detalle.resumen().sucursal(), datos, despues);
                 DialogoTicket.mostrar(a.dialogos(), a.avisos(), "Surtido " + detalle.resumen().folio(),
                         detalle.resumen().sucursal() + " · " + Dinero.formatear(detalle.resumen().costoCentavos()),
                         TicketTexto.lineasSurtido(detalle), mostrarQr);

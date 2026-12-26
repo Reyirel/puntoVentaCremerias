@@ -63,6 +63,7 @@ public class Navegador {
         lienzo.heightProperty().addListener((o, a, b) -> ajustarLienzo());
         Scene scene = new Scene(lienzo, 1200, 760);
         com.cremerias.puntoventa.ui.componentes.Accesibilidad.instalar(scene);
+        com.cremerias.puntoventa.ui.componentes.TextoCompleto.instalar(scene);
         // Ctrl + / Ctrl − / Ctrl 0 en cualquier pantalla, como en un navegador.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (!e.isShortcutDown()) {
@@ -75,6 +76,13 @@ public class Navegador {
                 cambiarTamano(-1);
             } else if (tecla == KeyCode.DIGIT0 || tecla == KeyCode.NUMPAD0) {
                 fijarTamano(100);
+            } else if (tecla == KeyCode.Z && !e.isShiftDown() && !dialogos.hayAbierto()
+                    && !(scene.getFocusOwner() instanceof javafx.scene.control.TextInputControl campo
+                    && campo.isUndoable())) {
+                // Donde se está escribiendo, Ctrl + Z sigue corrigiendo lo escrito.
+                if (!avisos.deshacer()) {
+                    return;
+                }
             } else {
                 return;
             }
@@ -84,6 +92,7 @@ public class Navegador {
         temaOscuro = contexto.preferencias().temaOscuro();
         Temas.aplicar(scene, temaOscuro);
         Diseno.movimientoReducidoProperty().set(Diseno.movimientoReducido() || contexto.preferencias().movimientoReducido());
+        aplicarModoLigero();
         Impresion.configurar(contexto.preferencias().ticketEnNegritas(),
                 negritas -> this.contexto.preferencias().guardarTicketEnNegritas(negritas));
         tamano = Math.max(TAMANOS[0], Math.min(TAMANOS[TAMANOS.length - 1], contexto.preferencias().tamano()));
@@ -207,9 +216,18 @@ public class Navegador {
     }
 
     /** Activa o quita las animaciones de transición (se recuerda en este equipo). */
+    /** Las sombras son lo que más tarda en dibujarse en una computadora lenta. */
+    private void aplicarModoLigero() {
+        lienzo.getStyleClass().remove("modo-ligero");
+        if (Diseno.movimientoReducido()) {
+            lienzo.getStyleClass().add("modo-ligero");
+        }
+    }
+
     public void alternarMovimientoReducido() {
         boolean reducido = !Diseno.movimientoReducido();
         Diseno.movimientoReducidoProperty().set(reducido);
+        aplicarModoLigero();
         contexto.preferencias().guardarMovimientoReducido(reducido);
     }
 

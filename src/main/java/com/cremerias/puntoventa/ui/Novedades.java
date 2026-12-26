@@ -1,0 +1,83 @@
+package com.cremerias.puntoventa.ui;
+
+import com.cremerias.puntoventa.model.Rol;
+import com.cremerias.puntoventa.ui.componentes.Dialogo;
+import com.cremerias.puntoventa.ui.componentes.Dialogos;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+import java.util.List;
+
+/** «Qué hay de nuevo»: lo que cambió en la última versión, en pocas palabras y solo lo que le toca a cada quien. */
+final class Novedades {
+
+    /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
+    static final String EDICION = "2026-12-26-d";
+
+    record Novedad(String icono, String titulo, String detalle) {
+    }
+
+    private Novedades() {
+    }
+
+    static List<Novedad> para(Rol rol) {
+        Novedad buscar = new Novedad("mdi2m-magnify", "Buscar es más fácil",
+                "Escribe las palabras en cualquier orden y sin acentos: «oaxaca queso» encuentra «Queso Oaxaca».");
+        Novedad deshacer = new Novedad("mdi2u-undo", "Ctrl + Z deshace",
+                "Cuando un aviso diga «Deshacer», también puedes pulsar Ctrl + Z.");
+        if (rol != Rol.ADMINISTRADOR) {
+            return List.of(buscar, deshacer);
+        }
+        return List.of(
+                new Novedad("mdi2t-truck-delivery-outline", "Surte lo que acabas de comprar",
+                        "Al registrar una compra, «Surtir lo comprado» abre el surtido con los productos ya puestos."),
+                new Novedad("mdi2m-menu", "El menú es más corto",
+                        "Lo que es de lo mismo quedó junto, con pestañas arriba: «Surtir sucursales», «Gastos y sueldos», "
+                                + "«Ventas» y «Rutas y camiones»."),
+                new Novedad("mdi2c-clipboard-list-outline", "Qué pedir",
+                        "En Inicio ves lo que se va a acabar, junto por proveedor. «Copiar pedido» lo deja listo para "
+                                + "pegarlo en WhatsApp."),
+                new Novedad("mdi2c-clipboard-text-outline", "Resumen del día",
+                        "También en Inicio: cuánto vendió cada sucursal y si cuadró su caja, listo para mandar."),
+                new Novedad("mdi2t-tag-text-outline", "Etiquetas de precio",
+                        "En Productos, abre el menú ⋯ de uno o usa «Marcar varios» para imprimirlas con su código."),
+                new Novedad("mdi2f-file-document-outline", "La compra se llena con la factura",
+                        "En «Nueva compra» pulsa «Leer factura» y elige el XML del proveedor: pone los productos, las "
+                                + "cantidades y los costos. También puedes repetir la última compra."),
+                new Novedad("mdi2c-compass-outline", "«Ir a…» encuentra todo",
+                        "Con Ctrl + K también llegas a un producto, una persona, una sucursal o un proveedor."),
+                buscar,
+                new Novedad("mdi2m-microsoft-excel", "Excel con un clic",
+                        "Se guarda solo en Documentos, y ahí mismo lo abres o lo pasas a una USB."));
+    }
+
+    static void mostrar(Dialogos dialogos, Rol rol) {
+        Dialogo d = new Dialogo("Qué hay de nuevo", "Lo último que mejoró en el sistema.", "mdi2s-star-four-points-outline",
+                Dialogo.Tono.ACENTO);
+        d.setPrefWidth(560);
+        VBox lista = new VBox(14);
+        for (Novedad n : para(rol)) {
+            FontIcon icono = new FontIcon(n.icono());
+            icono.getStyleClass().add("ir-a-icono");
+            Label titulo = new Label(n.titulo());
+            titulo.getStyleClass().add("celda-principal");
+            Label detalle = new Label(n.detalle());
+            detalle.getStyleClass().add("texto-secundario");
+            detalle.setWrapText(true);
+            VBox textos = new VBox(2, titulo, detalle);
+            HBox.setHgrow(textos, Priority.ALWAYS);
+            HBox fila = new HBox(14, icono, textos);
+            fila.setAlignment(Pos.TOP_LEFT);
+            lista.getChildren().add(fila);
+        }
+        d.setContenido(lista);
+        d.agregarBoton("Entendido", null, d::cerrar, "accent");
+        d.setAlConfirmar(d::cerrar);
+        d.setAlCancelar(d::cerrar);
+        dialogos.mostrar(d);
+    }
+}

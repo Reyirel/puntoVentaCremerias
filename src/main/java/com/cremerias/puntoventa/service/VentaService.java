@@ -21,6 +21,7 @@ import com.cremerias.puntoventa.repository.InventarioRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.repository.PreciosRepository;
 import com.cremerias.puntoventa.repository.VentaRepository;
+import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
@@ -336,8 +337,8 @@ public class VentaService {
             throw new ExistenciaInsuficienteException(List.of(new Faltante(p.productoId(), p.nombre(), p.unidadBase(),
                     BigDecimal.ZERO, merma)));
         }
-        String motivo = "Merma de " + p.nombre() + " (" + p.mermaPct().stripTrailingZeros().toPlainString()
-                + " %) al vender en " + folioVenta;
+        String motivo = "Merma de " + p.nombre() + " (" + Cantidades.formatear(p.unidadBase(), merma)
+                + ") al vender en " + folioVenta;
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO mermas (id, folio, producto_id, sucursal_id, cantidad, costo_centavos, motivo, usuario_id, fecha)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {

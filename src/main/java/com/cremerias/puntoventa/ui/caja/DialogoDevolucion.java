@@ -198,6 +198,13 @@ final class DialogoDevolucion {
         });
         todo.setVisible(renglones.stream().filter(x -> !x.cantidad.isDisabled()).count() > 0);
         todo.setManaged(todo.isVisible());
+        // Un ticket de una sola pieza no deja duda de qué regresa.
+        if (renglones.size() == 1 && venta.renglones().getFirst().unidad() == Unidad.PZA
+                && venta.renglones().getFirst().disponible().compareTo(java.math.BigDecimal.ONE) == 0) {
+            todo.fire();
+            todo.setVisible(false);
+            todo.setManaged(false);
+        }
 
         Segmentado<DevolucionService.Tipo> tipo = new Segmentado<DevolucionService.Tipo>()
                 .opcion(DevolucionService.Tipo.DEVOLUCION, "Devolución", "mdi2c-cash-refund")

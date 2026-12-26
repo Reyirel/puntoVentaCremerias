@@ -59,7 +59,7 @@ final class MarcarVarios {
         tabla.tabla().getColumns().add(0, columna);
 
         boton.setTooltip(new javafx.scene.control.Tooltip(
-                "Marca varios productos y cámbiales la categoría, la marca o habilítalos de un jalón"));
+                "Marca varios productos para imprimir sus etiquetas o cambiarles la categoría o la marca de un jalón"));
         boton.setOnAction(e -> setActivo(!activo));
 
         cuantos.getStyleClass().add("barra-seleccion-cuantos");
@@ -73,7 +73,10 @@ final class MarcarVarios {
         deshabilitar.setOnAction(e -> cambiarActivo(false));
         habilitar = Ui.secundario("Habilitar", "mdi2e-eye-outline");
         habilitar.setOnAction(e -> cambiarActivo(true));
-        acciones.addAll(List.of(categoria, marca, deshabilitar, habilitar));
+        Button etiquetas = Ui.secundario("Etiquetas", "mdi2t-tag-text-outline");
+        etiquetas.setTooltip(new javafx.scene.control.Tooltip("Imprimir la etiqueta de precio de los marcados"));
+        etiquetas.setOnAction(e -> DialogoEtiquetas.abrir(a, elegidos()));
+        acciones.addAll(List.of(etiquetas, categoria, marca, deshabilitar, habilitar));
 
         todos.setOnAction(e -> {
             for (ProductoCatalogo p : tabla.visibles()) {

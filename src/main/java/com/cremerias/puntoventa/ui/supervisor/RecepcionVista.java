@@ -297,7 +297,7 @@ public class RecepcionVista {
             Runnable registrar = () -> d.enviar(() -> ctx.admin().recepciones().recibir(recepcionId, p.surtidoId(), lineas,
                     texto, supervisor), folio -> {
                 d.cerrar();
-                avisos.exito("Surtido " + p.folio() + " recibido · Folio " + folio);
+                avisos.exito("Surtido " + p.folio() + " recibido");
                 ctx.catalogo().recargar();
                 ctx.sincronizador().revisarAhora();
                 actualizar();

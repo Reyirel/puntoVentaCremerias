@@ -204,4 +204,23 @@ class ComprasTest extends EscenarioBase {
         assertThrows(IllegalArgumentException.class, () -> comprar(linea("Queso Oaxaca", null, "1", "0", 100)));
         assertEquals(0, numero("SELECT COUNT(*) FROM compras"));
     }
+
+    @Test
+    void seRepiteSoloLoDeLaUltimaCompraDeEseProveedor() {
+        assertTrue(admin.compras().ultimaCompra(lala.id()).isEmpty());
+        comprar(linea("Queso Oaxaca", null, "20", "0", 13500));
+        comprar(linea("Leche entera 1 L", caja(), "10", "0", 30000), linea("Leche entera 1 L", null, "6", "0", 2700));
+        String leche = catalogoAdmin("Leche entera 1 L").id();
+        assertEquals(List.of(new CompraService.Comprado(leche, caja().id()), new CompraService.Comprado(leche, null)),
+                admin.compras().ultimaCompra(lala.id()));
+    }
+
+    @Test
+    void laMismaFacturaDelMismoProveedorSeReconoce() {
+        assertTrue(admin.compras().conDocumento(lala.id(), "F-1001").isEmpty());
+        var compra = comprar(linea("Queso Oaxaca", null, "20", "0", 13500));
+        assertEquals(compra.resumen().folio(), admin.compras().conDocumento(lala.id(), " f-1001 ").orElseThrow().folio());
+        assertTrue(admin.compras().conDocumento("otro", "F-1001").isEmpty());
+        assertTrue(admin.compras().conDocumento(lala.id(), " ").isEmpty(), "sin número no hay con qué comparar");
+    }
 }

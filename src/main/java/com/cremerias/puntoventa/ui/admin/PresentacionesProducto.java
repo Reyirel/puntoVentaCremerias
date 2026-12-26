@@ -7,6 +7,7 @@ import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.MedidaEnNombre;
+import com.cremerias.puntoventa.util.MermaGramos;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Pos;
@@ -20,6 +21,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -28,6 +30,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Las presentaciones de un producto en su formulario: cada forma de venderlo, cuánto trae y su código de
@@ -47,7 +50,13 @@ final class PresentacionesProducto {
         final TextField contenido = new TextField();
         final UnidadCaptura unidad = new UnidadCaptura(contenido, null);
         final TextField codigo = new TextField();
+        /** Gramos que se pierden de lo que trae (a granel, de cada kilo). */
         final TextField merma = new TextField();
+        final Label unidadMerma = new Label();
+        /** Como estaba guardada y como se mostró: si nadie la cambia, se guarda idéntica. */
+        BigDecimal mermaGuardada = BigDecimal.ZERO;
+        String mermaMostrada = "";
+        BigDecimal contenidoGuardado;
         final RadioButton principal = new RadioButton();
         final CheckBox activa = new CheckBox();
         final Button quitar = new Button(null, new FontIcon("mdi2t-trash-can-outline"));
@@ -61,7 +70,10 @@ final class PresentacionesProducto {
         }
     }
 
+    private static final BigDecimal GRAMOS_POR_KILO = BigDecimal.valueOf(1000);
+
     private final Runnable alCambiar;
+    private final Supplier<BigDecimal> pesoPieza;
     private final ToggleGroup principales = new ToggleGroup();
     private final List<Fila> filas = new ArrayList<>();
     private final List<String> eliminadas = new ArrayList<>();
@@ -72,9 +84,13 @@ final class PresentacionesProducto {
     private final VBox nodo;
     private Unidad unidad;
 
-    /** @param alCambiar al agregar o quitar una presentación */
-    PresentacionesProducto(Unidad unidad, Runnable alCambiar) {
+    /**
+     * @param pesoPieza gramos de una pieza (null si aún no se escribe): con él se calcula la merma de lo que va por pieza
+     * @param alCambiar al agregar o quitar una presentación
+     */
+    PresentacionesProducto(Unidad unidad, Supplier<BigDecimal> pesoPieza, Runnable alCambiar) {
         this.unidad = unidad;
+        this.pesoPieza = pesoPieza;
         this.alCambiar = alCambiar;
         grid.getStyleClass().add("grid-presentaciones");
         agregar.setOnAction(e -> {
@@ -91,7 +107,7 @@ final class PresentacionesProducto {
         return nodo;
     }
 
-    /** Si alguna pierde algo al prepararse (ej. queso rallado): muestra en cada una su porcentaje. */
+    /** Si alguna pierde algo al prepararse (ej. queso rallado): muestra en cada una cuántos gramos. */
     BooleanProperty conMermaProperty() {
         return conMerma;
     }
@@ -122,7 +138,11 @@ final class PresentacionesProducto {
                 f.automatico = null; // ya se vende así: cambiarle el nombre no cambia lo que trae
             }
             f.codigo.setText(copia || p.codigoBarras() == null ? "" : p.codigoBarras());
-            f.merma.setText(p.mermaPct().signum() == 0 ? "" : p.mermaPct().stripTrailingZeros().toPlainString());
+            f.mermaGuardada = p.mermaPct();
+            f.contenidoGuardado = gramosQueTrae(f);
+            BigDecimal pierde = MermaGramos.aGramos(p.mermaPct(), f.contenidoGuardado);
+            f.mermaMostrada = pierde.signum() == 0 ? "" : pierde.toPlainString();
+            f.merma.setText(f.mermaMostrada);
             f.principal.setSelected(p.principal());
             f.activa.setSelected(p.activo());
         }
@@ -156,7 +176,7 @@ final class PresentacionesProducto {
         return filas.stream().map(f -> new Presentacion(f.id, productoId, f.nombre.getText(), f.granel(),
                 f.granel() ? BigDecimal.ONE : Cantidades.desdeCaptura(unidad, f.contenido.getText()).orElse(null),
                 f.codigo.getText(), f.principal.isSelected(), f.activa.isSelected(),
-                conMerma.get() ? porcentaje(f.merma.getText()) : BigDecimal.ZERO)).toList();
+                conMerma.get() ? merma(f) : BigDecimal.ZERO)).toList();
     }
 
     /** Las que ya existían y se quitaron. */
@@ -182,8 +202,10 @@ final class PresentacionesProducto {
         f.merma.setPromptText("0");
         f.merma.setPrefColumnCount(4);
         f.merma.setAlignment(Pos.CENTER_RIGHT);
-        f.merma.setAccessibleText("Merma al preparar, en porcentaje");
-        Campos.soloNumeros(f.merma, 2);
+        f.merma.setAccessibleText("Merma al preparar, en gramos");
+        Campos.soloNumeros(f.merma, 1);
+        f.unidadMerma.getStyleClass().add("unidad-campo");
+        f.unidadMerma.setMinWidth(Region.USE_PREF_SIZE);
         f.tipo.setPrefWidth(140);
         f.tipo.setMinWidth(140);
         f.tipo.setAccessibleText("Cómo se vende la presentación");
@@ -204,6 +226,7 @@ final class PresentacionesProducto {
         });
         f.tipo.valueProperty().addListener((o, x, t) -> {
             f.contenido.setDisable(f.granel());
+            f.unidadMerma.setText(f.granel() ? "g por kilo" : "g");
             if (f.granel()) {
                 f.contenido.setText("1000");
             }
@@ -270,7 +293,7 @@ final class PresentacionesProducto {
         }
         titulos.add("¿Cuánto trae?");
         if (conMerma.get()) {
-            titulos.add("Merma %");
+            titulos.add("¿Cuánto se pierde?");
         }
         titulos.add("Código de barras");
         if (conActiva) {
@@ -297,7 +320,9 @@ final class PresentacionesProducto {
             }
             celdas.add(Formulario.conUnidad(f.contenido, f.unidad));
             if (conMerma.get()) {
-                celdas.add(f.merma);
+                HBox pierde = new HBox(8, f.merma, f.unidadMerma);
+                pierde.setAlignment(Pos.CENTER_LEFT);
+                celdas.add(pierde);
             }
             celdas.add(f.codigo);
             if (conActiva) {
@@ -312,8 +337,27 @@ final class PresentacionesProducto {
         }
     }
 
-    /** Porcentaje capturado; vacío o inválido = 0 (el servicio valida el rango). */
-    private static BigDecimal porcentaje(String texto) {
+    /** Gramos que trae la presentación; a granel, los de un kilo. Null si todavía no se sabe. */
+    private BigDecimal gramosQueTrae(Fila f) {
+        if (f.granel()) {
+            return GRAMOS_POR_KILO;
+        }
+        BigDecimal cadaUnidad = unidad == Unidad.KG ? GRAMOS_POR_KILO : pesoPieza.get();
+        return cadaUnidad == null ? null : Cantidades.desdeCaptura(unidad, f.contenido.getText())
+                .map(cadaUnidad::multiply).orElse(null);
+    }
+
+    /** La merma escrita en gramos, como se guarda (el servicio revisa que no sea más de lo que trae). */
+    private BigDecimal merma(Fila f) {
+        BigDecimal contenido = gramosQueTrae(f);
+        boolean igual = f.merma.getText() != null && f.merma.getText().strip().equals(f.mermaMostrada)
+                && (contenido == null ? f.contenidoGuardado == null
+                : f.contenidoGuardado != null && contenido.compareTo(f.contenidoGuardado) == 0);
+        return igual ? f.mermaGuardada : MermaGramos.aPorcentaje(numero(f.merma.getText()), contenido);
+    }
+
+    /** Número capturado; vacío o inválido = 0. */
+    private static BigDecimal numero(String texto) {
         if (texto == null || texto.isBlank()) {
             return BigDecimal.ZERO;
         }

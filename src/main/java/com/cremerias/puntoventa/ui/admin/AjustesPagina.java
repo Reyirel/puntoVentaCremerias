@@ -78,7 +78,6 @@ public class AjustesPagina extends Pagina {
     private TablaDatos<AjusteService.Ajuste> ajustes;
     private ResumenMetricas.Metrica metricaPerdida;
     private ResumenMetricas.Metrica metricaSobrante;
-    private ResumenMetricas.Metrica metricaAjustes;
     private BarraHerramientas barraTransformaciones;
     private TablaDatos<TransformacionService.Transformacion> transformaciones;
     private TablaDatos<ReconciliacionService.Negativo> negativos;
@@ -163,9 +162,9 @@ public class AjustesPagina extends Pagina {
             principal.setText(pestanaTransformaciones.isSelected() ? "Convertir un producto" : "Nuevo ajuste");
         });
         barraAjustes.agregar(periodo);
+        pestanaNegativos.setVisible(false);
+        pestanaNegativos.setManaged(false);
         if (fija != null) {
-            pestanaNegativos.setVisible(false);
-            pestanaNegativos.setManaged(false);
             ubicacion.setVisible(false);
             ubicacion.setManaged(false);
         }
@@ -179,7 +178,6 @@ public class AjustesPagina extends Pagina {
         ResumenMetricas resumen = new ResumenMetricas();
         metricaPerdida = resumen.agregar("Pérdidas (lo que costó)").principal();
         metricaSobrante = resumen.agregar("Sobrantes (lo que costó)");
-        metricaAjustes = resumen.agregar("Ajustes");
         barraAjustes = new BarraHerramientas();
         barraAjustes.buscador("Buscar folio o producto");
         ubicacion = barraAjustes.filtro("Ubicación", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre()
@@ -221,15 +219,13 @@ public class AjustesPagina extends Pagina {
 
     private void filtrarAjustes() {
         String t = barraAjustes.busqueda();
-        ajustes.setFiltro(x -> t.isEmpty() || Texto.contiene(x.folio(), t) || Texto.contiene(x.producto(), t)
-                || Texto.contiene(x.documento(), t) || Texto.contiene(x.nota(), t) || Texto.contiene(x.sucursal(), t));
+        ajustes.setFiltro(x -> Texto.contiene(t, x.folio(), x.producto(), x.documento(), x.nota(), x.sucursal()));
         List<AjusteService.Ajuste> visibles = ajustes.visibles();
         long perdida = -visibles.stream().filter(x -> x.costoCentavos() < 0).mapToLong(AjusteService.Ajuste::costoCentavos).sum();
         long sobrante = visibles.stream().filter(x -> x.costoCentavos() > 0).mapToLong(AjusteService.Ajuste::costoCentavos).sum();
         metricaPerdida.setValor(Dinero.formatear(perdida)).setContexto("Faltantes, caducidad, daños y otras salidas")
                 .setTono(perdida > 0 ? Etiqueta.Tono.PELIGRO : null);
-        metricaSobrante.setValor(Dinero.formatear(sobrante)).setContexto("Sobrantes y otras entradas");
-        metricaAjustes.setValor(visibles.size()).setContexto(periodoTexto());
+        metricaSobrante.setValor(Dinero.formatear(sobrante)).setContexto(periodoTexto());
         barraAjustes.exportar(ajustes, "Ajustes de inventario");        barraAjustes.setResultados(ajustes.mostrados() == ajustes.total() ? Texto.plural(ajustes.total(), "ajuste", "ajustes")
                 : Texto.numero(ajustes.mostrados()) + " de " + Texto.plural(ajustes.total(), "ajuste", "ajustes"));
     }
@@ -422,7 +418,7 @@ public class AjustesPagina extends Pagina {
         transformaciones.dosLineas("Se obtuvo", TransformacionService.Transformacion::destino,
                 t -> Cantidades.formatear(t.unidadDestino(), t.cantidadDestino())).flexible(180);
         transformaciones.formato("Merma", TransformacionService.Transformacion::merma,
-                (t, v) -> Cantidades.formatear(t.unidadOrigen(), v) + " (" + porcentaje(v, t.cantidadOrigen()) + ")")
+                (t, v) -> Cantidades.formatear(t.unidadOrigen(), v))
                 .numero().ancho(136).ayuda("Lo consumido que no quedó en el producto nuevo.");
         transformaciones.formato("Costo", TransformacionService.Transformacion::costoCentavos,
                         (t, v) -> Dinero.formatear(v)).numero().ancho(120)
@@ -440,24 +436,15 @@ public class AjustesPagina extends Pagina {
         return new VBox(panel);
     }
 
-    private static String porcentaje(BigDecimal parte, BigDecimal total) {
-        if (total == null || total.signum() == 0) {
-            return "0 %";
-        }
-        return parte.multiply(BigDecimal.valueOf(100)).divide(total, 1, RoundingMode.HALF_UP).stripTrailingZeros()
-                .toPlainString() + " %";
-    }
-
     private void filtrarTransformaciones() {
         String t = barraTransformaciones.busqueda();
-        transformaciones.setFiltro(x -> t.isEmpty() || Texto.contiene(x.folio(), t) || Texto.contiene(x.origen(), t)
-                || Texto.contiene(x.destino(), t));
+        transformaciones.setFiltro(x -> Texto.contiene(t, x.folio(), x.origen(), x.destino()));
         barraTransformaciones.exportar(transformaciones, "Transformaciones");        barraTransformaciones.setResultados(Texto.plural(transformaciones.mostrados(), "transformación", "transformaciones"));
     }
 
     private void transformar() {
         Dialogo d = new Dialogo("Convertir un producto",
-                "El producto de origen sale de sus lotes y el nuevo entra con todo su costo; la merma queda registrada.",
+                "El producto de origen sale del inventario y el nuevo entra con todo su costo; la merma queda registrada.",
                 "mdi2s-swap-horizontal", Dialogo.Tono.ACENTO);
         d.setPrefWidth(660);
         String id = Ids.nuevo();
@@ -494,7 +481,7 @@ public class AjustesPagina extends Pagina {
         GridPane precios = new GridPane(12, 8);
         Map<String, CampoDinero> camposPrecio = new HashMap<>();
         VBox seccionPrecios = Formulario.seccionSeparada("Precio de venta en la sucursal",
-                "El lote nuevo se vende con estos precios.", precios);
+                "Lo nuevo se vende con estos precios.", precios);
         seccionPrecios.managedProperty().bind(seccionPrecios.visibleProperty());
         TextField nota = new TextField();
         nota.setPromptText("Ej. Se rebanó para la vitrina");
@@ -517,7 +504,7 @@ public class AjustesPagina extends Pagina {
                 return;
             }
             BigDecimal m = TransformacionService.merma(co.get(), cd.get(), eq.get());
-            merma.setText(Cantidades.formatear(o.unidad(), m.max(BigDecimal.ZERO)) + " · " + porcentaje(m.max(BigDecimal.ZERO), co.get()));
+            merma.setText(Cantidades.formatear(o.unidad(), m.max(BigDecimal.ZERO)));
             detalleMerma.setText(m.signum() < 0 ? "No alcanza: para " + Cantidades.formatear(dd.unidad(), cd.get())
                     + " se necesitan " + Cantidades.formatear(o.unidad(), cd.get().multiply(eq.get())) + "."
                     : "Se usan " + Cantidades.formatear(o.unidad(), co.get()) + " y quedan "
@@ -637,32 +624,32 @@ public class AjustesPagina extends Pagina {
                 .flexible(220);
         negativos.cantidad("Existencia", ReconciliacionService.Negativo::existencia, ReconciliacionService.Negativo::unidad)
                 .ancho(140);
-        negativos.numero("Lotes en negativo", ReconciliacionService.Negativo::lotesNegativos, String::valueOf).ancho(150);
+        negativos.numero("Entradas en negativo", ReconciliacionService.Negativo::lotesNegativos, String::valueOf).ancho(150);
         negativos.etiqueta("Qué hacer", n -> n.soloLotes() ? 0 : 1,
-                v -> v == 0 ? "Reacomodar lotes" : "Contar y ajustar",
+                v -> v == 0 ? "Acomodar entradas" : "Contar y ajustar",
                 v -> v == 0 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.PELIGRO).ancho(170);
         negativos.acciones(
-                Accion.<ReconciliacionService.Negativo>boton("mdi2s-swap-vertical", "Reacomodar lotes", this::reacomodar)
+                Accion.<ReconciliacionService.Negativo>boton("mdi2s-swap-vertical", "Acomodar entradas", this::reacomodar)
                         .si(ReconciliacionService.Negativo::soloLotes),
                 Accion.<ReconciliacionService.Negativo>boton("mdi2c-clipboard-edit-outline", "Registrar ajuste",
                         n -> ajustar(ubicaciones.stream().filter(s -> s.id().equals(n.sucursalId())).findFirst().orElse(null),
                                 productos.stream().filter(p -> p.id().equals(n.productoId())).findFirst().orElse(null),
                                 AjusteService.Motivo.CORRECCION)).si(n -> !n.soloLotes()));
         negativos.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "Sin existencias negativas.",
-                "Todo cuadra: ningún producto ni lote quedó por debajo de cero.").compacto());
+                "Todo cuadra: ningún producto quedó por debajo de cero.").compacto());
         VBox panel = Ui.panelTabla(null, negativos);
         VBox.setVgrow(panel, Priority.ALWAYS);
         HBox nota = Formulario.nota("mdi2i-information-outline",
                 "Pasa cuando dos cajas sin conexión venden las mismas últimas piezas. En «Qué hacer» está cómo corregirlo: "
-                        + "reacomodar los lotes, o contar el producto y registrar el ajuste.", "aviso");
+                        + "acomodar las entradas, o contar el producto y registrar el ajuste.", "aviso");
         return new VBox(Diseno.ESPACIO_M, nota, panel);
     }
 
     private void reacomodar(ReconciliacionService.Negativo n) {
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Reacomodar los lotes de " + n.producto() + "?",
-                "El faltante de los lotes en negativo pasa a los lotes más antiguos con existencia en " + n.sucursal()
+        DialogoConfirmacion.mostrar(a.dialogos(), "¿Acomodar las entradas de " + n.producto() + "?",
+                "El faltante pasa a las entradas más antiguas que quedan en " + n.sucursal()
                         + ". La existencia total no cambia.", "Reacomodar", false,
-                () -> a.enFondo("Lotes reacomodados", () -> a.ctx().reconciliacion().reacomodarLotes(n.sucursalId(),
+                () -> a.enFondo("Entradas acomodadas", () -> a.ctx().reconciliacion().reacomodarLotes(n.sucursalId(),
                         n.productoId(), a.usuario()), this::cargar));
     }
 
@@ -711,6 +698,10 @@ public class AjustesPagina extends Pagina {
             transformaciones.setDatos(datos.transformaciones());
             negativos.setDatos(datos.negativos());
             Pestanas.setContador(pestanaNegativos, datos.negativos().size(), true);
+            // Solo sale cuando hay algo que corregir (o mientras se está viendo).
+            boolean hayNegativos = !datos.negativos().isEmpty() || pestanaNegativos.isSelected();
+            pestanaNegativos.setVisible(hayNegativos);
+            pestanaNegativos.setManaged(hayNegativos);
             filtrarAjustes();
             filtrarTransformaciones();
         }, e -> {

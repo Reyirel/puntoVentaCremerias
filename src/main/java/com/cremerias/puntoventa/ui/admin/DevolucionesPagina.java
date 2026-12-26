@@ -58,7 +58,6 @@ public class DevolucionesPagina extends Pagina {
     private TablaDatos<DevolucionService.Resumen> clientes;
     private TablaDatos<DevolucionSucursalService.Resumen> sucursales;
     private ResumenMetricas.Metrica metricaReembolsado;
-    private ResumenMetricas.Metrica metricaDevoluciones;
     private ResumenMetricas.Metrica metricaPerdida;
     private ResumenMetricas.Metrica metricaSucursales;
     private HBox periodo;
@@ -103,7 +102,6 @@ public class DevolucionesPagina extends Pagina {
                 : "Lo que regresaron los clientes de " + fija.nombre() + ".", nueva);
         ResumenMetricas resumen = new ResumenMetricas();
         metricaReembolsado = resumen.agregar("Reembolsado a clientes").principal();
-        metricaDevoluciones = resumen.agregar("Devoluciones de clientes");
         metricaPerdida = resumen.agregar("No vendible (lo que costó)");
         metricaSucursales = resumen.agregar("De sucursales al almacén");
 
@@ -250,17 +248,12 @@ public class DevolucionesPagina extends Pagina {
 
     private void filtrar() {
         String t = barraClientes.busqueda();
-        clientes.setFiltro(d -> t.isEmpty() || Texto.contiene(d.folio(), t) || Texto.contiene(d.ventaFolio(), t)
-                || Texto.contiene(d.motivo(), t) || Texto.contiene(d.usuario(), t) || Texto.contiene(d.sucursal(), t));
+        clientes.setFiltro(d -> Texto.contiene(t, d.folio(), d.ventaFolio(), d.motivo(), d.usuario(), d.sucursal()));
         String ts = barraSucursales.busqueda();
-        sucursales.setFiltro(d -> ts.isEmpty() || Texto.contiene(d.folio(), ts) || Texto.contiene(d.sucursal(), ts)
-                || Texto.contiene(d.motivo(), ts));
+        sucursales.setFiltro(d -> Texto.contiene(ts, d.folio(), d.sucursal(), d.motivo()));
         List<DevolucionService.Resumen> visibles = clientes.visibles();
         metricaReembolsado.setValor(Dinero.formatear(visibles.stream().mapToLong(DevolucionService.Resumen::reembolsoCentavos)
                 .sum())).setContexto(Formatos.periodo(desde.getValue(), hasta.getValue()));
-        metricaDevoluciones.setValor(visibles.size())
-                .setContexto(Texto.plural(visibles.stream().filter(x -> x.tipo() == DevolucionService.Tipo.CAMBIO).count(),
-                        "cambio", "cambios"));
         long perdida = visibles.stream().mapToLong(DevolucionService.Resumen::costoNoVendibleCentavos).sum();
         metricaPerdida.setValor(Dinero.formatear(perdida)).setContexto("Dañado o caducado")
                 .setTono(perdida > 0 ? Etiqueta.Tono.AVISO : null);

@@ -170,8 +170,7 @@ public class GastosPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         Tipo ti = tipo.getValor();
-        tabla.setFiltro(g -> (t.isEmpty() || Texto.contiene(g.concepto(), t) || Texto.contiene(g.categoria().nombre(), t)
-                || Texto.contiene(g.nota(), t))
+        tabla.setFiltro(g -> Texto.contiene(t, g.concepto(), g.categoria().nombre(), g.nota())
                 && (ti == Tipo.TODOS || (ti == Tipo.FIJOS) == (g.tipo() == TipoGasto.FIJO)));
         long suma = tabla.visibles().stream().mapToLong(Gasto::montoCentavos).sum();
         barra.exportar(tabla, "Gastos");        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : Texto.numero(tabla.mostrados()) + " de ")
@@ -389,7 +388,8 @@ public class GastosPagina extends Pagina {
         d.agregarBoton(nuevoGasto ? "Registrar gasto" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
-        d.setFocoInicial(concepto);
+        // Con el concepto ya puesto solo falta el monto.
+        d.setFocoInicial(nuevoGasto && !concepto.getText().isBlank() ? monto : concepto);
         d.vigilarCambios(fecha, categoria, tipoGasto, concepto, monto, nota);
         a.dialogos().mostrar(d);
     }

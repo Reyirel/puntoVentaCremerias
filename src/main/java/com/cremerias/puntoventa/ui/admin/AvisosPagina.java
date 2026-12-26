@@ -45,11 +45,15 @@ import com.cremerias.puntoventa.ui.componentes.Dialogo;
 public class AvisosPagina extends Pagina {
 
     private static final int MAXIMO_ORDENES = 5;
+    /** Con esto de anticipación todavía da tiempo de que llegue el pedido. */
+    private static final int DIAS_POR_ACABARSE = 3;
 
     /** Todo lo que se muestra, cargado de una vez fuera del hilo de la interfaz. */
     private record Pendientes(List<OrdenRepository.Orden> ordenes, List<AccesoService.Bloqueo> bloqueos,
                               List<SinVentaService.SinVenta> sinVenta, List<Sucursal> sucursales, int negativos,
-                              int diferencias, int sinCodigo, int sinCategoria, int sinCosto) {
+                              int diferencias, int sinCodigo, int sinCategoria, int sinCosto,
+                              int porAcabarse,
+                              List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas) {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
@@ -154,15 +158,23 @@ public class AvisosPagina extends Pagina {
         titulo.getStyleClass().add("inicio-seccion");
         javafx.scene.layout.FlowPane botones = new javafx.scene.layout.FlowPane(12, 12);
         botones.getChildren().addAll(
+                accion("Qué pedir", "Lo que se va a acabar, por proveedor", "mdi2c-clipboard-list-outline",
+                        () -> DialogoQuePedir.abrir(a)),
                 accion("Nueva compra", "Lo que llegó del proveedor", "mdi2c-cart-arrow-down", "compras#nueva"),
                 accion("Nuevo surtido", "Mandar mercancía a una tienda", "mdi2t-truck-delivery-outline", "surtidos#nuevo"),
                 accion("Nuevo producto", "Darlo de alta una sola vez", "mdi2p-package-variant-plus", "productos#nuevo"),
                 accion("Ventas de hoy", "Tickets de todas las sucursales", "mdi2r-receipt-text-outline", "ventas"),
-                accion("Cortes de caja", "Cómo cerraron los cajeros", "mdi2c-calculator-variant-outline", "cortes"));
+                accion("Cortes de caja", "Cómo cerraron los cajeros", "mdi2c-calculator-variant-outline", "cortes"),
+                accion("Resumen del día", "Listo para mandar por WhatsApp", "mdi2c-clipboard-text-outline",
+                        () -> DialogoResumenDia.abrir(a)));
         return new VBox(10, titulo, botones);
     }
 
     private Button accion(String titulo, String detalle, String icono, String destino) {
+        return accion(titulo, detalle, icono, () -> a.irA().accept(destino));
+    }
+
+    private Button accion(String titulo, String detalle, String icono, Runnable alPulsar) {
         FontIcon ico = new FontIcon(icono);
         ico.getStyleClass().add("accion-rapida-icono");
         Label t = new Label(titulo);
@@ -178,7 +190,7 @@ public class AvisosPagina extends Pagina {
         Button b = new Button(null, contenido);
         b.getStyleClass().setAll("button", "accion-rapida");
         b.setAccessibleText(titulo + ". " + detalle);
-        b.setOnAction(e -> a.irA().accept(destino));
+        b.setOnAction(e -> alPulsar.run());
         return b;
     }
 
@@ -197,7 +209,10 @@ public class AvisosPagina extends Pagina {
                 a.ctx().reconciliacion().negativos(a.usuario()).size(),
                 a.admin().recepciones().diferencias(true, a.usuario()).size(),
                 a.admin().completar().contarSinCodigo(), a.admin().completar().contarSinCategoria(),
-                a.admin().completar().contarSinCosto()), p -> {
+                a.admin().completar().contarSinCosto(),
+                new com.cremerias.puntoventa.service.admin.QueComprarService(a.ctx().database())
+                        .sugerencias(DIAS_POR_ACABARSE).size(),
+                com.cremerias.puntoventa.service.admin.EscritosDosFormas.buscar(a.admin().productos().listar())), p -> {
                     ultimos = p;
                     pintar(p);
                 },
@@ -278,6 +293,12 @@ public class AvisosPagina extends Pagina {
             t.add(new Tarea(Grupo.URGENTE, hoy.envios(), palabra(hoy.envios(), "venta de un camión no se pudo registrar",
                     "ventas de los camiones no se pudieron registrar"), "Revisar", () -> a.irA().accept("rutas")));
         }
+        if (p.porAcabarse() > 0) {
+            t.add(new Tarea(Grupo.RAPIDO, p.porAcabarse(), palabra(p.porAcabarse(),
+                    "producto se acaba en menos de " + DIAS_POR_ACABARSE + " días",
+                    "productos se acaban en menos de " + DIAS_POR_ACABARSE + " días"), "Ver qué pedir",
+                    () -> DialogoQuePedir.abrir(a)));
+        }
         if (p.sinCodigo() > 0) {
             t.add(new Tarea(Grupo.RAPIDO, p.sinCodigo(), palabra(p.sinCodigo(),
                     "producto por pieza sin código de barras: no se puede escanear",
@@ -289,6 +310,12 @@ public class AvisosPagina extends Pagina {
                     "producto sin categoría: no sale en los botones de la caja",
                     "productos sin categoría: no salen en los botones de la caja"), "Ponerles categoría",
                     () -> DialogoCompletarDatos.abrir(a, DialogoCompletarDatos.Que.CATEGORIA, this::alMostrar)));
+        }
+        if (!p.dosFormas().isEmpty()) {
+            t.add(new Tarea(Grupo.RAPIDO, p.dosFormas().size(), palabra(p.dosFormas().size(),
+                    "marca o categoría está escrita de dos formas",
+                    "marcas o categorías están escritas de dos formas"), "Juntarlas",
+                    () -> DialogoJuntarEscritos.abrir(a, p.dosFormas(), this::alMostrar)));
         }
         if (p.sinCosto() > 0) {
             t.add(new Tarea(Grupo.CAPTURAR, p.sinCosto(), palabra(p.sinCosto(),
@@ -309,8 +336,14 @@ public class AvisosPagina extends Pagina {
             alDia.visibleProperty().bind(primeros.nodo().visibleProperty().not());
             alDia.managedProperty().bind(alDia.visibleProperty());
             tarjetas.getChildren().setAll(alDia);
+            // Tampoco el título, que quedaría sobre un hueco.
+            porHacer.visibleProperty().bind(primeros.nodo().visibleProperty().not());
+            porHacer.managedProperty().bind(porHacer.visibleProperty());
             return;
         }
+        porHacer.visibleProperty().unbind();
+        porHacer.managedProperty().unbind();
+        mostrar(porHacer, true);
         // Una columna por grupo, en su orden; la primera tarjeta de todas dice «Empieza aquí».
         List<Node> columnas = new ArrayList<>();
         boolean primera = true;

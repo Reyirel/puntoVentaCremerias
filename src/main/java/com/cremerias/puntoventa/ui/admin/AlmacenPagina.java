@@ -17,7 +17,6 @@ import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.MaestroDetalle;
 import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
-import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
@@ -78,7 +77,7 @@ public class AlmacenPagina extends Pagina {
     private BarraHerramientas barra;
     private ComboBox<Estado> estado;
     private ComboBox<String> categoria;
-    private ResumenMetricas.Metrica metricaValor;
+    private String valorAlmacen = "";
     /** Pestañas con su número, como en SIBIM: un clic y sin abrir un desplegable. */
     private final com.cremerias.puntoventa.ui.componentes.Pestanas pestanas = new com.cremerias.puntoventa.ui.componentes.Pestanas();
     private javafx.scene.control.ToggleButton pestanaTodos;
@@ -108,8 +107,6 @@ public class AlmacenPagina extends Pagina {
         VBox pagina = Ui.pagina("Inventario del almacén",
                 "Lo que hay en el almacén y lo que costó. Al surtir sale primero lo más antiguo.", registrar);
 
-        ResumenMetricas resumen = new ResumenMetricas();
-        metricaValor = resumen.agregar("Valor del inventario").principal();
         pestanaTodos = pestanas.agregar("Todos");
         pestanaCon = pestanas.agregar("Con existencia");
         pestanaAgotados = pestanas.agregar("Agotados");
@@ -136,9 +133,9 @@ public class AlmacenPagina extends Pagina {
         tabla.formato("Costo actual", AlmacenService.Existencia::costoActualCentavos,
                         (e, v) -> e.lotesConExistencia() == 0 ? "—" : Dinero.formatear(v) + Formatos.porUnidad(e.producto().unidad()))
                 .numero().ancho(136)
-                .ayuda("Costo del lote más antiguo con existencia: es el que sale primero.");
+                .ayuda("Lo que costó la entrada más antigua que queda: es la que sale primero.");
         tabla.dinero("Valor", AlmacenService.Existencia::valorCentavos).ancho(124)
-                .ayuda("Existencia de cada lote por su costo.");
+                .ayuda("Lo que hay por lo que costó.");
         var columnaEstado = tabla.etiqueta("Estado", this::situacion, s -> s.texto, s -> s.tono).ancho(130);
         var columnaAcciones = tabla.acciones(
                 Accion.<AlmacenService.Existencia>boton("mdi2c-cart-arrow-down", "Comprar este producto",
@@ -172,7 +169,7 @@ public class AlmacenPagina extends Pagina {
             columnaEstado.columna().setVisible(!reducida);
             columnaAcciones.columna().setVisible(!reducida);
         });
-        pagina.getChildren().addAll(resumen, pestanas, maestro);
+        pagina.getChildren().addAll(pestanas, maestro);
         return Ui.ajustable(pagina, maestro, 320);
     }
 
@@ -215,10 +212,10 @@ public class AlmacenPagina extends Pagina {
 
     private void actualizarResumen(List<AlmacenService.Existencia> lista) {
         long valor = lista.stream().mapToLong(AlmacenService.Existencia::valorCentavos).sum();
-        long conExistencia = lista.stream().filter(e -> e.producto().activo() && e.existencia().signum() > 0).count();
+        long conExistencia = lista.stream().filter(e -> e.existencia().signum() > 0).count();
         long agotados = lista.stream().filter(e -> e.producto().activo() && e.existencia().signum() <= 0).count();
-        metricaValor.setValor(Dinero.formatear(valor)).setContexto("Lo que costó lo que hay en el almacén");
-        com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanaTodos, lista.size(), false);
+        valorAlmacen = " · Costó " + Dinero.formatear(valor);
+        com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanaTodos, (int) (conExistencia + agotados), false);
         com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanaCon, (int) conExistencia, false);
         com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanaAgotados, (int) agotados, true);
     }
@@ -235,8 +232,9 @@ public class AlmacenPagina extends Pagina {
                 }
                 && (TODAS.equals(cat) || cat.equals(x.producto().categoria())));
         long valor = tabla.visibles().stream().mapToLong(AlmacenService.Existencia::valorCentavos).sum();
-        barra.exportar(tabla, "Inventario");        barra.setResultados(tabla.mostrados() == tabla.total()
-                ? Texto.plural(tabla.total(), "producto", "productos")
+        barra.exportar(tabla, "Inventario");
+        barra.setResultados(tabla.mostrados() == tabla.total()
+                ? Texto.plural(tabla.total(), "producto", "productos") + valorAlmacen
                 : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "producto", "productos")
                 + " · " + Dinero.formatear(valor));
     }
@@ -245,8 +243,8 @@ public class AlmacenPagina extends Pagina {
         if (busqueda.isEmpty()) {
             return true;
         }
-        return Texto.contiene(p.nombre(), busqueda) || Texto.empieza(p.clave(), busqueda)
-                || Texto.empieza(p.codigoInventario(), busqueda) || Texto.contiene(p.marca(), busqueda)
+        return Texto.contiene(busqueda, p.nombre(), p.marca()) || Texto.empieza(p.clave(), busqueda)
+                || Texto.empieza(p.codigoInventario(), busqueda)
                 || p.presentaciones().stream().anyMatch(pr -> Texto.empieza(pr.codigoBarras(), busqueda));
     }
 
@@ -279,7 +277,7 @@ public class AlmacenPagina extends Pagina {
         VBox existencia = PanelDetalle.cifra("Existencia en el almacén", partes[0], partes[1]);
         VBox datos = new VBox(6,
                 PanelDetalle.dato("Lo que costó", Dinero.formatear(e.valorCentavos())),
-                PanelDetalle.dato("Costo del lote actual", e.lotesConExistencia() == 0 ? "—"
+                PanelDetalle.dato("Costo de lo que sale primero", e.lotesConExistencia() == 0 ? "—"
                         : Dinero.formatear(e.costoActualCentavos()) + Formatos.porUnidad(u)),
                 PanelDetalle.dato("Entradas que quedan", String.valueOf(e.lotesConExistencia())));
 
@@ -316,7 +314,7 @@ public class AlmacenPagina extends Pagina {
                     llenarMovimientos(movimientos, u, d.movimientos());
                 },
                 err -> {
-                    lotes.getChildren().set(1, Ui.texto("No se pudieron cargar los lotes.", "texto-error"));
+                    lotes.getChildren().set(1, Ui.texto("No se pudieron cargar las entradas.", "texto-error"));
                     movimientos.getChildren().set(1, Ui.texto("No se pudieron cargar los movimientos.", "texto-error"));
                 });
     }
@@ -332,11 +330,11 @@ public class AlmacenPagina extends Pagina {
                     Cantidades.formatear(p.unidad(), l.existencia()), null));
         }
         Node contenido = filas.isEmpty()
-                ? Ui.texto("No hay lotes con existencia en el almacén.", "texto-secundario")
+                ? Ui.texto("No queda nada de este producto en el almacén.", "texto-secundario")
                 : PanelDetalle.lista(filas);
         seccion.getChildren().set(1, contenido);
         if (conExistencia.size() > LOTES_EN_DETALLE) {
-            Button todosLotes = Ui.boton("Ver los " + conExistencia.size() + " lotes", "mdi2l-layers-outline", "flat", "small");
+            Button todosLotes = Ui.boton("Ver las " + conExistencia.size() + " entradas", "mdi2l-layers-outline", "flat", "small");
             todosLotes.setOnAction(e -> lotes(p));
             if (seccion.getChildren().size() > 2) {
                 seccion.getChildren().set(2, todosLotes);
@@ -366,8 +364,8 @@ public class AlmacenPagina extends Pagina {
     // ------------------------------------------------------------------ acciones
 
     private void lotes(ProductoCatalogo producto) {
-        Dialogo d = new Dialogo("Lotes de " + producto.nombre(),
-                "Se surten y venden en orden: primero el lote más antiguo con existencia.", "mdi2l-layers-outline",
+        Dialogo d = new Dialogo("Entradas de " + producto.nombre(),
+                "Se surten y venden en orden: primero la entrada más antigua.", "mdi2l-layers-outline",
                 Dialogo.Tono.INFO);
         d.setPrefWidth(900);
         List<Sucursal> ubicaciones = a.admin().sucursales().ubicaciones();
@@ -375,16 +373,16 @@ public class AlmacenPagina extends Pagina {
         ubicacion.setConverter(Combos.sucursal());
         TablaDatos<LoteRepository.Lote> lista = new TablaDatos<>(Diseno.Densidad.COMPACTA);
         lista.setClave(LoteRepository.Lote::id);
-        lista.dosLineas("Lote", l -> l.folio() == null ? Formatos.origenLote(l.origen()) : l.folio(),
+        lista.dosLineas("Entrada", l -> l.folio() == null ? Formatos.origenLote(l.origen()) : l.folio(),
                 l -> Formatos.origenLote(l.origen(), l.folio())).flexible(170);
         lista.fecha("Ingreso", LoteRepository.Lote::fechaIngreso, Formatos.FECHA_HORA).ancho(150);
         lista.cantidad("Cantidad inicial", LoteRepository.Lote::cantidadInicial, l -> producto.unidad()).ancho(140);
         lista.cantidad("Existencia", LoteRepository.Lote::existencia, l -> producto.unidad()).ancho(130);
         lista.formato("Costo", LoteRepository.Lote::costoUnitarioCentavos,
                 (l, v) -> Dinero.formatear(v) + Formatos.porUnidad(producto.unidad())).numero().ancho(130);
-        lista.texto("ID del lote", LoteRepository.Lote::id).ancho(300).clase("columna-tenue").oculta();
+        lista.texto("Id de la entrada", LoteRepository.Lote::id).ancho(300).clase("columna-tenue").oculta();
         lista.marcar("atenuada", l -> l.existencia().signum() <= 0);
-        lista.setVacio(new EstadoVacio("mdi2l-layers-off-outline", "No hay lotes en esta ubicación.", null).compacto());
+        lista.setVacio(new EstadoVacio("mdi2l-layers-off-outline", "No hay entradas en esta ubicación.", null).compacto());
         lista.tabla().setPrefHeight(340);
         Cargador cargaLotes = new Cargador();
         Runnable cargar = () -> {
@@ -394,7 +392,7 @@ public class AlmacenPagina extends Pagina {
             }
             lista.cargando("Cargando…");
             cargaLotes.cargar(() -> a.admin().almacen().lotes(producto.id(), u.id()), lista::setDatos,
-                    e -> lista.error("No se pudieron cargar los lotes.", AdminContexto.mensaje(e), null));
+                    e -> lista.error("No se pudieron cargar las entradas.", AdminContexto.mensaje(e), null));
         };
         ubicacion.valueProperty().addListener((o, x, u) -> cargar.run());
         ubicacion.setValue(ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
@@ -402,7 +400,7 @@ public class AlmacenPagina extends Pagina {
         tablaPanel.getStyleClass().add("panel-tabla");
         Diseno.recortarRedondeado(tablaPanel, Diseno.RADIO_PANEL);
         d.setContenido(Formulario.campo("Ubicación", ubicacion), tablaPanel,
-                Ui.texto("Los lotes agotados se muestran atenuados. El id de cada lote está en el menú de columnas.",
+                Ui.texto("Las que ya se acabaron salen en gris.",
                         "campo-ayuda"));
         d.agregarBoton("Cerrar", null, d::cerrar, "accent");
         d.setAlCancelar(d::cerrar);

@@ -28,7 +28,18 @@ public class Dialogos {
 
     public Dialogos(StackPane raiz) {
         this.raiz = raiz;
+        raiz.getProperties().put(Dialogos.class, this);
         raiz.addEventFilter(KeyEvent.ANY, this::redirigirTeclado);
+    }
+
+    /** Los de la ventana donde está {@code nodo} (para componentes que no los reciben). */
+    public static java.util.Optional<Dialogos> de(Node nodo) {
+        for (Node n = nodo; n != null; n = n.getParent()) {
+            if (n.getProperties().get(Dialogos.class) instanceof Dialogos d) {
+                return java.util.Optional.of(d);
+            }
+        }
+        return java.util.Optional.empty();
     }
 
     /** Capa de la ventana donde se ponen los diálogos (y el recorrido guiado, encima de todo). */

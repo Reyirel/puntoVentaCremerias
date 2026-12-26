@@ -1,9 +1,9 @@
 package com.cremerias.puntoventa.ui.componentes;
 
+import com.cremerias.puntoventa.util.Busqueda;
 import com.cremerias.puntoventa.util.EnPalabras;
 
 import java.text.Collator;
-import java.text.Normalizer;
 import java.util.Comparator;
 import java.util.Locale;
 
@@ -30,16 +30,23 @@ public final class Texto {
 
     /** "  Jamón  " → "jamon". */
     public static String normalizar(String texto) {
-        if (texto == null) {
-            return "";
-        }
-        return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
-                .toLowerCase(Locale.ROOT).strip();
+        return Busqueda.normalizar(texto);
     }
 
-    /** ¿El campo contiene la búsqueda (ya normalizada)? */
-    public static boolean contiene(String campo, String busquedaNormalizada) {
-        return busquedaNormalizada.isEmpty() || (campo != null && normalizar(campo).contains(busquedaNormalizada));
+    /** La última búsqueda, ya separada en palabras: un filtro la pregunta una vez por renglón. */
+    private static volatile Busqueda ultima = Busqueda.de("");
+
+    /**
+     * ¿Alguno de los datos de un renglón responde a la búsqueda? Con las palabras en cualquier orden y
+     * aunque cada una esté en un dato distinto (ver {@link Busqueda}).
+     */
+    public static boolean contiene(String busquedaNormalizada, String... campos) {
+        Busqueda b = ultima;
+        if (!b.frase().equals(busquedaNormalizada)) {
+            b = Busqueda.de(busquedaNormalizada);
+            ultima = b;
+        }
+        return b.en(campos);
     }
 
     /** ¿El campo empieza con la búsqueda (para claves y códigos)? */

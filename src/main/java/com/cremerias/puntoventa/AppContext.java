@@ -258,7 +258,13 @@ public final class AppContext implements AutoCloseable {
         config.guardar(AppPaths.configNube());
         log.info("Caja {} conectada a la nube con la cuenta {}{}", nombre, config.correo(),
                 conservar ? " (conserva sus datos)" : "");
-        return iniciar(!conservar);
+        AppContext nuevo = iniciar(!conservar);
+        if (conservar) {
+            // Quien la conectó puede no estar en esta computadora todavía, o tener aquí su contraseña
+            // anterior: se espera a que bajen los usuarios para que pueda entrar de una vez.
+            nuevo.sincronizador().esperarPrimeraRevision(java.time.Duration.ofSeconds(25));
+        }
+        return nuevo;
     }
 
     private static Optional<String> sucursalPrincipal(java.sql.Connection c) throws java.sql.SQLException {

@@ -139,6 +139,9 @@ public class TablaDatos<T> {
             if (e.getCode() == KeyCode.ENTER && alActivar != null && seleccionado.get() != null) {
                 alActivar.accept(seleccionado.get());
                 e.consume();
+            } else if (e.isShortcutDown() && e.getCode() == KeyCode.C && e.getTarget() == tabla) {
+                copiar();
+                e.consume();
             }
         });
         fuente.addListener((javafx.collections.ListChangeListener<T>) c -> actualizarPlaceholder());
@@ -200,51 +203,30 @@ public class TablaDatos<T> {
     }
 
     /**
-     * Lo que se ve (filtrado y en el orden actual) como CSV para Excel: columnas visibles (y las de
-     * {@link Columna#siempreEnExcel()}), importes como número ("1234.50") y fechas "aaaa-mm-dd hh:mm".
+     * Lo que se ve (filtrado y en el orden actual) para Excel: primero los títulos y luego cada fila, con las
+     * columnas visibles (y las de {@link Columna#siempreEnExcel()}), los importes como número y las fechas
+     * «aaaa-mm-dd hh:mm».
      */
     @SuppressWarnings("unchecked")
-    public String csv() {
-        List<TableColumn<T, ?>> columnas = new ArrayList<>();
-        for (TableColumn<T, ?> c : tabla.getColumns()) {
-            if (c.getProperties().containsKey(EXPORTAR) && (c.isVisible() || c.getProperties().containsKey(SIEMPRE_EN_EXCEL))) {
-                columnas.add(c);
-            }
-        }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < columnas.size(); i++) {
-            sb.append(i == 0 ? "" : ",").append(campoCsv(columnas.get(i).getText()));
-        }
-        sb.append("\r\n");
+    public List<List<String>> paraExcel() {
+        List<TableColumn<T, ?>> columnas = tabla.getColumns().stream().filter(c -> c.getProperties().containsKey(EXPORTAR)
+                && (c.isVisible() || c.getProperties().containsKey(SIEMPRE_EN_EXCEL))).toList();
+        List<List<String>> filas = new ArrayList<>();
+        filas.add(columnas.stream().map(TableColumn::getText).toList());
         for (T fila : ordenados) {
-            for (int i = 0; i < columnas.size(); i++) {
-                Function<T, String> f = (Function<T, String>) columnas.get(i).getProperties().get(EXPORTAR);
+            List<String> valores = new ArrayList<>();
+            for (TableColumn<T, ?> c : columnas) {
                 String v;
                 try {
-                    v = f.apply(fila);
+                    v = ((Function<T, String>) c.getProperties().get(EXPORTAR)).apply(fila);
                 } catch (RuntimeException e) {
-                    v = "";
+                    v = null; // un dato que no se puede leer no detiene todo el archivo
                 }
-                sb.append(i == 0 ? "" : ",").append(campoCsv(v));
+                valores.add(v == null ? "" : v);
             }
-            sb.append("\r\n");
+            filas.add(valores);
         }
-        return sb.toString();
-    }
-
-    static String campoCsv(String v) {
-        if (v == null) {
-            return "";
-        }
-        String t = v.replace("\r", " ").replace("\n", " ");
-        if (t.equals("—")) {
-            return ""; // el guion de «sin dato» de la pantalla queda como celda vacía
-        }
-        // Evita que Excel interprete un texto como fórmula (=, +, -, @ al inicio), salvo números.
-        if (!t.isEmpty() && "=+-@".indexOf(t.charAt(0)) >= 0 && !t.matches("-\\d.*")) {
-            t = "'" + t;
-        }
-        return t.contains(",") || t.contains("\"") || t.contains(";") ? "\"" + t.replace("\"", "\"\"") + "\"" : t;
+        return filas;
     }
 
     public int total() {
@@ -283,6 +265,13 @@ public class TablaDatos<T> {
         actualizarPlaceholder();
     }
 
+    /** Error que se arregla con un botón propio (no con reintentar). */
+    public void error(EstadoVacio nodo) {
+        nodoError = nodo;
+        estado = Estado.ERROR;
+        actualizarPlaceholder();
+    }
+
     public boolean sinDatos() {
         return fuente.isEmpty();
     }
@@ -317,6 +306,43 @@ public class TablaDatos<T> {
 
     public T seleccionado() {
         return seleccionado.get();
+    }
+
+    /** Selecciona el registro con esa clave y lo deja a la vista. Falso si no está entre los que se ven. */
+    public boolean seleccionar(Object claveBuscada) {
+        for (int i = 0; i < ordenados.size(); i++) {
+            if (Objects.equals(clave.apply(ordenados.get(i)), claveBuscada)) {
+                tabla.getSelectionModel().clearAndSelect(i);
+                tabla.scrollTo(Math.max(0, i - 3));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Lo que copia Ctrl+C: el primer dato del renglón elegido (su folio o su nombre), o null. */
+    @SuppressWarnings("unchecked")
+    String paraCopiar() {
+        if (seleccionado.get() == null) {
+            return null;
+        }
+        for (TableColumn<T, ?> c : tabla.getColumns()) {
+            if (c.isVisible() && c.getProperties().get(EXPORTAR) instanceof Function<?, ?> f) {
+                String v = ((Function<T, String>) f).apply(seleccionado.get());
+                return v == null || v.isBlank() || v.equals("—") ? null : v;
+            }
+        }
+        return null;
+    }
+
+    private void copiar() {
+        String texto = paraCopiar();
+        if (texto != null) {
+            javafx.scene.input.ClipboardContent c = new javafx.scene.input.ClipboardContent();
+            c.putString(texto);
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(c);
+            Avisos.de(tabla).ifPresent(a -> a.infoUnico("copiado", "Copiado: " + texto));
+        }
     }
 
     public void limpiarSeleccion() {

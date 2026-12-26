@@ -77,4 +77,9 @@ class SelectorProductoTest {
         return new ProductoCatalogo("p-" + clave, nombre, null, "Quesos", null, clave, "INV-" + clave, Unidad.PZA, false,
                 Disponibilidad.values()[0], null, true, List.of(pieza), null, null, null);
     }
+
+    @Test
+    void lasPalabrasValenEnCualquierOrden() {
+        assertEquals(PANELA, SelectorProducto.buscar(CATALOGO, "panela queso"));
+    }
 }

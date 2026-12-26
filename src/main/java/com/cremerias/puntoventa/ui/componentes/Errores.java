@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.componentes;
 
+import com.cremerias.puntoventa.sync.CuentaDeCajaInvalida;
 import com.cremerias.puntoventa.sync.ErrorNube;
 
 import java.util.Locale;
@@ -22,6 +23,8 @@ public final class Errores {
     static final String TARDO = "La nube tardó demasiado en responder. Inténtalo de nuevo.";
     static final String SIN_PERMISO = "Tu cuenta no tiene permiso para hacer esto. Pídeselo al administrador.";
     static final String SESION = "La conexión con la nube se venció. Vuelve a intentarlo; si sigue, cierra sesión y vuelve a entrar.";
+    public static final String CUENTA_CAJA = "La nube ya no reconoce esta computadora. Hay que conectarla de nuevo con un usuario "
+            + "que sí esté en la nube. Mientras, la caja sigue vendiendo y no se pierde nada.";
     static final String ARCHIVO = "No se pudo leer o guardar el archivo. Si está abierto en otro programa (como Excel), "
             + "ciérralo e inténtalo de nuevo.";
     static final String GENERICO = "Ocurrió un error inesperado. Inténtalo de nuevo; si sigue pasando, avisa al administrador.";
@@ -47,6 +50,9 @@ public final class Errores {
             }
             if (t instanceof java.sql.SQLException sql) {
                 return deBase(sql.getMessage());
+            }
+            if (t instanceof CuentaDeCajaInvalida) {
+                return CUENTA_CAJA;
             }
             if (t instanceof ErrorNube nube) {
                 return deNube(nube);

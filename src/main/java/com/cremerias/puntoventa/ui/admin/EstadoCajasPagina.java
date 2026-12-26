@@ -49,6 +49,7 @@ public class EstadoCajasPagina extends Pagina {
     private TablaDatos<Caja> tabla;
     private ComboBox<Ver> ver;
     private ComboBox<String> sucursal;
+    private ResumenMetricas resumen;
     private ResumenMetricas.Metrica metricaEnLinea;
     private ResumenMetricas.Metrica metricaDesconectadas;
     private ResumenMetricas.Metrica metricaPendientes;
@@ -124,7 +125,10 @@ public class EstadoCajasPagina extends Pagina {
                 "Cada computadora avisa a la nube cada minuto: cuál está desconectada, atrasada o sin actualizar.",
                 actualizar, avisarVersion);
 
-        ResumenMetricas resumen = new ResumenMetricas();
+        resumen = new ResumenMetricas();
+        // Sin cajas que contar (o sin nube) los números no dicen nada.
+        resumen.setVisible(false);
+        resumen.setManaged(false);
         metricaEnLinea = resumen.agregar("En línea").principal();
         metricaDesconectadas = resumen.agregar("Desconectadas");
         metricaPendientes = resumen.agregar("Con cambios por subir");
@@ -184,7 +188,7 @@ public class EstadoCajasPagina extends Pagina {
     private void cargar() {
         tabla.cargando("Consultando las cajas en la nube…");
         carga.cargar(() -> a.ctx().sincronizador().estadoCajas(), this::mostrar,
-                e -> tabla.error("No se pudo consultar el estado de las cajas.", explicar(e), this::cargar));
+                e -> ConexionNube.errorEnTabla(a, tabla, "No se pudo consultar el estado de las cajas.", explicar(e), e, this::cargar));
     }
 
     /** Muestra la lista que respondió la nube. */
@@ -229,6 +233,8 @@ public class EstadoCajasPagina extends Pagina {
     }
 
     private void actualizarResumen(List<Caja> lista) {
+        resumen.setVisible(!lista.isEmpty());
+        resumen.setManaged(!lista.isEmpty());
         List<Caja> activas = lista.stream().filter(Caja::activa).toList();
         long enLinea = activas.stream().filter(c -> c.conexion() == Conexion.EN_LINEA).count();
         long desconectadas = activas.stream()
@@ -255,8 +261,7 @@ public class EstadoCajasPagina extends Pagina {
         String t = barra.busqueda();
         Ver v = ver.getValue() == null ? Ver.TODAS : ver.getValue();
         String s = sucursal.getValue() == null ? TODAS : sucursal.getValue();
-        tabla.setFiltro(c -> (t.isEmpty() || Texto.contiene(c.nombre(), t) || Texto.contiene(c.sucursal(), t)
-                || Texto.contiene(c.turnoDe(), t))
+        tabla.setFiltro(c -> Texto.contiene(t, c.nombre(), c.sucursal(), c.turnoDe())
                 && (TODAS.equals(s) || s.equals(c.sucursal()))
                 && switch (v) {
                     case TODAS -> true;

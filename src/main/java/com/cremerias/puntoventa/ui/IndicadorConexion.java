@@ -90,11 +90,34 @@ public class IndicadorConexion extends HBox {
 
         getChildren().addAll(estado, pendientes, problemas);
 
-        sincronizador.estadoProperty().addListener((obs, antes, ahora) -> actualizar(ahora));
+        sincronizador.estadoProperty().addListener((obs, antes, ahora) -> {
+            actualizar(ahora);
+            avisarSiVolvio(ahora);
+        });
         actualizar(sincronizador.estadoProperty().get());
     }
 
     private final javafx.beans.property.StringProperty explicacion = new javafx.beans.property.SimpleStringProperty("");
+
+    /** Un corte más corto que esto ni se nota: no se avisa que volvió. */
+    private static final long CORTE_NS = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+    private Long sinConexionDesde;
+
+    /** Al volver la conexión se dice una vez, para que nadie se quede con la duda de si se subió lo suyo. */
+    private void avisarSiVolvio(EstadoNube nube) {
+        if (nube == EstadoNube.SIN_CONEXION) {
+            if (sinConexionDesde == null) {
+                sinConexionDesde = System.nanoTime();
+            }
+        } else if (nube == EstadoNube.AL_DIA && sinConexionDesde != null) {
+            boolean seNoto = System.nanoTime() - sinConexionDesde > CORTE_NS;
+            sinConexionDesde = null;
+            if (seNoto) {
+                com.cremerias.puntoventa.ui.componentes.Avisos.de(this).ifPresent(a ->
+                        a.exito("Volvió la conexión. Lo que se guardó en esta caja ya se está compartiendo."));
+            }
+        }
+    }
 
     private void actualizar(EstadoNube nube) {
         for (PseudoClass p : List.of(EN_LINEA, SINCRONIZANDO, SIN_CONEXION, ERROR)) {

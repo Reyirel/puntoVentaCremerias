@@ -17,9 +17,13 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Panel del administrador (almacén central). El menú lateral va en el orden en que se hace el trabajo:
@@ -55,6 +59,11 @@ public class AdminController implements ConMenuLateral {
 
     @FXML private StackPane contenido;
 
+    /** Las pestañas de cada opción que junta varias pantallas, por la clave de la opción. */
+    private final Map<String, com.cremerias.puntoventa.ui.componentes.Pestanas> franjas = new java.util.HashMap<>();
+    private final Map<String, javafx.scene.control.ToggleButton> pestanas = new java.util.HashMap<>();
+    private final Map<String, String> opcionDe = new java.util.HashMap<>();
+
     public AdminController(Navegador navegador) {
         this.navegador = navegador;
         this.sesion = navegador.contexto().sesionActual().obtener().orElseThrow();
@@ -74,16 +83,28 @@ public class AdminController implements ConMenuLateral {
         // Lo último es con qué otras palabras se encuentra cada pantalla en «Ir a…» (Ctrl+K).
         opcion("avisos", "Inicio", "mdi2h-home-outline", AvisosPagina::new,
                 "avisos, primeros pasos, qué sigue, por hacer, pendientes, productos sin venta, accesos bloqueados");
-        // Arriba solo lo de todos los días; lo que se hace de vez en cuando, plegado al final.
+        // Lo que es de lo mismo va en una sola opción, con pestañas arriba (ver junto): el menú se lee de un vistazo.
         menu.grupo("Almacén");
         opcion("compras", "Compras", "mdi2c-cart-arrow-down", ComprasPagina::new,
                 "mercancía nueva, entradas al almacén, costos, proveedores");
         opcion("almacen", "Inventario del almacén", "mdi2w-warehouse", AlmacenPagina::new,
                 "lo que hay en el almacén, lotes, bodega");
-        opcion("ordenes", "Órdenes de reabasto", "mdi2c-clipboard-list-outline", OrdenesPagina::new,
-                "pedidos de las sucursales, faltantes, por surtir");
-        opcion("surtidos", "Surtidos", "mdi2t-truck-delivery-outline", SurtidosPagina::new,
-                "envíos, mandar mercancía, código QR, recepción");
+        opcion("surtidos", "Surtir sucursales", "mdi2t-truck-delivery-outline", SurtidosPagina::new,
+                "surtidos, envíos, mandar mercancía, código QR, recepción");
+        junto("surtidos", "surtidos", "Lo que se mandó", null, "");
+        junto("surtidos", "ordenes", "Lo que piden", OrdenesPagina::new,
+                "órdenes de reabasto, pedidos de las sucursales, faltantes, por surtir");
+        junto("surtidos", "credito", "Lo que deben", CreditoPagina::new,
+                "crédito, adeudos, abonos, deudas de las sucursales");
+        opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
+                "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
+        opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new,
+                "cargas, celular del chofer, vehículos, chequeo");
+        junto("rutas", "rutas", "Rutas y camiones", null, "");
+        junto("rutas", "distribuidores", "Choferes", DistribuidoresPagina::new,
+                "distribuidores, encargados, almacenistas, PIN");
+        junto("rutas", "descargas", "App del teléfono", DescargaChoferesPagina::new,
+                "descarga choferes, aplicación del teléfono, celular, instalar");
         menu.grupo("Productos");
         opcion("productos", "Productos", "mdi2p-package-variant-closed", ProductosPagina::new,
                 "catálogo, categorías, presentaciones, códigos de barras, temporada, dónde se vende");
@@ -94,31 +115,21 @@ public class AdminController implements ConMenuLateral {
         menu.grupo("Ventas y dinero");
         opcion("ventas", "Ventas", "mdi2r-receipt-text-outline", VentasPagina::new,
                 "tickets, canceladas");
+        junto("ventas", "ventas", "Ventas", null, "");
+        junto("ventas", "devoluciones", "Devoluciones", DevolucionesPagina::new,
+                "reembolsos, cambios, regresar mercancía al almacén");
         opcion("cortes", "Cortes de caja", "mdi2c-calculator-variant-outline", CortesPagina::new,
                 "turnos, cajas abiertas, efectivo, sobrantes, faltantes, diferencias");
-        opcion("gastos", "Gastos", "mdi2c-cash-minus", GastosPagina::new,
+        opcion("gastos", "Gastos y sueldos", "mdi2c-cash-minus", GastosPagina::new,
                 "renta, luz, pagos");
+        junto("gastos", "gastos", "Gastos", null, "");
+        junto("gastos", "nomina", "Nómina", NominaPagina::new,
+                "sueldos, salarios, comida, semanas");
+        junto("gastos", "comisiones", "Comisiones", ComisionesPagina::new,
+                "premios por vender, comisión");
         opcion("indicadores", "Indicadores", "mdi2c-chart-line", IndicadoresPagina::new,
                 "metas, utilidad, ganancias, gráficas, comparación, KPI, análisis");
         // Lo que se hace de vez en cuando: plegado para que el menú no abrume.
-        menu.grupo("Más tareas", true);
-        opcion("devoluciones", "Devoluciones", "mdi2k-keyboard-return", DevolucionesPagina::new,
-                "reembolsos, cambios, regresar mercancía al almacén");
-        opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
-                "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
-        opcion("credito", "Crédito", "mdi2c-credit-card-clock-outline", CreditoPagina::new,
-                "adeudos, abonos, deudas de las sucursales");
-        opcion("nomina", "Nómina", "mdi2a-account-cash-outline", NominaPagina::new,
-                "sueldos, salarios, comida, semanas");
-        opcion("comisiones", "Comisiones", "mdi2h-hand-coin-outline", ComisionesPagina::new,
-                "premios por vender, comisión");
-        menu.grupo("Rutas", true);
-        opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new,
-                "choferes, cargas, celular del chofer");
-        opcion("distribuidores", "Distribuidores", "mdi2a-account-hard-hat-outline", DistribuidoresPagina::new,
-                "choferes, encargados, almacenistas, PIN");
-        opcion("descargas", "Descarga choferes", "mdi2c-cellphone-arrow-down", DescargaChoferesPagina::new,
-                "aplicación del teléfono, celular, instalar");
         menu.grupo("Configuración", true);
         opcion("sucursales", "Sucursales", "mdi2s-storefront-outline", SucursalesPagina::new,
                 "tiendas, cremerías, canal de precios");
@@ -144,6 +155,8 @@ public class AdminController implements ConMenuLateral {
         atajo("Nueva compra", "compras#nueva");
         atajo("Proveedores", "compras#proveedores");
         atajo("Nuevo surtido", "surtidos#nuevo");
+
+        menu.setRegistros(this::registros);
 
         boolean preferencia = navegador.contexto().preferencias().menuCompacto();
         menu.compactoProperty().set(preferencia);
@@ -197,6 +210,68 @@ public class AdminController implements ConMenuLateral {
         menu.setPalabras(clave, otrasPalabras);
     }
 
+    /**
+     * Pantallas de lo mismo bajo una sola opción del menú: se cambia entre ellas con las pestañas de arriba.
+     * Cada una conserva su clave, así que los destinos ({@code "ordenes"}), la guía y «Ir a…» no cambian.
+     *
+     * @param fabrica null para la que ya es la opción del menú
+     */
+    private void junto(String opcion, String clave, String pestana, Function<AdminContexto, Pagina> fabrica,
+                       String otrasPalabras) {
+        com.cremerias.puntoventa.ui.componentes.Pestanas franja = franjas.computeIfAbsent(opcion, k -> {
+            var nueva = new com.cremerias.puntoventa.ui.componentes.Pestanas();
+            nueva.getStyleClass().add("franja-pantallas");
+            return nueva;
+        });
+        javafx.scene.control.ToggleButton boton = franja.agregar(pestana);
+        boton.setId("junto-" + clave);
+        boton.setOnAction(e -> ir(clave));
+        pestanas.put(clave, boton);
+        opcionDe.put(clave, opcion);
+        if (fabrica != null) {
+            opciones.put(clave, new Opcion(clave, fabrica));
+            menu.atajo(opcion, pestana, otrasPalabras, () -> ir(clave));
+        }
+    }
+
+    /** Marca en el menú la opción de la pantalla y, si es de varias, su pestaña. */
+    private void marcar(String clave) {
+        menu.seleccionar(opcionDe.getOrDefault(clave, clave));
+        javafx.scene.control.ToggleButton pestana = pestanas.get(clave);
+        if (pestana != null) {
+            pestana.setSelected(true);
+        }
+    }
+
+    /** Lo que «Ir a…» encuentra por su nombre o su código: abre su pantalla con ese renglón ya elegido. */
+    private List<MenuLateral.Destino> registros() {
+        List<MenuLateral.Destino> lista = new ArrayList<>();
+        contexto.admin().productos().listar().forEach(p -> lista.add(registro("productos", p.id(), p.nombre(),
+                "Producto", "mdi2p-package-variant-closed", Stream.concat(
+                        Stream.of(dato("Marca", p.marca()), dato("Clave", p.clave()), dato("Inventario", p.codigoInventario())),
+                        p.presentaciones().stream().map(x -> dato("Código", x.codigoBarras()))))));
+        contexto.admin().sucursales().listar().forEach(s -> lista.add(registro("sucursales", s.id(), s.nombre(),
+                "Sucursal", "mdi2s-storefront-outline", Stream.of(dato("Dirección", s.direccion())))));
+        contexto.admin().usuarios().listar().forEach(f -> lista.add(registro("usuarios", f.usuario().id(),
+                f.usuario().nombreCompleto(), f.usuario().rol().nombre(), "mdi2a-account-outline",
+                Stream.of(dato("Usuario", f.usuario().usuario())))));
+        contexto.admin().compras().proveedores().forEach(p -> lista.add(registro("compras", p.id(), p.nombre(),
+                "Proveedor", "mdi2t-truck-outline", Stream.of(dato("RFC", p.rfc()), dato("Contacto", p.contacto()),
+                        dato("Teléfono", p.telefono())))));
+        return lista;
+    }
+
+    private static String dato(String nombre, String valor) {
+        return valor == null || valor.isBlank() ? "" : nombre + " " + valor.replace(',', ' ');
+    }
+
+    private MenuLateral.Destino registro(String pantalla, String id, String nombre, String tipo, String icono,
+                                         Stream<String> datos) {
+        return new MenuLateral.Destino(pantalla + "#ver:" + id, nombre, tipo, icono, "",
+                datos.filter(d -> !d.isEmpty()).distinct().collect(Collectors.joining(",")),
+                () -> ir(pantalla + "#ver:" + id));
+    }
+
     private void atajo(String texto, String destino) {
         menu.atajo(destino.substring(0, destino.indexOf('#')), texto, () -> ir(destino));
     }
@@ -228,7 +303,7 @@ public class AdminController implements ConMenuLateral {
         String clave = corte < 0 ? destino : destino.substring(0, corte);
         String seccion = corte < 0 ? null : destino.substring(corte + 1);
         if (clave.equals(actual)) {
-            menu.seleccionar(clave);
+            marcar(clave);
             if (seccion != null) {
                 paginas.get(clave).abrir(seccion);
             }
@@ -236,7 +311,7 @@ public class AdminController implements ConMenuLateral {
         }
         Pagina saliente = actual == null ? null : paginas.get(actual);
         if (saliente != null && saliente.cambiosPendientes()) {
-            menu.seleccionar(actual);
+            marcar(actual);
             DialogoConfirmacion.mostrar(contexto.dialogos(), "¿Salir sin guardar?",
                     "Tienes cambios sin guardar en " + saliente.titulo() + ". Si sales ahora, se descartan.",
                     "Descartar y salir", true, () -> {
@@ -251,9 +326,16 @@ public class AdminController implements ConMenuLateral {
     private void cambiarA(String clave, String seccion) {
         Opcion opcion = opciones.get(clave);
         actual = clave;
-        menu.seleccionar(clave);
+        marcar(clave);
         Pagina pagina = paginas.computeIfAbsent(clave, k -> opcion.fabrica().apply(contexto));
-        contenido.getChildren().setAll(pagina.vista());
+        var franja = franjas.get(opcionDe.getOrDefault(clave, clave));
+        if (franja == null) {
+            contenido.getChildren().setAll(pagina.vista());
+        } else {
+            javafx.scene.layout.VBox conFranja = new javafx.scene.layout.VBox(franja, pagina.vista());
+            javafx.scene.layout.VBox.setVgrow(pagina.vista(), javafx.scene.layout.Priority.ALWAYS);
+            contenido.getChildren().setAll(conFranja);
+        }
         mostrar(pagina);
         if (seccion == null) {
             GuiaPantalla.entrar(pagina.claveGuia(clave));
@@ -323,10 +405,11 @@ public class AdminController implements ConMenuLateral {
                     mostrar(vista);
                 }
             }
-            menu.setContador("ordenes", c.ordenes());
+            menu.setContador("surtidos", c.ordenes());
+            com.cremerias.puntoventa.ui.componentes.Pestanas.setContador(pestanas.get("ordenes"), c.ordenes(), true);
             menu.setContador("avisos", c.ordenes() + c.bloqueos() + c.sinVenta() + c.inventario());
             if (ordenesAnteriores >= 0 && c.ordenes() > ordenesAnteriores && !propia && !accionPropia) {
-                contexto.avisos().conAccion("Una sucursal llegó a su mínimo y pidió mercancía.", "Ver órdenes",
+                contexto.avisos().conAccion("Una sucursal llegó a su mínimo y pidió mercancía.", "Ver qué piden",
                         () -> ir("ordenes"));
             }
             ordenesAnteriores = c.ordenes();

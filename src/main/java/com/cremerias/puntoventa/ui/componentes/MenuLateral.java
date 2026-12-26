@@ -51,6 +51,7 @@ public class MenuLateral extends VBox {
     private final Map<Label, String> titulosGrupo = new LinkedHashMap<>();
     private final Map<String, String> palabras = new LinkedHashMap<>();
     private final List<Destino> atajos = new ArrayList<>();
+    private java.util.function.Supplier<List<Destino>> registros = List::of;
     /** Los grupos que se pliegan, en orden: su encabezado, sus opciones y si está plegado. */
     private final Map<String, Grupo> grupos = new LinkedHashMap<>();
     private java.util.function.BiConsumer<String, Boolean> alPlegar = (g, p) -> { };
@@ -326,8 +327,12 @@ public class MenuLateral extends VBox {
 
     /** Algo que se hace dentro de una sección y a lo que «Ir a…» lleva directo («Nuevo usuario»); en el menú no se ve. */
     public void atajo(String clave, String texto, Runnable accion) {
+        atajo(clave, texto, "", accion);
+    }
+
+    public void atajo(String clave, String texto, String otrasPalabras, Runnable accion) {
         Opcion o = porClave.get(clave);
-        atajos.add(new Destino(clave, texto, o.texto(), o.icono(), "", "", accion));
+        atajos.add(new Destino(clave, texto, o.texto(), o.icono(), "", otrasPalabras, accion));
     }
 
     /** Número de pendientes junto a la opción (0 lo oculta). */
@@ -379,6 +384,18 @@ public class MenuLateral extends VBox {
                         o.contador().isVisible() || o.punto().isVisible() ? o.contador().getText() : "",
                         palabras.getOrDefault(o.clave(), ""), o.boton()::fire)), atajos.stream())
                 .toList();
+    }
+
+    /**
+     * Lo que «Ir a…» encuentra además de las secciones: productos, personas, sucursales… Se pide en segundo
+     * plano cada vez que se abre, así siempre está al día.
+     */
+    public void setRegistros(java.util.function.Supplier<List<Destino>> registros) {
+        this.registros = registros;
+    }
+
+    public java.util.function.Supplier<List<Destino>> registros() {
+        return registros;
     }
 
     /** Muestra el botón «Ir a…» (y lo que hace al pulsarlo). */

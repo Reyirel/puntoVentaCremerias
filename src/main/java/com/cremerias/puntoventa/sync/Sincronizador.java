@@ -58,6 +58,7 @@ public class Sincronizador implements AutoCloseable {
     private final ReadOnlyStringWrapper detalle = new ReadOnlyStringWrapper("");
     /** La nube rechazó la cuenta de esta caja: hay que volver a conectarla. */
     private volatile boolean cuentaRechazada;
+    private final java.util.concurrent.CountDownLatch primeraRevision = new java.util.concurrent.CountDownLatch(1);
     /** Sube cada vez que llegan cambios de la nube: las pantallas lo escuchan para refrescarse al momento. */
     private final javafx.beans.property.ReadOnlyLongWrapper recibidos = new javafx.beans.property.ReadOnlyLongWrapper(0);
     private final ScheduledExecutorService ejecutor = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -103,6 +104,20 @@ public class Sincronizador implements AutoCloseable {
      */
     public javafx.beans.property.ReadOnlyLongProperty recibidosProperty() {
         return recibidos.getReadOnlyProperty();
+    }
+
+    /** Una pantalla recibió el rechazo antes que la sincronización: ya se puede volver a conectar. */
+    public void avisarCuentaRechazada() {
+        cuentaRechazada = true;
+    }
+
+    /** Espera (fuera del hilo de la interfaz) a que termine la primera sincronización, bien o mal. */
+    public void esperarPrimeraRevision(Duration maximo) {
+        try {
+            primeraRevision.await(maximo.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     public boolean cuentaDeCajaRechazada() {
@@ -152,7 +167,13 @@ public class Sincronizador implements AutoCloseable {
                 log.info("{} cambios que la nube había rechazado se vuelven a intentar", rechazados);
             }
         }
-        ejecutor.scheduleWithFixedDelay(this::revisar, 0, INTERVALO_SEGUNDOS, TimeUnit.SECONDS);
+        ejecutor.scheduleWithFixedDelay(() -> {
+            try {
+                revisar();
+            } finally {
+                primeraRevision.countDown();
+            }
+        }, 0, INTERVALO_SEGUNDOS, TimeUnit.SECONDS);
     }
 
     /**

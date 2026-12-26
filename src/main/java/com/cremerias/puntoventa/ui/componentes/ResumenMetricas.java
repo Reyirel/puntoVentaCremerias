@@ -65,7 +65,7 @@ public class ResumenMetricas extends HBox {
                 n.setManaged(ver);
             }
         }
-        alternar.setText(oculto ? "Ver resumen" : "Ocultar");
+        alternar.setText(oculto ? "Ver resumen" : null);
         alternar.setGraphic(new org.kordamp.ikonli.javafx.FontIcon(oculto ? "mdi2c-chevron-down" : "mdi2e-eye-off-outline"));
         alternar.setTooltip(new javafx.scene.control.Tooltip(oculto ? "Mostrar los números de arriba" : "Ocultar resumen"));
         alternar.setAccessibleText(oculto ? "Ver resumen" : "Ocultar resumen");
@@ -107,55 +107,14 @@ public class ResumenMetricas extends HBox {
             contexto.setVisible(false);
             icono.managedProperty().bind(icono.visibleProperty());
             icono.setVisible(false);
-            HBox fila = new HBox(6, valor, icono);
-            fila.setAlignment(Pos.CENTER_LEFT);
-            // Cada número en su tarjeta, con un ícono en círculo que dice de qué es sin leer la etiqueta.
-            FontIcon simbolo = new FontIcon(iconoPara(texto));
-            javafx.scene.layout.StackPane insignia = new javafx.scene.layout.StackPane(simbolo);
-            insignia.getStyleClass().add("metrica-insignia");
-            Region espacio = new Region();
-            HBox.setHgrow(espacio, Priority.ALWAYS);
-            HBox arriba = new HBox(8, etiqueta, espacio, insignia);
-            arriba.setAlignment(Pos.CENTER_LEFT);
+            // Dos renglones y nada más: lo que importa es la lista de abajo. Si no cabe, se acorta la explicación,
+            // nunca el número (completa sale al pasar el mouse).
+            contexto.setMinWidth(0);
+            etiqueta.setMinWidth(0);
+            HBox fila = new HBox(7, valor, icono, contexto);
+            fila.setAlignment(Pos.BASELINE_LEFT);
             setMaxWidth(Double.MAX_VALUE);
-            setMinWidth(Region.USE_PREF_SIZE);
-            getChildren().addAll(arriba, fila, contexto);
-        }
-
-        /** El ícono según de qué es el número: dinero, tickets, cajas, devoluciones… */
-        static String iconoPara(String etiqueta) {
-            String t = Texto.normalizar(etiqueta);
-            if (t.contains("cancel") || t.contains("devuel") || t.contains("no llego")) {
-                return "mdi2u-undo-variant";
-            }
-            if (t.contains("caja")) {
-                return "mdi2c-cash-register";
-            }
-            if (t.contains("credito") || t.contains("debe")) {
-                return "mdi2c-credit-card-outline";
-            }
-            if (t.contains("vend") || t.contains("compr") || t.contains("costo") || t.contains("efectivo")
-                    || t.contains("gast") || t.contains("ganan") || t.contains("total") || t.contains("dinero")
-                    || t.contains("pag") || t.contains("queda") || t.contains("valor") || t.contains("comision")) {
-                return "mdi2c-cash-multiple";
-            }
-            if (t.contains("ticket") || t.contains("corte") || t.contains("venta")) {
-                return "mdi2r-receipt-text-outline";
-            }
-            if (t.contains("surtid") || t.contains("envi")) {
-                return "mdi2t-truck-delivery-outline";
-            }
-            if (t.contains("producto") || t.contains("existencia") || t.contains("inventario") || t.contains("agotad")
-                    || t.contains("minimo")) {
-                return "mdi2p-package-variant-closed";
-            }
-            if (t.contains("sucursal") || t.contains("tienda")) {
-                return "mdi2s-store-outline";
-            }
-            if (t.contains("usuario") || t.contains("persona") || t.contains("emplead") || t.contains("chofer")) {
-                return "mdi2a-account-outline";
-            }
-            return "mdi2c-chart-box-outline";
+            getChildren().addAll(etiqueta, fila);
         }
 
         /**

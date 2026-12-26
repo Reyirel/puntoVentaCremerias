@@ -53,7 +53,7 @@ final class PrimerosPasosRutas {
         this.irVista = irVista;
         this.alCambiar = alCambiar;
         nodo.getChildren().add(Ui.panel("Para que salga tu primer camión",
-                "Hazlo en este orden. Cada paso tiene su botón; la palomita aparece sola cuando ya está.", null, pasos));
+                "Solo ves lo que falta; en cuanto lo haces, sale el siguiente.", null, pasos));
         nodo.setId("rutas-primeros-pasos");
         nodo.setVisible(false);
         nodo.setManaged(false);
@@ -99,7 +99,7 @@ final class PrimerosPasosRutas {
         }
         Button basicos = Ui.secundario("Usar los 10 puntos básicos", "mdi2c-clipboard-check-outline");
         basicos.setOnAction(x -> cargarBasicos());
-        pasos.getChildren().setAll(
+        List<javafx.scene.layout.HBox> todos = List.of(
                 Pasos.paso(1, e.vehiculo(), "Agrega el camión", "Número económico, placas y kilometraje.",
                         Pasos.boton("Ir a Vehículos", () -> irVista.accept(RutasPagina.Vista.VEHICULOS))),
                 Pasos.paso(2, e.ruta(), "Crea la ruta", "Su nombre y las letras de sus folios (por ejemplo RNORTE).",
@@ -108,9 +108,9 @@ final class PrimerosPasosRutas {
                         "Frenos, llantas, luces… Puedes cargar los básicos de un clic y luego ajustarlos.", basicos,
                         Pasos.boton("Ir a Chequeo", () -> irVista.accept(RutasPagina.Vista.CHEQUEO))),
                 Pasos.paso(4, e.choferes(), "Da de alta a los choferes con su PIN", "Así entran al teléfono del camión.",
-                        Pasos.boton("Ir a Distribuidores", () -> a.irA().accept("distribuidores"))),
+                        Pasos.boton("Ir a Choferes", () -> a.irA().accept("distribuidores"))),
                 Pasos.paso(5, e.telefono(), "Prepara el celular del camión",
-                        "Ponle un correo y una contraseña, instala la app escaneando el código de Descarga choferes "
+                        "Ponle un correo y una contraseña, instala la app escaneando el código de App del teléfono "
                                 + "y entra con ellos.",
                         Pasos.boton("Correo y contraseña del celular", () -> {
                             if (e.rutas().size() == 1) {
@@ -121,9 +121,17 @@ final class PrimerosPasosRutas {
                                 a.avisos().info("Pulsa el celular en el renglón de la ruta.");
                             }
                         }),
-                        Pasos.boton("Ir a Descarga choferes", () -> a.irA().accept("descargas"))),
-                Pasos.paso(6, e.carga(), "Carga el camión", "En Surtidos › Nuevo surtido elige la ruta y escanea lo que lleva.",
-                        Pasos.boton("Ir a Surtidos", () -> a.irA().accept("surtidos"))));
+                        Pasos.boton("Ir a App del teléfono", () -> a.irA().accept("descargas"))),
+                Pasos.paso(6, e.carga(), "Carga el camión", "En Surtir sucursales › Nuevo surtido elige la ruta y escanea lo que lleva.",
+                        Pasos.boton("Surtir el camión", () -> a.irA().accept("surtidos"))));
+        // Los que ya están no se enseñan: con el que sigue basta, y las listas quedan a la vista.
+        boolean[] hechos = {e.vehiculo(), e.ruta(), e.puntos(), e.choferes(), e.telefono(), e.carga()};
+        for (int i = 0; i < hechos.length; i++) {
+            if (!hechos[i]) {
+                pasos.getChildren().setAll(todos.get(i));
+                break;
+            }
+        }
     }
 
     private void cargarBasicos() {

@@ -164,7 +164,7 @@ public final class RecorridosGuiados {
                     "El detalle", Destino.ver(tabla()))),
             Map.entry("comisiones", Map.of(
                     "Crear una comisión", Destino.ver(boton("Nueva comisión")),
-                    "«Calcular»", Destino.ver(texto("Comisiones ganadas")))),
+                    "«Comisiones ganadas»", Destino.ver(texto("Comisiones ganadas")))),
             Map.entry("historial", Map.of(
                     "Busca", Destino.ver(indicacion("Buscar")),
                     "Filtra por fecha", Destino.ver(boton("Periodo")),
@@ -223,7 +223,7 @@ public final class RecorridosGuiados {
                             haz(tabla(), "mdi2g-gesture-tap", "Elige a una persona",
                                     "Toca a cualquier persona de la lista: a la derecha salen sus opciones.")),
                     "«Contraseña»", Destino.ver(boton("Contraseña")),
-                    "El globo: «Cuenta web»", Destino.ver(boton("Cuenta web")))),
+                    "Cuenta para la página web", Destino.ver(tabla()))),
             Map.entry("surtidos", Map.of(
                     "Armar el surtido", Destino.hacer(boton("Nuevo surtido"),
                             "Pulsa «Nuevo surtido» para abrir la ventana. Te enseño cómo se arma.",

@@ -81,7 +81,7 @@ final class AltasSinCaja {
                 }
             }
             throw new IllegalStateException("No se pudo dar de alta en el teléfono del camión: revisa que arriba diga "
-                    + "«Al día» y vuelve a intentarlo en «Distribuidores». (" + Errores.mensaje(ultimo) + ")");
+                    + "«Al día» y vuelve a intentarlo en «Choferes». (" + Errores.mensaje(ultimo) + ")");
         }, x -> {
             a.avisos().exito(nombre + " ya aparece en el teléfono del camión como "
                     + RutasDatos.rolRuta(rolRuta).toLowerCase(Locale.ROOT) + ". Entra con su nombre y su PIN.");

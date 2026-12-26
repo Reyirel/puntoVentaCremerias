@@ -202,8 +202,10 @@ public class InicioController {
         tabla.setHgap(16);
         tabla.setVgap(10);
         String[][] filas = admin ? new String[][] {
-                {"Ctrl + K", "Ir a cualquier pantalla escribiendo su nombre"},
+                {"Ctrl + K", "Ir a cualquier pantalla, producto o persona escribiendo su nombre"},
                 {"Ctrl + F", "Buscar en la lista de la pantalla"},
+                {"Ctrl + Z", "Deshacer, cuando el aviso de abajo lo ofrece"},
+                {"Ctrl + C", "Copiar el nombre o folio del renglón elegido"},
                 {"F5", "Volver a cargar la pantalla"},
                 {"Enter", "Guardar la ventana abierta"},
                 {"Esc", "Cerrar la ventana abierta sin guardar"},
@@ -286,7 +288,8 @@ public class InicioController {
             // «Ir a…» (Ctrl+K): saltar a cualquier sección escribiendo su nombre.
             Runnable irA = () -> {
                 if (!navegador.dialogos().hayAbierto()) {
-                    com.cremerias.puntoventa.ui.componentes.IrA.mostrar(navegador.dialogos(), menu.destinos());
+                    com.cremerias.puntoventa.ui.componentes.IrA.mostrar(navegador.dialogos(), menu.destinos(),
+                            menu.registros());
                 }
             };
             menu.setAlBuscar(irA);
@@ -329,6 +332,19 @@ public class InicioController {
         }
         if (bienvenidaPendiente) {
             Platform.runLater(() -> mostrarTutorial(sesion, rol));
+        }
+        // Una vez por persona. A quien apenas entra no le dice nada (todo es nuevo) y en la caja no se
+        // interrumpe a quien va a cobrar: ahí queda en el menú de su cuenta.
+        var prefs = navegador.contexto().preferencias();
+        String persona = sesion.usuario().id();
+        if (!prefs.novedadesVistas(persona, Novedades.EDICION) && rol != Rol.CAJERO) {
+            prefs.guardarNovedadesVistas(persona, Novedades.EDICION);
+            // En un negocio que apenas se está armando todo es nuevo: ahí mandan los «Primeros pasos».
+            var marcha = navegador.contexto().admin().puestaEnMarcha().revisar();
+            if (!bienvenidaPendiente && marcha.productos() && marcha.compra()) {
+                Platform.runLater(() -> navegador.dialogos().cuandoNoHayaAbiertos(
+                        () -> Novedades.mostrar(navegador.dialogos(), rol)));
+            }
         }
     }
 
@@ -378,7 +394,7 @@ public class InicioController {
         tema.setSelected(navegador.temaOscuro());
         tema.setOnAction(e -> navegador.alternarTema());
 
-        CheckMenuItem movimiento = new CheckMenuItem("Reducir animaciones");
+        CheckMenuItem movimiento = new CheckMenuItem("Modo ligero (computadora lenta)");
         movimiento.setGraphic(new FontIcon("mdi2m-motion-pause-outline"));
         movimiento.setSelected(navegador.movimientoReducido());
         movimiento.setOnAction(e -> navegador.alternarMovimientoReducido());
@@ -405,11 +421,14 @@ public class InicioController {
         MenuItem guia = new MenuItem("Cómo se usa esta pantalla", new FontIcon("mdi2h-help-circle-outline"));
         guia.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.mostrarActual());
 
+        MenuItem novedades = new MenuItem("Qué hay de nuevo", new FontIcon("mdi2s-star-four-points-outline"));
+        novedades.setOnAction(e -> Novedades.mostrar(navegador.dialogos(), rol));
+
         MenuItem salir = new MenuItem("Cerrar sesión", new FontIcon("mdi2l-logout"));
         salir.getStyleClass().add("peligro");
         salir.setOnAction(e -> navegador.cerrarSesion());
 
-        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, tamano, guia, tutorial,
+        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, tamano, guia, tutorial, novedades,
                 new SeparatorMenuItem(), salir);
         menuUsuario.setOnShowing(e -> {
             guia.setDisable(!com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.hayGuiaActual());

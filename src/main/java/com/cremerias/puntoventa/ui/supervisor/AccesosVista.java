@@ -85,7 +85,7 @@ public class AccesosVista {
                 b.motivo().descripcion() + " (" + b.detalle() + "). Podrá iniciar sesión una vez.",
                 "Dar acceso", false, () -> Cargador.ejecutar(() -> ctx.auth().accesos().autorizar(b.id(), supervisor),
                         folio -> {
-                            avisos.exito("Listo: " + b.usuario() + " ya puede entrar (que vuelva a intentarlo) · Folio " + folio);
+                            avisos.exito("Listo: " + b.usuario() + " ya puede entrar (que vuelva a intentarlo)");
                             ctx.sincronizador().revisarAhora();
                             actualizar();
                         },

@@ -873,7 +873,7 @@ public class IndicadoresVista {
             Double utilidad = decimal(campoUtilidad) == null ? null : decimal(campoUtilidad).doubleValue();
             d.enviar(() -> servicio.guardarMeta(usuario, sucursalId, anio, mes, venta, kilos, articulos, utilidad), folio -> {
                 d.cerrar();
-                avisos.exito("Meta de " + MESES[mes - 1].toLowerCase(ES) + " guardada · Folio " + folio);
+                avisos.exito("Meta de " + MESES[mes - 1].toLowerCase(ES) + " guardada");
                 cargar();
             });
         };

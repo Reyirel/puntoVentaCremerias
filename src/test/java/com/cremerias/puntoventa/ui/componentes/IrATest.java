@@ -20,6 +20,8 @@ class IrATest {
     private static final Pattern OPCION = Pattern.compile(
             "\\bopcion\\(\"([a-z-]+)\", \"([^\"]+)\", \"[^\"]+\", \\w+::new,\\s*\"([^\"]+)\"\\)");
 
+    private static final Pattern JUNTO = Pattern.compile(
+            "\\bjunto\\(\"[a-z-]+\", \"([a-z-]+)\", \"([^\"]+)\", \\w+::new,\\s*\"([^\"]+)\"");
     private static final Pattern ATAJO = Pattern.compile("\\batajo\\(\"([^\"]+)\", \"([a-z#-]+)\"\\)");
 
     /** Las opciones y los atajos reales del menú del administrador, leídos de su código. */
@@ -30,6 +32,11 @@ class IrATest {
         Matcher m = OPCION.matcher(codigo);
         while (m.find()) {
             destinos.add(new MenuLateral.Destino(m.group(1), m.group(2), "", "", "", m.group(3), () -> { }));
+        }
+        // Las pantallas que son pestañas de una opción también se encuentran.
+        Matcher j = JUNTO.matcher(codigo);
+        while (j.find()) {
+            destinos.add(new MenuLateral.Destino(j.group(1), j.group(2), "", "", "", j.group(3), () -> { }));
         }
         assertTrue(destinos.size() >= 20, "se leyeron las opciones del menú: " + destinos.size());
         Matcher atajo = ATAJO.matcher(codigo);
@@ -81,5 +88,24 @@ class IrATest {
         List<MenuLateral.Destino> menu = menuDelAdministrador();
         assertEquals(menu.size(), IrA.buscar(menu, "  ").size());
         assertEquals(List.of(), IrA.buscar(menu, "zapatería"));
+    }
+
+    @Test
+    void tambienEncuentraProductosYPersonasYDicePorQueDato() throws IOException {
+        List<MenuLateral.Destino> menu = menuDelAdministrador();
+        List<MenuLateral.Destino> registros = List.of(
+                registro("productos#ver:1", "Queso Oaxaca", "Marca Lala,Código 7501055300075"),
+                registro("usuarios#ver:2", "Ana Quezada", "Usuario aquezada"));
+        List<IrA.Resultado> porNombre = IrA.buscar(menu, registros, "oaxaca queso");
+        assertEquals("productos#ver:1", porNombre.getLast().destino().clave());
+        assertNull(porNombre.getLast().palabra());
+        assertEquals("Código 7501055300075", IrA.buscar(menu, registros, "7501055").getLast().palabra());
+        assertEquals("usuarios#ver:2", IrA.buscar(menu, registros, "quezada").getLast().destino().clave());
+        assertEquals(IrA.buscar(menu, "q").size(), IrA.buscar(menu, registros, "q").size(), "con una letra, solo secciones");
+        assertEquals("productos", IrA.buscar(menu, registros, "produ").getFirst().destino().clave());
+    }
+
+    private static MenuLateral.Destino registro(String clave, String nombre, String datos) {
+        return new MenuLateral.Destino(clave, nombre, "", "", "", datos, () -> { });
     }
 }

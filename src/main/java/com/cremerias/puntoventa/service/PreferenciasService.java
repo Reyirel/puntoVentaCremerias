@@ -131,6 +131,30 @@ public class PreferenciasService {
         marcar(ConfigLocalRepository.RESUMEN_OCULTO, oculto);
     }
 
+    /** Qué producto resultó ser un renglón de las facturas de un proveedor, para no volver a preguntarlo. */
+    public Optional<String> productoDeFactura(String huella) {
+        return database.con(c -> config.obtener(c, "factura.producto." + huella));
+    }
+
+    public void recordarProductoDeFactura(String huella, String productoId) {
+        database.con(c -> {
+            config.guardar(c, "factura.producto." + huella, productoId);
+            return null;
+        });
+    }
+
+    /** Si esta persona ya vio esa edición de «Qué hay de nuevo». */
+    public boolean novedadesVistas(String usuarioId, String edicion) {
+        return database.con(c -> config.obtener(c, "ui.novedades." + usuarioId)).map(edicion::equals).orElse(false);
+    }
+
+    public void guardarNovedadesVistas(String usuarioId, String edicion) {
+        database.con(c -> {
+            config.guardar(c, "ui.novedades." + usuarioId, edicion);
+            return null;
+        });
+    }
+
     private boolean marcada(String clave) {
         return database.con(c -> config.obtener(c, clave)).map("1"::equals).orElse(false);
     }

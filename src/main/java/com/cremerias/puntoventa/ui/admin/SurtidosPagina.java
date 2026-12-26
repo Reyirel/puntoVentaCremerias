@@ -137,11 +137,11 @@ public class SurtidosPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(SurtidoService.Resumen::id);
-        tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(116);
         tabla.dosLineas("Folio", SurtidoService.Resumen::folio,
-                s -> s.ordenFolio() == null ? null : "Orden " + s.ordenFolio()).ancho(186).minimo(186);
+                s -> s.ordenFolio() == null ? null : "Orden " + s.ordenFolio()).ancho(168).minimo(160);
         tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> (codigo(s.sucursalId()) == null ? "" : codigo(s.sucursalId()) + " · ")
-                + Texto.plural(s.productos(), "producto", "productos")).flexible(190)
+                + Texto.plural(s.productos(), "producto", "productos")).flexible(160)
                 .exportar(s -> s.sucursal() + (codigo(s.sucursalId()) == null ? "" : " · " + codigo(s.sucursalId())));
         var columnaPago = tabla.etiqueta("Pago", SurtidoService.Resumen::formaPago, f -> f.nombre(),
                 f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO).ancho(100);
@@ -149,8 +149,8 @@ public class SurtidosPagina extends Pagina {
                 SurtidosPagina::tono).ancho(184);
         var columnaProductos = tabla.numero("Productos", SurtidoService.Resumen::productos, String::valueOf).ancho(92).oculta().siempreEnExcel()
                 .ayuda("Cuántos productos distintos lleva el surtido.");
-        tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(104)
-                .ayuda("Lo que sale del almacén, al costo de sus lotes.");
+        tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(124).minimo(116)
+                .ayuda("Lo que sale del almacén, a lo que costó.");
         var columnaInterno = tabla.dinero("Cargo", SurtidoService.Resumen::internoCentavos).ancho(104).oculta()
                 .ayuda("Lo que la sucursal le debe al almacén: lo que costó más tu ganancia.");
         var columnaVenta = tabla.dinero("Valor de venta", SurtidoService.Resumen::ventaCentavos).ancho(132)
@@ -162,8 +162,8 @@ public class SurtidosPagina extends Pagina {
                     mostrarDetalle(s);
                     maestro.abrir();
                 }),
-                Accion.<SurtidoService.Resumen>boton("mdi2p-printer-outline", "Ticket para imprimir", this::ticket),
-                Accion.<SurtidoService.Resumen>boton("mdi2q-qrcode", "QR del pedido (para el chofer)", this::qrPedido)
+                Accion.<SurtidoService.Resumen>menu("mdi2p-printer-outline", s -> "Ticket para imprimir", this::ticket),
+                Accion.<SurtidoService.Resumen>menu("mdi2q-qrcode", s -> "QR del pedido (para el chofer)", this::qrPedido)
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2r-repeat", s -> "Surtir lo mismo otra vez",
                         s -> DialogoSurtido.repetir(a, s, this::cargar))
@@ -299,8 +299,7 @@ public class SurtidosPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         Pago p = pago.getValue() == null ? Pago.TODOS : pago.getValue();
-        tabla.setFiltro(s -> (t.isEmpty() || Texto.contiene(s.folio(), t) || Texto.contiene(s.sucursal(), t)
-                || Texto.contiene(s.usuario(), t) || Texto.contiene(s.ordenFolio(), t))
+        tabla.setFiltro(s -> Texto.contiene(t, s.folio(), s.sucursal(), s.usuario(), s.ordenFolio())
                 && (p == Pago.TODOS || (p == Pago.CREDITO) == (s.formaPago() == SurtidoService.FormaPago.CREDITO)));
         List<SurtidoService.Resumen> visibles = tabla.visibles();
         long costo = visibles.stream().mapToLong(SurtidoService.Resumen::costoCentavos).sum();

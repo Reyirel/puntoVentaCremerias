@@ -5,6 +5,7 @@ import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.IconoCategoria;
+import com.cremerias.puntoventa.ui.componentes.Texto;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
@@ -20,11 +21,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -115,7 +114,7 @@ final class SelectorProducto {
             campo.positionCaret(cursor);
             ajustando[0] = false;
         }
-        String t = normalizar(texto);
+        String t = Texto.normalizar(texto);
         // Un código de barras exacto (el lector lo escribe completo de golpe) que es de un solo
         // producto: se elige solo. Las claves cortas no, para no interrumpir a quien teclea "201".
         List<ProductoCatalogo> exactos = t.length() < 6 ? List.of()
@@ -201,12 +200,12 @@ final class SelectorProducto {
     }
 
     private static List<ProductoCatalogo> posibles(List<ProductoCatalogo> productos, String texto) {
-        String t = normalizar(texto);
+        String t = Texto.normalizar(texto);
         if (t.isEmpty()) {
             return List.of();
         }
-        return Stream.<Predicate<ProductoCatalogo>>of(p -> normalizar(p.nombre()).equals(t), p -> porCodigo(p, t),
-                        p -> normalizar(p.nombre()).contains(t))
+        return Stream.<Predicate<ProductoCatalogo>>of(p -> Texto.normalizar(p.nombre()).equals(t), p -> porCodigo(p, t),
+                        p -> porNombre(p, t))
                 .map(regla -> productos.stream().filter(regla).toList())
                 .filter(encontrados -> !encontrados.isEmpty())
                 .findFirst().orElse(List.of());
@@ -217,13 +216,13 @@ final class SelectorProducto {
      * una palabra que empieza así («leche» → «Leche entera» antes que «Dulce de leche») y al final el resto.
      */
     static List<ProductoCatalogo> sugerencias(List<ProductoCatalogo> productos, String texto) {
-        String t = normalizar(texto);
+        String t = Texto.normalizar(texto);
         if (t.isEmpty()) {
             return List.copyOf(productos);
         }
-        return productos.stream().filter(p -> porCodigo(p, t) || normalizar(p.nombre()).contains(t))
+        return productos.stream().filter(p -> porCodigo(p, t) || porNombre(p, t))
                 .sorted(Comparator.comparingInt(p -> {
-                    String nombre = normalizar(p.nombre());
+                    String nombre = Texto.normalizar(p.nombre());
                     return porCodigo(p, t) ? 0 : nombre.startsWith(t) ? 1 : nombre.contains(" " + t) ? 2 : 3;
                 })).toList();
     }
@@ -248,16 +247,14 @@ final class SelectorProducto {
                 || (p.codigoInventario() != null && p.codigoInventario().equalsIgnoreCase(t)) || porCodigoBarras(p, t);
     }
 
+    /** Sus palabras en cualquier orden, y también la marca: «lala entera» es «Leche entera» de Lala. */
+    private static boolean porNombre(ProductoCatalogo p, String t) {
+        return Texto.contiene(t, p.nombre(), p.marca());
+    }
+
     private static boolean porCodigoBarras(ProductoCatalogo p, String t) {
         return p.presentaciones() != null && p.presentaciones().stream()
                 .anyMatch(pr -> pr.codigoBarras() != null && pr.codigoBarras().equalsIgnoreCase(t));
-    }
-
-    private static String normalizar(String texto) {
-        if (texto == null) {
-            return "";
-        }
-        return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).strip();
     }
 
     /**

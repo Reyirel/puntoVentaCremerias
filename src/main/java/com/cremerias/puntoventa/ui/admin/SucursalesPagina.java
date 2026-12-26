@@ -128,8 +128,17 @@ public class SucursalesPagina extends Pagina {
         cargar();
     }
 
+    /** El que se pidió desde «Ir a…»: se elige en cuanto cargue la lista. */
+    private String porVer;
+
     @Override
     public void abrir(String seccion) {
+        if (seccion.startsWith("ver:")) {
+            porVer = seccion.substring("ver:".length());
+            barra.limpiar();
+            cargar();
+            return;
+        }
         if ("nueva".equals(seccion)) {
             formulario(null);
         }
@@ -146,6 +155,12 @@ public class SucursalesPagina extends Pagina {
             datos.avances().forEach(x -> avances.put(x.sucursal().id(), x));
             tabla.setDatos(datos.sucursales());
             filtrar();
+            if (porVer != null) {
+                if (tabla.seleccionar(porVer)) {
+                    maestro.abrir();
+                }
+                porVer = null;
+            }
             if (maestro.estaAbierto()) {
                 if (tabla.seleccionado() != null) {
                     mostrarDetalle(tabla.seleccionado());
@@ -158,8 +173,7 @@ public class SucursalesPagina extends Pagina {
 
     private void filtrar() {
         String t = barra.busqueda();
-        tabla.setFiltro(s -> t.isEmpty() || Texto.contiene(s.nombre(), t) || Texto.contiene(s.codigo(), t)
-                || Texto.contiene(s.direccion(), t));
+        tabla.setFiltro(s -> Texto.contiene(t, s.nombre(), s.codigo(), s.direccion()));
         long activas = tabla.datos().stream().filter(Sucursal::activo).count();
         barra.exportar(tabla, "Sucursales");
         barra.setResultados(Texto.plural(tabla.total(), "sucursal", "sucursales") + " · " + activas

@@ -218,7 +218,7 @@ final class DialogoDondeSeVende {
             a.avisos().exito((nuevas.isEmpty() ? p.nombre() + ": mínimos y máximos actualizados en "
                     + Texto.plural(cambios.size(), "sucursal", "sucursales")
                     : p.nombre() + " ya se puede surtir a " + (nuevas.size() == 1 ? nuevas.getFirst().nombre()
-                    : nuevas.size() + " sucursales más")) + " · Folio " + g.folio());
+                    : nuevas.size() + " sucursales más")));
             a.refrescarContadores().run();
             alTerminar.run();
             SiguientePaso.trasDecirDondeSeVende(a, p, nuevas, enAlmacen, g.ordenesGeneradas(), alTerminar);

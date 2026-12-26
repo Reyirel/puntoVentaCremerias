@@ -125,7 +125,7 @@ public final class Impresion {
     /** Busca, entre los papeles que reporta la impresora, el más parecido al rollo térmico de
      *  80 mm y arma una página con el menor margen posible. Si no hay ninguno parecido (por
      *  ejemplo, una impresora normal sin rollo), se usa el papel por defecto de la impresora. */
-    private static PageLayout paginaDeRollo(Printer impresora) {
+    static PageLayout paginaDeRollo(Printer impresora) {
         try {
             double anchoObjetivoPt = ANCHO_ROLLO_MM * PUNTOS_POR_PULGADA / 25.4;
             double toleranciaPt = TOLERANCIA_ANCHO_MM * PUNTOS_POR_PULGADA / 25.4;

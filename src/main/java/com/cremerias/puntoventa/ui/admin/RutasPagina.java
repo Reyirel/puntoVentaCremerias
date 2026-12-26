@@ -108,7 +108,7 @@ public class RutasPagina extends Pagina {
                 actualizar);
         vista = new Segmentado<>();
         vista.opcion(Vista.JORNADAS, "Jornadas", "mdi2r-receipt-text-outline")
-                .opcion(Vista.PEDIDOS, "Pedidos", "mdi2s-storefront-outline")
+                .opcion(Vista.PEDIDOS, "Entregas", "mdi2s-storefront-outline")
                 .opcion(Vista.RUTAS, "Rutas", "mdi2m-map-marker-path")
                 .opcion(Vista.VEHICULOS, "Vehículos", "mdi2t-truck-outline")
                 .opcion(Vista.CHEQUEO, "Chequeo", "mdi2c-clipboard-check-outline");
@@ -201,6 +201,16 @@ public class RutasPagina extends Pagina {
 
     private static boolean hayVentana(Node raiz) {
         return raiz.getScene().getRoot().lookupAll(".dialogo").stream().anyMatch(Node::isVisible);
+    }
+
+    /** Sin conexión con la nube no hay nada que ver en ninguna pestaña: solo queda el aviso con su botón. */
+    private void fallo(TablaDatos<?> tabla, String titulo, Throwable e, Runnable reintentar) {
+        Node conectar = ConexionNube.porConectar(a, e);
+        if (conectar != null) {
+            contenido.getChildren().setAll(conectar);
+            return;
+        }
+        tabla.error(titulo, ConexionNube.explicar(e), reintentar);
     }
 
     /** La conexión de la caja con la nube (para leer). */
@@ -392,7 +402,7 @@ public class RutasPagina extends Pagina {
                         resumir(lista);
                         filtrar();
                     },
-                    e -> tabla.error("No se pudieron consultar las jornadas.", ConexionNube.explicar(e), this::cargar));
+                    e -> fallo(tabla, "No se pudieron consultar las jornadas.", e, this::cargar));
             cargaEnvios.cargar(() -> RutasDatos.enviosConError(nube()), lista -> {
                 envios.setDatos(lista);
                 // Solo lo que hay (hasta 3 renglones a la vista): la lista de jornadas es lo principal.
@@ -442,8 +452,7 @@ public class RutasPagina extends Pagina {
 
         private void filtrar() {
             String t = barra.busqueda();
-            tabla.setFiltro(j -> t.isEmpty() || Texto.contiene(j.ruta(), t) || Texto.contiene(j.vehiculo(), t)
-                    || Texto.contiene(j.chofer(), t));
+            tabla.setFiltro(j -> Texto.contiene(t, j.ruta(), j.vehiculo(), j.chofer()));
             barra.exportar(tabla, "Jornadas de ruta");
             barra.setResultados(Texto.plural(tabla.mostrados(), "jornada", "jornadas"));
         }
@@ -575,7 +584,7 @@ public class RutasPagina extends Pagina {
                         pintarChequeo(chequeo, c);
                     }
                 },
-                e -> ventas.error("No se pudo cargar la jornada.", ConexionNube.explicar(e), null));
+                e -> ConexionNube.errorEnTabla(a, ventas, "No se pudo cargar la jornada.", e, null));
     }
 
     private void pintarChequeo(VBox caja, DetalleChequeo c) {
@@ -707,15 +716,14 @@ public class RutasPagina extends Pagina {
                 recibidos.setValor(lista.stream().filter(p -> p.recibido() != null).count());
                 long dif = lista.stream().filter(Pedido::conDiferencia).count();
                 conDiferencias.setValor(dif).setTono(dif > 0 ? Etiqueta.Tono.PELIGRO : null)
-                        .setContexto(dif > 0 ? "Revísalas en Surtidos › Diferencias" : "Todo llegó completo");
+                        .setContexto(dif > 0 ? "Revísalas en Surtir sucursales › Diferencias" : "Todo llegó completo");
                 filtrar();
-            }, e -> tabla.error("No se pudieron consultar los pedidos.", ConexionNube.explicar(e), this::cargar));
+            }, e -> fallo(tabla, "No se pudieron consultar los pedidos.", e, this::cargar));
         }
 
         private void filtrar() {
             String t = barra.busqueda();
-            tabla.setFiltro(p -> t.isEmpty() || Texto.contiene(p.folio(), t) || Texto.contiene(p.sucursal(), t)
-                    || Texto.contiene(p.ruta(), t));
+            tabla.setFiltro(p -> Texto.contiene(t, p.folio(), p.sucursal(), p.ruta()));
             barra.setResultados(Texto.plural(tabla.mostrados(), "pedido", "pedidos"));
         }
     }
@@ -775,12 +783,12 @@ public class RutasPagina extends Pagina {
                 listaVehiculos = vs;
                 tabla.setDatos(rs);
                 filtrar();
-            }, e -> tabla.error("No se pudieron consultar las rutas.", ConexionNube.explicar(e), this::cargar));
+            }, e -> fallo(tabla, "No se pudieron consultar las rutas.", e, this::cargar));
         }
 
         private void filtrar() {
             String t = barra.busqueda();
-            tabla.setFiltro(r -> t.isEmpty() || Texto.contiene(r.nombre(), t) || Texto.contiene(r.prefijo(), t));
+            tabla.setFiltro(r -> Texto.contiene(t, r.nombre(), r.prefijo()));
             barra.setResultados(Texto.plural(tabla.mostrados(), "ruta", "rutas"));
         }
 
@@ -802,7 +810,7 @@ public class RutasPagina extends Pagina {
             lista.getChildren().add(cuenta);
             if (r.telefonos().isEmpty()) {
                 lista.getChildren().add(Ui.texto("Todavía ningún teléfono ha entrado. Ponle correo y contraseña, instala la "
-                        + "app (Descarga choferes) y entra con ellos: el teléfono aparece aquí solo.", "campo-ayuda"));
+                        + "app (App del teléfono) y entra con ellos: el teléfono aparece aquí solo.", "campo-ayuda"));
             }
             for (Telefono t : r.telefonos()) {
                 Label nombre = new Label((t.nombre() == null ? "Teléfono " + t.terminal() : t.nombre())
@@ -1000,13 +1008,12 @@ public class RutasPagina extends Pagina {
                 listaVehiculos = vs;
                 tabla.setDatos(vs);
                 filtrar();
-            }, e -> tabla.error("No se pudieron consultar los vehículos.", ConexionNube.explicar(e), this::cargar));
+            }, e -> fallo(tabla, "No se pudieron consultar los vehículos.", e, this::cargar));
         }
 
         private void filtrar() {
             String t = barra.busqueda();
-            tabla.setFiltro(v -> t.isEmpty() || Texto.contiene(v.numero(), t) || Texto.contiene(v.placas(), t)
-                    || Texto.contiene(v.descripcion(), t));
+            tabla.setFiltro(v -> Texto.contiene(t, v.numero(), v.placas(), v.descripcion()));
             barra.setResultados(Texto.plural(tabla.mostrados(), "vehículo", "vehículos"));
         }
     }
@@ -1150,7 +1157,7 @@ public class RutasPagina extends Pagina {
                 bloquea.setSelected(c.bloqueaSalida());
                 pintando = false;
                 tabla.setDatos(c.puntos());
-            }, e -> tabla.error("No se pudo consultar el chequeo.", ConexionNube.explicar(e), this::cargar));
+            }, e -> fallo(tabla, "No se pudo consultar el chequeo.", e, this::cargar));
         }
     }
 

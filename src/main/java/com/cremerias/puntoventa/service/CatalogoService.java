@@ -7,6 +7,7 @@ import com.cremerias.puntoventa.model.Producto;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.repository.PreciosRepository;
+import com.cremerias.puntoventa.util.Busqueda;
 import com.cremerias.puntoventa.util.CodigoBarras;
 
 import java.math.BigDecimal;
@@ -15,7 +16,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -287,19 +287,24 @@ public class CatalogoService {
         });
     }
 
+    /** Todo lo que tiene precio en la sucursal, por nombre. */
+    public List<Producto> todos() {
+        return indice.stream().map(Indexado::producto).toList();
+    }
+
     /** Búsqueda por nombre (todas las palabras deben aparecer) o por inicio de clave/código. */
     public List<Producto> buscar(String texto, int limite) {
-        String consulta = normalizar(texto);
-        if (consulta.isBlank()) {
+        Busqueda busqueda = Busqueda.de(texto);
+        if (busqueda.vacia()) {
             return List.of();
         }
-        String[] palabras = consulta.split("\\s+");
+        String consulta = busqueda.frase();
         record Resultado(Producto producto, int puntaje) {
         }
         List<Resultado> resultados = new ArrayList<>();
         for (Indexado item : indice) {
             Producto p = item.producto();
-            int puntaje = puntaje(item.nombreNormalizado(), consulta, palabras);
+            int puntaje = puntaje(item.nombreNormalizado(), busqueda);
             if (puntaje < 0 && p.clave() != null && p.clave().toLowerCase(Locale.ROOT).startsWith(consulta)) {
                 puntaje = 0;
             }
@@ -322,20 +327,17 @@ public class CatalogoService {
                 .toList();
     }
 
-    private static int puntaje(String nombre, String consulta, String[] palabras) {
-        for (String palabra : palabras) {
-            if (!nombre.contains(palabra)) {
-                return -1;
-            }
+    private static int puntaje(String nombre, Busqueda busqueda) {
+        if (!busqueda.enNormalizado(nombre)) {
+            return -1;
         }
-        if (nombre.startsWith(consulta)) {
+        if (nombre.startsWith(busqueda.frase())) {
             return 0;
         }
-        return nombre.contains(" " + palabras[0]) ? 1 : 2;
+        return (" " + nombre).contains(" " + busqueda.frase().split(" ")[0]) ? 1 : 2;
     }
 
-    static String normalizar(String texto) {
-        String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        return sinAcentos.toLowerCase(Locale.ROOT).strip().replaceAll("\\s+", " ");
+    private static String normalizar(String texto) {
+        return Busqueda.normalizar(texto).replaceAll("\\s+", " ");
     }
 }
