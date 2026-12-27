@@ -547,6 +547,24 @@ public class CompraService {
                 .replaceAll("[^A-Za-z0-9]", "").toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** A quién se le compró la última vez ese producto: casi siempre se le vuelve a comprar. */
+    public Optional<String> ultimoProveedor(String productoId) {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT k.proveedor_id
+                    FROM compra_detalle d
+                    JOIN compras k ON k.id = d.compra_id
+                    WHERE d.producto_id = ? AND k.proveedor_id IS NOT NULL
+                    ORDER BY k.fecha DESC, k.rowid DESC
+                    LIMIT 1""")) {
+                ps.setString(1, productoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? Optional.of(rs.getString(1)) : Optional.<String>empty();
+                }
+            }
+        });
+    }
+
     /**
      * Costo unitario de la compra más reciente de este producto en esta presentación (nula = por la
      * unidad del producto). Sirve de propuesta al capturar una compra nueva: casi siempre se repite.

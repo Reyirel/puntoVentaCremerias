@@ -37,6 +37,7 @@ public class OrdenService {
     }
 
     public String rechazar(OrdenRepository.Orden orden, String motivo, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cerrar pedidos");
         if (motivo == null || motivo.isBlank()) {
             throw new IllegalArgumentException("Escribe el motivo del rechazo.");
         }

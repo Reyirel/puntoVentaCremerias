@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.AppContext;
 import com.cremerias.puntoventa.model.ModoConexion;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.service.ResultadoLogin;
+import com.cremerias.puntoventa.sync.DatosPorDecidir;
 import com.cremerias.puntoventa.sync.ErrorNube;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -253,7 +254,8 @@ public class LoginController {
     @FXML
     private void onEntrar() {
         String usuario = persona != null ? persona.usuario() : campoUsuario.getText();
-        char[] password = campoPassword.getPassword().toCharArray();
+        String clave = campoPassword.getPassword();
+        char[] password = clave.toCharArray();
 
         if (usuario.isBlank()) {
             mostrarError("Escribe tu usuario.");
@@ -277,7 +279,7 @@ public class LoginController {
                     ResultadoLogin local = contexto.auth().iniciarSesion(usuario, password, modo);
                     if (local instanceof ResultadoLogin.Rechazado rechazado && contexto.porConectarALaNube()) {
                         updateMessage("Conectando con la nube…");
-                        return entrarConLaNube(contexto, usuario, paraLaNube, rechazado);
+                        return entrarConLaNube(contexto, usuario, paraLaNube, rechazado, null);
                     }
                     if (local instanceof ResultadoLogin.Exitoso && contexto.porConectarALaNube()
                             && contexto.sincronizador().enLinea()) {
@@ -285,7 +287,7 @@ public class LoginController {
                         // si el usuario también existe en la nube, la conecta ahora. Si no se puede
                         // (sin internet, usuario solo local), entra normal y se queda en local.
                         updateMessage("Conectando con la nube…");
-                        Ingreso conNube = conectarSiSePuede(contexto, usuario, paraLaNube, local);
+                        Ingreso conNube = conectarSiSePuede(contexto, usuario, paraLaNube, local, null);
                         if (conNube != null) {
                             return conNube;
                         }
@@ -301,7 +303,26 @@ public class LoginController {
                 botonEntrar.setText(mensaje);
             }
         });
-        tarea.setOnSucceeded(e -> alTerminar(tarea.getValue()));
+        java.util.function.Consumer<Ingreso> terminar = i -> {
+            alTerminar(i);
+            if (i.resultado() instanceof ResultadoLogin.Exitoso ok
+                    && ok.sesion().usuario().rol() == com.cremerias.puntoventa.model.Rol.ADMINISTRADOR) {
+                com.cremerias.puntoventa.ui.admin.ConexionNube.alEntrar(i.contexto(), usuario, clave);
+            }
+        };
+        tarea.setOnSucceeded(e -> {
+            Ingreso i = tarea.getValue();
+            if (i.decidir() == null || !i.decidir().administrador()) {
+                terminar.accept(i);
+                return;
+            }
+            // La nube lo aceptó, pero antes tiene que decir qué hacer con los datos de esta computadora.
+            com.cremerias.puntoventa.ui.componentes.EleccionDatosNube.mostrar(navegador.dialogos(), i.decidir(),
+                    conservar -> i.resultado() instanceof ResultadoLogin.Rechazado r
+                            ? entrarConLaNube(contexto, usuario, clave.toCharArray(), r, conservar)
+                            : conectarOSeguir(contexto, usuario, clave.toCharArray(), i.resultado(), conservar),
+                    terminar, () -> terminar.accept(i));
+        });
         tarea.setOnFailed(e -> {
             log.error("Error al iniciar sesión", tarea.getException());
             ocupado(false);
@@ -320,10 +341,12 @@ public class LoginController {
      * entra con los datos recién bajados.
      */
     private static Ingreso entrarConLaNube(AppContext contexto, String usuario, char[] password,
-                                           ResultadoLogin.Rechazado local) {
+                                           ResultadoLogin.Rechazado local, Boolean conservar) {
         AppContext nuevo;
         try {
-            nuevo = contexto.conectarALaNube(usuario, password);
+            nuevo = contexto.conectarALaNube(usuario, password, conservar);
+        } catch (DatosPorDecidir e) {
+            return new Ingreso(contexto, local, e.getMessage(), e);
         } catch (ErrorNube e) {
             // Si tampoco sirven en la nube, el aviso de la caja es el que aplica.
             return new Ingreso(contexto, local, e.estado() == 401
@@ -333,7 +356,7 @@ public class LoginController {
         } catch (IOException e) {
             log.warn("No se pudo conectar la caja a la nube", e);
             return new Ingreso(contexto, local, "Esta computadora todavía no está conectada a la nube y no se pudo"
-                    + " llegar a Supabase. Revisa el internet: la primera vez se necesita para traer los usuarios.");
+                    + " llegar a ella. Revisa el internet: la primera vez se necesita para traer los usuarios.");
         } catch (RuntimeException e) {
             log.error("La caja se conectó a la nube, pero no se pudieron preparar los datos", e);
             return new Ingreso(contexto, local, "La caja se conectó a la nube, pero no se pudieron preparar los datos ("
@@ -347,10 +370,13 @@ public class LoginController {
      * usuario. Devuelve el ingreso con la caja ya conectada, o {@code null} si no se pudo y debe
      * seguir con el ingreso local (sin avisar: la caja trabaja igual sin nube).
      */
-    private static Ingreso conectarSiSePuede(AppContext contexto, String usuario, char[] password, ResultadoLogin local) {
+    private static Ingreso conectarSiSePuede(AppContext contexto, String usuario, char[] password, ResultadoLogin local,
+                                             Boolean conservar) {
         AppContext nuevo;
         try {
-            nuevo = contexto.conectarALaNube(usuario, password);
+            nuevo = contexto.conectarALaNube(usuario, password, conservar);
+        } catch (DatosPorDecidir e) {
+            return new Ingreso(contexto, local, "Entraste, pero sin conectar a la nube. " + e.getMessage(), e);
         } catch (ErrorNube e) {
             // Entra con los datos de esta computadora, pero se avisa por qué no quedó conectada.
             log.info("La caja sigue sin conectar a la nube: {}", e.getMessage());
@@ -370,6 +396,13 @@ public class LoginController {
                             + "). Cierra la app y vuelve a abrirla.", null), null);
         }
         return new Ingreso(nuevo, nuevo.auth().iniciarSesion(usuario, password, ModoConexion.ONLINE), null);
+    }
+
+    /** Lo mismo ya con la decisión tomada: si se fue el internet, entra con los datos de esta computadora. */
+    private static Ingreso conectarOSeguir(AppContext contexto, String usuario, char[] password, ResultadoLogin local,
+                                           Boolean conservar) {
+        Ingreso i = conectarSiSePuede(contexto, usuario, password, local, conservar);
+        return i != null ? i : new Ingreso(contexto, local, "Entraste, pero no hay internet para conectar esta computadora.");
     }
 
     private void alTerminar(Ingreso ingreso) {
@@ -408,7 +441,11 @@ public class LoginController {
     }
 
     /** Resultado de entrar; el contexto es otro si la caja se acaba de conectar a la nube. */
-    private record Ingreso(AppContext contexto, ResultadoLogin resultado, String aviso) {
+    private record Ingreso(AppContext contexto, ResultadoLogin resultado, String aviso, DatosPorDecidir decidir) {
+
+        Ingreso(AppContext contexto, ResultadoLogin resultado, String aviso) {
+            this(contexto, resultado, aviso, null);
+        }
     }
 
     @FXML

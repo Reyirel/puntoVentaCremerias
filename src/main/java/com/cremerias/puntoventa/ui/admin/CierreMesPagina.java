@@ -56,8 +56,8 @@ public class CierreMesPagina extends Pagina {
         var vendido = tabla.dinero("Lleva vendido", Cierre::vendido).ancho(130);
         tabla.dinero("Venderá", Cierre::venta).ancho(130);
         var gana = tabla.dinero("Ganará", Cierre::ganancia).ancho(130).ayuda("La venta menos lo que costó la mercancía.");
-        var gastos = tabla.dinero("Gastos y sueldos", CierreMesPagina::pagos).ancho(150)
-                .ayuda("Lo ya registrado y lo que falta: gastos fijos y semanas de nómina.");
+        var gastos = tabla.dinero("Lo que sale", CierreMesPagina::pagos).ancho(130)
+                .ayuda("Gastos, sueldos y mermas: lo ya registrado y lo que falta por pagar.");
         tabla.etiqueta("Le quedará", Cierre::queda, Dinero::formatear,
                 v -> v < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.EXITO).ancho(140);
         tabla.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales.", "Dalas de alta en «Sucursales»."));
@@ -85,7 +85,7 @@ public class CierreMesPagina extends Pagina {
 
     private static String confianza(Cierre c) {
         if (c.sucursal().esAlmacen()) {
-            return "Solo gastos y sueldos";
+            return "Solo lo que sale";
         }
         if (c.dias() == 0) {
             return "Sin ventas para calcular";
@@ -97,7 +97,7 @@ public class CierreMesPagina extends Pagina {
     }
 
     private static long pagos(Cierre c) {
-        return c.gastos() + c.gastosPorPagar() + c.nomina() + c.nominaPorPagar();
+        return c.gastos() + c.gastosPorPagar() + c.nomina() + c.nominaPorPagar() + c.mermas();
     }
 
     @Override

@@ -159,6 +159,9 @@ public class DistribuidoresPagina extends Pagina {
         ruta.setConverter(Combos.de(s -> s == null ? "Cualquier ruta" : s.nombre()));
         ruta.setValue(nuevo ? null : rutas.stream().filter(s -> s != null && s.id().equals(p.sucursalId()))
                 .findFirst().orElse(null));
+        if (nuevo && rutas.size() == 2) {
+            ruta.setValue(rutas.getLast()); // no hay otra
+        }
         ruta.setMaxWidth(Double.MAX_VALUE);
         ruta.setPromptText("Cualquier ruta");
         // Su ruta todavía no baja a esta caja: si no se toca el campo, se queda la que tenía.
@@ -243,7 +246,7 @@ public class DistribuidoresPagina extends Pagina {
         d.agregarBoton(nuevo ? "Agregar" : "Guardar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
-        d.setFocoInicial(nuevo ? persona : pin);
+        d.setFocoInicial(nuevo ? nombreNuevo : pin);
         d.vigilarCambios(d.cuerpo());
         a.dialogos().mostrar(d);
     }

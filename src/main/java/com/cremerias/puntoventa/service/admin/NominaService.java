@@ -28,6 +28,9 @@ public class NominaService {
     /** Hasta dónde se busca su último sueldo completo. */
     public static final int SEMANAS_ATRAS = 8;
 
+    /** Más que esto en una semana es un dedazo (un cero de más), no un sueldo. */
+    static final long MAXIMO_SEMANAL = 100_000_00L;
+
     private final Database database;
     private final String dispositivoId;
     private final NominaRepository nomina = new NominaRepository();
@@ -78,6 +81,10 @@ public class NominaService {
         }
         if (salarioCentavos < 0 || comidaCentavos < 0) {
             throw new IllegalArgumentException("El salario y la comida no pueden ser negativos.");
+        }
+        if (Math.max(salarioCentavos, comidaCentavos) > MAXIMO_SEMANAL) {
+            throw new IllegalArgumentException("Son más de " + Dinero.formatear(MAXIMO_SEMANAL)
+                    + " en una semana: revisa que no sobre un cero.");
         }
         return database.enTransaccion(c -> {
             boolean existia = nomina.buscar(c, sucursalId, usuarioId, semanaInicio).isPresent();

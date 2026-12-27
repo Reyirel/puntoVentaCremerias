@@ -59,7 +59,14 @@ public class AsistenciaService {
      * @param minutosAntes cuánto antes de su salida se fue
      */
     public record Dia(LocalDate fecha, Estado estado, LocalTime llegada, LocalTime salida, boolean sigueDentro,
-                      long minutosTarde, long minutosAntes) {
+                      long minutosTarde, long minutosAntes, List<Rato> fuera) {
+    }
+
+    /** Un rato fuera en medio del día (salió a comer): cerró su sesión y volvió a entrar. */
+    public record Rato(LocalTime de, LocalTime a) {
+        public long minutos() {
+            return ChronoUnit.MINUTES.between(de, a);
+        }
     }
 
     /** @param diasDeTrabajo los que le tocaban en el periodo, según su horario (0 si no tiene) */
@@ -161,7 +168,7 @@ public class AsistenciaService {
                             : intento != null ? Estado.NO_ENTRO
                             : abierta.get(String.valueOf(e.sucursalId())).contains(dia) ? Estado.FALTO : Estado.NADIE;
                     if (estado != Estado.AUN_NO_LLEGA || ahora.isAfter(turno.entrada())) {
-                        dias.add(new Dia(dia, estado, intento, null, false, 0, 0));
+                        dias.add(new Dia(dia, estado, intento, null, false, 0, 0, List.of()));
                     }
                 }
             }
@@ -184,13 +191,33 @@ public class AsistenciaService {
                 || "CIERRE_APLICACION".equals(ultima.cierre()))
                 && LocalDate.ofInstant(ultima.fin(), zona).equals(dia);
         LocalTime salida = seSabe ? hora(ultima.fin(), zona) : null;
+        List<Rato> fuera = fuera(sesiones, zona);
         if (turno == null) {
-            return new Dia(dia, conHorario ? Estado.DIA_EXTRA : Estado.SIN_HORARIO, llegada, salida, dentro, 0, 0);
+            return new Dia(dia, conHorario ? Estado.DIA_EXTRA : Estado.SIN_HORARIO, llegada, salida, dentro, 0, 0, fuera);
         }
         long tarde = Math.max(0, ChronoUnit.MINUTES.between(turno.entrada(), llegada));
         // Hoy todavía puede regresar (salió a comer).
         long antes = salida == null || esHoy ? 0 : Math.max(0, ChronoUnit.MINUTES.between(salida, turno.salida()));
-        return new Dia(dia, tarde > 0 ? Estado.TARDE : Estado.A_TIEMPO, llegada, salida, dentro, tarde, antes);
+        return new Dia(dia, tarde > 0 ? Estado.TARDE : Estado.A_TIEMPO, llegada, salida, dentro, tarde, antes, fuera);
+    }
+
+    /** Los ratos de 10 minutos o más entre que salió y volvió a entrar. Menos que eso es cambiar de usuario en la caja. */
+    private static List<Rato> fuera(List<Sesion> sesiones, ZoneId zona) {
+        List<Rato> ratos = new ArrayList<>();
+        Instant dentroHasta = null;
+        for (Sesion s : sesiones) {
+            if (dentroHasta != null && ChronoUnit.MINUTES.between(dentroHasta, s.inicio()) >= 10) {
+                ratos.add(new Rato(hora(dentroHasta, zona), hora(s.inicio(), zona)));
+            }
+            // Si la caja se apagó sola no se sabe a qué hora salió: ese hueco no se cuenta.
+            boolean salio = s.fin() != null && ("CIERRE_USUARIO".equals(s.cierre()) || "CIERRE_APLICACION".equals(s.cierre()));
+            if (!salio) {
+                dentroHasta = null;
+            } else if (dentroHasta == null || s.fin().isAfter(dentroHasta)) {
+                dentroHasta = s.fin();
+            }
+        }
+        return List.copyOf(ratos);
     }
 
     private static LocalTime hora(Instant instante, ZoneId zona) {

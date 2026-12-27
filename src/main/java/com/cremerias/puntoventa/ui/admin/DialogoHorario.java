@@ -35,7 +35,20 @@ final class DialogoHorario {
         Map<DayOfWeek, HorarioDia> guardado = a.ctx().auth().accesos().horario(empleado.id());
         // Sin ningún día laborable no tiene horario: se propone el de costumbre, como a alguien nuevo.
         boolean tiene = guardado.values().stream().anyMatch(HorarioDia::labora);
+        List<Usuario> companeros = a.admin().usuarios().listar().stream().map(f -> f.usuario())
+                .filter(u -> u.activo() && u.rol() != com.cremerias.puntoventa.model.Rol.ADMINISTRADOR
+                        && !u.id().equals(empleado.id()) && java.util.Objects.equals(u.sucursalId(), empleado.sucursalId())).toList();
+        // A alguien nuevo se le propone el de un compañero de su tienda: casi siempre es el mismo.
+        Usuario deQuien = null;
         Map<DayOfWeek, HorarioDia> actual = tiene ? guardado : Map.of();
+        for (Usuario u : tiene ? List.<Usuario>of() : companeros) {
+            Map<DayOfWeek, HorarioDia> suyo = a.ctx().auth().accesos().horario(u.id());
+            if (suyo.values().stream().anyMatch(HorarioDia::labora)) {
+                deQuien = u;
+                actual = suyo;
+                break;
+            }
+        }
 
         GridPane grid = new GridPane(14, 10);
         grid.getStyleClass().add("grid-horario");
@@ -84,9 +97,21 @@ final class DialogoHorario {
                 }
             }
         });
-        Label ayuda = Ui.texto("Horas en formato de 24 h (ej. 09:00, 18:30). Los días sin marcar son de descanso: "
+        Label ayuda = Ui.texto((deQuien == null ? "" : "Es el mismo horario de " + deQuien.nombreCompleto()
+                + "; cámbialo si es distinto. ") + "Horas en formato de 24 h (ej. 09:00, 18:30). Los días sin marcar son de descanso: "
                 + "ese día no puede entrar sin tu permiso.", "campo-ayuda");
-        d.setContenido(grid, copiar, ayuda);
+        CheckBox paraTodos = new CheckBox("Poner el mismo horario a los demás de su sucursal (" + companeros.size() + ")");
+        paraTodos.setId("horario-para-todos");
+        paraTodos.setTooltip(new javafx.scene.control.Tooltip(companeros.stream().map(Usuario::nombreCompleto)
+                .collect(java.util.stream.Collectors.joining("\n"))));
+        Label avisoTodos = Ui.texto("Se cambia el horario que ya tengan.", "campo-ayuda");
+        avisoTodos.visibleProperty().bind(paraTodos.selectedProperty());
+        avisoTodos.managedProperty().bind(avisoTodos.visibleProperty());
+        if (companeros.isEmpty()) {
+            d.setContenido(grid, copiar, ayuda);
+        } else {
+            d.setContenido(grid, copiar, ayuda, paraTodos, avisoTodos);
+        }
 
         Runnable guardar = () -> {
             List<HorarioDia> semana = new ArrayList<>();
@@ -115,10 +140,15 @@ final class DialogoHorario {
                         : " Si puede entrar a cualquier hora, cierra esta ventana."));
                 return;
             }
-            a.guardar(d, "Horario guardado: " + empleado.nombreCompleto(),
-                    () -> a.ctx().auth().accesos().guardarHorario(empleado, semana, a.usuario()), alGuardar);
+            List<Usuario> quienes = new ArrayList<>(List.of(empleado));
+            if (paraTodos.isSelected()) {
+                quienes.addAll(companeros);
+            }
+            a.guardar(d, quienes.size() == 1 ? "Horario guardado: " + empleado.nombreCompleto()
+                            : "Horario guardado para " + quienes.size() + " personas",
+                    () -> a.ctx().auth().accesos().guardarHorario(quienes, semana, a.usuario()), alGuardar);
         };
-        d.vigilarCambios(grid);
+        d.vigilarCambios(grid, paraTodos);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         if (tiene) {
             d.agregarBoton("Quitar horario", "mdi2c-clock-remove-outline", () -> a.guardar(d,

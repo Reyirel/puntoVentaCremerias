@@ -65,6 +65,43 @@ class GuiasPantallasTest {
         }
     }
 
+    /** Si se le cambia el nombre a un botón, el tutorial que lo nombra debe cambiar también. */
+    @Test
+    void losBotonesQueNombranLosTutorialesExisten() throws IOException {
+        StringBuilder pantallas = new StringBuilder();
+        for (Path raiz : List.of(Path.of("src/main/java"), Path.of("src/main/resources"))) {
+            try (var archivos = Files.walk(raiz)) {
+                for (Path p : archivos.filter(x -> x.toString().endsWith(".java") || x.toString().endsWith(".fxml")).toList()) {
+                    String ruta = p.toString().replace('\\', '/');
+                    if (!ruta.contains("/tutorial/") && !ruta.endsWith("Novedades.java")) {
+                        pantallas.append(Files.readString(p).replaceAll("\"\\s*\\+\\s*\"", ""));
+                    }
+                }
+            }
+        }
+        // Se arman con un número: «Descontar 1 falta», «Usar +25 % como meta».
+        List<String> conNumero = List.of("Descontar falta", "Usar +25 % como meta");
+        List<String> faltan = new ArrayList<>();
+        for (String clave : GuiasPantallas.claves()) {
+            for (GuiasPantallas.Punto punto : GuiasPantallas.de(clave).puntos()) {
+                Matcher m = Pattern.compile("«([^»]+)»").matcher(punto.titulo() + " " + punto.texto());
+                while (m.find()) {
+                    String nombre = m.group(1).replace("…", "").strip();
+                    if (!conNumero.contains(nombre) && pantallas.indexOf(nombre) < 0) {
+                        faltan.add(clave + ": «" + nombre + "»");
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), faltan, "los tutoriales nombran algo que ya no está en las pantallas");
+    }
+
+    /** Un punto con destino escrito a mano debe seguir existiendo en su guía. */
+    @Test
+    void cadaDestinoDelRecorridoTieneSuPunto() {
+        assertEquals(List.of(), RecorridosGuiados.destinosSinPunto());
+    }
+
     @Test
     void cadaGuiaExplicaParaQueSirveElFlujoYCadaParte() {
         for (String clave : GuiasPantallas.claves()) {
@@ -101,7 +138,13 @@ class GuiasPantallasTest {
                     }
                 }
                 for (String clave : GuiasPantallas.claves()) {
-                    assertEquals(1 + GuiasPantallas.de(clave).puntos().size(), GuiaPantalla.recorrerSinMostrar(clave));
+                    List<RecorridoGuiado.Paso> pasos = RecorridosGuiados.de(clave);
+                    assertTrue(pasos.size() >= 4, clave);
+                    // Todas empiezan con su dibujo animado.
+                    Ilustraciones.Escena escena = pasos.getFirst().escena().get();
+                    assertEquals(Ilustraciones.ANCHO, escena.lienzo().getPrefWidth(), clave);
+                    escena.animacion().playFromStart();
+                    escena.animacion().stop();
                 }
                 resultado.complete(iconos);
             } catch (Throwable t) {

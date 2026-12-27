@@ -229,9 +229,7 @@ public class CreditoPagina extends Pagina {
                     movimientos.setDatos(conSaldo(datos.movimientos()));
                     pendientes.setDatos(datos.pendientes());
                     CreditoService.Antiguedad an = datos.antiguedad();
-                    antiguedad.setText(an.total() == 0 ? "" : "Por días: 0–30 " + Dinero.formatear(an.de0a30())
-                            + " · 31–60 " + Dinero.formatear(an.de31a60()) + " · 61–90 " + Dinero.formatear(an.de61a90())
-                            + " · +90 " + Dinero.formatear(an.masDe90()));
+                    antiguedad.setText(deCuandoEs(an));
                 },
                 e -> {
                     movimientos.error("No se pudieron cargar los movimientos.", AdminContexto.mensaje(e), () -> mostrar(s));
@@ -332,5 +330,23 @@ public class CreditoPagina extends Pagina {
         d.setFocoInicial(monto);
         d.vigilarCambios(monto, nota);
         a.dialogos().mostrar(d);
+    }
+
+    /** De cuándo es lo que debe: solo los plazos en los que de verdad hay deuda. */
+    private static String deCuandoEs(CreditoService.Antiguedad an) {
+        java.util.List<String> partes = new java.util.ArrayList<>();
+        if (an.de0a30() != 0) {
+            partes.add("Del último mes " + Dinero.formatear(an.de0a30()));
+        }
+        if (an.de31a60() != 0) {
+            partes.add("de 1 a 2 meses " + Dinero.formatear(an.de31a60()));
+        }
+        if (an.de61a90() != 0) {
+            partes.add("de 2 a 3 meses " + Dinero.formatear(an.de61a90()));
+        }
+        if (an.masDe90() != 0) {
+            partes.add("de más de 3 meses " + Dinero.formatear(an.masDe90()));
+        }
+        return partes.isEmpty() ? "" : com.cremerias.puntoventa.ui.componentes.Texto.capitalizar(String.join(" · ", partes));
     }
 }

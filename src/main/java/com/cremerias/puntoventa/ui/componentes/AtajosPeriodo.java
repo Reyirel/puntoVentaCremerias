@@ -25,22 +25,6 @@ public final class AtajosPeriodo {
     private AtajosPeriodo() {
     }
 
-    public static MenuButton crear(DatePicker desde, DatePicker hasta) {
-        MenuButton boton = new MenuButton("Periodo", new FontIcon("mdi2c-calendar-range"));
-        boton.getStyleClass().add("boton-periodo");
-        boton.setTooltip(new Tooltip("Elegir un periodo de un clic"));
-        boton.setAccessibleText("Elegir un periodo");
-        boton.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        LocalDate hoy = LocalDate.now();
-        agregar(boton, "Hoy", desde, hasta, hoy, hoy);
-        agregar(boton, "Últimos 7 días", desde, hasta, hoy.minusDays(6), hoy);
-        agregar(boton, "Este mes", desde, hasta, hoy.withDayOfMonth(1), hoy);
-        LocalDate inicioMesPasado = hoy.minusMonths(1).withDayOfMonth(1);
-        agregar(boton, "Mes pasado", desde, hasta, inicioMesPasado, inicioMesPasado.with(TemporalAdjusters.lastDayOfMonth()));
-        agregar(boton, "Últimos 30 días", desde, hasta, hoy.minusDays(29), hoy);
-        return boton;
-    }
-
     /**
      * El periodo en un solo botón con su nombre («Este mes ▾»). Los dos calendarios «Del … al …» solo
      * aparecen al elegir «Otras fechas…» (o si las fechas no son de un periodo conocido): así la barra de
@@ -53,20 +37,11 @@ public final class AtajosPeriodo {
         boton.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         boton.setAccessibleText("Elegir el periodo");
         boton.setTooltip(new Tooltip("Elegir el periodo"));
-        LocalDate hoy = LocalDate.now();
-        LocalDate inicioMesPasado = hoy.minusMonths(1).withDayOfMonth(1);
-        Map<String, LocalDate[]> periodos = new LinkedHashMap<>();
-        periodos.put("Hoy", new LocalDate[]{hoy, hoy});
-        periodos.put("Ayer", new LocalDate[]{hoy.minusDays(1), hoy.minusDays(1)});
-        periodos.put("Últimos 7 días", new LocalDate[]{hoy.minusDays(6), hoy});
-        periodos.put("Este mes", new LocalDate[]{hoy.withDayOfMonth(1), hoy});
-        periodos.put("Mes pasado", new LocalDate[]{inicioMesPasado, inicioMesPasado.with(TemporalAdjusters.lastDayOfMonth())});
-        periodos.put("Últimos 30 días", new LocalDate[]{hoy.minusDays(29), hoy});
         boolean[] otras = {false};
         Node[] calendarios = {del, desde, al, hasta};
         Runnable pintar = () -> {
             String nombre = null;
-            for (var e : periodos.entrySet()) {
+            for (var e : periodos(LocalDate.now()).entrySet()) {
                 if (e.getValue()[0].equals(desde.getValue()) && e.getValue()[1].equals(hasta.getValue())) {
                     nombre = e.getKey();
                     break;
@@ -79,11 +54,12 @@ public final class AtajosPeriodo {
             }
             boton.setText(nombre != null && !otras[0] ? nombre : "Otras fechas");
         };
-        for (var e : periodos.entrySet()) {
-            MenuItem item = new MenuItem(e.getKey());
+        for (String periodo : periodos(LocalDate.now()).keySet()) {
+            MenuItem item = new MenuItem(periodo);
             item.setOnAction(ev -> {
                 otras[0] = false;
-                fijar(desde, hasta, e.getValue()[0], e.getValue()[1]);
+                LocalDate[] fechas = periodos(LocalDate.now()).get(periodo);
+                fijar(desde, hasta, fechas[0], fechas[1]);
                 pintar.run();
             });
             boton.getItems().add(item);
@@ -114,19 +90,16 @@ public final class AtajosPeriodo {
         }
     }
 
-    private static void agregar(MenuButton boton, String texto, DatePicker desde, DatePicker hasta,
-                                LocalDate inicio, LocalDate fin) {
-        MenuItem item = new MenuItem(texto);
-        item.setOnAction(e -> {
-            // Primero el extremo que no deja el rango al revés, para no consultar un periodo vacío.
-            if (desde.getValue() != null && inicio.isAfter(desde.getValue())) {
-                hasta.setValue(fin);
-                desde.setValue(inicio);
-            } else {
-                desde.setValue(inicio);
-                hasta.setValue(fin);
-            }
-        });
-        boton.getItems().add(item);
+    /** Se calculan al usarlos: con el sistema abierto desde ayer, «Hoy» seguía siendo ayer. */
+    static Map<String, LocalDate[]> periodos(LocalDate hoy) {
+        LocalDate inicioMesPasado = hoy.minusMonths(1).withDayOfMonth(1);
+        Map<String, LocalDate[]> periodos = new LinkedHashMap<>();
+        periodos.put("Hoy", new LocalDate[]{hoy, hoy});
+        periodos.put("Ayer", new LocalDate[]{hoy.minusDays(1), hoy.minusDays(1)});
+        periodos.put("Últimos 7 días", new LocalDate[]{hoy.minusDays(6), hoy});
+        periodos.put("Este mes", new LocalDate[]{hoy.withDayOfMonth(1), hoy});
+        periodos.put("Mes pasado", new LocalDate[]{inicioMesPasado, inicioMesPasado.with(TemporalAdjusters.lastDayOfMonth())});
+        periodos.put("Últimos 30 días", new LocalDate[]{hoy.minusDays(29), hoy});
+        return periodos;
     }
 }

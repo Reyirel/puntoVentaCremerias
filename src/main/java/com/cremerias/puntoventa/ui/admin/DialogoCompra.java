@@ -358,6 +358,13 @@ final class DialogoCompra {
                 l.costo.setCentavos(costo);
                 l.costo.setTooltip(new Tooltip("Propuesto: el costo de la última compra. Cámbialo si subió o bajó."));
             });
+            if (proveedor.getValue() == null) {
+                a.admin().compras().ultimoProveedor(p.id()).flatMap(id -> proveedor.getItems().stream()
+                        .filter(x -> x.id().equals(id)).findFirst()).ifPresent(x -> {
+                            proveedor.setValue(x);
+                            campoProveedor.ayuda("La última vez se le compró a " + x.nombre() + ". Cámbialo si es otro.");
+                        });
+            }
             lineas.add(l);
             return l;
         };
@@ -374,8 +381,14 @@ final class DialogoCompra {
             boolean repetida = lineas.stream().anyMatch(l -> l.producto.id().equals(p.id())
                     && (l.presentacion == null ? pr == null : pr != null && l.presentacion.id().equals(pr.id())));
             if (repetida) {
-                errorCaptura.setText(p.nombre() + " ya está en la compra en esa presentación: cambia su cantidad abajo.");
+                // Ya está: se lleva a su cantidad y el buscador queda libre (antes estorbaba para registrar).
+                selector.getEditor().clear();
+                selector.setValue(null);
+                errorCaptura.setText(p.nombre() + " ya está en la compra: cambia aquí cuánto llegó.");
                 errorCaptura.setVisible(true);
+                lineas.stream().filter(l -> l.producto.id().equals(p.id()) && (l.presentacion == null ? pr == null
+                        : pr != null && l.presentacion.id().equals(pr.id()))).findFirst()
+                        .ifPresent(l -> Platform.runLater(l.pagada::requestFocus));
                 return;
             }
             Linea l = agregarLinea.apply(p, pr);

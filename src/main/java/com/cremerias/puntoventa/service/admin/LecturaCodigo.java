@@ -40,7 +40,17 @@ public final class LecturaCodigo {
     private LecturaCodigo() {
     }
 
+    /** Al vender, recibir o surtir: lo deshabilitado no se reconoce. */
     public static Optional<Lectura> interpretar(String texto, List<ProductoCatalogo> productos) {
+        return buscar(texto, productos.stream().filter(ProductoCatalogo::activo).toList());
+    }
+
+    /** Al contar: también lo deshabilitado que quedó en el estante, si ningún activo tiene ese código. */
+    public static Optional<Lectura> interpretarAlContar(String texto, List<ProductoCatalogo> productos) {
+        return interpretar(texto, productos).or(() -> buscar(texto, productos));
+    }
+
+    private static Optional<Lectura> buscar(String texto, List<ProductoCatalogo> productos) {
         if (texto == null || texto.isBlank()) {
             return Optional.empty();
         }
@@ -56,9 +66,6 @@ public final class LecturaCodigo {
         }
 
         for (ProductoCatalogo p : productos) {
-            if (!p.activo()) {
-                continue;
-            }
             for (Presentacion pr : p.presentaciones()) {
                 if (pr.activo() && pr.codigoBarras() != null && pr.codigoBarras().strip().equals(codigo)) {
                     return Optional.of(lectura(p, pr, veces));
@@ -66,7 +73,7 @@ public final class LecturaCodigo {
             }
         }
         for (ProductoCatalogo p : productos) {
-            if (p.activo() && (igual(p.clave(), codigo) || igual(p.codigoInventario(), codigo))) {
+            if (igual(p.clave(), codigo) || igual(p.codigoInventario(), codigo)) {
                 return Optional.of(lectura(p, p.principal(), veces));
             }
         }
@@ -74,7 +81,7 @@ public final class LecturaCodigo {
         Optional<CodigoBarras.EtiquetaBascula> etiqueta = CodigoBarras.leerEtiquetaBascula(codigo);
         if (etiqueta.isPresent()) {
             for (ProductoCatalogo p : productos) {
-                if (p.activo() && p.unidad() == Unidad.KG && p.clave() != null
+                if (p.unidad() == Unidad.KG && p.clave() != null
                         && p.clave().strip().replaceFirst("^0+(?=.)", "").equals(etiqueta.get().plu())) {
                     return Optional.of(new Lectura(p, p.presentaciones().stream()
                             .filter(pr -> pr.activo() && pr.granel()).findFirst().orElse(null),

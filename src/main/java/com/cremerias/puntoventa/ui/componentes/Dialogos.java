@@ -65,6 +65,15 @@ public class Dialogos {
         dialogo.setCerrador(() -> cerrar(abierto));
         dialogo.setDialogos(this);
         modal.show(dialogo);
+        // Si la ventana cambia de tamaño mientras aparece, la animación se corta y el diálogo se quedaba
+        // transparente: pasado su tiempo siempre queda visible.
+        PauseTransition completa = new PauseTransition(entrada.add(Duration.millis(80)));
+        completa.setOnFinished(e -> {
+            if (abiertos.contains(abierto)) {
+                dialogo.setOpacity(1);
+            }
+        });
+        completa.play();
         Platform.runLater(dialogo::enfocar);
     }
 

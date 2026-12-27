@@ -92,6 +92,7 @@ public class AlmacenService {
     /** Entrada de mercancía al almacén: crea un lote nuevo con su costo. Devuelve el folio. */
     public String reabastecer(ProductoCatalogo producto, BigDecimal cantidad, long costoUnitario, String notas,
                               Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "registrar entradas");
         if (cantidad == null || cantidad.signum() <= 0) {
             throw new IllegalArgumentException("La cantidad debe ser mayor a cero.");
         }
@@ -114,6 +115,7 @@ public class AlmacenService {
     /** Merma (solo productos sujetos a merma) en el almacén o una sucursal. Devuelve el folio. */
     public String registrarMerma(ProductoCatalogo producto, Sucursal ubicacion, BigDecimal cantidad, String motivo,
                                  Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "registrar mermas");
         if (!producto.sujetoMerma()) {
             throw new IllegalStateException(producto.nombre() + " no está marcado como sujeto a merma.");
         }

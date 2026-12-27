@@ -49,12 +49,12 @@ public class InventarioSucursalService {
         }
 
         public boolean enMinimo() {
-            return surtido && !agotado() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
+            return producto.activo() && surtido && !agotado() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
         }
 
         /** Con mínimo y máximo, ya llegó a su mínimo o se agotó. */
         public boolean porReabastecer() {
-            return maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
+            return producto.activo() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
         }
     }
 
@@ -80,7 +80,7 @@ public class InventarioSucursalService {
     }
 
     /**
-     * Productos activos de la sucursal: los que ya se le surtieron (tienen lote) o se le asignaron
+     * Productos de la sucursal (activos, o deshabilitados con mercancía): los que ya se le surtieron (tienen lote) o se le asignaron
      * con su mínimo y máximo, igual que en «Mínimos y máximos» del administrador.
      */
     public List<Fila> listar(String sucursalId) {
@@ -96,7 +96,9 @@ public class InventarioSucursalService {
             List<Fila> filas = new ArrayList<>();
             for (ProductoCatalogo p : productos.listar(c)) {
                 List<LoteRepository.Lote> suyos = lotesPorProducto.get(p.id());
-                if (!p.activo() || (suyos == null && !limites.containsKey(p.id()))) {
+                // Uno deshabilitado se sigue viendo mientras le quede mercancía: si no, se perdería de vista.
+                if (p.activo() ? suyos == null && !limites.containsKey(p.id())
+                        : existencias.getOrDefault(p.id(), BigDecimal.ZERO).signum() <= 0) {
                     continue;
                 }
                 List<Precio> preciosProducto = new ArrayList<>();

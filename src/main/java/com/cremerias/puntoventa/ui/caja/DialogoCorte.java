@@ -40,7 +40,11 @@ public final class DialogoCorte {
      *              diferencia la ve la sede principal
      */
     public static void mostrar(Dialogos dialogos, ResumenTurno r, boolean ciego, Resultado alCerrar) {
-        Dialogo d = new Dialogo("Corte de caja", "Cuenta el efectivo del cajón y registra el cierre del turno.",
+        mostrar(dialogos, r, ciego, "Cuenta el efectivo del cajón y registra el cierre del turno.", alCerrar);
+    }
+
+    public static void mostrar(Dialogos dialogos, ResumenTurno r, boolean ciego, String indicacion, Resultado alCerrar) {
+        Dialogo d = new Dialogo("Corte de caja", indicacion,
                 "mdi2c-calculator-variant-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(1040);
 

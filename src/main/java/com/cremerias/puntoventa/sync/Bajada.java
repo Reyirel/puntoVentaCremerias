@@ -201,6 +201,7 @@ class Bajada {
         int guardadas = 0;
         String error = null;
         JsonNode ultima = null;
+        List<String> repetidos = new ArrayList<>();
         for (JsonNode fila : filas) {
             String id = fila.path(llave).asText();
             if (!sinSubir.contains(id)) {
@@ -222,11 +223,15 @@ class Bajada {
                     // Choca con otro registro local por un dato único (p. ej. dos órdenes pendientes
                     // del mismo producto): no se puede resolver solo, se deja la versión local.
                     log.warn("No se guardó {} {} de la nube: {}", tabla, id, e.getMessage());
+                    repetidos.addAll(Repetidos.choques(c, tabla, fila));
                 }
             }
             ultima = fila;
         }
         outbox.borrarPosteriores(c, ultimoEncolado);
+        for (String repetido : repetidos) {
+            outbox.encolarRepetido(c, tabla, repetido, com.cremerias.puntoventa.util.Tiempo.ahora());
+        }
         if (ultima != null) {
             config.guardar(c, PREFIJO_CURSOR + tabla,
                     ultima.path("sincronizado_en").asText() + "|" + ultima.path(llave).asText());
@@ -234,7 +239,7 @@ class Bajada {
         return new Resultado(guardadas, error);
     }
 
-    private void guardarFila(Connection c, String tabla, String llave, JsonNode fila) throws SQLException {
+    void guardarFila(Connection c, String tabla, String llave, JsonNode fila) throws SQLException {
         List<Columna> locales = columnas(c, tabla);
         Map<String, Object> valores = new LinkedHashMap<>();
         for (Iterator<Map.Entry<String, JsonNode>> it = fila.fields(); it.hasNext(); ) {

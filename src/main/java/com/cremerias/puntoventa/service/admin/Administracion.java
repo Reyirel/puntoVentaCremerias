@@ -37,6 +37,7 @@ public class Administracion {
     private final CaducidadService caducidades;
     private final ClaveSatService clavesSat;
     private final PaqueteService paquetes;
+    private final ControlService control;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
         this.sucursales = new SucursalService(database, dispositivoId);
@@ -65,6 +66,7 @@ public class Administracion {
         this.llegadas = new LlegadaSurtidoService(database, dispositivoId, surtidos, recepciones);
         this.conteos = new ConteoService(database, reloj, dispositivoId);
         this.asistencia = new AsistenciaService(database, reloj);
+        this.control = new ControlService(database);
         this.caducidades = new CaducidadService(database);
         this.clavesSat = new ClaveSatService(database);
         this.paquetes = new PaqueteService(database, dispositivoId, almacenId);
@@ -159,6 +161,11 @@ public class Administracion {
 
     public GastoService gastos() {
         return gastos;
+    }
+
+    /** Entregas que no cuadran, mercancía de sobra y comparación de proveedores. */
+    public ControlService control() {
+        return control;
     }
 
     public CaducidadService caducidades() {

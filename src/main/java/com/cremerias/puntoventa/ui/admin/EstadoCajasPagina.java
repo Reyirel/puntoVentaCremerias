@@ -152,13 +152,13 @@ public class EstadoCajasPagina extends Pagina {
         tabla.etiqueta("Conexión", Caja::conexion, c -> c.texto, EstadoCajasPagina::tono).ancho(180)
                 .ayuda("En línea: avisó en los últimos 3 minutos. Desconectada: lleva más de una hora sin avisar "
                         + "(puede estar apagada o sin internet; sus ventas se suben solas al volver). Sin avisos todavía: "
-                        + "aún no tiene la versión nueva (puede sincronizar normal) o nunca se ha conectado.");
+                        + "aún no tiene la versión nueva (aun así puede subir y bajar bien) o nunca se ha conectado.");
         tabla.formato("Último aviso", c -> c.ultimoContacto() == null ? null : c.ultimoContacto(),
                 (c, v) -> hace(c)).ancho(130);
         tabla.dosLineas("Por subir", EstadoCajasPagina::porSubir,
                 c -> c.rechazados() > 0 ? Texto.plural(c.rechazados(), "rechazado", "rechazados") : null).ancho(150)
                 .ayuda("Cambios que la caja tenía guardados sin subir a la nube en su último aviso. "
-                        + "«Rechazados» son los que la nube no aceptó: revisa el log de esa caja.");
+                        + "«Rechazados» son los que la nube no aceptó: en esa caja, toca la nube con número para ver por qué.");
         tabla.etiqueta("Versión", c -> c.version() == null ? "" : c.version(),
                 v -> v.isEmpty() ? "—" : v + (viejaFrenteALaNueva(v) ? " · sin actualizar" : ""),
                 v -> v.isEmpty() || !VersionApp.esValida(v) ? Etiqueta.Tono.NEUTRO
@@ -324,7 +324,7 @@ public class EstadoCajasPagina extends Pagina {
             return "Solo una caja del almacén central puede ver el estado de todas las cajas.";
         }
         if (e instanceof ErrorNube n && n.estado() == 404) {
-            return "La nube todavía no tiene la función «estado_cajas». Avisa a quien administra Supabase.";
+            return "La nube todavía no tiene lo necesario para esta pantalla. Avisa a quien les da soporte.";
         }
         return AdminContexto.mensaje(e);
     }

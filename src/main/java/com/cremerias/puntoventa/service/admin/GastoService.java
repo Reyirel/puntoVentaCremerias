@@ -60,7 +60,9 @@ public class GastoService {
             yaEstan.add(claveRepetido(g));
         }
         return listar(quien, sucursalId, mes.minusMonths(1)).stream()
-                .filter(g -> g.tipo() == com.cremerias.puntoventa.model.TipoGasto.FIJO)
+                // La luz cambia de monto, pero también llega cada mes: al registrarla se corrige cuánto fue.
+                .filter(g -> g.tipo() == com.cremerias.puntoventa.model.TipoGasto.FIJO
+                        || g.categoria() == com.cremerias.puntoventa.model.CategoriaGasto.ELECTRICIDAD)
                 .filter(g -> yaEstan.add(claveRepetido(g)))
                 .toList();
     }
@@ -86,7 +88,7 @@ public class GastoService {
         for (String m : MESES) {
             concepto = concepto.replaceAll("\\b" + m + "\\b", "");
         }
-        return g.categoria() + "|" + concepto.replaceAll("\\s+", " ").strip();
+        return g.sucursalId() + "|" + g.categoria() + "|" + concepto.replaceAll("\\s+", " ").strip();
     }
 
     private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
@@ -169,6 +171,9 @@ public class GastoService {
         }
         if (g.montoCentavos() <= 0) {
             throw new IllegalArgumentException("El monto debe ser mayor a cero.");
+        }
+        if (g.montoCentavos() > 1_000_000_00L) {
+            throw new IllegalArgumentException("Es más de un millón de pesos: revisa que no sobre un cero.");
         }
     }
 

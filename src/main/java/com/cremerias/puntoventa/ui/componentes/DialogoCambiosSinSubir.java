@@ -33,6 +33,12 @@ public final class DialogoCambiosSinSubir {
 
     /** Cómo se dice cada tabla para quien atiende. */
     private static final Map<String, String[]> NOMBRES = Map.ofEntries(
+            Map.entry("sesiones", new String[] {"entrada al sistema", "entradas al sistema"}),
+            Map.entry("bitacora_accesos", new String[] {"registro de quién entró", "registros de quién entró"}),
+            Map.entry("bitacora", new String[] {"renglón del historial", "renglones del historial"}),
+            Map.entry("bloqueos_acceso", new String[] {"bloqueo de entrada", "bloqueos de entrada"}),
+            Map.entry("metas_sucursal", new String[] {"meta de una sucursal", "metas de sucursales"}),
+            Map.entry("dispositivo", new String[] {"dato de esta caja", "datos de esta caja"}),
             Map.entry("ventas", new String[] {"venta", "ventas"}),
             Map.entry("venta_detalle", new String[] {"producto de una venta", "productos de ventas"}),
             Map.entry("venta_pagos", new String[] {"pago de una venta", "pagos de ventas"}),
@@ -86,40 +92,40 @@ public final class DialogoCambiosSinSubir {
         } catch (RuntimeException e) {
             cambios = List.of();
         }
+        if (cambios.isEmpty()) {
+            Dialogo listo = new Dialogo("Todo está subido", "Ya no queda ningún cambio con problema en esta caja.",
+                    "mdi2c-cloud-check-outline", Dialogo.Tono.ACENTO);
+            listo.setPrefWidth(460);
+            listo.agregarBoton("Cerrar", null, listo::cerrar);
+            dialogos.mostrar(listo);
+            return;
+        }
         Dialogo d = new Dialogo("Cambios que no se pudieron subir",
                 "Siguen guardados en esta caja: no se pierde nada y puedes seguir vendiendo.",
                 "mdi2c-cloud-alert", Dialogo.Tono.ADVERTENCIA);
         d.setPrefWidth(620);
 
         VBox lista = new VBox(8);
-        if (cambios.isEmpty()) {
-            Label todo = new Label("Ya no hay cambios con problema: todo se subió.");
-            todo.setWrapText(true);
-            lista.getChildren().add(todo);
-        } else {
-            for (Grupo g : agrupar(cambios).values()) {
-                lista.getChildren().add(renglon(g));
-            }
+        for (Grupo g : agrupar(cambios).values()) {
+            lista.getChildren().add(renglon(g));
         }
         ScrollPane desplazable = new ScrollPane(lista);
         desplazable.setFitToWidth(true);
         desplazable.setPrefViewportHeight(Math.min(380, 96 * Math.max(1, lista.getChildren().size())));
         desplazable.getStyleClass().add("edge-to-edge");
 
-        Label queHacer = new Label("Primero pulsa «Volver a intentar». Si siguen aquí, toma una foto de esta ventana y "
-                + "mándasela al administrador: con eso sabe qué corregir.");
+        Label queHacer = new Label("Muchos se arreglan solos: cierra el sistema, ábrelo y espera unos segundos antes de "
+                + "entrar. Si siguen aquí, manda una foto de esta ventana al administrador.");
         queHacer.setWrapText(true);
         queHacer.getStyleClass().add("texto-secundario");
         queHacer.setPadding(new Insets(6, 0, 0, 0));
 
         d.setContenido(desplazable, queHacer);
         d.agregarBoton("Cerrar", null, d::cerrar);
-        if (!cambios.isEmpty()) {
-            d.agregarBoton("Volver a intentar", "mdi2r-refresh", () -> {
-                sincronizador.reintentarConProblema();
-                d.cerrar();
-            }, "accent");
-        }
+        d.agregarBoton("Volver a intentar", "mdi2r-refresh", () -> {
+            sincronizador.reintentarConProblema();
+            d.cerrar();
+        }, "accent");
         dialogos.mostrar(d);
     }
 

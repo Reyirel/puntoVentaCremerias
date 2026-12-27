@@ -16,12 +16,13 @@ import java.util.List;
 /** Gastos (fijos y variables) de cada sucursal. */
 public class GastoRepository {
 
+    /** @param sucursalId la sucursal, o null para verlas todas */
     public List<Gasto> listar(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT g.id, g.folio, g.sucursal_id, g.fecha, g.categoria, g.tipo, g.concepto, g.monto_centavos,
                        g.nota, g.usuario_id, u.nombre_completo
                 FROM gastos g JOIN usuarios u ON u.id = g.usuario_id
-                WHERE g.sucursal_id = ? AND g.eliminado_en IS NULL AND g.fecha >= ? AND g.fecha < ?
+                WHERE g.sucursal_id = COALESCE(?, g.sucursal_id) AND g.eliminado_en IS NULL AND g.fecha >= ? AND g.fecha < ?
                 ORDER BY g.fecha DESC""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, Tiempo.formatear(desde));

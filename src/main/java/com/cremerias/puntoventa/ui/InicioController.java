@@ -271,7 +271,10 @@ public class InicioController {
         com.cremerias.puntoventa.ui.componentes.ResumenMetricas.configurar(
                 navegador.contexto().preferencias().resumenOculto(),
                 navegador.contexto().preferencias()::guardarResumenOculto);
-        barraEstado.getChildren().add(new IndicadorConexion(navegador.contexto().sincronizador(), navegador.dialogos()));
+        barraEstado.getChildren().add(new IndicadorConexion(navegador.contexto().sincronizador(), navegador.dialogos(),
+                rol == Rol.ADMINISTRADOR
+                        ? () -> com.cremerias.puntoventa.ui.admin.ConexionNube.reconectar(navegador, sesion.usuario().usuario())
+                        : null));
         armarBarraInferior();
         // Guías de cada pantalla: antes de cargar la vista, porque la primera pantalla ya las pide.
         boolean bienvenidaPendiente = !navegador.contexto().preferencias().tutorialVisto(sesion.usuario().id());
@@ -400,22 +403,6 @@ public class InicioController {
         movimiento.setSelected(navegador.movimientoReducido());
         movimiento.setOnAction(e -> navegador.alternarMovimientoReducido());
 
-        // Las pantallas suelen estar elevadas y lejos de quien atiende: todo se puede ver más grande.
-        javafx.scene.control.Menu tamano = new javafx.scene.control.Menu("Tamaño de la pantalla",
-                new FontIcon("mdi2m-magnify-plus-outline"));
-        javafx.scene.control.ToggleGroup grupoTamano = new javafx.scene.control.ToggleGroup();
-        for (int porcentaje : new int[]{100, 115, 130, 150}) {
-            javafx.scene.control.RadioMenuItem opcion = new javafx.scene.control.RadioMenuItem(
-                    porcentaje == 100 ? "Normal (100 %)" : porcentaje + " %");
-            opcion.setToggleGroup(grupoTamano);
-            opcion.setUserData(porcentaje);
-            opcion.setOnAction(e -> navegador.fijarTamano(porcentaje));
-            tamano.getItems().add(opcion);
-        }
-        MenuItem ayudaTamano = new MenuItem("También con Ctrl + / Ctrl − / Ctrl 0");
-        ayudaTamano.setDisable(true);
-        tamano.getItems().addAll(new SeparatorMenuItem(), ayudaTamano);
-
         MenuItem tutorial = new MenuItem("Ver tutorial", new FontIcon("mdi2s-school-outline"));
         tutorial.setOnAction(e -> mostrarTutorial(sesion, rol));
 
@@ -429,13 +416,12 @@ public class InicioController {
         salir.getStyleClass().add("peligro");
         salir.setOnAction(e -> navegador.cerrarSesion());
 
-        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, tamano, guia, tutorial, novedades,
+        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, guia, tutorial, novedades,
                 new SeparatorMenuItem(), salir);
         menuUsuario.setOnShowing(e -> {
             guia.setDisable(!com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.hayGuiaActual());
             tema.setSelected(navegador.temaOscuro());
             movimiento.setSelected(navegador.movimientoReducido());
-            grupoTamano.getToggles().forEach(t -> t.setSelected(t.getUserData().equals(navegador.tamano())));
         });
     }
 }

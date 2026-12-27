@@ -73,6 +73,8 @@ public class TablaDatos<T> {
     private static final double ENCOGIMIENTO_MAXIMO = 0.65;
     /** En un monitor chico, también las columnas flexibles bajan de su mínimo hasta este porcentaje. */
     private static final double ENCOGIMIENTO_FLEXIBLE = 0.6;
+    /** Lo que pide la tabla a su contenedor; el espacio de verdad se lo da la página. */
+    private static final double ANCHO_PEDIDO = 400;
     /** Lo que mide la columna de acciones cuando sus botones van sin nombre. */
     private static final String ANCHO_COMPACTO = "tabla.anchoCompacto";
 
@@ -137,6 +139,9 @@ public class TablaDatos<T> {
         // Sin un mínimo propio, la tabla usa la altura que ya tenía: al faltar lugar (una ventana más chica,
         // la barra de «cambios sin guardar») no se encogería y empujaría lo demás fuera de la pantalla.
         tabla.setMinHeight(40 + 2.0 * densidad.alto());
+        // Ancho propio fijo: si no, la tabla pide lo que miden sus columnas y las columnas se acomodan a la tabla.
+        // Con Windows al 125 % ese círculo no se detenía (1233.6, 1234.4, 1233.6…) y la pantalla temblaba.
+        tabla.setPrefWidth(ANCHO_PEDIDO);
         tabla.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
         ordenados.comparatorProperty().bind(tabla.comparatorProperty());
         tabla.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> seleccionado.set(b));
@@ -435,7 +440,7 @@ public class TablaDatos<T> {
         boolean encogio = false;
         try {
             double disponible = tabla.getWidth() - tabla.snappedLeftInset() - tabla.snappedRightInset()
-                    - (barraVertical != null && barraVertical.isVisible() ? barraVertical.getWidth() : 0) - 1;
+                    - (barraVertical != null && barraVertical.isVisible() ? barraVertical.getWidth() : 0) - 3;
             // Las columnas propias, no getVisibleLeafColumns(): esa lista se actualiza después de que
             // avisa el cambio de visibilidad y contaría la columna recién mostrada como oculta.
             double minimos = elasticas.stream().mapToDouble(flexibles::get).sum();
@@ -981,6 +986,8 @@ public class TablaDatos<T> {
             segunda.setMinWidth(0);
             tooltip.setWrapText(true);
             tooltip.setMaxWidth(420);
+            // Un nombre o una descripción que no cabe usa el segundo renglón de la fila antes de cortarse.
+            setWrapText(true);
         }
 
         @Override

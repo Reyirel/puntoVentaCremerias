@@ -118,9 +118,8 @@ public class ProductosPagina extends Pagina {
             filtrar();
         });
         List<String> tipos = new ArrayList<>(List.of(TODOS_TIPOS));
-        for (Disponibilidad d : Disponibilidad.values()) {
-            tipos.add(d.nombre());
-        }
+        tipos.add(Disponibilidad.REGULAR.nombre());
+        tipos.add(Disponibilidad.TEMPORADA.nombre());
         tipo = barra.filtro("Tipo", new ComboBox<>(FXCollections.observableArrayList(tipos)), TODOS_TIPOS, t -> t);
         tipo.setValue(TODOS_TIPOS);
         categoria = barra.filtroAdicional("Categoría", new ComboBox<>(FXCollections.observableArrayList(TODAS_CATEGORIAS)),
@@ -142,9 +141,9 @@ public class ProductosPagina extends Pagina {
         tabla = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         tabla.setClave(ProductoCatalogo::id);
         tabla.producto("Producto", ProductoCatalogo::nombre, ProductosPagina::marcaCategoria, ProductoCatalogo::categoria).flexible(200);
-        tabla.dosLineas("Código", p -> p.clave() == null || p.clave().isBlank() ? "—" : p.clave(),
-                p -> p.codigoInventario() == null || p.codigoInventario().isBlank() ? null : "Inv. " + p.codigoInventario())
-                .ancho(120).ayuda("Clave o PLU de báscula; debajo, el código de inventario del almacén.");
+        tabla.dosLineas("Código", p -> codigos(p).isEmpty() ? "—" : codigos(p).getFirst(),
+                p -> codigos(p).size() < 2 ? null : "Clave " + codigos(p).get(1))
+                .ancho(140).ayuda("El código de barras; debajo, la clave corta si tiene.");
         tabla.dosLineas("Se vende", p -> Formatos.seVende(p.unidad()), ProductosPagina::gramaje).ancho(140);
         tabla.nodo("Presentaciones", ProductosPagina::presentaciones).ancho(210)
                 .exportar(p -> String.join(" / ", p.presentaciones().stream().filter(Presentacion::activo)
@@ -165,8 +164,7 @@ public class ProductosPagina extends Pagina {
                 Accion.<ProductoCatalogo>menu("mdi2c-content-copy", p -> "Duplicar (otro sabor o tamaño)",
                         p -> DialogoProducto.duplicar(a, p, this::cargar)),
                 Accion.<ProductoCatalogo>menu("mdi2e-eye-off-outline",
-                                p -> p.activo() ? "Deshabilitar (deja de venderse)" : "Habilitar", this::cambiarActivo)
-                        .si(p -> p.disponibilidad() != Disponibilidad.REGULAR),
+                                p -> p.activo() ? "Deshabilitar (deja de venderse)" : "Habilitar", this::cambiarActivo),
                 Accion.<ProductoCatalogo>menu("mdi2t-trash-can-outline", p -> "Eliminar…", this::eliminar).peligrosa());
         tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", "Aún no hay productos en el catálogo.",
                 "Crea el primero con «Nuevo producto».")
@@ -404,7 +402,7 @@ public class ProductosPagina extends Pagina {
 
         VBox venta = PanelDetalle.seccion("Venta",
                 PanelDetalle.dato("Se vende", Formatos.seVende(p.unidad())),
-                PanelDetalle.dato("Clave / PLU", p.clave()),
+                PanelDetalle.dato("Clave corta", p.clave()),
                 PanelDetalle.dato("Código de inventario", p.codigoInventario()));
 
         List<Node> gramaje = new ArrayList<>();
@@ -418,10 +416,9 @@ public class ProductosPagina extends Pagina {
                 gramaje.add(PanelDetalle.dato("Merma", p.mermaGramos() == null || p.mermaGramos().signum() == 0
                         ? "Sin capturar" : Masa.formatear(p.mermaGramos())));
             }
-            gramaje.add(PanelDetalle.dato("Gramaje neto", Masa.formatear(p.gramajeNeto()) + porUnidad));
-        }
-        if (p.sujetoMerma()) {
-            gramaje.add(PanelDetalle.dato("Sujeto a merma", "Sí"));
+            if (p.sujetoMerma()) {
+                gramaje.add(PanelDetalle.dato("Gramaje neto", Masa.formatear(p.gramajeNeto()) + porUnidad));
+            }
         }
         VBox seccionGramaje = PanelDetalle.seccion("Gramaje", gramaje.toArray(Node[]::new));
 
@@ -459,15 +456,10 @@ public class ProductosPagina extends Pagina {
         Button historia = Ui.secundario("Su historia", "mdi2h-history");
         historia.setOnAction(e -> DialogoHistoriaProducto.mostrar(a, p));
         List<Node> acciones = new ArrayList<>(List.of(editar, historia));
-        if (p.disponibilidad() != Disponibilidad.REGULAR) {
-            Button activar = Ui.secundario(p.activo() ? "Deshabilitar" : "Habilitar",
-                    p.activo() ? "mdi2e-eye-off-outline" : "mdi2e-eye-outline");
-            activar.setOnAction(e -> cambiarActivo(p));
-            acciones.add(activar);
-        }
-        Button eliminar = Ui.boton("Eliminar", "mdi2t-trash-can-outline", "flat", "danger");
-        eliminar.setOnAction(e -> eliminar(p));
-        acciones.add(eliminar);
+        Button activar = Ui.secundario(p.activo() ? "Deshabilitar" : "Habilitar",
+                p.activo() ? "mdi2e-eye-off-outline" : "mdi2e-eye-outline");
+        activar.setOnAction(e -> cambiarActivo(p));
+        acciones.add(activar);
         detalle.setAcciones(acciones.toArray(Node[]::new));
     }
 
@@ -507,44 +499,54 @@ public class ProductosPagina extends Pagina {
             return;
         }
         DialogoConfirmacion.mostrar(a.dialogos(), (p.activo() ? "¿Deshabilitar " : "¿Habilitar ") + p.nombre() + "?",
-                p.activo() ? "Dejará de venderse en las cajas y no se podrá surtir. No se borra: puedes habilitarlo después."
+                p.activo() ? "Dejará de venderse en las cajas y no se podrá surtir. Lo que quede en las tiendas se sigue viendo y se "
+                        + "puede regresar al almacén. Lo puedes habilitar después."
                         : "Volverá a venderse en las sucursales que tengan existencia.",
                 p.activo() ? "Deshabilitar" : "Habilitar", p.activo(),
                 () -> a.enFondo(p.activo() ? "Producto deshabilitado: " + p.nombre() : "Producto habilitado: " + p.nombre(),
                         () -> a.admin().productos().cambiarActivo(p, !p.activo(), a.usuario()), this::cargar));
     }
 
-    /** Confirmación con contexto: dice si aún hay existencia en el almacén. */
+    /** Uno que ya se compró o vendió no se elimina: se ofrece deshabilitarlo, que conserva su historia. */
     private void eliminar(ProductoCatalogo p) {
-        String almacen = a.admin().almacen().almacenId();
-        Cargador.ejecutar(() -> {
-            List<String> donde = new ArrayList<>();
-            var enAlmacen = a.admin().almacen().existencia(p.id(), almacen);
-            if (enAlmacen != null && enAlmacen.signum() > 0) {
-                donde.add("Almacén: " + Cantidades.formatear(p.unidad(), enAlmacen));
+        Cargador.ejecutar(() -> a.admin().productos().yaSeUso(p.id()), usado -> {
+            if (!usado) {
+                confirmarEliminar(p);
+            } else if (p.activo()) {
+                DialogoConfirmacion.mostrar(a.dialogos(), "Mejor deshabilítalo",
+                        p.nombre() + " ya tuvo compras o ventas, así que no se elimina: se deshabilita. Deja de venderse y "
+                                + "de surtirse, conserva su historia y lo puedes habilitar cuando quieras.",
+                        "Deshabilitar", true, () -> a.enFondo("Producto deshabilitado: " + p.nombre(),
+                                () -> a.admin().productos().cambiarActivo(p, false, a.usuario()), this::cargar));
+            } else {
+                DialogoConfirmacion.aviso(a.dialogos(), "Ya está deshabilitado",
+                        p.nombre() + " ya tuvo compras o ventas: se queda así para conservar su historia. No se vende ni se surte.",
+                        false);
             }
-            // También la que ya está en las tiendas: al eliminarlo, las cajas dejan de poder venderla.
-            a.admin().limites().enSucursales(p.id()).stream().filter(e -> e.existencia().signum() > 0)
-                    .forEach(e -> donde.add(e.sucursal().nombre() + ": "
-                            + Cantidades.formatear(p.unidad(), e.existencia())));
-            return donde;
-        }, donde -> {
-            confirmarEliminar(p, donde.isEmpty() ? "" : " Todavía hay existencia y ya no se podrá vender ni ver ("
-                    + String.join(" · ", donde) + ").");
-        }, e -> confirmarEliminar(p, ""));
+        }, e -> a.avisos().error(AdminContexto.mensaje(e)));
     }
 
-    private void confirmarEliminar(ProductoCatalogo p, String stock) {
+    private void confirmarEliminar(ProductoCatalogo p) {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar «" + p.nombre() + "»?",
-                "Ya no aparecerá en el catálogo ni en las cajas." + stock
-                        + " Su historial de compras y ventas se conserva."
-                        + (p.disponibilidad() != Disponibilidad.REGULAR && p.activo()
-                        ? " Si solo quieres que deje de venderse por un tiempo, mejor deshabilítalo." : ""),
+                "Nunca se ha comprado ni vendido. Se quitará del catálogo.",
                 "Eliminar producto", true,
                 () -> a.enFondo("Producto eliminado: " + p.nombre(),
                         () -> a.admin().productos().eliminar(p, a.usuario()), () -> {
                             maestro.cerrar();
                             cargar();
                         }));
+    }
+
+    /** El código de barras y la clave, sin los que falten. */
+    private static List<String> codigos(ProductoCatalogo p) {
+        Presentacion pr = p.principal();
+        List<String> codigos = new ArrayList<>();
+        if (pr != null && pr.codigoBarras() != null && !pr.codigoBarras().isBlank()) {
+            codigos.add(pr.codigoBarras());
+        }
+        if (p.clave() != null && !p.clave().isBlank()) {
+            codigos.add(p.clave());
+        }
+        return codigos;
     }
 }

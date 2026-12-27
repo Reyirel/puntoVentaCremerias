@@ -22,11 +22,12 @@ public class VentaEsperaService {
         this.database = database;
     }
 
-    public void ponerEnEspera(String usuarioId, String nota, List<LineaVenta> lineas) {
-        database.enTransaccion(c -> {
-            repo.guardar(c, "ESPERA", usuarioId, nota, renglones(lineas), total(lineas));
+    /** @return el id de la venta guardada */
+    public String ponerEnEspera(String usuarioId, String nota, List<LineaVenta> lineas) {
+        return database.enTransaccion(c -> {
+            String id = repo.guardar(c, "ESPERA", usuarioId, nota, renglones(lineas), total(lineas));
             repo.eliminarAutoguardado(c, usuarioId);
-            return null;
+            return id;
         });
     }
 

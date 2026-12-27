@@ -350,7 +350,8 @@ public class UsuariosPagina extends Pagina {
             } else {
                 Sucursal actual = sucursal.getValue();
                 sucursal.getItems().setAll(tiendas.get());
-                sucursal.setValue(actual != null && !actual.esAlmacen() ? actual : null);
+                sucursal.setValue(actual != null && !actual.esAlmacen() ? actual
+                        : sucursal.getItems().size() == 1 ? sucursal.getItems().getFirst() : null);
             }
             campoRol.ayuda(r == null ? null : switch (r) {
                 case ADMINISTRADOR -> "Trabaja en el almacén y administra todo el sistema.";
@@ -370,22 +371,11 @@ public class UsuariosPagina extends Pagina {
                 nuevo ? null : u.nombreCompleto(), "a alguien");
         Formulario.Campo campoUsuario = Formulario.campo("Usuario para iniciar sesión", usuario);
         Formulario.Campo campoPassword = Formulario.campo("Contraseña", password);
+        if (nuevo) {
+            campoPassword.ayuda("Al menos 6 letras o números.");
+        }
         Formulario.Campo campoConfirmar = Formulario.campo("Confirmar contraseña", confirmar);
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
-        // Usuario sugerido a partir del nombre (María López → mlopez) mientras no lo escriban a mano.
-        if (nuevo) {
-            boolean[] sugerido = {true};
-            usuario.textProperty().addListener((o, x, y) -> {
-                if (usuario.isFocused()) {
-                    sugerido[0] = y == null || y.isBlank();
-                }
-            });
-            nombre.textProperty().addListener((o, x, y) -> {
-                if (sugerido[0]) {
-                    usuario.setText(sugerirUsuario(y));
-                }
-            });
-        }
         usuario.textProperty().addListener((o, x, y) -> campoUsuario.setError(null));
         confirmar.passwordProperty().addListener((o, x, y) -> campoConfirmar.setError(null));
         sucursal.valueProperty().addListener((o, x, y) -> {
@@ -473,7 +463,8 @@ public class UsuariosPagina extends Pagina {
             Rol rolElegido = rolCombo.getValue();
             String nombreTexto = nombre.getText();
             String usuarioTexto = usuario.getText();
-            a.guardar(d, (nuevo ? "Usuario creado: " : "Usuario actualizado: ") + nombreTexto.strip(),
+            a.guardar(d, (nuevo ? "Usuario creado: " : "Usuario actualizado: ") + nombreTexto.strip()
+                            + " · " + rolElegido.nombre(),
                     () -> nuevo
                             ? a.admin().usuarios().crear(nombreTexto, usuarioTexto, clave, rolElegido, elegida, a.usuario())
                             : a.admin().usuarios().editar(u, nombreTexto, usuarioTexto, rolElegido, elegida, a.usuario()),

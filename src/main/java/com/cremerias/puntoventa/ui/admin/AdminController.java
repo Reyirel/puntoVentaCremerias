@@ -101,6 +101,10 @@ public class AdminController implements ConMenuLateral {
                 "órdenes de reabasto, pedidos de las sucursales, faltantes, por surtir");
         junto("surtidos", "credito", "Lo que deben", CreditoPagina::new,
                 "crédito, adeudos, abonos, deudas de las sucursales");
+        junto("surtidos", "sobra", "Lo que sobra", DeSobraPagina::new,
+                "exceso, arriba del máximo, de más, dinero parado, mandar a otra tienda");
+        junto("surtidos", "no-cuadro", "Lo que no cuadró", DiferenciasPagina::new,
+                "diferencias de la semana, faltantes, sobrantes, quién preparó, quién llevó");
         opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
                 "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
         opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new,
@@ -132,6 +136,8 @@ public class AdminController implements ConMenuLateral {
                 "sueldos, salarios, comida, semanas");
         junto("gastos", "comisiones", "Comisiones", ComisionesPagina::new,
                 "premios por vender, comisión");
+        junto("gastos", "pago", "Sueldo o comisión", CompararPagoPagina::new,
+                "comparar pago fijo y variable, cuánto pagar");
         opcion("indicadores", "Indicadores", "mdi2c-chart-line", IndicadoresPagina::new,
                 "metas, utilidad, ganancias, gráficas, comparación, KPI, análisis");
         junto("indicadores", "indicadores", "Cómo va", null, "");

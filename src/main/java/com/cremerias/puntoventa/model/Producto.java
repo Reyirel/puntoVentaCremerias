@@ -106,4 +106,35 @@ public record Producto(
     public long importe(BigDecimal cantidad) {
         return cotizar(new HashMap<>(), cantidad).totalCentavos();
     }
+
+    /** De qué es el precio: "kg", "pieza" o el nombre de la presentación («Leche 1 L · Caja 12 pzas» → "caja"). */
+    public String seCobraPor() {
+        return unidad == Unidad.KG ? "kg" : factor != null && factor.compareTo(BigDecimal.ONE) > 0
+                ? presentacionDe(nombre) : "pieza";
+    }
+
+    /** "3 pzas", "0.250 kg" o, si es una caja o un paquete, "2 cajas". */
+    public String cuantos(BigDecimal cantidad) {
+        String n = unidad.formatear(cantidad);
+        if (unidad == Unidad.KG) {
+            return n;
+        }
+        boolean uno = cantidad.compareTo(BigDecimal.ONE) == 0;
+        String que = seCobraPor();
+        return n + " " + ("pieza".equals(que) ? (uno ? "pza" : "pzas") : uno ? que : enPlural(que));
+    }
+
+    static String enPlural(String palabra) {
+        char ultima = palabra.charAt(palabra.length() - 1);
+        return "aeiouáéó".indexOf(ultima) >= 0 ? palabra + "s" : "lnrd".indexOf(ultima) >= 0 ? palabra + "es" : palabra;
+    }
+
+    static String presentacionDe(String nombre) {
+        int punto = nombre == null ? -1 : nombre.lastIndexOf(" · ");
+        if (punto < 0) {
+            return "paquete";
+        }
+        String palabra = nombre.substring(punto + 3).strip().split("\\s+")[0].toLowerCase(java.util.Locale.ROOT);
+        return palabra.isEmpty() || !Character.isLetter(palabra.charAt(0)) ? "paquete" : palabra;
+    }
 }

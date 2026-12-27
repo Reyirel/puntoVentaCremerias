@@ -409,16 +409,11 @@ public class CortesController {
             alCambiar.run();
             return;
         }
-        Runnable abrirCorte = () -> DialogoCorte.mostrar(dialogos, ctx.caja().resumen(vigente.get()), !esAdministrador,
+        DialogoCorte.mostrar(dialogos, ctx.caja().resumen(vigente.get()), !esAdministrador, estaCaja
+                        ? "Cuenta el efectivo del cajón y registra el cierre del turno."
+                        : turno.dispositivoNombre() + ": asegúrate de que " + turno.usuarioNombre()
+                        + " ya terminó de vender y cuenta el efectivo de su cajón.",
                 (contado, notas) -> cerrar(vigente.get(), contado, notas));
-        if (estaCaja) {
-            abrirCorte.run();
-        } else {
-            DialogoConfirmacion.mostrar(dialogos, "Corte de " + turno.dispositivoNombre(),
-                    "Asegúrate de que " + turno.usuarioNombre() + " haya terminado de vender en esa caja y cuenta "
-                            + "el efectivo de su cajón antes de continuar.",
-                    "Continuar", false, abrirCorte);
-        }
     }
 
     private void cerrar(Turno turno, long contado, String notas) {

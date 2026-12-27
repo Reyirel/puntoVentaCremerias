@@ -86,36 +86,34 @@ final class DialogoConteo {
                 && menor.multiply(BigDecimal.TEN).compareTo(x.contado().max(x.sistema)) < 0;
     }
 
-    static void mostrar(AdminContexto a, List<Sucursal> ubicaciones, List<ProductoCatalogo> productos,
-                        Sucursal ubicacionFija, Runnable alGuardar) {
-        mostrar(a, ubicaciones, productos, ubicacionFija, false, alGuardar);
+    /** Las tiendas y, al final, el almacén: también hay que contarlo. */
+    private static List<Sucursal> lugaresParaContar(AdminContexto a) {
+        List<Sucursal> lugares = new java.util.ArrayList<>(a.admin().sucursales().listar().stream()
+                .filter(Sucursal::activo).toList());
+        a.admin().sucursales().almacen().ifPresent(lugares::add);
+        return lugares;
     }
 
     /** La lista del día ya puesta: solo se escribe cuánto hay de cada producto. */
     static void deHoy(AdminContexto a, Runnable alGuardar) {
         record Datos(List<Sucursal> lugares, List<ProductoCatalogo> productos) {
         }
-        Cargador.ejecutar(() -> new Datos(a.admin().sucursales().listar().stream().filter(Sucursal::activo).toList(),
-                a.admin().productos().listar()), x -> mostrar(a, x.lugares(), x.productos(), null, true, alGuardar),
+        Cargador.ejecutar(() -> new Datos(lugaresParaContar(a),
+                a.admin().productos().conMercanciaOActivos()), x -> mostrar(a, x.lugares(), x.productos(), alGuardar),
                 e -> a.avisos().error("No se pudo abrir el conteo: " + AdminContexto.mensaje(e)));
     }
 
     private static void mostrar(AdminContexto a, List<Sucursal> ubicaciones, List<ProductoCatalogo> productos,
-                                Sucursal ubicacionFija, boolean hoy, Runnable alGuardar) {
-        Dialogo d = hoy ? new Dialogo("Qué contar hoy",
-                "Unos cuantos productos al día y nunca hay que cerrar para contar todo. Escribe cuánto hay de cada uno.",
-                "mdi2c-clipboard-check-outline", Dialogo.Tono.ACENTO)
-                : new Dialogo("Conteo con escáner",
-                "Escanea cada pieza: se va sumando. Al terminar se ajusta solo lo que contaste.",
-                "mdi2b-barcode-scan", Dialogo.Tono.ACENTO);
+                                Runnable alGuardar) {
+        Dialogo d = new Dialogo("Qué contar hoy",
+                "Unos cuantos productos al día y nunca hay que cerrar para contar todo. Escribe cuánto hay de cada uno, o escanea lo que quieras.",
+                "mdi2c-clipboard-check-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(860);
-        List<ProductoCatalogo> activos = productos.stream().filter(ProductoCatalogo::activo).toList();
 
         ComboBox<Sucursal> lugar = new ComboBox<>(FXCollections.observableArrayList(ubicaciones));
         lugar.setConverter(Combos.sucursal());
         lugar.setMaxWidth(Double.MAX_VALUE);
-        lugar.setValue(ubicacionFija != null ? ubicacionFija : ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
-        lugar.setDisable(ubicacionFija != null);
+        lugar.setValue(ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
 
         TextField escaner = new TextField();
         escaner.setPromptText("Escanea el código o escribe la clave y Enter  (12*código suma doce)");
@@ -142,7 +140,7 @@ final class DialogoConteo {
         grid.getStyleClass().add("grid-surtido");
         Label resumen = new Label();
         resumen.getStyleClass().add("campo-ayuda");
-        Label vacio = new Label(hoy ? "Buscando qué toca contar…" : "Aún no has contado nada. Escanea el primer producto.");
+        Label vacio = new Label("Buscando qué toca contar…");
         vacio.getStyleClass().add("campo-ayuda");
 
         ScrollPane scroll = new ScrollPane(grid);
@@ -163,7 +161,10 @@ final class DialogoConteo {
                 if (x.razon != null) {
                     quien.getChildren().add(Ui.texto(x.razon, "campo-ayuda"));
                 }
-                Label sistema = new Label(Cantidades.formatear(x.producto.unidad(), x.sistema));
+                Label sistema = new Label(x.producto.unidad() == Unidad.KG
+                        // En gramos, igual que lo que se escribe al lado.
+                        ? Texto.numero(Long.parseLong(Cantidades.aCaptura(Unidad.KG, x.sistema))) + " g"
+                        : Cantidades.formatear(x.producto.unidad(), x.sistema));
                 HBox contado = new HBox(6, x.contado, new UnidadCaptura(x.contado, x.producto.unidad()));
                 contado.setAlignment(Pos.CENTER_LEFT);
                 Button quitar = new Button(null, new FontIcon("mdi2t-trash-can-outline"));
@@ -185,7 +186,7 @@ final class DialogoConteo {
             scroll.setVisible(!renglones.isEmpty());
             scroll.setManaged(!renglones.isEmpty());
             // Cambiar de lugar empieza de cero: con algo contado ya no se puede, para no perderlo sin querer.
-            lugar.setDisable(ubicacionFija != null || renglones.values().stream().anyMatch(x -> !x.sinContar()));
+            lugar.setDisable(renglones.values().stream().anyMatch(x -> !x.sinContar()));
         };
         recalcular[0] = () -> {
             if (grid.getChildren().isEmpty() && !renglones.isEmpty()) {
@@ -216,7 +217,7 @@ final class DialogoConteo {
                 redibujar.run();
             }
             long contados = renglones.values().stream().filter(x -> !x.sinContar()).count();
-            lugar.setDisable(ubicacionFija != null || contados > 0);
+            lugar.setDisable(contados > 0);
             resumen.setText(renglones.isEmpty() ? "" : contados == 0 ? "Lo que dejes en blanco no se guarda: sigue mañana."
                     : Texto.plural(contados, "producto contado", "productos contados") + " · " + (conDiferencia == 0 ? "todo cuadra" : Texto.plural(conDiferencia, "con diferencia", "con diferencia")));
         };
@@ -235,11 +236,17 @@ final class DialogoConteo {
                     Platform.runLater(x.contado::selectAll);
                 }
             });
+            // Enter baja al siguiente producto, como en una hoja; desde el último regresa al escáner. Nunca guarda.
+            x.contado.setOnAction(e -> {
+                List<Renglon> orden = List.copyOf(renglones.values());
+                int i = orden.indexOf(x);
+                (i >= 0 && i < orden.size() - 1 ? orden.get(i + 1).contado : escaner).requestFocus();
+            });
             renglones.put(x.producto.id(), x);
         };
         Runnable cargarDeHoy = () -> {
             Sucursal s = lugar.getValue();
-            if (!hoy || s == null) {
+            if (s == null) {
                 return;
             }
             Cargador.ejecutar(() -> a.admin().conteos().deHoy(s, a.usuario()), lista -> {
@@ -286,7 +293,7 @@ final class DialogoConteo {
                 error.setManaged(true);
                 return;
             }
-            LecturaCodigo.Lectura l = LecturaCodigo.interpretar(texto, activos).orElse(null);
+            LecturaCodigo.Lectura l = LecturaCodigo.interpretarAlContar(texto, productos).orElse(null);
             if (l == null) {
                 error.setText("No hay un producto activo con el código o clave «" + texto.strip() + "».");
                 error.setVisible(true);
@@ -408,27 +415,25 @@ final class DialogoConteo {
                 alGuardar.run();
             });
         };
-        if (hoy) {
-            // Para quien cuenta en la tienda: sin lo que dice el sistema, para que cuente de verdad.
-            d.agregarBoton("Imprimir hoja", "mdi2p-printer-outline", () -> {
-                if (renglones.isEmpty()) {
-                    d.mostrarError("No hay nada que contar en esta lista.");
-                    return;
-                }
-                List<List<String>> filas = new ArrayList<>();
-                filas.add(List.of("Producto", "Clave", "Se cuenta en", "Cuánto hay"));
-                for (Renglon x : renglones.values()) {
-                    filas.add(List.of(x.producto.nombre(), x.producto.clave() == null ? "" : x.producto.clave(),
-                            x.producto.unidad() == Unidad.KG ? "Gramos" : "Piezas", "____________"));
-                }
-                String problema = com.cremerias.puntoventa.ui.componentes.ListaImpresa.imprimir("Qué contar hoy",
-                        lugar.getValue().nombre() + " · " + Formatos.fechaHoy() + " · Contó: ______________________", filas,
-                        d.getScene().getWindow());
-                if (problema != null && !problema.isEmpty()) {
-                    d.mostrarError(problema);
-                }
-            }, "flat");
-        }
+        // Para quien cuenta en la tienda: sin lo que dice el sistema, para que cuente de verdad.
+        d.agregarBoton("Imprimir hoja", "mdi2p-printer-outline", () -> {
+            if (renglones.isEmpty()) {
+                d.mostrarError("No hay nada que contar en esta lista.");
+                return;
+            }
+            List<List<String>> filas = new ArrayList<>();
+            filas.add(List.of("Producto", "Clave", "Se cuenta en", "Cuánto hay"));
+            for (Renglon x : renglones.values()) {
+                filas.add(List.of(x.producto.nombre(), x.producto.clave() == null ? "" : x.producto.clave(),
+                        x.producto.unidad() == Unidad.KG ? "Gramos" : "Piezas", "____________"));
+            }
+            String problema = com.cremerias.puntoventa.ui.componentes.ListaImpresa.imprimir("Qué contar hoy",
+                    lugar.getValue().nombre() + " · " + Formatos.fechaHoy() + " · Contó: ______________________", filas,
+                    d.getScene().getWindow());
+            if (problema != null && !problema.isEmpty()) {
+                d.mostrarError(problema);
+            }
+        }, "flat");
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.separarBotones();
         d.agregarBoton("Guardar conteo", "mdi2c-check", aplicar, "accent");

@@ -74,12 +74,18 @@ public class PaquetesPagina extends Pagina {
         tabla.etiqueta("Alcanza para", Paquete::alcanza, v -> v == 0 ? "Ninguno" : Texto.plural(v, "paquete", "paquetes"),
                 v -> v == 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.EXITO).ancho(150)
                 .ayuda("Cuántos puedes armar con lo que hay en el almacén.");
-        tabla.acciones(Accion.<Paquete>boton("mdi2p-package-variant", "Armar", this::armar),
+        tabla.acciones(Accion.<Paquete>boton("mdi2p-package-variant", "Armar", this::armar).si(p -> p.alcanza() > 0),
                 Accion.<Paquete>boton("mdi2p-pencil-outline", "Cambiar lo que lleva", this::editar),
                 Accion.<Paquete>boton("mdi2t-trash-can-outline", "Dejar de armarlo", this::quitar).peligrosa());
-        tabla.setAlActivar(this::armar);
+        tabla.setAlActivar(p -> {
+            if (p.alcanza() > 0) {
+                armar(p);
+            } else {
+                a.avisos().info("No alcanza para armar " + p.nombre() + ": falta algo de lo que lleva en el almacén.");
+            }
+        });
         tabla.setVacio(new EstadoVacio("mdi2p-package-variant", "Todavía no hay paquetes.",
-                "Primero da de alta el paquete en «Productos», por pieza y con su código. Luego di aquí qué lleva.")
+                "Di qué producto es el paquete y qué lleva. Si todavía no existe, ahí mismo lo das de alta.")
                 .accion("Nuevo paquete", "mdi2p-plus", () -> editar(null)));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos ese paquete.", () -> barra.limpiar()));
         VBox panel = Ui.panelTabla(barra, tabla);
@@ -257,7 +263,20 @@ public class PaquetesPagina extends Pagina {
         cantidad.setOnAction(e -> accionAgregar.run());
         VBox componentes = Formulario.seccionSeparada("Qué lleva", null, new VBox(8, producto, fila), error, lista);
         if (actual == null) {
-            d.setContenido(Formulario.campo("Paquete", paquete).ayuda("Es un producto por pieza que ya diste de alta."), componentes);
+            // Si todavía no existe se da de alta aquí mismo y queda elegido.
+            Button productoNuevo = Ui.secundario("Producto nuevo", "mdi2p-plus-box-outline");
+            productoNuevo.setMinWidth(Region.USE_PREF_SIZE);
+            productoNuevo.setOnAction(x -> DialogoProducto.nuevoSinSalir(a, paquete.getValue() == null
+                    ? paquete.getEditor().getText() : null, () -> {
+                List<ProductoCatalogo> yaEstaban = SelectorProducto.todos(paquete);
+                a.admin().productos().listar().stream().filter(p -> p.activo() && p.unidad() == Unidad.PZA)
+                        .filter(n -> yaEstaban.stream().noneMatch(v -> v.id().equals(n.id())))
+                        .findFirst().ifPresent(n -> SelectorProducto.agregarYElegir(paquete, n));
+            }));
+            HBox.setHgrow(paquete, javafx.scene.layout.Priority.ALWAYS);
+            HBox filaPaquete = new HBox(8, paquete, productoNuevo);
+            filaPaquete.setAlignment(Pos.CENTER_LEFT);
+            d.setContenido(Formulario.campo("Paquete", filaPaquete).ayuda("Es un producto por pieza."), componentes);
         } else {
             d.setContenido(componentes);
         }

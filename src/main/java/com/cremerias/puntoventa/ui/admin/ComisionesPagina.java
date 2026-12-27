@@ -14,7 +14,6 @@ import com.cremerias.puntoventa.ui.componentes.CampoMasa;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
-import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
@@ -210,12 +209,11 @@ public class ComisionesPagina extends Pagina {
         }, e -> ganadas.error("No se pudieron calcular las comisiones.", AdminContexto.mensaje(e), this::calcular));
     }
 
+    /** Sin preguntar: el aviso trae «Deshacer» y queda en el historial. */
     private void eliminar(ComisionService.Regla r) {
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar la comisión «" + r.nombre() + "»?",
-                "Dejará de calcularse. Queda registrada en el historial.", "Eliminar comisión", true,
-                () -> a.enFondoConDeshacer("Comisión eliminada: " + r.nombre(),
-                        () -> a.admin().comisiones().eliminar(r, a.usuario()), this::alMostrar,
-                        "Comisión recuperada: " + r.nombre(), () -> a.admin().comisiones().restaurar(r, a.usuario())));
+        a.enFondoConDeshacer("Comisión eliminada: " + r.nombre(),
+                () -> a.admin().comisiones().eliminar(r, a.usuario()), this::alMostrar,
+                "Comisión recuperada: " + r.nombre(), () -> a.admin().comisiones().restaurar(r, a.usuario()));
     }
 
     private void formulario(ComisionService.Regla r) {
@@ -224,9 +222,11 @@ public class ComisionesPagina extends Pagina {
                 "mdi2h-hand-coin-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(660);
         TextField nombre = new TextField(nueva ? "" : r.nombre());
-        nombre.setPromptText("Ej. Meta de queso Oaxaca");
-        ComboBox<ComisionService.Tipo> tipo = new ComboBox<>(FXCollections.observableArrayList(ComisionService.Tipo.values()));
-        tipo.setValue(nueva ? ComisionService.Tipo.META_CANTIDAD : r.tipo());
+        nombre.setPromptText("Ej. Comisión de quesos");
+        ComboBox<ComisionService.Tipo> tipo = new ComboBox<>(FXCollections.observableArrayList(
+                ComisionService.Tipo.POR_GANANCIA, ComisionService.Tipo.POR_CANTIDAD, ComisionService.Tipo.META_CANTIDAD,
+                ComisionService.Tipo.META_TOTAL));
+        tipo.setValue(nueva ? ComisionService.Tipo.POR_GANANCIA : r.tipo());
         if (!nueva) {
             // Por ganancia se guarda aparte: una comisión hecha no se cambia de una clase a la otra.
             boolean esPorGanancia = r.tipo() == ComisionService.Tipo.POR_GANANCIA;
@@ -262,7 +262,7 @@ public class ComisionesPagina extends Pagina {
         CampoDinero importeMeta = new CampoDinero().normal();
         CampoDinero comision = new CampoDinero().normal();
         ComboBox<ComisionService.Periodo> periodo = new ComboBox<>(FXCollections.observableArrayList(ComisionService.Periodo.values()));
-        periodo.setValue(nueva ? ComisionService.Periodo.DIARIO : r.periodo());
+        periodo.setValue(nueva ? ComisionService.Periodo.SEMANAL : r.periodo());
 
         Usuario todos = new Usuario(null, null, "Todos los empleados", "", "", Rol.CAJERO, true, false, 0, null, null);
         List<Usuario> empleados = new ArrayList<>();
@@ -373,9 +373,6 @@ public class ComisionesPagina extends Pagina {
             }
         };
         tipo.valueProperty().addListener((o, x, y) -> {
-            if (nueva && y == ComisionService.Tipo.POR_GANANCIA && periodo.getValue() == ComisionService.Periodo.DIARIO) {
-                periodo.setValue(ComisionService.Periodo.SEMANAL);
-            }
             actualizar.run();
         });
         periodo.valueProperty().addListener((o, x, y) -> actualizar.run());
@@ -409,12 +406,12 @@ public class ComisionesPagina extends Pagina {
             comision.setCentavos(r.comisionCentavos());
         }
         actualizar.run();
-        d.setContenido(Formulario.fila(campoNombre, Formulario.campo("Tipo", tipo)), explicacion,
+        d.setContenido(Formulario.campo("Tipo", tipo), explicacion,
                 Formulario.seccionSeparada("Condición", null, bloqueProducto, bloqueImporte, bloqueGanancia,
                         Formulario.fila(campoComision, Formulario.campo("Periodo", periodo))),
                 Formulario.seccionSeparada("A quién aplica", null,
                         Formulario.fila(Formulario.campo("Empleado", empleado), Formulario.campo("Sucursal", sucursal)),
-                        activa));
+                        campoNombre, activa));
         Runnable guardar = () -> {
             if (tipo.getValue() == ComisionService.Tipo.POR_GANANCIA) {
                 BigDecimal parte = porcentaje.getText() == null || porcentaje.getText().isBlank() ? BigDecimal.ZERO
@@ -462,7 +459,10 @@ public class ComisionesPagina extends Pagina {
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton(nueva ? "Crear comisión" : "Guardar cambios", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
-        d.setFocoInicial(nombre);
+        // Lo único que hay que escribir va primero; el nombre se pone solo.
+        d.setFocoInicial(nueva ? porcentaje : nombre);
+        activa.setVisible(!nueva);
+        activa.setManaged(!nueva);
         d.vigilarCambios(nombre, tipo, producto, medida, gramos, cantidad, importeMeta, comision, porcentaje, categoria, periodo, empleado,
                 sucursal, activa);
         a.dialogos().mostrar(d);

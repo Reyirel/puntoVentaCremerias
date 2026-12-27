@@ -49,6 +49,16 @@ import java.util.stream.Collectors;
  */
 public class SurtidosPagina extends Pagina {
 
+    private enum Llegada {
+        TODAS("Todos"), POR_RECIBIR("Por recibir");
+
+        private final String texto;
+
+        Llegada(String texto) {
+            this.texto = texto;
+        }
+    }
+
     private enum Pago {
         TODOS("Todas las formas de pago"), EFECTIVO("Efectivo"), CREDITO("Crédito");
 
@@ -71,9 +81,10 @@ public class SurtidosPagina extends Pagina {
     private DatePicker hasta;
     private ComboBox<Sucursal> sucursal;
     private ComboBox<Pago> pago;
+    private ComboBox<Llegada> llegada;
     private TablaDatos<SurtidoService.Resumen> tabla;
     private ResumenMetricas.Metrica metricaCosto;
-    private ResumenMetricas.Metrica metricaSurtidos;
+    private ResumenMetricas.Metrica metricaPorRecibir;
     private ResumenMetricas.Metrica metricaCredito;
     private PanelDetalle detalle;
     private MaestroDetalle maestro;
@@ -105,12 +116,13 @@ public class SurtidosPagina extends Pagina {
         diferencias.setVisible(false);
         diferencias.setOnAction(e -> diferencias());
         VBox pagina = Ui.pagina("Surtidos a sucursales",
-                "Mercancía que sale del almacén hacia las sucursales, en efectivo o a crédito.", diferencias, tiendas, nuevo);
+                "Lo que sale del almacén a cada tienda.", diferencias, tiendas, nuevo);
+        pagina.getStyleClass().add("pagina-clara");
 
         ResumenMetricas resumen = new ResumenMetricas();
-        metricaCosto = resumen.agregar("Lo que costó lo enviado").principal();
-        metricaSurtidos = resumen.agregar("Surtidos");
+        metricaPorRecibir = resumen.agregar("Por recibir en las tiendas").principal();
         metricaCredito = resumen.agregar("A crédito");
+        metricaCosto = resumen.agregar("Costó lo enviado");
 
         desde = new DatePicker(LocalDate.now().minusDays(29));
         hasta = new DatePicker(LocalDate.now());
@@ -130,26 +142,36 @@ public class SurtidosPagina extends Pagina {
         barra.buscador("Buscar folio o sucursal");
         barra.agregar(periodo);
         sucursal = barra.filtro("Sucursal", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre() : Formatos.sucursal(s));
-        sucursal.setPrefWidth(240);
+        sucursal.setPrefWidth(172);
         sucursal.valueProperty().addListener((o, x, y) -> cargar());
-        pago = barra.filtro("Pago", new ComboBox<>(FXCollections.observableArrayList(Pago.values())), Pago.TODOS, p -> p.texto);
+        pago = barra.filtroAdicional("Pago", new ComboBox<>(FXCollections.observableArrayList(Pago.values())), Pago.TODOS, p -> p.texto);
         pago.setValue(Pago.TODOS);
-        metricaSurtidos.alPulsar("Ver todos los surtidos", () -> pago.setValue(Pago.TODOS));
-        metricaCredito.alPulsar("Ver solo los surtidos a crédito", () -> pago.setValue(Pago.CREDITO));
+        llegada = barra.filtroAdicional("Recepción", new ComboBox<>(FXCollections.observableArrayList(Llegada.values())),
+                Llegada.TODAS, x -> x.texto);
+        llegada.setValue(Llegada.TODAS);
+        // Tocar el número filtra la lista; tocarlo otra vez la deja como estaba.
+        metricaPorRecibir.alPulsar("Ver solo lo que falta por recibir", () -> llegada.setValue(
+                llegada.getValue() == Llegada.POR_RECIBIR ? Llegada.TODAS : Llegada.POR_RECIBIR));
+        metricaCredito.alPulsar("Ver solo los surtidos a crédito", () -> pago.setValue(
+                pago.getValue() == Pago.CREDITO ? Pago.TODOS : Pago.CREDITO));
         barra.setAlCambiar(this::filtrar);
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(SurtidoService.Resumen::id);
         tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(116);
         tabla.dosLineas("Folio", SurtidoService.Resumen::folio,
-                s -> s.ordenFolio() == null ? null : "Orden " + s.ordenFolio()).ancho(168).minimo(148);
+                s -> s.ordenFolio() == null ? null : s.ordenFolio()).ancho(164).minimo(160);
         tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> (codigo(s.sucursalId()) == null ? "" : codigo(s.sucursalId()) + " · ")
                 + Texto.plural(s.productos(), "producto", "productos")).flexible(160)
                 .exportar(s -> s.sucursal() + (codigo(s.sucursalId()) == null ? "" : " · " + codigo(s.sucursalId())));
         var columnaPago = tabla.etiqueta("Pago", SurtidoService.Resumen::formaPago, f -> f.nombre(),
-                f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO).ancho(100);
-        var columnaEstado = tabla.etiqueta("Recepción", this::estado, RecepcionSurtidoService.Estado::nombre,
-                SurtidosPagina::tono).ancho(184);
+                f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(100);
+        var columnaEstado = tabla.etiqueta("Recepción", this::estado, e -> switch (e) {
+                    case CON_DIFERENCIA -> "Con diferencia";
+                    case ACLARADO -> "Aclarado";
+                    default -> e.nombre();
+                },
+                SurtidosPagina::tono).ancho(150);
         var columnaProductos = tabla.numero("Productos", SurtidoService.Resumen::productos, String::valueOf).ancho(92).oculta().siempreEnExcel()
                 .ayuda("Cuántos productos distintos lleva el surtido.");
         tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(116).minimo(104)
@@ -177,7 +199,8 @@ public class SurtidosPagina extends Pagina {
                         .si(s -> estado(s) == RecepcionSurtidoService.Estado.ENVIADO).peligrosa());
         tabla.marcar("atenuada", s -> estado(s) == RecepcionSurtidoService.Estado.CANCELADO);
         tabla.setVacio(new EstadoVacio("mdi2t-truck-delivery-outline", "No hay surtidos en estas fechas.",
-                "Cambia el periodo o registra uno con «Nuevo surtido».")
+                "Cambia las fechas, o manda mercancía a una tienda:")
+                .pasos("Elige la tienda", "Escanea lo que subes al camión", "La tienda confirma que llegó")
                 .accion("Nuevo surtido", "mdi2p-plus", () -> DialogoSurtido.nuevo(a, this::cargar)));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos surtidos con estos filtros.", barra::limpiar));
         tabla.setAlActivar(s -> {
@@ -240,6 +263,8 @@ public class SurtidosPagina extends Pagina {
             DialogoSurtido.nuevo(a, this::cargar);
         } else if ("tiendas".equals(seccion)) {
             DialogoTraslado.mostrar(a, this::cargar);
+        } else if ("diferencias".equals(seccion)) {
+            diferencias();
         }
     }
 
@@ -307,16 +332,16 @@ public class SurtidosPagina extends Pagina {
         String t = barra.busqueda();
         Pago p = pago.getValue() == null ? Pago.TODOS : pago.getValue();
         tabla.setFiltro(s -> Texto.contiene(t, s.folio(), s.sucursal(), s.usuario(), s.ordenFolio())
-                && (p == Pago.TODOS || (p == Pago.CREDITO) == (s.formaPago() == SurtidoService.FormaPago.CREDITO)));
+                && (p == Pago.TODOS || (p == Pago.CREDITO) == (s.formaPago() == SurtidoService.FormaPago.CREDITO))
+                && (llegada.getValue() != Llegada.POR_RECIBIR || estado(s) == RecepcionSurtidoService.Estado.ENVIADO));
         List<SurtidoService.Resumen> visibles = tabla.visibles();
         long costo = visibles.stream().mapToLong(SurtidoService.Resumen::costoCentavos).sum();
         List<SurtidoService.Resumen> credito = visibles.stream()
                 .filter(s -> s.formaPago() == SurtidoService.FormaPago.CREDITO).toList();
         metricaCosto.setValor(Dinero.formatear(costo)).setContexto(periodoTexto());
         long porRecibir = visibles.stream().filter(x -> estado(x) == RecepcionSurtidoService.Estado.ENVIADO).count();
-        metricaSurtidos.setValor(visibles.size())
-                .setContexto(porRecibir == 0 ? "Todos recibidos o aclarados"
-                        : Texto.plural(porRecibir, "por recibir en sucursal", "por recibir en sucursal"));
+        metricaPorRecibir.setValor(porRecibir)
+                .setContexto(visibles.isEmpty() ? "Sin surtidos" : porRecibir == 0 ? "Todo llegó" : "de " + Texto.plural(visibles.size(), "surtido", "surtidos"));
         metricaCredito.setValor(Dinero.formatear(credito.stream().mapToLong(SurtidoService.Resumen::internoCentavos).sum()))
                 .setContexto(Texto.plural(credito.size(), "surtido", "surtidos") + " a crédito");
         barra.exportar(tabla, "Surtidos");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "surtido", "surtidos")

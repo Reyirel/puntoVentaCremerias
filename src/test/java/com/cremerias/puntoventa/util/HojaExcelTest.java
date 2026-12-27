@@ -21,7 +21,7 @@ class HojaExcelTest {
         Path archivo = carpeta.resolve("ventas.xlsx");
         HojaExcel.escribir(archivo, "Ventas: hoy/ayer", List.of(List.of("Producto", "Código", "Total"),
                 List.of("Crema \"de rancho\" <1 L> & más", "7501055300075", "1234.50"),
-                List.of("=SUMA(A1)", "0012", "—")));
+                List.of("=SUMA(A1)", "0012", "—"), List.of("Pérdida", "-$1,234.50", "$99.40 / kg")));
         try (ZipFile zip = new ZipFile(archivo.toFile())) {
             for (var parte : zip.stream().toList()) {
                 DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(zip.getInputStream(parte)); // XML válido
@@ -31,6 +31,8 @@ class HojaExcelTest {
             assertTrue(hoja.contains(">7501055300075</t>"), "un código de barras no se vuelve 7.50E+12");
             assertTrue(hoja.contains(">0012</t>"), "ni pierde sus ceros");
             assertTrue(hoja.contains(">=SUMA(A1)</t>"), "un texto nunca es una fórmula");
+            assertTrue(hoja.contains("<c r=\"B4\" s=\"2\"><v>-1234.50</v></c>"), "el dinero escrito se puede sumar");
+            assertTrue(hoja.contains(">$99.40 / kg</t>"));
             assertFalse(hoja.contains("r=\"C3\""), "sin dato, la celda va vacía");
         }
     }

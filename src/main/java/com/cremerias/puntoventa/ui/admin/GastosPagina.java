@@ -8,7 +8,6 @@ import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
-import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
@@ -31,7 +30,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.stream.IntStream;
 
 /** Gastos fijos y variables de cada sucursal (renta, servicios, nómina patronal, etc.). */
@@ -42,14 +40,17 @@ public class GastosPagina extends Pagina {
     private final Cargador carga = new Cargador();
     private BarraHerramientas barra;
     private Button repetir;
+    private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
+
     private ComboBox<Sucursal> sucursal;
+    private final java.util.Map<String, String> nombres = new java.util.HashMap<>();
+    private javafx.scene.control.TableColumn<Gasto, ?> columnaSucursal;
+    private javafx.scene.control.TableColumn<Gasto, ?> columnaTipo;
     private ComboBox<YearMonth> mes;
     private Segmentado<Tipo> tipo;
     private Button nuevo;
     private TablaDatos<Gasto> tabla;
     private ResumenMetricas.Metrica metricaTotal;
-    private ResumenMetricas.Metrica metricaFijos;
-    private ResumenMetricas.Metrica metricaVariables;
 
     public GastosPagina(AdminContexto a) {
         super(a);
@@ -79,11 +80,9 @@ public class GastosPagina extends Pagina {
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total del mes").principal();
-        metricaFijos = resumen.agregar("Fijos");
-        metricaVariables = resumen.agregar("Variables");
 
         sucursal = new ComboBox<>();
-        sucursal.setConverter(Combos.sucursal());
+        sucursal.setConverter(Combos.de(x -> x.id() == null ? x.nombre() : Formatos.sucursal(x)));
         sucursal.setPromptText("Elige la sucursal");
         sucursal.setAccessibleText("Sucursal");
         sucursal.valueProperty().addListener((o, x, y) -> cargar());
@@ -107,11 +106,12 @@ public class GastosPagina extends Pagina {
         tabla.setClave(Gasto::id);
         tabla.fecha("Fecha", Gasto::fecha, Formatos.FECHA).ancho(116);
         tabla.dosLineas("Concepto", Gasto::concepto, Gasto::nota).flexible(220);
+        columnaSucursal = tabla.texto("Sucursal", g -> nombres.getOrDefault(g.sucursalId(), "—")).ancho(240).columna();
         tabla.textoConIcono("Categoría", g -> g.categoria().nombre(), g -> icono(g.categoria())).ancho(200);
-        tabla.etiqueta("Tipo", Gasto::tipo, TipoGasto::nombre,
-                t -> t == TipoGasto.FIJO ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.INFO).ancho(116);
+        columnaTipo = tabla.etiqueta("Tipo", Gasto::tipo, TipoGasto::nombre,
+                t -> t == TipoGasto.FIJO ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.INFO).ancho(116).columna();
         tabla.dinero("Monto", Gasto::montoCentavos).ancho(130).clase("columna-fuerte");
-        tabla.texto("Registró", Gasto::usuario).ancho(170);
+        tabla.texto("Registró", Gasto::usuario).ancho(200);
         tabla.acciones(
                 Accion.<Gasto>boton("mdi2p-pencil-outline", "Editar", this::formulario),
                 Accion.<Gasto>boton("mdi2t-trash-can-outline", "Eliminar", this::eliminar).peligrosa());
@@ -131,11 +131,18 @@ public class GastosPagina extends Pagina {
 
     @Override
     public void alMostrar() {
-        Cargador.ejecutar(() -> a.admin().sucursales().listar(), lista -> {
+        Cargador.ejecutar(() -> {
+            var lugares = new java.util.ArrayList<>(a.admin().sucursales().listar());
+            a.admin().sucursales().almacen().ifPresent(lugares::add); // el almacén también paga renta y luz
+            return lugares;
+        }, lista -> {
+            nombres.clear();
+            lista.forEach(s -> nombres.put(s.id(), s.nombre()));
             Sucursal actual = sucursal.getValue();
+            lista.addFirst(TODAS);
             sucursal.setItems(FXCollections.observableArrayList(lista));
-            Sucursal elegida = actual == null ? (lista.isEmpty() ? null : lista.getFirst())
-                    : lista.stream().filter(s -> s.id().equals(actual.id())).findFirst().orElse(null);
+            Sucursal elegida = actual == null ? TODAS : lista.stream()
+                    .filter(s -> java.util.Objects.equals(s.id(), actual.id())).findFirst().orElse(TODAS);
             if (sucursal.getValue() == elegida) {
                 cargar();
             } else {
@@ -152,17 +159,17 @@ public class GastosPagina extends Pagina {
         if (s == null || m == null) {
             return;
         }
+        // Con todas las tiendas hace falta el lugar: fijo o variable ya se elige arriba.
+        columnaSucursal.setVisible(s.id() == null);
+        columnaTipo.setVisible(s.id() != null);
         tabla.cargando("Cargando gastos…");
         carga.cargar(() -> a.admin().gastos().listar(a.usuario(), s.id(), m), lista -> {
             tabla.setDatos(lista);
             long fijos = lista.stream().filter(g -> g.tipo() == TipoGasto.FIJO).mapToLong(Gasto::montoCentavos).sum();
             long variables = lista.stream().filter(g -> g.tipo() == TipoGasto.VARIABLE).mapToLong(Gasto::montoCentavos).sum();
             String periodo = Combos.mes().toString(m) + " · " + s.nombre();
-            metricaTotal.setValor(Dinero.formatear(fijos + variables)).setContexto(periodo);
-            metricaFijos.setValor(Dinero.formatear(fijos))
-                    .setContexto(Texto.plural(lista.stream().filter(g -> g.tipo() == TipoGasto.FIJO).count(), "gasto", "gastos"));
-            metricaVariables.setValor(Dinero.formatear(variables))
-                    .setContexto(Texto.plural(lista.stream().filter(g -> g.tipo() == TipoGasto.VARIABLE).count(), "gasto", "gastos"));
+            metricaTotal.setValor(Dinero.formatear(fijos + variables)).setContexto("Fijos " + Dinero.formatear(fijos) + " · Variables "
+                    + Dinero.formatear(variables) + " · " + periodo);
             filtrar();
         }, e -> tabla.error("No se pudieron cargar los gastos.", AdminContexto.mensaje(e), this::cargar));
     }
@@ -199,18 +206,16 @@ public class GastosPagina extends Pagina {
                 return;
             }
             DialogoPagosFijos.abrir(a, fijos.stream().map(g -> new com.cremerias.puntoventa.service.admin.ReportesService
-                    .PagoPendiente(g, s.nombre())).toList(), m, this::cargar);
+                    .PagoPendiente(g, nombres.getOrDefault(g.sucursalId(), "")))
+                    .toList(), m, this::cargar);
         }, e -> a.avisos().error(AdminContexto.mensaje(e)));
     }
 
+    /** Sin preguntar: el aviso trae «Deshacer» y queda en el historial. */
     private void eliminar(Gasto g) {
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar este gasto?",
-                g.categoria().nombre() + ": " + g.concepto() + ", " + Dinero.formatear(g.montoCentavos())
-                        + ". Dejará de restarse de lo que te queda; queda registrado en el historial.",
-                "Eliminar gasto", true,
-                () -> a.enFondoConDeshacer("Gasto eliminado: " + g.concepto(),
-                        () -> a.admin().gastos().eliminar(g, a.usuario()), this::cargar,
-                        "Gasto recuperado: " + g.concepto(), () -> a.admin().gastos().restaurar(g, a.usuario())));
+        a.enFondoConDeshacer("Gasto eliminado: " + g.concepto(),
+                () -> a.admin().gastos().eliminar(g, a.usuario()), this::cargar,
+                "Gasto recuperado: " + g.concepto(), () -> a.admin().gastos().restaurar(g, a.usuario()));
     }
 
     /** Lo último que se usó al registrar: el siguiente gasto nuevo arranca igual (se capturan por tandas). */
@@ -226,6 +231,7 @@ public class GastosPagina extends Pagina {
     private LocalDate ultimaFecha;
     private CategoriaGasto ultimaCategoria;
     private TipoGasto ultimoTipo;
+    private Sucursal ultimaSucursal;
 
     private void formulario(Gasto g) {
         boolean nuevoGasto = g == null;
@@ -233,7 +239,23 @@ public class GastosPagina extends Pagina {
         if (s == null) {
             return;
         }
-        Dialogo d = new Dialogo(nuevoGasto ? "Nuevo gasto" : "Editar gasto", Formatos.sucursal(s), "mdi2c-cash-minus",
+        // Viendo todas, el gasto nuevo pregunta de cuál es; al corregir se queda en la suya.
+        boolean preguntar = nuevoGasto && s.id() == null;
+        ComboBox<Sucursal> donde = new ComboBox<>(FXCollections.observableArrayList(
+                sucursal.getItems().stream().filter(x -> x.id() != null && x.activo()).toList()));
+        donde.setConverter(Combos.sucursal());
+        donde.setPromptText("Elige de cuál es");
+        donde.setMaxWidth(Double.MAX_VALUE);
+        donde.setValue(!preguntar ? null : donde.getItems().size() == 1 ? donde.getItems().getFirst()
+                : ultimaSucursal == null ? null : donde.getItems().stream()
+                        .filter(x -> x.id().equals(ultimaSucursal.id())).findFirst().orElse(null));
+        Formulario.Campo campoDonde = Formulario.campo("Sucursal", donde);
+        campoDonde.setVisible(preguntar);
+        campoDonde.setManaged(preguntar);
+        java.util.function.Supplier<String> suya = () -> !nuevoGasto ? g.sucursalId() : !preguntar ? s.id()
+                : donde.getValue() == null ? null : donde.getValue().id();
+        Dialogo d = new Dialogo(nuevoGasto ? "Nuevo gasto" : "Editar gasto", preguntar ? null
+                : nuevoGasto ? Formatos.sucursal(s) : nombres.get(g.sucursalId()), "mdi2c-cash-minus",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
         DatePicker fecha = new DatePicker(nuevoGasto ? fechaPara(mes.getValue(), ultimaFecha, LocalDate.now())
@@ -270,6 +292,9 @@ public class GastosPagina extends Pagina {
                 .ayuda("Se elige solo con la categoría. Fijo: se paga igual cada mes (renta). Variable: cambia (luz).");
         concepto.textProperty().addListener((o, x, y) -> campoConcepto.setError(null));
         monto.textProperty().addListener((o, x, y) -> campoMonto.setError(null));
+        // En uno nuevo lo decide la categoría; solo se pregunta al corregir o en gastos indirectos, que pueden ser de los dos.
+        campoTipo.visibleProperty().bind(categoria.valueProperty().map(c -> !nuevoGasto || c == CategoriaGasto.INDIRECTOS));
+        campoTipo.managedProperty().bind(campoTipo.visibleProperty());
         if (nuevoGasto) {
             // Menos que escribir: la categoría ya dice si es fijo y el concepto sale solo («Renta de diciembre»).
             String[] puesto = {null};
@@ -287,7 +312,11 @@ public class GastosPagina extends Pagina {
                     concepto.setText(propuesto);
                     puesto[0] = propuesto;
                 }
-                var ultimo = a.admin().gastos().listar(a.usuario(), s.id(), java.time.YearMonth.from(dia).minusMonths(1))
+                if (suya.get() == null) {
+                    campoMonto.ayuda("");
+                    return;
+                }
+                var ultimo = a.admin().gastos().listar(a.usuario(), suya.get(), java.time.YearMonth.from(dia).minusMonths(1))
                         .stream().filter(x -> x.categoria() == c && x.montoCentavos() > 0)
                         .max(java.util.Comparator.comparing(x -> x.fecha() == null ? Instant.EPOCH : x.fecha()));
                 campoMonto.ayuda(ultimo.map(x -> "El mes pasado fue de " + Dinero.formatear(x.montoCentavos()) + ".")
@@ -295,13 +324,21 @@ public class GastosPagina extends Pagina {
             };
             categoria.valueProperty().addListener((o, x, y) -> proponer.run());
             fecha.valueProperty().addListener((o, x, y) -> proponer.run());
+            donde.valueProperty().addListener((o, x, y) -> {
+                campoDonde.setError(null);
+                proponer.run();
+            });
             proponer.run();
         }
-        d.setContenido(Formulario.fila(Formulario.campo("Fecha", fecha), Formulario.campo("Categoría", categoria)),
+        d.setContenido(campoDonde, Formulario.fila(Formulario.campo("Fecha", fecha), Formulario.campo("Categoría", categoria)),
                 campoTipo, campoConcepto, campoMonto, Formulario.opcional("Nota", nota));
         boolean[] duplicadoAvisado = {false};
         java.util.function.Consumer<Boolean> guardarYSeguir = otro -> {
             boolean valido = true;
+            if (suya.get() == null) {
+                campoDonde.setError("Elige de qué sucursal es.");
+                valido = false;
+            }
             if (concepto.getText() == null || concepto.getText().isBlank()) {
                 campoConcepto.setError("Escribe el concepto del gasto.");
                 valido = false;
@@ -318,7 +355,7 @@ public class GastosPagina extends Pagina {
                 java.time.LocalDate dia = fecha.getValue() == null ? java.time.LocalDate.now() : fecha.getValue();
                 String buscado = Texto.normalizar(concepto.getText());
                 long importe = monto.centavosOCero();
-                var igual = a.admin().gastos().listar(a.usuario(), s.id(), java.time.YearMonth.from(dia)).stream()
+                var igual = a.admin().gastos().listar(a.usuario(), suya.get(), java.time.YearMonth.from(dia)).stream()
                         .filter(x -> x.montoCentavos() == importe && Texto.normalizar(x.concepto()).equals(buscado))
                         .findFirst();
                 if (igual.isPresent()) {
@@ -330,8 +367,8 @@ public class GastosPagina extends Pagina {
                 }
                 // Un cero de más: mucho más que el último gasto de la misma categoría (este mes o el pasado).
                 java.time.YearMonth mes = java.time.YearMonth.from(dia);
-                var anteriores = new java.util.ArrayList<>(a.admin().gastos().listar(a.usuario(), s.id(), mes));
-                anteriores.addAll(a.admin().gastos().listar(a.usuario(), s.id(), mes.minusMonths(1)));
+                var anteriores = new java.util.ArrayList<>(a.admin().gastos().listar(a.usuario(), suya.get(), mes));
+                anteriores.addAll(a.admin().gastos().listar(a.usuario(), suya.get(), mes.minusMonths(1)));
                 var parecido = anteriores.stream().filter(x -> x.categoria() == categoria.getValue() && x.montoCentavos() > 0)
                         .max(java.util.Comparator.comparing(x -> x.fecha() == null ? Instant.EPOCH : x.fecha()));
                 if (parecido.isPresent() && importe >= parecido.get().montoCentavos() * 5) {
@@ -344,7 +381,7 @@ public class GastosPagina extends Pagina {
                 }
             }
             Instant instante = fecha.getValue() == null ? null : fecha.getValue().atStartOfDay(ZoneId.systemDefault()).toInstant();
-            Gasto aGuardar = new Gasto(nuevoGasto ? null : g.id(), nuevoGasto ? null : g.folio(), s.id(), instante,
+            Gasto aGuardar = new Gasto(nuevoGasto ? null : g.id(), nuevoGasto ? null : g.folio(), suya.get(), instante,
                     categoria.getValue(), tipoGasto.getValor(), concepto.getText(), monto.centavosOCero(),
                     nota.getText().isBlank() ? null : nota.getText(), nuevoGasto ? null : g.usuarioId(),
                     nuevoGasto ? null : g.usuario());
@@ -352,6 +389,7 @@ public class GastosPagina extends Pagina {
                 ultimaFecha = fecha.getValue();
                 ultimaCategoria = categoria.getValue();
                 ultimoTipo = tipoGasto.getValor();
+                ultimaSucursal = donde.getValue() == null ? ultimaSucursal : donde.getValue();
             }
             a.guardar(d, (nuevoGasto ? "Gasto registrado: " : "Gasto actualizado: ") + concepto.getText().strip(),
                     () -> a.admin().gastos().guardar(aGuardar, a.usuario()), () -> {
@@ -370,8 +408,8 @@ public class GastosPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         // Con el concepto ya puesto solo falta el monto.
-        d.setFocoInicial(nuevoGasto && !concepto.getText().isBlank() ? monto : concepto);
-        d.vigilarCambios(fecha, categoria, tipoGasto, concepto, monto, nota);
+        d.setFocoInicial(preguntar && donde.getValue() == null ? donde : nuevoGasto && !concepto.getText().isBlank() ? monto : concepto);
+        d.vigilarCambios(donde, fecha, categoria, tipoGasto, concepto, monto, nota);
         a.dialogos().mostrar(d);
     }
 

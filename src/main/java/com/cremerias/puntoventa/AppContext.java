@@ -1,5 +1,8 @@
 package com.cremerias.puntoventa;
 
+import com.cremerias.puntoventa.repository.ConfigLocalRepository;
+import com.cremerias.puntoventa.sync.Nube;
+import com.cremerias.puntoventa.sync.DatosPorDecidir;
 import com.cremerias.puntoventa.config.AppPaths;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.db.Migraciones;
@@ -81,6 +84,7 @@ public final class AppContext implements AutoCloseable {
         this.auth = auth;
         this.preferencias = preferencias;
         this.sincronizador = sincronizador;
+        sincronizador.siAlguienTrabaja(() -> sesionActual.obtener().isPresent());
         this.catalogo = catalogo;
         this.caja = caja;
         this.ventas = new VentaService(database, caja.dispositivoId());
@@ -246,10 +250,27 @@ public final class AppContext implements AutoCloseable {
      * y devuelve el nuevo.
      */
     public AppContext conectarALaNube(String usuario, char[] contrasena) throws IOException, ErrorNube {
+        return conectarALaNube(usuario, contrasena, null);
+    }
+
+    /**
+     * @param conservar lo que decidió el administrador con los datos de antes: {@code true} los junta con los
+     *                  de la nube, {@code false} empieza con los de la nube, {@code null} todavía no decide
+     * @throws DatosPorDecidir si la nube no conoce esta computadora, hay datos de antes y nadie ha decidido
+     */
+    public AppContext conectarALaNube(String usuario, char[] contrasena, Boolean conservar) throws IOException, ErrorNube {
         ProyectoNube proyecto = proyectoPorConectar();
         if (proyecto == null) {
             throw new IllegalStateException("Esta caja ya está conectada a la nube o no trae el proyecto de Supabase");
         }
+        return conectar(proyecto, usuario, contrasena, conservar);
+    }
+
+    /** Marca de que falta decidir: al segundo intento la nube ya conoce la caja y no volvería a preguntar. */
+    static final String POR_DECIDIR = "nube.datos_por_decidir";
+
+    AppContext conectar(ProyectoNube proyecto, String usuario, char[] contrasena, Boolean elegido)
+            throws IOException, ErrorNube {
         String cajaId = caja.dispositivoId();
         String nombre = database.con(c -> {
             try (var ps = c.prepareStatement("SELECT nombre FROM dispositivo WHERE id = ?")) {
@@ -259,16 +280,35 @@ public final class AppContext implements AutoCloseable {
                 }
             }
         });
-        // Una caja que ya sincronizaba y perdió su cuenta (se borró, o se limpió la base de la nube)
-        // conserva sus datos: lo que no ha subido (ventas, usuarios nuevos…) se sube con la cuenta
-        // nueva. Solo una computadora que nunca se conectó cambia sus datos por los de la nube, con
+        // Una caja que ya sincronizaba y solo perdió su cuenta conserva sus datos: lo que no ha subido
+        // (ventas, usuarios nuevos…) se sube con la cuenta nueva. Si la nube no conoce la caja (se rehízo
+        // o se limpió), lo de aquí se mezclaría con lo de la empresa: lo decide un administrador. Solo una computadora que nunca se conectó cambia sus datos por los de la nube, con
         // una copia antes.
         boolean reconexion = porConectar == null;
         ConexionCaja.Conexion conexion = ConexionCaja.conectarCaja(proyecto, usuario, contrasena, cajaId, nombre);
-        boolean conservar = reconexion && (conexion.yaRegistrada() || CajaNueva.recibioDatosDeLaNube(database));
         ConfigNube config = conexion.config();
-        if (!conservar) {
+        ConfigLocalRepository local = new ConfigLocalRepository();
+        boolean porDecidir = reconexion && (database.con(c -> local.obtener(c, POR_DECIDIR)).isPresent()
+                || !conexion.yaRegistrada() && CajaNueva.recibioDatosDeLaNube(database));
+        if (porDecidir) {
+            database.enTransaccion(c -> {
+                local.guardar(c, POR_DECIDIR, "1");
+                return null;
+            });
+            boolean administrador = esAdministrador(new ClienteSupabase(config), usuario);
+            if (!administrador || elegido == null) {
+                throw new DatosPorDecidir(administrador, loQueHay());
+            }
+        }
+        boolean conservar = porDecidir ? elegido : reconexion && conexion.yaRegistrada();
+        if (porDecidir || !conservar) {
             CajaNueva.guardarCopiaSiTieneDatos(database, AppPaths.reserva());
+        }
+        if (porDecidir) {
+            database.enTransaccion(c -> {
+                local.eliminar(c, POR_DECIDIR);
+                return null;
+            });
         }
         close();
         config.guardar(AppPaths.configNube());
@@ -281,6 +321,31 @@ public final class AppContext implements AutoCloseable {
             nuevo.sincronizador().esperarPrimeraRevision(java.time.Duration.ofSeconds(25));
         }
         return nuevo;
+    }
+
+    private static boolean esAdministrador(Nube nube, String usuario) throws IOException, ErrorNube {
+        for (var u : nube.consultar("usuarios?select=usuario,rol,activo,eliminado_en&rol=eq.ADMINISTRADOR")) {
+            if (u.path("usuario").asText().equalsIgnoreCase(usuario.strip()) && u.path("activo").asBoolean()
+                    && !u.hasNonNull("eliminado_en")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String loQueHay() {
+        return database.con(c -> {
+            try (var st = c.createStatement(); var rs = st.executeQuery("SELECT (SELECT COUNT(*) FROM productos),"
+                    + " (SELECT COUNT(*) FROM compras), (SELECT COUNT(*) FROM ventas)")) {
+                rs.next();
+                return cuantos(rs.getInt(1), "producto") + ", " + cuantos(rs.getInt(2), "compra") + " y "
+                        + cuantos(rs.getInt(3), "venta");
+            }
+        });
+    }
+
+    private static String cuantos(int n, String que) {
+        return n + " " + que + (n == 1 ? "" : "s");
     }
 
     private static Optional<String> sucursalPrincipal(java.sql.Connection c) throws java.sql.SQLException {

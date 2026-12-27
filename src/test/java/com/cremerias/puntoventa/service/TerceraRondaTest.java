@@ -47,7 +47,12 @@ class TerceraRondaTest extends EscenarioBase {
     @Test
     void alEliminarSeCierranSusPedidosYSuCodigoSigueOcupado() {
         Sucursal otra = nueva("NORTE");
-        String producto = catalogoAdmin("Leche entera 1 L").id();
+        admin.productos().guardar(new com.cremerias.puntoventa.service.admin.ProductoAdminService.Datos(null, "Alta por error",
+                "Prueba", null, null, null, com.cremerias.puntoventa.model.Unidad.PZA, false,
+                com.cremerias.puntoventa.model.Disponibilidad.REGULAR, null, java.util.List.of(
+                new com.cremerias.puntoventa.model.Presentacion(null, null, "Pieza", false, java.math.BigDecimal.ONE, null, true, true)),
+                java.util.List.of(), new java.math.BigDecimal("100"), null, null), administrador);
+        String producto = catalogoAdmin("Alta por error").id();
         for (String sucursal : new String[]{otra.id(), matriz.id()}) {
             db.enTransaccion(c -> {
                 c.createStatement().execute("INSERT INTO ordenes_reabastecimiento (id, folio, sucursal_id, producto_id, "
@@ -59,10 +64,22 @@ class TerceraRondaTest extends EscenarioBase {
         admin.sucursales().eliminar(otra, administrador);
         assertEquals("RECHAZADA", consultar("SELECT estado FROM ordenes_reabastecimiento WHERE id = '" + otra.id() + "'"));
         assertEquals("PENDIENTE", consultar("SELECT estado FROM ordenes_reabastecimiento WHERE id = '" + matriz.id() + "'"));
-        admin.productos().eliminar(catalogoAdmin("Leche entera 1 L"), administrador);
+        admin.productos().eliminar(catalogoAdmin("Alta por error"), administrador);
+        assertTrue(assertThrows(IllegalStateException.class, () -> admin.sucursales().eliminar(conMercancia(), administrador))
+                .getMessage().contains("mercancía"));
         assertEquals(0, admin.ordenes().contarPendientes());
         assertTrue(admin.sucursales().codigosUsados().contains("NORTE"));
         assertTrue(assertThrows(IllegalArgumentException.class, () -> nueva("NORTE")).getMessage().contains("se eliminó"));
+    }
+
+    private Sucursal conMercancia() {
+        Sucursal s = nueva("LLENA");
+        db.enTransaccion(c -> {
+            c.createStatement().execute("INSERT INTO movimientos_inventario (id, producto_id, sucursal_id, lote_id, tipo, cantidad, fecha) "
+                    + "SELECT 'm-llena', producto_id, '" + s.id() + "', lote_id, 'AJUSTE', 3, fecha FROM movimientos_inventario LIMIT 1");
+            return null;
+        });
+        return s;
     }
 
     @Test

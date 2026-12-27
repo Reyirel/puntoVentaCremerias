@@ -12,7 +12,6 @@ import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
-import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
@@ -21,7 +20,6 @@ import com.cremerias.puntoventa.ui.componentes.Pestanas;
 import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
-import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
@@ -106,15 +104,10 @@ public class AjustesPagina extends Pagina {
             }
         });
         principal.managedProperty().bind(principal.visibleProperty());
-        // Conteo físico con el lector: suma lo escaneado y ajusta solo las diferencias de lo contado.
-        javafx.scene.control.Button conteo = Ui.boton("Conteo con escáner", "mdi2b-barcode-scan");
-        conteo.setOnAction(e -> DialogoConteo.mostrar(a, ubicaciones, productos, null, this::cargar));
-        conteo.visibleProperty().bind(principal.visibleProperty());
-        conteo.managedProperty().bind(conteo.visibleProperty());
         Button hoy = Ui.boton("Qué contar hoy", "mdi2c-clipboard-check-outline");
         hoy.setOnAction(e -> DialogoConteo.deHoy(a, this::cargar));
         VBox pagina = Ui.pagina("Ajustes de inventario",
-                "Corrige existencias con su motivo o convierte un producto en otro.", hoy, conteo, principal);
+                "Corrige existencias con su motivo o convierte un producto en otro.", hoy, principal);
         Pestanas pestanas = new Pestanas();
         pestanaAjustes = pestanas.agregar("Ajustes");
         pestanaTransformaciones = pestanas.agregar("Convertir productos");
@@ -728,7 +721,7 @@ public class AjustesPagina extends Pagina {
         String sucursalId = filtro == null ? null : filtro.id();
         ajustes.cargando("Cargando ajustes…");
         carga.cargar(() -> new Datos(a.admin().sucursales().ubicaciones(),
-                a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList(),
+                a.admin().productos().conMercanciaOActivos(),
                 a.ctx().ajustes().listar(sucursalId, d, h, a.usuario()),
                 a.ctx().transformaciones().listar(sucursalId, d, h, a.usuario()),
                 a.ctx().reconciliacion().negativos(a.usuario())), datos -> {

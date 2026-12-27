@@ -1,6 +1,5 @@
 package com.cremerias.puntoventa.ui.admin;
 
-import com.cremerias.puntoventa.model.Disponibilidad;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.repository.ProductoRepository;
 import com.cremerias.puntoventa.service.admin.ProductoAdminService.Antes;
@@ -164,10 +163,9 @@ final class MarcarVarios {
         int n = marcados.size();
         cuantos.setText(n == 0 ? "Palomea los productos" : Texto.plural(n, "marcado", "marcados"));
         acciones.forEach(b -> b.setDisable(n == 0));
-        // Los de siempre no se deshabilitan a mano: el botón solo sale si alguno de los marcados se puede.
         List<ProductoCatalogo> elegidos = elegidos();
-        deshabilitar.setVisible(elegidos.stream().anyMatch(p -> p.disponibilidad() != Disponibilidad.REGULAR && p.activo()));
-        habilitar.setVisible(elegidos.stream().anyMatch(p -> p.disponibilidad() != Disponibilidad.REGULAR && !p.activo()));
+        deshabilitar.setVisible(elegidos.stream().anyMatch(ProductoCatalogo::activo));
+        habilitar.setVisible(elegidos.stream().anyMatch(p -> !p.activo()));
         int visibles = tabla.visibles().size();
         todos.setText("Todos los que se ven (" + Texto.numero(visibles) + ")");
         todos.setDisable(visibles == 0);
@@ -232,18 +230,11 @@ final class MarcarVarios {
     private void cambiarActivo(boolean habilitar) {
         List<ProductoCatalogo> lista = elegidos();
         List<ProductoCatalogo> cambian = lista.stream()
-                .filter(p -> p.disponibilidad() != Disponibilidad.REGULAR && p.activo() != habilitar).toList();
-        long regulares = lista.stream().filter(p -> p.disponibilidad() == Disponibilidad.REGULAR).count();
+                .filter(p -> p.activo() != habilitar).toList();
         if (cambian.isEmpty()) {
-            a.avisos().info(regulares == lista.size()
-                    ? "Los productos de siempre no se deshabilitan a mano: edita uno y cambia «Disponibilidad» "
-                    + "si ya no se vende."
-                    : habilitar ? "Los marcados ya están habilitados." : "Los marcados ya están deshabilitados.");
+            a.avisos().info(habilitar ? "Los marcados ya están habilitados." : "Los marcados ya están deshabilitados.");
             return;
         }
-        String saltados = regulares == 0 ? ""
-                : " " + Texto.plural((int) regulares, "producto de siempre se queda", "productos de siempre se quedan")
-                + " como está" + (regulares == 1 ? "" : "n") + ".";
         Runnable hacer = () -> {
             AtomicReference<List<String>> ids = new AtomicReference<>(List.of());
             a.enFondoConDeshacer(Texto.plural(cambian.size(), "producto", "productos")
@@ -258,15 +249,11 @@ final class MarcarVarios {
                     });
         };
         if (habilitar) {
-            if (!saltados.isEmpty()) {
-                a.avisos().info(saltados.strip());
-            }
             hacer.run();
         } else {
             DialogoConfirmacion.mostrar(a.dialogos(),
                     "¿Deshabilitar " + Texto.plural(cambian.size(), "producto", "productos") + "?",
-                    "Dejan de venderse en las cajas y no se pueden surtir. No se borran: puedes habilitarlos después."
-                            + saltados,
+                    "Dejan de venderse en las cajas y no se pueden surtir. No se borran: puedes habilitarlos después.",
                     "Deshabilitar", true, hacer);
         }
     }

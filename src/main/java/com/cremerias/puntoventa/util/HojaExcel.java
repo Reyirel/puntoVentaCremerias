@@ -85,7 +85,13 @@ public final class HojaExcel {
         return s.append("</worksheet>").toString();
     }
 
+    /** «$1,234.50», «-$20.00»: en Excel va como número para poder sumarlo. */
+    private static final Pattern PESOS = Pattern.compile("-?\\$\\d{1,3}(,\\d{3})*\\.\\d{2}");
+
     private static void celda(StringBuilder s, String donde, String valor, boolean titulo) {
+        if (!titulo && valor != null && PESOS.matcher(valor).matches()) {
+            valor = valor.replace("$", "").replace(",", "");
+        }
         if (valor == null || valor.isBlank() || valor.equals("—")) {
             return; // el guion de «sin dato» de la pantalla queda como celda vacía
         }

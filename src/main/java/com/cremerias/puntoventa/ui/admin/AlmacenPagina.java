@@ -136,7 +136,8 @@ public class AlmacenPagina extends Pagina {
                 .ayuda("Lo que costó la entrada más antigua que queda: es la que sale primero.");
         tabla.dinero("Valor", AlmacenService.Existencia::valorCentavos).ancho(124)
                 .ayuda("Lo que hay por lo que costó.");
-        var columnaEstado = tabla.etiqueta("Estado", this::situacion, s -> s.texto, s -> s.tono).ancho(130);
+        var columnaEstado = tabla.etiqueta("Estado", this::situacion,
+                s -> s == Situacion.NORMAL ? null : s.texto, s -> s.tono).ancho(130);
         var columnaAcciones = tabla.acciones(
                 Accion.<AlmacenService.Existencia>boton("mdi2c-cart-arrow-down", "Comprar este producto",
                         e -> DialogoCompra.abrir(a, e.producto(), this::cargar)).si(e -> e.producto().activo()),
@@ -224,6 +225,9 @@ public class AlmacenPagina extends Pagina {
         String t = barra.busqueda();
         Estado e = estado.getValue() == null ? Estado.TODOS : estado.getValue();
         String cat = categoria.getValue() == null ? TODAS : categoria.getValue();
+        tabla.setSinResultados(e == Estado.AGOTADOS && t.isEmpty() && TODAS.equals(cat)
+                ? new EstadoVacio("mdi2c-check-circle-outline", "No hay nada agotado en el almacén.", null).tono("exito")
+                : EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar));
         tabla.setFiltro(x -> coincide(x.producto(), t)
                 && switch (e) {
                     case TODOS -> true;
@@ -418,7 +422,7 @@ public class AlmacenPagina extends Pagina {
 
     private void ajustar(ProductoCatalogo producto) {
         Cargador.ejecutar(() -> new Ubicaciones(a.admin().sucursales().ubicaciones(),
-                a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList()), datos -> {
+                a.admin().productos().conMercanciaOActivos()), datos -> {
             Sucursal almacen = datos.ubicaciones().stream().filter(u -> u.id().equals(a.admin().almacen().almacenId()))
                     .findFirst().orElse(null);
             AjustesPagina.nuevoAjuste(a, datos.ubicaciones(), datos.productos(), almacen, producto,

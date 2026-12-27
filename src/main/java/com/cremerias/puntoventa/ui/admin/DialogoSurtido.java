@@ -85,6 +85,11 @@ final class DialogoSurtido {
         final Button botonPrecios = new Button();
         /** De dónde salió el precio, para no tener que abrirlo: del margen o del promedio de sus lotes. */
         final Label origenPrecios = new Label();
+        /** El costo subió desde que se puso el precio de la sucursal; nulo si no. */
+        SurtidoService.Subida subida;
+        /** Ya abrió los precios y los aplicó: no se le insiste. */
+        boolean revisado;
+        final Button usarGanancia = Ui.boton("Usar ese precio", "mdi2a-arrow-up", "small");
         final Label venta = new Label();
         /** Al verificar la carga: lo que pedía el surtido (nulo si el producto no venía en el pedido). */
         BigDecimal pedido;
@@ -108,6 +113,31 @@ final class DialogoSurtido {
                     : SurtidoService.bajoCosto(producto, precios, costeo.costoUnitarioCentavos());
         }
 
+        private boolean avisarSubida() {
+            return subida != null && !promedio && !revisado && base().signum() > 0;
+        }
+
+        /** Presentación → precio con la ganancia de hoy, solo donde es más alto que el que lleva puesto. */
+        Map<String, Long> porSubir() {
+            return !avisarSubida() ? Map.of() : subida.nuevos().entrySet().stream()
+                    .filter(e -> !automaticos.contains(e.getKey()) && e.getValue() > precios.getOrDefault(e.getKey(), 0L))
+                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        }
+
+        /** «Subió el costo: con tu ganancia sería $210.00»; vacío si no hay nada que avisar. */
+        String textoSubida() {
+            Map<String, Long> nuevos = porSubir();
+            if (!nuevos.isEmpty()) {
+                boolean una = producto.presentaciones().stream().filter(Presentacion::activo).count() == 1;
+                return "Subió el costo: con tu ganancia sería " + producto.presentaciones().stream()
+                        .filter(p -> nuevos.containsKey(p.id()))
+                        .map(p -> (una ? "" : p.nombre() + " ") + Dinero.formatear(nuevos.get(p.id())))
+                        .collect(Collectors.joining(" · "));
+            }
+            return avisarSubida() && subida.nuevos().isEmpty() ? "Subió el costo de " + Dinero.formatear(subida.costoAntes())
+                    + " a " + Dinero.formatear(costeo.costoUnitarioCentavos()) + ": revisa el precio" : "";
+        }
+
         /** Todos sus precios salieron del margen: nadie los ha escrito ni los tenía la sucursal. */
         boolean todoConMargen() {
             return !automaticos.isEmpty() && preciosCompletos() && producto.presentaciones().stream()
@@ -118,6 +148,8 @@ final class DialogoSurtido {
         void ponerPrecios(Map<String, Long> anteriores) {
             precios = new HashMap<>(anteriores);
             automaticos.clear();
+            subida = null;
+            revisado = false;
             producto.presentaciones().stream().filter(Presentacion::activo).map(Presentacion::id)
                     .filter(id -> !anteriores.containsKey(id)).forEach(automaticos::add);
         }
@@ -143,7 +175,7 @@ final class DialogoSurtido {
 
     /** Costeo por lotes, precio interno de cada línea y saldo de crédito (fuera del hilo de la interfaz). */
     private record Calculo(Map<Linea, SurtidoService.Costeo> costeos, Map<Linea, Long> internos,
-                           Map<Linea, Map<String, Long>> conMargen, Long saldo) {
+                           Map<Linea, Map<String, Long>> conMargen, Map<Linea, SurtidoService.Subida> subidas, Long saldo) {
     }
 
     private DialogoSurtido() {
@@ -202,13 +234,15 @@ final class DialogoSurtido {
             }
             Sucursal sucursal = a.admin().sucursales().activas().stream()
                     .filter(s -> s.id().equals(sucursalId)).findFirst().orElse(null);
-            return new Object[]{sucursal, activos, enAlmacen};
+            return new Object[]{sucursal, activos, enAlmacen, a.admin().control().reparto(enAlmacen)};
         }, datos -> {
             Sucursal sucursal = (Sucursal) datos[0];
             @SuppressWarnings("unchecked")
             Map<String, ProductoCatalogo> activos = (Map<String, ProductoCatalogo>) datos[1];
             @SuppressWarnings("unchecked")
             Map<String, BigDecimal> enAlmacen = (Map<String, BigDecimal>) datos[2];
+            @SuppressWarnings("unchecked")
+            Map<String, BigDecimal> reparto = (Map<String, BigDecimal>) datos[3];
             if (sucursal == null) {
                 a.avisos().error("Esa sucursal ya no está activa: rechaza sus órdenes.");
                 return;
@@ -221,7 +255,9 @@ final class DialogoSurtido {
                 if (p == null) {
                     continue;
                 }
-                BigDecimal enviar = o.cantidadSugerida().min(enAlmacen.get(p.id()));
+                BigDecimal toca = reparto.getOrDefault(o.id(), BigDecimal.ZERO);
+                // Si no le tocó nada pero la eligieron, va lo que haya.
+                BigDecimal enviar = o.cantidadSugerida().min(toca.signum() > 0 ? toca : enAlmacen.get(p.id()));
                 if (enviar.signum() <= 0) {
                     sinAlmacen.add(p);
                     continue;
@@ -462,12 +498,17 @@ final class DialogoSurtido {
                 boolean falta = l.costeo != null && l.base().signum() > 0 && !l.preciosCompletos();
                 l.botonPrecios.setText(resumenPrecios(l));
                 boolean pierde = !l.bajoCosto().isEmpty();
+                String subio = l.textoSubida();
                 String origen = pierde ? "Abajo de lo que costó" : l.promedio ? "Promedio de lo que ya tiene" : l.todoConMargen() ? "Sale de tu margen" : "";
+                if (!subio.isEmpty()) {
+                    origen = pierde ? origen + ". " + subio : subio;
+                }
+                l.usarGanancia.setVisible(!l.porSubir().isEmpty());
                 l.origenPrecios.setText(origen);
                 l.origenPrecios.setVisible(!origen.isEmpty());
-                l.origenPrecios.getStyleClass().removeAll("texto-peligro");
-                if (pierde) {
-                    l.origenPrecios.getStyleClass().add("texto-peligro");
+                l.origenPrecios.getStyleClass().removeAll("texto-peligro", "texto-aviso");
+                if (pierde || !subio.isEmpty()) {
+                    l.origenPrecios.getStyleClass().add(pierde ? "texto-peligro" : "texto-aviso");
                 }
                 l.botonPrecios.pseudoClassStateChanged(ERROR, falta);
                 long v = SurtidoService.valorVenta(l.producto, l.base(), l.precios);
@@ -538,24 +579,27 @@ final class DialogoSurtido {
                 Map<Linea, SurtidoService.Costeo> costeos = new HashMap<>();
                 Map<Linea, Long> internos = new HashMap<>();
                 Map<Linea, Map<String, Long>> conMargen = new HashMap<>();
+                Map<Linea, SurtidoService.Subida> subidas = new HashMap<>();
                 for (Linea l : copia) {
                     SurtidoService.Costeo costeo = a.admin().surtidos().costear(l.producto, cantidades.get(l));
                     costeos.put(l, costeo);
                     if (s != null) {
                         internos.put(l, a.admin().surtidos().precioInterno(s, l.producto, costeo.costoCentavos())
                                 .importeCentavos());
+                        a.admin().surtidos().subioElCosto(s.id(), l.producto, costeo).ifPresent(x -> subidas.put(l, x));
                         if (porCalcular.contains(l)) {
                             conMargen.put(l, a.admin().surtidos().preciosConMargen(s.id(), l.producto, costeo));
                         }
                     }
                 }
                 Long saldo = s == null ? null : a.admin().credito().saldos(List.of(s)).getFirst().saldo();
-                return new Calculo(costeos, internos, conMargen, saldo);
+                return new Calculo(costeos, internos, conMargen, subidas, saldo);
             }, c -> {
                 long costo = 0;
                 long interno = 0;
                 for (Linea l : copia) {
                     l.costeo = c.costeos().get(l);
+                    l.subida = c.subidas().get(l);
                     if (l.costeo == null) {
                         continue;
                     }
@@ -626,7 +670,7 @@ final class DialogoSurtido {
                 l.detalleCosto.setWrapText(true);
                 l.venta.getStyleClass().setAll("celda-principal");
                 grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(l.producto.categoria(), l.producto.nombre(), producto), cantidad, costo,
-                        new VBox(2, l.botonPrecios, l.origenPrecios), l.venta, quitar);
+                        new VBox(2, l.botonPrecios, l.origenPrecios, l.usarGanancia), l.venta, quitar);
             }
             verificar.setVisible(!lineas.isEmpty() && !verificando[0]);
             verificar.setManaged(verificar.isVisible());
@@ -666,11 +710,31 @@ final class DialogoSurtido {
                 }
             });
             l.cantidad.textProperty().addListener((o, x, y) -> recalcular[0].run());
+            // Enter baja a la siguiente cantidad; desde la última regresa al escáner. Nunca registra el surtido.
+            l.cantidad.setOnAction(e -> {
+                int i = lineas.indexOf(l);
+                (i >= 0 && i < lineas.size() - 1 ? lineas.get(i + 1).cantidad : escaner).requestFocus();
+            });
             l.botonPrecios.getStyleClass().addAll("boton-precios");
             l.botonPrecios.setGraphic(new FontIcon("mdi2t-tag-outline"));
             l.botonPrecios.setMaxWidth(320);
             l.origenPrecios.getStyleClass().add("celda-secundaria");
             l.origenPrecios.managedProperty().bind(l.origenPrecios.visibleProperty());
+            l.origenPrecios.setWrapText(true);
+            l.origenPrecios.setMaxWidth(320);
+            l.origenPrecios.setMinHeight(Region.USE_PREF_SIZE);
+            l.usarGanancia.managedProperty().bind(l.usarGanancia.visibleProperty());
+            l.usarGanancia.setVisible(false);
+            l.usarGanancia.setAccessibleText("Usar el precio con ganancia en " + p.nombre());
+            l.usarGanancia.setOnAction(e -> {
+                // Queda como calculado: si cambia la cantidad y con ella el costo, el precio lo sigue.
+                l.porSubir().forEach((id, precio) -> {
+                    l.precios.put(id, precio);
+                    l.automaticos.add(id);
+                });
+                d.marcarCambios();
+                recalcular[0].run();
+            });
             l.botonPrecios.setOnAction(e -> editarPrecios(a, l, sucursal.getValue(), recalcular[0]));
             if (sucursal.getValue() != null) {
                 l.ponerPrecios(a.admin().surtidos().preciosSugeridos(sucursal.getValue().id(), p.id()));
@@ -799,7 +863,14 @@ final class DialogoSurtido {
                 new com.cremerias.puntoventa.service.admin.LlegadaSurtidoService.Encargados(null, null));
         HBox.setHgrow(encargados.preparo, Priority.ALWAYS);
         HBox.setHgrow(encargados.llevo, Priority.ALWAYS);
-        HBox filaEncargados = new HBox(8, encargados.preparo, encargados.llevo);
+        CampoDinero envio = new CampoDinero().normal();
+        envio.setId("surtido-envio");
+        envio.setPromptText("Envío (opcional)");
+        envio.setAccessibleText("Costo del envío");
+        envio.setTooltip(new javafx.scene.control.Tooltip("Gasolina o flete. Se suma a lo que cuesta la mercancía en la tienda.\n"
+                + "No lo registres también en «Gastos»: contaría doble."));
+        envio.setPrefWidth(200);
+        HBox filaEncargados = new HBox(8, encargados.preparo, encargados.llevo, envio);
 
         // Llena de un clic lo que la sucursal tiene en su mínimo, hasta su máximo (sin pasar de lo que hay en el almacén).
         // Solo aparece cuando sirve: una sucursal elegida con productos en su mínimo (antes era un botón gris sin explicación).
@@ -882,6 +953,8 @@ final class DialogoSurtido {
                                 llenarAhora[0].run();
                             });
                         });
+            } else if (agregados == 0 && faltantes.enMinimo().isEmpty() && !lineas.isEmpty()) {
+                return; // ya está en la lista todo lo que hay para mandarle
             } else if (agregados == 0) {
                 a.avisos().info(destino.nombre() + " no tiene productos en su mínimo (o ya están en el surtido)." + sinMaximo);
             } else {
@@ -898,7 +971,9 @@ final class DialogoSurtido {
             }
             minimos.cargar(() -> faltantes(a, destino), f -> {
                 int n = f.enMinimo().size();
-                int otros = f.porEscribir().size();
+                // Lo que ya está en la lista no se vuelve a ofrecer.
+                int otros = (int) f.porEscribir().stream().filter(x -> lineas.stream()
+                        .noneMatch(l -> l.producto.id().equals(x.producto().id()))).count();
                 llenarMinimos.setText(n > 0 ? textoMinimos + " · " + n : "Ver lo que hay para mandarle · " + otros);
                 llenarMinimos.setDisable(n + otros == 0);
                 llenarMinimos.setVisible(n + otros > 0);
@@ -1073,6 +1148,7 @@ final class DialogoSurtido {
                     : SurtidoService.FormaPago.EFECTIVO;
             String textoNotas = notas.getText();
             var quienes = encargados.valor();
+            long costoEnvio = envio.centavosOCero();
             // Se aprueban solo las órdenes cuyo producto sigue en el surtido; las demás quedan pendientes.
             java.util.Set<String> surtidos = new java.util.HashSet<>();
             enviar.forEach(l -> surtidos.add(l.producto.id()));
@@ -1096,7 +1172,7 @@ final class DialogoSurtido {
                 estrenando[0] = a.admin().puestaEnMarcha().revisar().sinSurtir().stream()
                         .anyMatch(s -> s.id().equals(destino.id()));
                 return a.admin().surtidos().registrarConOrdenes(destino, forma, datos, textoNotas, quienes, a.usuario(),
-                        ordenIds);
+                        ordenIds, costoEnvio);
             }, detalle -> {
                 d.cerrar();
                 a.avisos().exito((!aprobando ? "Surtido registrado" : ordenIds.size() > 1 ? ordenIds.size()
@@ -1123,7 +1199,7 @@ final class DialogoSurtido {
         d.agregarBoton("Surtir", "mdi2t-truck-delivery-outline", surtir, "accent", "large");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(sucursalFija == null ? sucursal : escaner);
-        d.vigilarCambios(sucursal, pago, notas, encargados.preparo.getEditor(), encargados.llevo.getEditor());
+        d.vigilarCambios(sucursal, pago, notas, encargados.preparo.getEditor(), encargados.llevo.getEditor(), envio);
         a.dialogos().mostrar(d);
     }
 
@@ -1287,6 +1363,7 @@ final class DialogoSurtido {
             l.precios = nuevos;
             l.automaticos.clear(); // lo que se escribe a mano ya no se recalcula
             l.promedio = promediado.isSelected();
+            l.revisado = true;
             d.cerrar();
             alGuardar.run();
         };

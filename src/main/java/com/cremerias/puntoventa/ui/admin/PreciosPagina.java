@@ -193,7 +193,7 @@ public class PreciosPagina extends Pagina {
             zona.getChildren().setAll(pestanaReglas.isSelected() ? vistaReglas
                     : pestanaMayoreo.isSelected() ? vistaEscalas : vistaLista);
             nuevo.setVisible(!pestanaLista.isSelected());
-            nuevo.setText(pestanaMayoreo.isSelected() ? "Nueva escala" : "Poner ganancia");
+            nuevo.setText(pestanaMayoreo.isSelected() ? "Nuevo precio de mayoreo" : "Poner ganancia");
             if (pestanaLista.isSelected()) {
                 cargarLista();
             }
@@ -549,13 +549,25 @@ public class PreciosPagina extends Pagina {
             }
             boolean porProducto = "PRODUCTO".equals(alcance.getValor());
             Presentacion pr = presentacion.getValue();
-            PreciosService.DatosRegla datos = new PreciosService.DatosRegla(r == null ? null : r.id(), canal.getValor(),
-                    tipo.getValor(), pct.get(),
-                    "CATEGORIA".equals(alcance.getValor()) ? categoria.getValue().id() : null,
-                    porProducto ? p.id() : null, porProducto && pr != null ? pr.id() : null,
-                    sucursal.getValue() == null ? null : sucursal.getValue().id(), desde.getValue(),
-                    conFin.isSelected() ? hasta.getValue() : null, notas.getText());
-            a.guardar(d, nueva ? "Ganancia guardada" : "Ganancia actualizada",
+            String categoriaId = "CATEGORIA".equals(alcance.getValor()) ? categoria.getValue().id() : null;
+            String productoId = porProducto ? p.id() : null;
+            String presentacionId = porProducto && pr != null ? pr.id() : null;
+            String sucursalId = sucursal.getValue() == null ? null : sucursal.getValue().id();
+            // Ya había una igual (mismo cliente, productos y sucursal): se cambia esa, en vez de rechazar lo escrito.
+            ReglaPrecio igual = !nueva || conFin.isSelected() || !LocalDate.now().equals(desde.getValue()) ? null
+                    : reglas.datos().stream().filter(x -> x.vigenteEn(LocalDate.now()) && x.vigenteHasta() == null
+                            && x.canal() == canal.getValor() && Objects.equals(x.categoriaId(), categoriaId)
+                            && Objects.equals(x.productoId(), productoId)
+                            && Objects.equals(x.presentacionId(), presentacionId)
+                            && Objects.equals(x.sucursalId(), sucursalId)).findFirst().orElse(null);
+            ReglaPrecio base = igual != null ? igual : r;
+            PreciosService.DatosRegla datos = new PreciosService.DatosRegla(base == null ? null : base.id(), canal.getValor(),
+                    tipo.getValor(), pct.get(), categoriaId, productoId, presentacionId, sucursalId,
+                    igual != null ? igual.vigenteDesde() : desde.getValue(),
+                    conFin.isSelected() ? hasta.getValue() : null,
+                    igual != null && notas.getText().isBlank() ? igual.notas() : notas.getText());
+            a.guardar(d, igual != null ? "Ganancia actualizada: antes " + PreciosService.porcentaje(igual)
+                            : nueva ? "Ganancia guardada" : "Ganancia actualizada",
                     () -> a.admin().precios().guardarRegla(datos, a.usuario()), this::cargar);
         };
         desde.valueProperty().addListener((o, x, y) -> campoDesde.setError(null));
@@ -601,9 +613,9 @@ public class PreciosPagina extends Pagina {
                 .si(Escala::activo).peligrosa());
         escalas.marcar("atenuada", e -> !Situacion.de(e.activo(), e.vigenteDesde(), e.vigenteHasta()).visible(Mostrar.VIGENTES));
         escalas.setVacio(new EstadoVacio("mdi2s-sale-outline", "No hay precios de mayoreo.",
-                "Sin escalas, todo se vende a precio de menudeo.")
-                .accion("Nueva escala", "mdi2p-plus", this::formularioEscala));
-        escalas.setSinResultados(EstadoVacio.sinResultados("No encontramos escalas con estos filtros.", barraEscalas::limpiar));
+                "Sin ellos, todo se vende a precio de menudeo.")
+                .accion("Nuevo precio de mayoreo", "mdi2p-plus", this::formularioEscala));
+        escalas.setSinResultados(EstadoVacio.sinResultados("No encontramos precios de mayoreo con estos filtros.", barraEscalas::limpiar));
         VBox panel = Ui.panelTabla(barraEscalas, escalas);
         VBox.setVgrow(panel, Priority.ALWAYS);
         HBox nota = Formulario.nota("mdi2i-information-outline",
@@ -636,8 +648,8 @@ public class PreciosPagina extends Pagina {
         escalas.setFiltro(e -> Situacion.de(e.activo(), e.vigenteDesde(), e.vigenteHasta()).visible(m)
                 && Texto.contiene(t, nombreProducto(e.productoId()), presentacionEscala(e), donde(e.sucursalId())));
         barraEscalas.exportar(escalas, "Mayoreo");        barraEscalas.setResultados(escalas.mostrados() == escalas.total()
-                ? Texto.plural(escalas.total(), "escala", "escalas")
-                : Texto.numero(escalas.mostrados()) + " de " + Texto.plural(escalas.total(), "escala", "escalas"));
+                ? Texto.plural(escalas.total(), "precio", "precios")
+                : Texto.numero(escalas.mostrados()) + " de " + Texto.plural(escalas.total(), "precio", "precios"));
     }
 
     private void desactivarEscala(Escala e) {
@@ -824,16 +836,14 @@ public class PreciosPagina extends Pagina {
                         (f, v) -> v == 0 ? "Sin costo" : Dinero.formatear(v) + Formatos.porUnidad(f.producto().unidad()))
                 .numero().ancho(124)
                 .ayuda("Lo que costó lo más antiguo del almacén, que es lo que sale primero.");
-        lista.dosLineas("Ganancia", f -> f.regla() == null ? "Sin ganancia" : PreciosService.porcentaje(f.regla()),
+        lista.dosLineas("Cuánto le ganas", f -> f.regla() == null ? "Sin ganancia" : PreciosService.porcentaje(f.regla()),
                 f -> f.regla() == null ? sinRegla() : alcance(f.regla())).ancho(176);
         lista.textoLargo("Precio por presentación", f -> f.precios().isEmpty() ? "—" : f.precios().entrySet().stream()
                 .map(e -> e.getKey().nombre() + " " + Dinero.formatear(e.getValue()))
                 .collect(Collectors.joining(" · "))).flexible(240);
-        lista.formato("Utilidad", PreciosPagina::utilidad, (f, v) -> v == null ? "—" : Dinero.formatear(v)
+        lista.formato("Te deja", PreciosPagina::utilidad, (f, v) -> v == null ? "—" : Dinero.formatear(v)
                         + Formatos.porUnidad(f.producto().unidad()))
                 .numero().ancho(116).ayuda("Precio menos costo por unidad del producto, con la presentación principal.");
-        lista.formato("Ganancia", PreciosPagina::margen, (f, v) -> v == null ? "—" : texto(v) + " %").numero().ancho(86)
-                .ayuda("Utilidad entre precio: la parte del precio que queda de ganancia.");
         lista.acciones(Accion.<PreciosService.FilaLista>boton("mdi2p-percent-outline", "Ganancia de este producto",
                 this::margenDeProducto));
         lista.setAlActivar(this::margenDeProducto);
@@ -843,8 +853,12 @@ public class PreciosPagina extends Pagina {
         VBox panel = Ui.panelTabla(barraLista, lista);
         VBox.setVgrow(panel, Priority.ALWAYS);
         HBox nota = Formulario.nota("mdi2i-information-outline",
-                "Cálculo de referencia con el costo actual del almacén. Los precios de cada sucursal se fijan al surtir; "
-                        + "esta lista no los cambia.", null);
+                "Es una guía con lo que cuesta hoy en el almacén; no cambia lo que ya se vende en las tiendas.", null);
+        Button enTienda = Ui.boton("Cambiar el precio en una tienda", "mdi2t-tag-outline", "small");
+        enTienda.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        enTienda.setOnAction(e -> a.irA().accept("productos-sucursal#precios"));
+        nota.getChildren().add(enTienda);
+        nota.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         return new VBox(Diseno.ESPACIO_M, nota, panel);
     }
 
@@ -866,17 +880,6 @@ public class PreciosPagina extends Pagina {
         long porUnidad = BigDecimal.valueOf(f.precios().get(p.get())).divide(p.get().factor(), 0, RoundingMode.HALF_UP)
                 .longValue();
         return porUnidad - f.costoBaseCentavos();
-    }
-
-    private static BigDecimal margen(PreciosService.FilaLista f) {
-        Optional<Presentacion> p = principal(f);
-        Long utilidad = utilidad(f);
-        if (utilidad == null || p.isEmpty()) {
-            return null;
-        }
-        long porUnidad = utilidad + f.costoBaseCentavos();
-        return porUnidad == 0 ? null : BigDecimal.valueOf(utilidad * 100L).divide(BigDecimal.valueOf(porUnidad), 1,
-                RoundingMode.HALF_UP);
     }
 
     private void cargarLista() {
@@ -909,7 +912,7 @@ public class PreciosPagina extends Pagina {
 
     private void cargar() {
         reglas.cargando("Cargando ganancias…");
-        escalas.cargando("Cargando escalas…");
+        escalas.cargando("Cargando precios de mayoreo…");
         carga.cargar(() -> new Datos(a.admin().precios().reglas(), a.admin().precios().escalas(),
                 a.admin().productos().listar(), a.admin().productos().categorias(), a.admin().sucursales().listar()), d -> {
             catalogo = d.productos();
@@ -935,7 +938,7 @@ public class PreciosPagina extends Pagina {
             cargarLista();
         }, e -> {
             reglas.error("No se pudieron cargar las ganancias.", AdminContexto.mensaje(e), this::cargar);
-            escalas.error("No se pudieron cargar las escalas.", AdminContexto.mensaje(e), this::cargar);
+            escalas.error("No se pudieron cargar los precios de mayoreo.", AdminContexto.mensaje(e), this::cargar);
         });
     }
 

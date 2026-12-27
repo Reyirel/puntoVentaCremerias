@@ -49,6 +49,8 @@ public class Sincronizador implements AutoCloseable {
     private final RegistroCaja registro;
     private final Subida subida;
     private final Bajada bajada;
+    private final Repetidos repetidos;
+    private volatile java.util.function.BooleanSupplier alguienTrabajando = () -> false;
     private final InetSocketAddress destino;
 
     private final ReadOnlyBooleanWrapper enLinea = new ReadOnlyBooleanWrapper(false);
@@ -81,6 +83,7 @@ public class Sincronizador implements AutoCloseable {
         this.registro = new RegistroCaja(database, dispositivoId);
         this.subida = new Subida(database);
         this.bajada = new Bajada(database);
+        this.repetidos = new Repetidos(database, bajada);
         this.estado = new ReadOnlyObjectWrapper<>(nube == null ? EstadoNube.SOLO_LOCAL : EstadoNube.SIN_CONEXION);
         // Se revisa que se alcance Supabase; sin nube configurada, solo si hay internet.
         this.destino = nube == null
@@ -92,6 +95,14 @@ public class Sincronizador implements AutoCloseable {
                             + " usuario de la nube, con internet. Sus datos se cambian por los de la nube."
                     : "Esta caja no tiene configurada la conexión con la nube: todo se guarda solo aquí.");
         }
+    }
+
+    /**
+     * Lo repetido solo se une sin nadie dentro: cambia el identificador del usuario y de productos que una
+     * pantalla abierta puede estar usando.
+     */
+    public void siAlguienTrabaja(java.util.function.BooleanSupplier alguien) {
+        this.alguienTrabajando = alguien;
     }
 
     public ReadOnlyBooleanProperty enLineaProperty() {
@@ -162,6 +173,7 @@ public class Sincronizador implements AutoCloseable {
             if (interrumpidos > 0) {
                 log.info("{} cambios se estaban subiendo cuando se cerró la app: vuelven a la cola", interrumpidos);
             }
+            database.con(outbox::quitarDobles);
             int rechazados = database.con(outbox::reintentarRechazados);
             if (rechazados > 0) {
                 log.info("{} cambios que la nube había rechazado se vuelven a intentar", rechazados);
@@ -250,12 +262,21 @@ public class Sincronizador implements AutoCloseable {
                     "Sin internet: todo se guarda en la caja y se sube al volver la conexión.");
             return;
         }
-        if (porSubir > 0 || estado.get() != EstadoNube.AL_DIA) {
+        // Sin cuenta no se sube nada: el aviso de conectar se queda quieto en vez de parpadear cada 10 segundos.
+        if (!cuentaRechazada && (porSubir > 0 || estado.get() != EstadoNube.AL_DIA)) {
             publicar(true, porSubir, EstadoNube.SINCRONIZANDO, "Subiendo y bajando cambios…");
         }
         try {
             registro.asegurar(nube, nube.config().correo());
+            boolean libre = !alguienTrabajando.getAsBoolean();
+            if (libre) {
+                repetidos.unir(nube);
+            }
             int subidos = subida.subir(nube);
+            // Al unir uno puede aparecer otro que dependía de él (la categoría y luego su producto).
+            for (int i = 0; i < 3 && libre && !alguienTrabajando.getAsBoolean() && repetidos.unir(nube) > 0; i++) {
+                subidos += subida.subir(nube);
+            }
             int bajados = bajada.bajar(nube);
             if (subidos > 0 || bajados > 0) {
                 log.info("Sincronizado con la nube: {} cambios subidos, {} registros bajados", subidos, bajados);
@@ -281,9 +302,8 @@ public class Sincronizador implements AutoCloseable {
             int quedan = contarPendientes();
             // Hay internet pero algo falla: que el administrador la vea en línea y con lo que se le junta.
             reportarEstado(quedan, contarRechazados());
-            publicar(true, quedan, EstadoNube.ERROR, cuentaRechazada
-                    ? "La nube ya no reconoce la cuenta de esta caja. Entra (o cierra sesión y vuelve a entrar) con tu"
-                            + " usuario: la caja se conecta de nuevo sola y baja los datos de la nube."
+            publicar(true, quedan, cuentaRechazada ? EstadoNube.POR_CONECTAR : EstadoNube.ERROR, cuentaRechazada
+                    ? "Se conecta una sola vez, con un administrador que ya entre en otra caja o en la página web."
                     : e.getMessage());
         } catch (RuntimeException e) {
             avisar("Error al sincronizar con la nube", e);

@@ -175,7 +175,12 @@ public class NominaPagina extends Pagina {
         if (s == null) {
             return;
         }
-        List<Usuario> empleados = empleadosDeSucursal(s.id());
+        List<Usuario> empleados = new java.util.ArrayList<>(empleadosDeSucursal(s.id()));
+        if (!nueva && empleados.stream().noneMatch(u -> u.id().equals(n.usuarioId()))) {
+            // Ya cambió de sucursal: su pago de aquí también se puede corregir.
+            a.admin().usuarios().listar().stream().map(f -> f.usuario()).filter(u -> u.id().equals(n.usuarioId()))
+                    .findFirst().ifPresent(empleados::add);
+        }
         List<LocalDate> semanas = NominaService.semanasDelMes(mes.getValue());
 
         Dialogo d = new Dialogo(nueva ? "Nómina de un empleado" : "Editar nómina", Formatos.sucursal(s), "mdi2a-account-cash-outline",
@@ -280,6 +285,24 @@ public class NominaPagina extends Pagina {
      * y se guarda. Lo que dejes en blanco no se guarda.
      */
     private void semanaCompleta() {
+        semanaCompleta(null);
+    }
+
+    /** Al guardar una tienda se ofrece la siguiente que falta, en la misma semana. */
+    private void ofrecerSiguiente(LocalDate sem) {
+        List<Sucursal> lugares = List.copyOf(sucursal.getItems());
+        Cargador.ejecutar(() -> lugares.stream().filter(Sucursal::activo).filter(x -> {
+            List<Usuario> suyos = empleadosDeSucursal(x.id()).stream().filter(Usuario::activo).toList();
+            return !suyos.isEmpty() && suyos.stream().noneMatch(u ->
+                    a.admin().nomina().capturada(a.usuario(), x.id(), u.id(), sem).isPresent());
+        }).findFirst(), falta -> falta.ifPresent(x -> a.avisos().conAccion("Falta la semana de " + x.nombre() + ".",
+                "Capturarla", () -> {
+                    sucursal.setValue(x);
+                    semanaCompleta(sem);
+                })), e -> { });
+    }
+
+    private void semanaCompleta(LocalDate propuesta) {
         Sucursal s = sucursal.getValue();
         if (s == null) {
             return;
@@ -297,7 +320,7 @@ public class NominaPagina extends Pagina {
         }
         ComboBox<LocalDate> semana = new ComboBox<>(FXCollections.observableArrayList(semanas));
         semana.setConverter(Combos.de(f -> "Semana del " + SEMANA.format(f)));
-        semana.setValue(semanaDeHoy(semanas));
+        semana.setValue(propuesta != null && semanas.contains(propuesta) ? propuesta : semanaDeHoy(semanas));
 
         javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane(12, 8);
         for (double ancho : new double[]{180, 124, 116, 84, 164}) {
@@ -339,11 +362,13 @@ public class NominaPagina extends Pagina {
         }
         Label origen = Ui.texto("", "campo-ayuda");
         origen.setWrapText(true);
+        boolean[] precargando = {false};
         Runnable precargar = () -> {
             LocalDate sem = semana.getValue();
             if (sem == null) {
                 return;
             }
+            precargando[0] = true;
             java.util.Map<LocalDate, java.util.Map<String, AsistenciaService.Persona>> entradas = new java.util.HashMap<>();
             java.util.function.BiFunction<LocalDate, String, AsistenciaService.Persona> deLaSemana = (lunes, id) ->
                     entradas.computeIfAbsent(lunes, k -> a.admin().asistencia().personas(a.usuario(), s.id(), k, k.plusDays(6))
@@ -372,7 +397,17 @@ public class NominaPagina extends Pagina {
                     + " con su último sueldo completo: corrige lo que cambió. " : "")
                     + "Lo que dejes en blanco no se guarda.";
             origen.setText(texto);
+            precargando[0] = false;
         };
+        // Con algo ya escrito no se cambia de semana: lo reemplazaba sin avisar.
+        campos.values().forEach(c -> List.of(c[0], c[1]).forEach(campo -> campo.textProperty().addListener((o, x, y) -> {
+            if (!precargando[0]) {
+                if (!semana.isDisabled()) {
+                    semana.setDisable(true);
+                    origen.setText(origen.getText() + " Para ver otra semana, primero guarda o cancela esta.");
+                }
+            }
+        })));
         semana.valueProperty().addListener((o, x, y) -> precargar.run());
         precargar.run();
         javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(grid);
@@ -394,7 +429,10 @@ public class NominaPagina extends Pagina {
                             e.getValue()[0].centavosOCero(), e.getValue()[1].centavosOCero());
                 }
                 return null;
-            }, this::cargar);
+            }, () -> {
+                cargar();
+                ofrecerSiguiente(sem);
+            });
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar la semana", "mdi2c-check", guardar, "accent");

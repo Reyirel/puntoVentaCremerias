@@ -127,12 +127,12 @@ public class ComisionService {
         }
 
 
-        /** "Al vender 5 kg de Queso Oaxaca → $50.00" */
+        /** "$50.00 al vender 5 kg de Queso Oaxaca": primero cuánto se paga, que es lo que no debe cortarse. */
         public String descripcion() {
             return switch (tipo) {
-                case META_CANTIDAD -> "Al vender " + meta() + " de " + producto + " → " + Dinero.formatear(comisionCentavos);
-                case META_TOTAL -> "Al vender " + Dinero.formatear(importeMetaCentavos) + " → "
-                        + Dinero.formatear(comisionCentavos);
+                case META_CANTIDAD -> Dinero.formatear(comisionCentavos) + " al vender " + meta() + " de " + producto;
+                case META_TOTAL -> Dinero.formatear(comisionCentavos) + " al vender "
+                        + Dinero.formatear(importeMetaCentavos);
                 case POR_CANTIDAD -> Dinero.formatear(comisionCentavos) + " por cada " + meta() + " de " + producto;
                 case POR_GANANCIA -> porcentaje.stripTrailingZeros().toPlainString() + " % de lo que se gana en "
                         + (categoria == null ? "todo lo que venda" : categoria);
@@ -145,7 +145,20 @@ public class ComisionService {
     }
 
     /** Comisión ganada por un empleado con una regla en un periodo. */
-    public record Ganada(String usuario, Regla regla, String periodo, String logrado, long comisionCentavos) {
+    public record Ganada(String usuarioId, String usuario, Regla regla, String periodo, String logrado, long comisionCentavos) {
+    }
+
+    /** Lo que dejó y lo que se le pagó a una persona en un mes. */
+    public record Pago(String usuarioId, String nombre, long vendio, long ganancia, long sueldo, long comision) {
+        public long total() {
+            return sueldo + comision;
+        }
+
+        /** Lo que recibiría si solo se le pagara ese porcentaje de la ganancia. */
+        public long conPorcentaje(BigDecimal porcentaje) {
+            return BigDecimal.valueOf(Math.max(0, ganancia)).multiply(porcentaje)
+                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValue();
+        }
     }
 
     private record Venta(String usuarioId, String usuario, String sucursalId, LocalDate dia, long total,
@@ -334,6 +347,44 @@ public class ComisionService {
         });
     }
 
+    /** Sueldo (semanas que empiezan en el mes) y comisión de cada quien contra la ganancia que dejó. */
+    public List<Pago> compararPagos(java.time.YearMonth mes, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "comparar los pagos");
+        LocalDate desde = mes.atDay(1);
+        LocalDate hasta = mes.atEndOfMonth();
+        Map<String, String> nombres = new LinkedHashMap<>();
+        Map<String, long[]> suma = new LinkedHashMap<>(); // vendió, ganancia, sueldo, comisión
+        for (Venta v : ventas(desde, hasta, true)) {
+            nombres.putIfAbsent(v.usuarioId(), v.usuario());
+            long[] s = suma.computeIfAbsent(v.usuarioId(), k -> new long[4]);
+            s[0] += v.total();
+            s[1] += v.ganancias().values().stream().mapToLong(Long::longValue).sum();
+        }
+        for (Ganada g : calcular(desde, hasta)) {
+            nombres.putIfAbsent(g.usuarioId(), g.usuario());
+            suma.computeIfAbsent(g.usuarioId(), k -> new long[4])[3] += g.comisionCentavos();
+        }
+        database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT n.usuario_id, u.nombre_completo, SUM(n.salario_centavos + n.comida_centavos)
+                    FROM nomina_semanal n JOIN usuarios u ON u.id = n.usuario_id
+                    WHERE n.semana_inicio >= ? AND n.semana_inicio <= ? GROUP BY n.usuario_id""")) {
+                ps.setString(1, desde.toString());
+                ps.setString(2, hasta.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        nombres.putIfAbsent(rs.getString(1), rs.getString(2));
+                        suma.computeIfAbsent(rs.getString(1), k -> new long[4])[2] += rs.getLong(3);
+                    }
+                }
+            }
+            return null;
+        });
+        return suma.entrySet().stream().map(e -> new Pago(e.getKey(), nombres.get(e.getKey()), e.getValue()[0], e.getValue()[1],
+                        e.getValue()[2], e.getValue()[3]))
+                .sorted(java.util.Comparator.comparingLong(Pago::ganancia).reversed()).toList();
+    }
+
     /** Comisiones ganadas entre dos fechas (inclusive), por empleado, regla y periodo. */
     public List<Ganada> calcular(LocalDate desde, LocalDate hasta) {
         List<Regla> reglas = reglas().stream().filter(Regla::activo).toList();
@@ -366,7 +417,7 @@ public class ComisionService {
                         case META_TOTAL -> {
                             long total = lista.stream().mapToLong(Venta::total).sum();
                             if (total >= regla.importeMetaCentavos()) {
-                                ganadas.add(new Ganada(usuario, regla, e.getKey(), Dinero.formatear(total),
+                                ganadas.add(new Ganada(lista.getFirst().usuarioId(), usuario, regla, e.getKey(), Dinero.formatear(total),
                                         regla.comisionCentavos()));
                             }
                         }
@@ -377,7 +428,7 @@ public class ComisionService {
                             long comision = BigDecimal.valueOf(ganancia).multiply(regla.porcentaje())
                                     .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValue();
                             if (comision > 0) {
-                                ganadas.add(new Ganada(usuario, regla, e.getKey(),
+                                ganadas.add(new Ganada(lista.getFirst().usuarioId(), usuario, regla, e.getKey(),
                                         "Ganancia " + Dinero.formatear(ganancia), comision));
                             }
                         }
@@ -393,7 +444,7 @@ public class ComisionService {
                                     ? (cantidad.compareTo(regla.cantidadMeta()) >= 0 ? 1 : 0)
                                     : cantidad.divide(regla.cantidadMeta(), 0, RoundingMode.DOWN).longValue();
                             if (veces > 0) {
-                                ganadas.add(new Ganada(usuario, regla, e.getKey(), regla.medida() == Medida.GRAMOS
+                                ganadas.add(new Ganada(lista.getFirst().usuarioId(), usuario, regla, e.getKey(), regla.medida() == Medida.GRAMOS
                                         ? Masa.formatear(cantidad) : Cantidades.formatear(regla.unidad(), cantidad),
                                         veces * regla.comisionCentavos()));
                             }

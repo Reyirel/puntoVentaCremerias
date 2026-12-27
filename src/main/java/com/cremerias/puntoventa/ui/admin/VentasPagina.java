@@ -114,14 +114,14 @@ public class VentasPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(VentaService.Registro::id);
-        tabla.fecha("Fecha", VentaService.Registro::fecha, Formatos.FECHA_HORA).ancho(142);
-        tabla.dosLineas("Folio", VentaService.Registro::folio, VentaService.Registro::sucursal).ancho(220);
-        tabla.texto("Cajero", VentaService.Registro::cajero).flexible(170);
-        tabla.texto("Pago", v -> v.metodos().isEmpty() ? "—" : v.metodos()).ancho(150);
-        tabla.dinero("Total", VentaService.Registro::totalCentavos).ancho(120);
+        tabla.fecha("Fecha", VentaService.Registro::fecha, Formatos.FECHA_HORA_CORTA).ancho(112);
+        tabla.dosLineas("Folio", VentaService.Registro::folio, VentaService.Registro::sucursal).ancho(210).minimo(200);
+        tabla.texto("Cajero", VentaService.Registro::cajero).flexible(150);
+        tabla.texto("Pago", v -> v.metodos().isEmpty() ? "—" : v.metodos()).ancho(124);
+        tabla.dinero("Total", VentaService.Registro::totalCentavos).ancho(104);
         tabla.formato("Ganancia", v -> v.gananciaCentavos() == null ? Long.MIN_VALUE : v.gananciaCentavos(),
                         (v, g) -> v.gananciaCentavos() == null ? (v.cancelada() ? "—" : "Sin costo") : Dinero.formatear(g))
-                .numero().ancho(122).ayuda("Lo que quedó de la venta menos lo que costó la mercancía.");
+                .numero().ancho(112).minimo(92).ayuda("Lo que quedó de la venta menos lo que costó la mercancía.");
         tabla.marcar("con-perdida", VentaService.Registro::conPerdida);
         tabla.etiqueta("Estado", VentaService.Registro::estado, c -> c,
                 c -> switch (c) {
@@ -180,7 +180,20 @@ public class VentasPagina extends Pagina {
         boolean perdidas = conPerdida.isSelected();
         tabla.setFiltro(v -> (!canceladas || v.cancelada()) && (!perdidas || v.conPerdida()) && Texto.contiene(t, v.folio(), v.cajero(),
                         v.metodos(), v.sucursal(), v.estado()));
-        List<VentaService.Registro> todas = tabla.visibles();
+        // Que no haya canceladas ni pérdidas es buena noticia, no un filtro equivocado.
+        tabla.setSinResultados(t.isEmpty() && (canceladas || perdidas)
+                ? new EstadoVacio("mdi2c-check-circle-outline", perdidas ? "Ninguna venta dejó pérdida en estas fechas."
+                        : "No se canceló ninguna venta en estas fechas.", null).tono("exito")
+                : !t.isEmpty() && desde.getValue() != null && desde.getValue().isAfter(LocalDate.now().minusDays(29))
+                ? new EstadoVacio("mdi2m-magnify", "No está en estas fechas.", "Puede ser de otro día.")
+                        .accion("Buscar en los últimos 30 días", "mdi2c-calendar-search", () -> {
+                            hasta.setValue(LocalDate.now());
+                            desde.setValue(LocalDate.now().minusDays(29));
+                        })
+                : EstadoVacio.sinResultados("No encontramos ventas con estos filtros.", barra::limpiar));
+        // Las tarjetas cuentan todo el periodo: ver solo las canceladas no debe dejar lo vendido en $0.
+        List<VentaService.Registro> todas = tabla.datos().stream().filter(v -> Texto.contiene(t, v.folio(), v.cajero(),
+                v.metodos(), v.sucursal(), v.estado())).toList();
         List<VentaService.Registro> validas = todas.stream().filter(v -> !v.cancelada()).toList();
         long total = validas.stream().mapToLong(VentaService.Registro::netoCentavos).sum();
         long devuelto = validas.stream().mapToLong(VentaService.Registro::devueltoCentavos).sum();
@@ -195,12 +208,12 @@ public class VentasPagina extends Pagina {
         Pestanas.setContador(conPerdida, (int) perdidasN, true);
         metricaGanancia.setValor(conCosto.isEmpty() ? "—" : Dinero.formatear(ganancia))
                 .setContexto(perdidasN > 0 ? Texto.plural(perdidasN, "venta con pérdida", "ventas con pérdida")
-                        : sinCosto > 0 ? "Sin contar " + sinCosto + " sin costo" : "Antes de gastos y sueldos")
+                        : sinCosto > 0 ? "Sin contar " + sinCosto + " sin costo" : "Sin restar gastos")
                 .setTono(perdidasN > 0 ? Etiqueta.Tono.PELIGRO : null);
         // El promedio va como detalle de los tickets: tres números arriba se leen de un vistazo, cuatro no.
         metricaTickets.setValor(validas.size()).setContexto(validas.isEmpty() ? "Sin contar canceladas"
-                : "En promedio " + Dinero.formatear(total / validas.size()) + " cada uno");
-        metricaCanceladas.setValor(canceladasN).setContexto("Revisa el motivo en su ticket")
+                : Dinero.formatear(total / validas.size()) + " cada uno");
+        metricaCanceladas.setValor(canceladasN).setContexto("El ticket dice por qué")
                 .setTono(canceladasN > 0 ? Etiqueta.Tono.AVISO : null);
         barra.exportar(tabla, "Ventas");
         barra.setResultados(Texto.plural(tabla.mostrados(), "venta", "ventas"));

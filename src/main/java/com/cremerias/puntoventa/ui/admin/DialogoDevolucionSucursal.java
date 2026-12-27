@@ -38,7 +38,7 @@ final class DialogoDevolucionSucursal {
 
     static void mostrar(AdminContexto a, Runnable alGuardar) {
         Cargador.ejecutar(() -> new Datos(a.admin().sucursales().activas(),
-                a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList()), datos -> {
+                a.admin().productos().conMercanciaOActivos()), datos -> {
             if (datos.sucursales().isEmpty()) {
                 a.avisos().conAccion("Todavía no hay sucursales.", "Nueva sucursal",
                         () -> a.irA().accept("sucursales#nueva"));

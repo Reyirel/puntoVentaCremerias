@@ -920,12 +920,11 @@ public final class Ilustraciones {
     /** El menú lateral del administrador, grupo por grupo. */
     public static Escena menu() {
         return menu(new String[][]{
-                {"mdi2s-storefront-outline", "Sucursales y personal", "Tus tiendas, tu gente y sus horarios"},
+                {"mdi2h-home-outline", "Inicio", "Lo pendiente de hoy y tus botones de siempre"},
+                {"mdi2w-warehouse", "Almacén", "Compras, inventario, surtir y rutas"},
                 {"mdi2p-package-variant-closed", "Productos", "Catálogo, precios y qué vende cada sucursal"},
-                {"mdi2w-warehouse", "Almacén", "Compras, inventario, órdenes y surtidos"},
-                {"mdi2m-map-marker-path", "Rutas", "Camiones, choferes y la app del teléfono"},
-                {"mdi2c-cash-minus", "Finanzas", "Ventas, cortes, gastos, crédito y nómina"},
-                {"mdi2c-chart-line", "Análisis", "Indicadores e historial de lo que se hizo"}});
+                {"mdi2c-cash-multiple", "Ventas y dinero", "Ventas, cortes, gastos, sueldos e indicadores"},
+                {"mdi2c-cog-outline", "Configuración", "Sucursales, usuarios, cajas e historial"}});
     }
 
     /** El menú lateral del supervisor: lo de su sucursal. */
@@ -1058,6 +1057,42 @@ public final class Ilustraciones {
                         new KeyValue(puntero.translateYProperty(), 0, Interpolator.EASE_BOTH)),
                 new KeyFrame(Duration.seconds(2.3), e -> filas.get(2).pseudoClassStateChanged(ACTIVA, true)),
                 new KeyFrame(Duration.seconds(4.4)));
+        t.setCycleCount(Animation.INDEFINITE);
+        return new Escena(p, t);
+    }
+
+    /** El trabajo de una pantalla, etapa por etapa: se van encendiendo en orden, unidas por su línea. */
+    public static Escena etapas(List<GuiasPantallas.Etapa> etapas) {
+        Pane p = lienzo();
+        int n = etapas.size();
+        double paso = (ANCHO - 24) / n;
+        double lado = n > 4 ? 62 : 74;
+        double centroY = 82;
+        Timeline t = new Timeline();
+        double cada = 0.9;
+        for (int i = 0; i < n; i++) {
+            double cx = 12 + paso * (i + 0.5);
+            if (i > 0) {
+                Line l = linea(cx - paso + lado / 2 + 4, centroY, cx - lado / 2 - 4, centroY);
+                aparecer(t, l, 0.2 + i * cada - 0.3, 0, 0);
+                p.getChildren().add(l);
+            }
+            StackPane ficha = ficha(etapas.get(i).icono(), lado, i == n - 1 ? "tut-camion" : "tut-acento");
+            ubicar(ficha, cx - lado / 2, centroY - lado / 2);
+            Label numero = texto(String.valueOf(i + 1), "guia-etapa-numero");
+            ubicar(numero, cx + lado / 2 - 18, centroY - lado / 2 - 4);
+            Label nombre = texto(etapas.get(i).texto(), "guia-etapa-texto");
+            nombre.setWrapText(true);
+            nombre.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+            nombre.setAlignment(Pos.TOP_CENTER);
+            nombre.setPrefSize(paso - 10, 72);
+            ubicar(nombre, cx - (paso - 10) / 2, centroY + lado / 2 + 12);
+            aparecer(t, ficha, 0.2 + i * cada, 0, 14);
+            aparecer(t, numero, 0.35 + i * cada, 0, 0);
+            aparecer(t, nombre, 0.35 + i * cada, 0, 8);
+            p.getChildren().addAll(ficha, nombre, numero);
+        }
+        t.getKeyFrames().add(new KeyFrame(Duration.seconds(0.2 + n * cada + 4)));
         t.setCycleCount(Animation.INDEFINITE);
         return new Escena(p, t);
     }

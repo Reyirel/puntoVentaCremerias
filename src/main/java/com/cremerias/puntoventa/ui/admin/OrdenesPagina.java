@@ -41,12 +41,14 @@ public class OrdenesPagina extends Pagina {
 
     /** Pendientes y atendidas (para los conteos de las pestañas) y lo que hay en el almacén de cada producto. */
     private record Ordenes(List<OrdenRepository.Orden> pendientes, List<OrdenRepository.Orden> atendidas,
-                           List<Sucursal> sucursales, Map<String, BigDecimal> enAlmacen) {
+                           List<Sucursal> sucursales, Map<String, BigDecimal> enAlmacen, Map<String, BigDecimal> toca) {
     }
 
     private final Cargador carga = new Cargador();
     private final Map<String, Sucursal> sucursales = new HashMap<>();
     private Map<String, BigDecimal> enAlmacen = Map.of();
+    /** Cuánto le toca a cada orden de lo que hay en el almacén. */
+    private Map<String, BigDecimal> toca = Map.of();
     /** «Surtir todo lo que pide»: un botón por sucursal. */
     private final FlowPane porSucursal = new FlowPane(8, 8);
     private Pestanas pestanas;
@@ -94,8 +96,9 @@ public class OrdenesPagina extends Pagina {
         pendientes.cantidad("Se pide", OrdenRepository.Orden::cantidadSugerida, o -> Unidad.valueOf(o.unidad()),
                         o -> "Máximo " + cantidad(o, o.maximo())).ancho(134).clase("columna-fuerte")
                 .ayuda("Lo que falta para llegar al máximo.");
-        pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad())).ancho(130)
-                .ayuda("Lo que hay para mandarle. Si no hay, primero registra su compra.");
+        pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(150)
+                .ayuda("Lo que hay para mandarle. Si no alcanza para todas las que lo piden, dice cuánto le toca a "
+                        + "cada una según lo que pidió.");
         pendientes.nodo("", this::botonesDecision).ancho(170).minimo(170);
         pendientes.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay órdenes pendientes.",
                 "Llegan solas cuando un producto baja a su mínimo en una sucursal.").tono("exito")
@@ -144,6 +147,12 @@ public class OrdenesPagina extends Pagina {
 
     private BigDecimal enAlmacen(OrdenRepository.Orden o) {
         return enAlmacen.getOrDefault(o.productoId(), BigDecimal.ZERO);
+    }
+
+    private String reparto(OrdenRepository.Orden o) {
+        BigDecimal suyo = toca.get(o.id());
+        return suyo == null || enAlmacen(o).signum() <= 0 || suyo.compareTo(o.cantidadSugerida()) >= 0 ? null
+                : "Le tocan " + cantidad(o, suyo);
     }
 
     private Node botonesDecision(OrdenRepository.Orden o) {
@@ -198,11 +207,12 @@ public class OrdenesPagina extends Pagina {
             Map<String, BigDecimal> hay = new HashMap<>();
             a.admin().almacen().existencias().forEach(e -> hay.put(e.producto().id(), e.existencia()));
             return new Ordenes(a.admin().ordenes().pendientes(), a.admin().ordenes().atendidas(),
-                    a.admin().sucursales().listar(), hay);
+                    a.admin().sucursales().listar(), hay, a.admin().control().reparto(hay));
         }, o -> {
             sucursales.clear();
             o.sucursales().forEach(s -> sucursales.put(s.id(), s));
             enAlmacen = o.enAlmacen();
+            toca = o.toca();
             pendientes.setDatos(o.pendientes());
             actualizarPorSucursal();
             atendidas.setDatos(o.atendidas());

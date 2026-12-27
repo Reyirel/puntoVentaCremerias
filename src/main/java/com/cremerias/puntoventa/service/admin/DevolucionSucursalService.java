@@ -102,7 +102,8 @@ public class DevolucionSucursalService {
             for (Peps.Salida s : salidas) {
                 inventario.registrar(c, l.producto().id(), sucursal.id(), s.lote().id(), "DEVOLUCION_SUCURSAL_SALIDA",
                         s.cantidad().negate(), id, quien.id(), motivoLimpio);
-                costo += s.costoCentavos();
+                costo += Dinero.importe(SurtidoService.costoSinEnvio(c, s.lote().id(), s.lote().costoUnitarioCentavos()),
+                        s.cantidad());
                 internoTotal += interno(c, s);
             }
             reabastecimiento.revisar(c, sucursal.id(), l.producto().id(), quien, dispositivoId);

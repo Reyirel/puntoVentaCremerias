@@ -716,11 +716,15 @@ public class IndicadoresVista {
             return;
         }
         double cumplimiento = r.cumplimientoPct().orElse(0.0);
-        String estado = cumplimiento >= 100 ? "exito" : cumplimiento >= 80 ? "advertencia" : "peligro";
-        String textoEstado = cumplimiento >= 100 ? "Meta alcanzada" : cumplimiento >= 80 ? "Cerca de la meta" : "Debajo de la meta";
+        // Contra lo que tocaría llevar a estas alturas: el día 12 nadie lleva el mes completo, y salía en rojo.
+        double ritmo = ritmoDeMeta(r.ventaNeta(), r.metaDiaria().orElse(0L), r.diasEnPeriodo());
+        String estado = cumplimiento >= 100 || ritmo >= 95 ? "exito" : ritmo >= 80 ? "advertencia" : "peligro";
+        String textoEstado = cumplimiento >= 100 ? "Meta alcanzada" : ritmo >= 95 ? "Va bien"
+                : ritmo >= 80 ? "Va un poco atrás" : "Va atrás";
+        boolean desdeElDiaUno = d.desde().getDayOfMonth() == 1;
         tarjetaMeta.sinDato(false);
         tarjetaMeta.valor(porcentaje(cumplimiento), textoEstado
-                + (r.faltanteMeta() > 0 ? " · faltan " + Dinero.formatear(r.faltanteMeta()) : ""));
+                + (r.faltanteMeta() > 0 && desdeElDiaUno ? " · faltan " + Dinero.formatear(r.faltanteMeta()) : ""));
         tarjetaMeta.barra(Math.max(0, Math.min(1.0, cumplimiento / 100.0)), estado);
 
         Label estadoTexto = new Label(textoEstado);
@@ -733,13 +737,17 @@ public class IndicadoresVista {
                 estadoTexto,
                 new javafx.scene.control.Separator(),
                 PanelDetalle.dato("Meta diaria", r.metaDiaria().map(Dinero::formatear).orElse("—")),
-                PanelDetalle.dato("Promedio diario vendido", Dinero.formatear(r.promedioDiario())),
-                PanelDetalle.dato("Días del mes", r.diasDelMes().map(String::valueOf).orElse("—")));
+                PanelDetalle.dato("Promedio diario vendido", Dinero.formatear(r.promedioDiario())));
         if (esAdmin) {
             Button editar = Ui.boton("Editar meta", "mdi2p-pencil-outline", "small");
             editar.setOnAction(e -> capturarMeta(d.sucursalId(), anio, mes));
             cuerpoMeta.getChildren().add(editar);
         }
+    }
+
+    /** Qué porcentaje lleva de lo que debería llevar en estos días para llegar a la meta. */
+    static double ritmoDeMeta(long vendido, long metaDiaria, int dias) {
+        return metaDiaria <= 0 || dias <= 0 ? 100 : vendido * 100.0 / ((double) metaDiaria * dias);
     }
 
     private void pintarGrafica(Datos d) {

@@ -1,6 +1,8 @@
 package com.cremerias.puntoventa.ui.admin;
 
 import atlantafx.base.controls.PasswordTextField;
+import com.cremerias.puntoventa.sync.DatosPorDecidir;
+import com.cremerias.puntoventa.ui.componentes.EleccionDatosNube;
 import com.cremerias.puntoventa.AppContext;
 import com.cremerias.puntoventa.model.ModoConexion;
 import com.cremerias.puntoventa.service.ResultadoLogin;
@@ -27,9 +29,11 @@ import java.util.function.Consumer;
  * solo para una persona administradora, igual que en el panel web. La primera vez se confirma la
  * contraseña de la caja y la sesión queda en memoria mientras la app esté abierta.
  */
-final class ConexionNube {
+public final class ConexionNube {
 
-    private static NubeAdmin actual;
+    private static volatile NubeAdmin actual;
+    /** Cambia al cerrar sesión: una conexión que terminó tarde ya no se guarda para quien entró después. */
+    private static final java.util.concurrent.atomic.AtomicInteger TURNO = new java.util.concurrent.atomic.AtomicInteger();
 
     private ConexionNube() {
     }
@@ -37,6 +41,37 @@ final class ConexionNube {
     /** Solo pruebas: usa esta sesión (o ninguna, con {@code null}) en lugar de pedir la contraseña. */
     static void usarSesion(NubeAdmin sesion) {
         actual = sesion;
+    }
+
+    /**
+     * Un administrador acaba de entrar: con esa misma contraseña se abre su sesión de la nube, sin que espere,
+     * para no volver a pedírsela al mover rutas o choferes. Si no se puede, se pide cuando haga falta. Se guarda
+     * la sesión, nunca la contraseña.
+     */
+    public static void alEntrar(com.cremerias.puntoventa.AppContext ctx, String usuario, String clave) {
+        olvidar();
+        if (ctx.porConectarALaNube() || !ctx.sincronizador().enLinea() || ctx.proyectoNube().isEmpty()) {
+            return;
+        }
+        int turno = TURNO.get();
+        ProyectoNube proyecto = ctx.proyectoNube().get();
+        Thread.ofVirtual().name("sesion-nube").start(() -> {
+            try {
+                NubeAdmin sesion = PanelNube.abrir(proyecto, usuario, clave.toCharArray());
+                if (turno == TURNO.get()) {
+                    actual = sesion;
+                }
+            } catch (IOException | ErrorNube | RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(ConexionNube.class)
+                        .info("La sesión de la nube se pedirá cuando haga falta: {}", e.getMessage());
+            }
+        });
+    }
+
+    /** Se cerró la sesión: quien entre después no usa la conexión del administrador anterior. */
+    public static void olvidar() {
+        TURNO.incrementAndGet();
+        actual = null;
     }
 
     /** Ejecuta {@code accion} con la sesión del administrador (la pide si no la hay). */
@@ -71,7 +106,8 @@ final class ConexionNube {
                     return PanelNube.abrir(proyecto.get(), a.usuario().usuario(), texto);
                 } catch (ErrorNube e) {
                     if (e.estado() == 401) {
-                        throw new IllegalStateException(noReconoce(a.usuario().usuario()), e);
+                        // Sin la causa: con ella el aviso decía que «la conexión se venció».
+                        throw new IllegalStateException(noReconoce(a.usuario().usuario()));
                     }
                     throw e;
                 }
@@ -154,18 +190,25 @@ final class ConexionNube {
                 .accion("Conectar de nuevo", "mdi2c-cloud-sync-outline", () -> reconectar(a));
     }
 
-    private record Ingreso(AppContext contexto, ResultadoLogin resultado) {
+    /** {@code decidir}: no se conectó todavía, falta que el administrador diga qué hacer con los datos de antes. */
+    private record Ingreso(AppContext contexto, ResultadoLogin resultado, DatosPorDecidir decidir) {
     }
 
     /** Conecta esta computadora a la nube sin salir a la pantalla de entrada; se sigue con el usuario con que se conectó. */
     static void reconectar(AdminContexto a) {
+        reconectar(a.navegador(), a.usuario().usuario());
+    }
+
+    /** Lo mismo desde la barra de arriba, donde no hay una pantalla de administración abierta. */
+    public static void reconectar(com.cremerias.puntoventa.ui.Navegador navegador, String usuarioActual) {
         Dialogo d = new Dialogo("Conectar con la nube", "Se hace una sola vez en esta computadora",
                 "mdi2c-cloud-sync-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(460);
-        TextField usuario = new TextField(a.usuario().usuario());
+        TextField usuario = new TextField();
         PasswordTextField clave = new PasswordTextField();
         Formulario.Campo campoUsuario = Formulario.campo("Usuario", usuario)
-                .ayuda("Un administrador que ya entre en otra caja o en la página web. Seguirás con ese usuario.");
+                .ayuda("Al entrar ya se intentó con «" + usuarioActual + "» y su contraseña de aquí no sirve en la nube. "
+                        + "Escribe un administrador que sí entre en otra caja; seguirás con ese usuario.");
         Formulario.Campo campoClave = Formulario.campo("Contraseña", clave);
         d.setContenido(campoUsuario, campoClave);
         usuario.textProperty().addListener((o, x, y) -> campoUsuario.setError(null));
@@ -181,17 +224,14 @@ final class ConexionNube {
             }
             String quien = usuario.getText().strip();
             String texto = clave.getPassword();
-            d.enviar(() -> conectarYEntrar(a.ctx(), quien, texto), i -> {
-                actual = null;
+            d.enviar(() -> conectarYEntrar(navegador.contexto(), quien, texto, null), i -> {
                 d.cerrar();
-                a.navegador().cambiarContexto(i.contexto());
-                if (i.resultado() instanceof ResultadoLogin.Exitoso exitoso) {
-                    a.navegador().mostrarInicio(exitoso.sesion());
-                    a.navegador().avisos().exito("Listo: esta computadora ya está conectada a la nube.");
+                if (i.decidir() != null) {
+                    EleccionDatosNube.mostrar(navegador.dialogos(), i.decidir(),
+                            conservar -> conectarYEntrar(navegador.contexto(), quien, texto, conservar),
+                            x -> alConectar(navegador, x), () -> { });
                 } else {
-                    a.navegador().mostrarLogin();
-                    a.navegador().avisos().info("Esta computadora ya está conectada a la nube. Espera unos segundos a que "
-                            + "bajen los usuarios y entra.");
+                    alConectar(navegador, i);
                 }
             });
         };
@@ -199,22 +239,41 @@ final class ConexionNube {
         d.agregarBoton("Conectar", "mdi2c-cloud-check-outline", conectar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(conectar);
-        d.setFocoInicial(clave);
-        a.dialogos().mostrar(d);
+        d.setFocoInicial(usuario);
+        navegador.dialogos().mostrar(d);
     }
 
-    private static Ingreso conectarYEntrar(AppContext ctx, String usuario, String clave) throws IOException {
+    private static void alConectar(com.cremerias.puntoventa.ui.Navegador navegador, Ingreso i) {
+        actual = null;
+        navegador.cambiarContexto(i.contexto());
+        if (i.resultado() instanceof ResultadoLogin.Exitoso exitoso) {
+            navegador.mostrarInicio(exitoso.sesion());
+            navegador.avisos().exito("Listo: esta computadora ya está conectada a la nube.");
+        } else {
+            navegador.mostrarLogin();
+            navegador.avisos().info("Esta computadora ya está conectada a la nube. Espera unos segundos a que "
+                    + "bajen los usuarios y entra.");
+        }
+    }
+
+    private static Ingreso conectarYEntrar(AppContext ctx, String usuario, String clave, Boolean conservar)
+            throws IOException {
         AppContext nuevo;
         try {
-            nuevo = ctx.conectarALaNube(usuario, clave.toCharArray());
+            nuevo = ctx.conectarALaNube(usuario, clave.toCharArray(), conservar);
+        } catch (DatosPorDecidir e) {
+            if (e.administrador()) {
+                return new Ingreso(ctx, null, e);
+            }
+            throw new IllegalStateException(e.getMessage());
         } catch (ErrorNube e) {
-            throw new IllegalStateException(e.estado() == 401 ? noReconoce(usuario) : Errores.mensaje(e), e);
+            throw new IllegalStateException(e.estado() == 401 ? noReconoce(usuario) : Errores.mensaje(e));
         } catch (RuntimeException e) {
             // La cuenta nueva ya se guardó y los datos de antes ya se cerraron: hay que volver a abrir.
             throw new IllegalStateException("La computadora se conectó, pero no se pudieron preparar los datos. "
                     + "Cierra el sistema y vuelve a abrirlo.", e);
         }
-        return new Ingreso(nuevo, nuevo.auth().iniciarSesion(usuario, clave.toCharArray(), ModoConexion.ONLINE));
+        return new Ingreso(nuevo, nuevo.auth().iniciarSesion(usuario, clave.toCharArray(), ModoConexion.ONLINE), null);
     }
 
     private static String noReconoce(String usuario) {
@@ -241,8 +300,8 @@ final class ConexionNube {
         if (e instanceof ErrorNube n) {
             String m = n.getMessage() == null ? "" : n.getMessage();
             if (m.contains("does not exist") || m.contains("Could not find") || n.estado() == 404) {
-                return "La nube todavía no tiene lo necesario para las rutas (falta aplicar su migración). "
-                        + "Avisa a quien administra Supabase.";
+                return "La nube todavía no tiene lo necesario para las rutas. "
+                        + "Avisa a quien les da soporte.";
             }
             if (n.estado() == 403 || m.contains("Solo el administrador")) {
                 return "Solo un administrador puede hacer esto.";

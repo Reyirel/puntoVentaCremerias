@@ -92,7 +92,7 @@ public class SucursalesPagina extends Pagina {
                 v -> v == 0 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(150);
         var columnaAcciones = tabla.acciones(
                 Accion.<Sucursal>boton("mdi2p-pencil-outline", "Editar", this::formulario),
-                Accion.<Sucursal>menu("mdi2p-percent-outline", s -> "Canal de precios…", this::canal)
+                Accion.<Sucursal>menu("mdi2p-percent-outline", s -> "Cómo se le cobra…", this::canal)
                         .si(s -> !s.esAlmacen()),
                 Accion.<Sucursal>menu("mdi2e-eye-off-outline", s -> s.activo() ? "Deshabilitar…" : "Habilitar…",
                         this::cambiarActivo),
@@ -206,7 +206,7 @@ public class SucursalesPagina extends Pagina {
         if (s.esAlmacen()) {
             detalle.setAcciones(editar, activar, eliminar);
         } else {
-            Button canal = Ui.secundario("Canal de precios", "mdi2p-percent-outline");
+            Button canal = Ui.secundario("Cómo se le cobra", "mdi2p-percent-outline");
             canal.setOnAction(e -> canal(s));
             detalle.setAcciones(editar, canal, activar, eliminar);
         }
@@ -217,7 +217,7 @@ public class SucursalesPagina extends Pagina {
             operacion.getChildren().setAll(operacion.getChildren().getFirst(),
                     PanelDetalle.dato("Saldo de crédito con el almacén",
                             c.saldoCredito() > 0 ? Dinero.formatear(c.saldoCredito()) : "Sin adeudo"),
-                    PanelDetalle.dato("Canal de precios", s.esAlmacen() ? "—" : c.canal().nombre()),
+                    PanelDetalle.dato("Cómo se le cobra", s.esAlmacen() ? "—" : c.canal().nombre()),
                     PanelDetalle.dato("Empleados activos", activos.size() + (supervisores > 0
                             ? " (" + supervisores + (supervisores == 1 ? " supervisor)" : " supervisores)") : "")));
         }, e -> operacion.getChildren().set(1, Ui.texto("No se pudo cargar: " + AdminContexto.mensaje(e), "texto-error")));
@@ -236,7 +236,7 @@ public class SucursalesPagina extends Pagina {
     /** Con qué margen se le cobra lo surtido: como cremería o como ruta de la Sierra. */
     private void canal(Sucursal s) {
         Cargador.ejecutar(() -> a.admin().sucursales().canal(s.id()), actual -> {
-            Dialogo d = new Dialogo("Canal de precios", s.nombre() + " · ahora: " + actual.nombre(),
+            Dialogo d = new Dialogo("Cómo se le cobra", s.nombre() + " · ahora: " + actual.nombre(),
                     "mdi2p-percent-outline", Dialogo.Tono.ACENTO);
             d.setPrefWidth(560);
             Segmentado<ReglaPrecio.Canal> canal = new Segmentado<ReglaPrecio.Canal>()
@@ -254,7 +254,7 @@ public class SucursalesPagina extends Pagina {
                     d.cerrar();
                     return;
                 }
-                a.guardar(d, "Canal de precios de " + s.nombre() + ": " + elegido.nombre(),
+                a.guardar(d, "Cómo se le cobra a " + s.nombre() + ": " + elegido.nombre(),
                         () -> a.admin().sucursales().cambiarCanal(s, elegido, a.usuario()), this::cargar);
             };
             d.agregarBoton("Cancelar", null, d::cancelar, "flat");
@@ -379,16 +379,18 @@ public class SucursalesPagina extends Pagina {
                                 + "por un tiempo, mejor deshabilítala.", false);
                 return;
             }
+            if (c.saldoCredito() > 0 || c.conExistencia() > 0) {
+                DialogoConfirmacion.aviso(a.dialogos(), "Todavía no se puede eliminar",
+                        (c.conExistencia() > 0 ? s.nombre() + " tiene mercancía de "
+                                + Texto.plural(c.conExistencia(), "producto", "productos")
+                                + ": mándala a otra tienda o regrésala al almacén. " : "")
+                                + (c.saldoCredito() > 0 ? s.nombre() + " debe " + Dinero.formatear(c.saldoCredito())
+                                + " al almacén: registra su abono. " : "")
+                                + "\n\nSi solo dejará de operar por un tiempo, mejor deshabilítala.", false);
+                return;
+            }
             StringBuilder texto = new StringBuilder("Dejará de aparecer en el sistema. Sus ventas, cortes y movimientos "
                     + "se conservan en el historial.");
-            if (c.saldoCredito() > 0) {
-                texto.append(" Todavía debe ").append(Dinero.formatear(c.saldoCredito())).append(" al almacén: registra antes su abono, porque después ya no saldrá en Crédito.");
-            }
-            if (c.conExistencia() > 0) {
-                texto.append(" Todavía tiene mercancía de ")
-                        .append(Texto.plural(c.conExistencia(), "producto", "productos"))
-                        .append(": regístrala antes como devolución de sucursal o se pierde de vista.");
-            }
             if (s.activo()) {
                 texto.append(" Si solo dejará de operar por un tiempo, mejor deshabilítala.");
             }

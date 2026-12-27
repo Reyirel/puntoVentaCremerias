@@ -2,7 +2,6 @@ package com.cremerias.puntoventa.ui.admin;
 
 import com.cremerias.puntoventa.model.AvisoSinVenta;
 import com.cremerias.puntoventa.model.Sucursal;
-import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.repository.OrdenRepository;
 import com.cremerias.puntoventa.service.AccesoService;
 import com.cremerias.puntoventa.service.SinVentaService;
@@ -11,10 +10,8 @@ import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
-import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.Texto;
-import com.cremerias.puntoventa.util.Cantidades;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -58,7 +55,7 @@ public class AvisosPagina extends Pagina {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
-    private record Hoy(int cortes, long faltante, int cajas, int envios) {
+    private record Hoy(int cortes, long faltante, int cajas, int envios, int sinCerrar) {
         boolean vacio() {
             return cortes <= 0 && cajas <= 0 && envios <= 0;
         }
@@ -73,7 +70,7 @@ public class AvisosPagina extends Pagina {
     private VBox panelSinVenta;
     private TablaDatos<SinVentaService.SinVenta> tablaSinVenta;
     private Pendientes ultimos;
-    private Hoy hoy = new Hoy(0, 0, 0, 0);
+    private Hoy hoy = new Hoy(0, 0, 0, 0, 0);
 
     public AvisosPagina(AdminContexto a) {
         super(a);
@@ -204,7 +201,7 @@ public class AvisosPagina extends Pagina {
             hoy = h;
             pintarPorHacer();
         }, e -> {
-            hoy = new Hoy(0, 0, 0, 0);
+            hoy = new Hoy(0, 0, 0, 0, 0);
             pintarPorHacer();
         });
         carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
@@ -272,12 +269,22 @@ public class AvisosPagina extends Pagina {
         List<Tarea> t = new ArrayList<>();
         if (!p.bloqueos().isEmpty()) {
             t.add(new Tarea(Grupo.URGENTE, p.bloqueos().size(), palabra(p.bloqueos().size(), "persona quiere entrar fuera de su horario",
-                    "personas quieren entrar fuera de su horario"), "Dar acceso", () -> enfocar(secciones)));
+                    "personas quieren entrar fuera de su horario"), "Dar acceso", () -> {
+                        if (p.bloqueos().size() == 1) {
+                            darAcceso(p.bloqueos().getFirst());
+                        } else {
+                            enfocar(secciones);
+                        }
+                    }));
         }
         if (hoy.cortes() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.cortes(), palabra(hoy.cortes(), "corte no cuadró hoy", "cortes no cuadraron hoy")
                     + (hoy.faltante() < 0 ? " (faltan " + com.cremerias.puntoventa.util.Dinero.formatear(-hoy.faltante()) + ")" : ""),
                     "Ver por qué", () -> a.irA().accept("cortes")));
+        }
+        if (hoy.sinCerrar() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, hoy.sinCerrar(), palabra(hoy.sinCerrar(), "caja sigue abierta desde otro día: falta su corte",
+                    "cajas siguen abiertas desde otro día: falta su corte"), "Ver cuáles", () -> a.irA().accept("cortes")));
         }
         if (!p.ordenes().isEmpty()) {
             t.add(new Tarea(Grupo.URGENTE, p.ordenes().size(), palabra(p.ordenes().size(), "sucursal pide mercancía",
@@ -338,7 +345,7 @@ public class AvisosPagina extends Pagina {
             t.add(new Tarea(Grupo.CAPTURAR, p.sinCosto(), palabra(p.sinCosto(),
                     "producto sin compra registrada: no se sabe cuánto se gana",
                     "productos sin compra registrada: no se sabe cuánto se gana"), "Registrar su compra",
-                    () -> a.irA().accept("compras")));
+                    () -> a.irA().accept("compras#nueva")));
         }
         if (!p.sinVenta().isEmpty()) {
             t.add(new Tarea(Grupo.SEGUIR, p.sinVenta().size(), palabra(p.sinVenta().size(), "producto no se vende desde hace días",
@@ -459,6 +466,14 @@ public class AvisosPagina extends Pagina {
         } catch (RuntimeException e) {
             cortes = -1;
         }
+        int sinCerrar = -1;
+        try {
+            java.time.Instant inicioDeHoy = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+            sinCerrar = (int) a.ctx().caja().abiertosDeSucursal(null).stream()
+                    .filter(r -> r.turno().abiertoEn().isBefore(inicioDeHoy)).count();
+        } catch (RuntimeException e) {
+            // Sin ese dato no se muestra.
+        }
         int cajas = -1;
         int envios = -1;
         try {
@@ -474,7 +489,7 @@ public class AvisosPagina extends Pagina {
         } catch (Exception e) {
             // La nube aún no tiene rutas o no hay internet.
         }
-        return new Hoy(cortes, faltante, cajas, envios);
+        return new Hoy(cortes, faltante, cajas, envios, sinCerrar);
     }
 
     private Node todoAlDia() {

@@ -232,10 +232,13 @@ public class ProductosSucursalPagina extends Pagina {
                 .ayuda("Precio actual de la presentación principal (de lo más antiguo que le queda).").columna());
         columnasPrecios.add(secundaria(tabla.textoLargo("Otros precios", ProductosSucursalPagina::otrosPrecios).ancho(200)
                 .columna()));
-        columnasPrecios.add(secundaria(tabla.dinero("Costo promedio", FilaDetallada::costoPromedioCentavos).ancho(132)
+        columnasPrecios.add(secundaria(tabla.dinero("Costo", FilaDetallada::costoPromedioCentavos).ancho(132)
                 .ayuda("Valor del inventario entre la existencia.").columna()));
-        columnasPrecios.add(secundaria(tabla.dinero("Valor del inventario", FilaDetallada::valorInventarioCentavos).ancho(150)
+        columnasPrecios.add(secundaria(tabla.dinero("Valor total", FilaDetallada::valorInventarioCentavos).ancho(150)
                 .ayuda("Lo que hay, a lo que costó.").columna()));
+
+        columnasPrecios.add(tabla.acciones(TablaDatos.Accion.<FilaDetallada>boton("mdi2t-tag-outline", "Cambiar precio",
+                this::cambiarPrecio).si(f -> !f.fila().precios().isEmpty())).columna());
 
         // Ventas y rotación
         columnasVentas.add(tabla.cantidad("Vendido", FilaDetallada::cantidadVendida, f -> f.fila().producto().unidad())
@@ -280,6 +283,10 @@ public class ProductosSucursalPagina extends Pagina {
         StackPane zona = new StackPane(maestro, limites.nodo());
         pagina.getChildren().addAll(barraVistas, zona);
         return Ui.ajustable(pagina, zona, 320);
+    }
+
+    private void cambiarPrecio(FilaDetallada f) {
+        DialogoPrecioEnTienda.mostrar(a, f, sucursal.getItems().stream().filter(s -> s.id() != null).toList(), this::cargar);
     }
 
     /** Las vistas comparten la sucursal: lo que se elige en una se conserva al pasar a la otra. */
@@ -465,7 +472,7 @@ public class ProductosSucursalPagina extends Pagina {
         long valor = tabla.visibles().stream().mapToLong(FilaDetallada::valorInventarioCentavos).sum();
         barra.exportar(tabla, "Productos por sucursal");
         barra.imprimir(Formatos.fechaHoy());
-        barra.setResultados(cuantos() + " · Inventario " + Dinero.formatear(valor));
+        barra.setResultados(cuantos() + " · " + Dinero.formatear(valor));
     }
 
     /**
@@ -477,7 +484,7 @@ public class ProductosSucursalPagina extends Pagina {
         long todos = distintos(tabla.datos(), f -> f.fila().producto().id());
         long sucursales = distintos(tabla.visibles(), f -> f.sucursal().id());
         return (vistos == todos ? "" : Texto.numero(vistos) + " de ") + Texto.plural(todos, "producto", "productos")
-                + (sucursales > 1 ? " en " + sucursales + " sucursales" : "");
+                + (sucursales > 1 ? " en " + sucursales + " tiendas" : "");
     }
 
     private static long distintos(List<FilaDetallada> filas, java.util.function.Function<FilaDetallada, String> clave) {
@@ -486,7 +493,8 @@ public class ProductosSucursalPagina extends Pagina {
 
     private static String detalleProducto(ProductoCatalogo p) {
         String codigos = Formatos.codigos(p, true);
-        return (codigos.isBlank() ? "" : codigos + " · ") + Formatos.seVende(p.unidad());
+        return (p.activo() ? "" : "Deshabilitado · ") + (codigos.isBlank() ? "" : codigos + " · ")
+                + Formatos.seVende(p.unidad());
     }
 
     private static String textoEstado(EstadoInventario e) {
@@ -556,8 +564,7 @@ public class ProductosSucursalPagina extends Pagina {
                 : "Se le pone al surtirlo por primera vez.", "campo-ayuda") : PanelDetalle.lista(filasPrecio));
         if (!filasPrecio.isEmpty()) {
             Button cambiar = Ui.secundario("Cambiar precio…", "mdi2t-tag-outline");
-            cambiar.setOnAction(e -> DialogoPrecioEnTienda.mostrar(a, f,
-                    sucursal.getItems().stream().filter(s -> s.id() != null).toList(), this::cargar));
+            cambiar.setOnAction(e -> cambiarPrecio(f));
             precios.getChildren().add(cambiar);
         }
         VBox costos = PanelDetalle.seccion("Costo",

@@ -68,6 +68,8 @@ class LecturaCodigoTest {
     void loQueNoExisteOEstaDadoDeBajaNoSeReconoce() {
         assertTrue(LecturaCodigo.interpretar("0000", catalogo).isEmpty());
         assertTrue(LecturaCodigo.interpretar("7509999999999", catalogo).isEmpty());
+        assertEquals("viejo", LecturaCodigo.interpretarAlContar("7509999999999", catalogo).orElseThrow().producto().id(),
+                "lo que quedó en el estante sí se puede contar");
         assertTrue(LecturaCodigo.interpretar("  ", catalogo).isEmpty());
         assertTrue(LecturaCodigo.interpretar("0*7501000000011", catalogo).isEmpty());
     }

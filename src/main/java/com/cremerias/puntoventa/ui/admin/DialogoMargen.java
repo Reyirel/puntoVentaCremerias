@@ -65,6 +65,10 @@ final class DialogoMargen {
             porcentaje.setText(actual.porcentaje().stripTrailingZeros().toPlainString());
         }
         vista.run();
+        // La otra forma de calcular solo se enseña a quien ya la usa: aquí basta el porcentaje.
+        boolean sobreElPrecio = actual != null && actual.tipo() == ReglaPrecio.Tipo.MARGEN_PRECIO;
+        tipo.setVisible(sobreElPrecio);
+        tipo.setManaged(sobreElPrecio);
         d.setContenido(tipo, campo, resumen, Ui.texto("Vale para todos los productos y sucursales. Si alguno lleva otro "
                 + "porcentaje, ponlo en «Cambiar precios».", "campo-ayuda"));
         Runnable guardar = () -> {

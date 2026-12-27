@@ -88,18 +88,14 @@ public class AsistenciaPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(Persona::usuarioId);
-        tabla.dosLineas("Empleado", Persona::nombre, Persona::sucursal).flexible(220);
-        tabla.texto("Vino", p -> Texto.plural(p.vino(), "día", "días")).ancho(84);
+        tabla.dosLineas("Empleado", Persona::nombre, p -> p.sucursal() + (p.conHorario() ? "" : " · sin horario")).flexible(240);
+        tabla.texto("Vino", p -> Texto.plural(p.vino(), "día", "días")).ancho(90);
         tabla.etiqueta("Faltas", Persona::faltas, v -> v == 0 ? "Ninguna" : Texto.plural(v, "falta", "faltas"),
-                v -> v == 0 ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.PELIGRO).ancho(106);
-        tabla.etiqueta("Retardos", Persona::retardos, v -> v == 0 ? "Ninguno" : Texto.plural(v, "retardo", "retardos"),
-                v -> v == 0 ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.AVISO).ancho(118);
-        var tiempo = tabla.texto("Tiempo tarde", p -> p.minutosTarde() == 0 ? "—" : duracion(p.minutosTarde())).ancho(118);
+                v -> v == 0 ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.PELIGRO).ancho(116);
+        tabla.etiqueta("Llegó tarde", Persona::minutosTarde, v -> v == 0 ? "Nunca" : duracion(v) + " en total",
+                v -> v == 0 ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.AVISO).ancho(170);
         var antes = tabla.texto("Salió antes", p -> p.salidasAntes() == 0 ? "—"
-                : Texto.plural(p.salidasAntes(), "vez", "veces")).ancho(104);
-        var horario = tabla.etiqueta("Horario", p -> p.conHorario() ? 0 : 1, v -> v == 0 ? "Con horario" : "Sin horario",
-                v -> v == 0 ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(124)
-                .ayuda("Sin horario no se puede saber si llegó tarde o faltó.");
+                : Texto.plural(p.salidasAntes(), "vez", "veces")).ancho(120);
         tabla.setVacio(new EstadoVacio("mdi2a-account-clock-outline", "No hay empleados.",
                 "Dalos de alta en «Usuarios y horarios»."));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos a nadie con esos filtros.", () -> {
@@ -121,9 +117,7 @@ public class AsistenciaPagina extends Pagina {
         maestro.setAlCerrar(() -> tabla.tabla().requestFocus());
         maestro.setAnchoCompleto(tabla.anchoNecesario());
         maestro.tablaReducidaProperty().addListener((o, x, reducida) -> {
-            tiempo.columna().setVisible(!reducida);
             antes.columna().setVisible(!reducida);
-            horario.columna().setVisible(!reducida);
         });
         pagina.getChildren().add(maestro);
         return Ui.ajustable(pagina, maestro, 320);
@@ -217,7 +211,9 @@ public class AsistenciaPagina extends Pagina {
             return "Llegó a las " + d.llegada() + " y espera permiso";
         }
         String salida = d.sigueDentro() ? " · sigue dentro" : d.salida() == null ? " · no cerró su sesión" : " a " + d.salida();
-        return d.llegada() + salida + (d.minutosAntes() > 0 ? " · salió " + duracion(d.minutosAntes()) + " antes" : "");
+        return d.llegada() + salida + (d.minutosAntes() > 0 ? " · salió " + duracion(d.minutosAntes()) + " antes" : "")
+                + d.fuera().stream().map(r -> " · fuera de " + r.de() + " a " + r.a() + " (" + duracion(r.minutos()) + ")")
+                .collect(java.util.stream.Collectors.joining());
     }
 
     static String duracion(long minutos) {

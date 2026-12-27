@@ -109,7 +109,7 @@ final class DialogoDondeSeVende {
                 + " · marca las sucursales que lo venden y pon cuánto debe tener cada una.",
                 "mdi2s-storefront-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(720);
-        String unidad = Cantidades.unidadCaptura(p.unidad());
+        String unidad = p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kilos" : "piezas";
         List<Fila> filas = datos.sucursales().stream().map(x -> new Fila(x, p)).toList();
         boolean unicaSinMarcar = filas.size() == 1 && !filas.getFirst().dato.asignado();
         if (unicaSinMarcar) {
@@ -165,8 +165,9 @@ final class DialogoDondeSeVende {
                 }
                 d.limpiarError();
                 marcadas.forEach(f -> {
-                    f.minimo.setText(minimo);
-                    f.maximo.setText(maximo);
+                    // Igual que en «Poner mínimos y máximos»: 5 son 5 kilos, no 5 gramos.
+                    f.minimo.setText(Cantidades.aCaptura(p.unidad(), new java.math.BigDecimal(minimo)));
+                    f.maximo.setText(Cantidades.aCaptura(p.unidad(), new java.math.BigDecimal(maximo)));
                 });
             });
             contenido.add(mismo);

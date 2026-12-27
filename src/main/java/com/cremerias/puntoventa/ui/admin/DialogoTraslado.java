@@ -38,7 +38,15 @@ final class DialogoTraslado {
     private DialogoTraslado() {
     }
 
+    /** Un envío ya llenado: solo falta revisarlo. */
+    record Propuesta(String origenId, String destinoId, String productoId, BigDecimal cantidad) {
+    }
+
     static void mostrar(AdminContexto a, Runnable alGuardar) {
+        mostrar(a, null, alGuardar);
+    }
+
+    static void mostrar(AdminContexto a, Propuesta propuesta, Runnable alGuardar) {
         Cargador.ejecutar(() -> {
             List<Sucursal> tiendas = a.admin().sucursales().activas();
             Map<String, Long> deudas = tiendas.stream().collect(Collectors.toMap(Sucursal::id,
@@ -49,11 +57,11 @@ final class DialogoTraslado {
                 a.avisos().info("Hacen falta dos sucursales para mandar de una a otra.");
                 return;
             }
-            abrir(a, datos, alGuardar);
+            abrir(a, datos, propuesta, alGuardar);
         }, e -> a.avisos().error("No se pudo abrir el envío: " + AdminContexto.mensaje(e)));
     }
 
-    private static void abrir(AdminContexto a, Datos datos, Runnable alGuardar) {
+    private static void abrir(AdminContexto a, Datos datos, Propuesta propuesta, Runnable alGuardar) {
         Dialogo d = new Dialogo("Mandar de una tienda a otra",
                 "Sale de una y entra a la otra. La que recibe lo confirma en «Recepción», como un surtido.",
                 "mdi2s-swap-horizontal", Dialogo.Tono.ACENTO);
@@ -203,6 +211,15 @@ final class DialogoTraslado {
         d.agregarBoton("Mandar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(origen);
+        if (propuesta != null) {
+            datos.tiendas().stream().filter(s -> s.id().equals(propuesta.origenId())).findFirst().ifPresent(origen::setValue);
+            datos.tiendas().stream().filter(s -> s.id().equals(propuesta.destinoId())).findFirst().ifPresent(destino::setValue);
+            datos.productos().stream().filter(p -> p.id().equals(propuesta.productoId())).findFirst().ifPresent(p -> {
+                producto.setValue(p);
+                cantidad.setText(Cantidades.aCaptura(p.unidad(), propuesta.cantidad()));
+                accionAgregar.run();
+            });
+        }
         d.vigilarCambios(origen, destino, deuda);
         a.dialogos().mostrar(d);
     }

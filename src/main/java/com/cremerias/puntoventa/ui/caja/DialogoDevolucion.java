@@ -216,6 +216,10 @@ final class DialogoDevolucion {
         for (DevolucionService.Metodo m : DevolucionService.Metodo.values()) {
             metodo.opcion(m, m.nombre());
         }
+        // Se regresa como pagó: antes siempre proponía efectivo y descuadraba la caja si había sido con tarjeta.
+        if (venta.pagoUnico() != null) {
+            metodo.setValor(venta.pagoUnico());
+        }
         tipo.valorProperty().addListener((o, a, b) -> {
             boolean cambio = b == DevolucionService.Tipo.CAMBIO;
             ayudaTipo.setText(cambio ? "Registra lo que regresa; luego cobra los productos nuevos como una venta normal y "

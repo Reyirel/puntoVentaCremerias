@@ -89,6 +89,7 @@ public class CompletarDatosService {
 
     /** Pone el código de barras escaneado. Si ya lo tiene otro producto, lo dice y no guarda. */
     public void ponerCodigo(Pendiente p, String codigo, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         String limpio = codigo == null ? "" : codigo.strip();
         if (limpio.isEmpty()) {
             throw new IllegalArgumentException("Escanea el código o escríbelo.");
@@ -112,6 +113,7 @@ public class CompletarDatosService {
 
     /** Pone la categoría (si no existe, se crea con ese nombre). */
     public void ponerCategoria(Pendiente p, String categoria, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         if (categoria == null || categoria.isBlank()) {
             throw new IllegalArgumentException("Elige la categoría.");
         }

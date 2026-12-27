@@ -10,7 +10,6 @@ import com.cremerias.puntoventa.repository.ProductoRepository;
 import com.cremerias.puntoventa.service.admin.ProductoAdminService;
 import com.cremerias.puntoventa.ui.componentes.CampoMasa;
 import com.cremerias.puntoventa.ui.componentes.Campos;
-import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
@@ -123,7 +122,7 @@ final class DialogoProducto {
         TextField marca = new TextField(!conBase || base.marca() == null ? "" : base.marca());
         marca.setPromptText("Ej. Lala");
         TextField clave = new TextField(nuevo || p.clave() == null ? "" : p.clave());
-        clave.setPromptText("Opcional · PLU de báscula");
+        clave.setPromptText("Opcional · la de la báscula");
         TextField codigoInventario = new TextField(nuevo || p.codigoInventario() == null ? "" : p.codigoInventario());
         codigoInventario.setPromptText("Opcional · control interno");
         TextField claveSat = new TextField(!conBase ? "" : a.admin().clavesSat().de(base.id()).orElse(""));
@@ -142,7 +141,11 @@ final class DialogoProducto {
         if (!nuevo) {
             campoUnidad.ayuda("No se puede cambiar: alteraría las existencias registradas.");
         }
-        ComboBox<Disponibilidad> disponibilidad = new ComboBox<>(FXCollections.observableArrayList(Disponibilidad.values()));
+        ComboBox<Disponibilidad> disponibilidad = new ComboBox<>(FXCollections.observableArrayList(
+                Disponibilidad.REGULAR, Disponibilidad.TEMPORADA));
+        if (conBase && base.disponibilidad() == Disponibilidad.EDICION_ESPECIAL) {
+            disponibilidad.getItems().add(Disponibilidad.EDICION_ESPECIAL);
+        }
         disponibilidad.setValue(conBase ? base.disponibilidad() : Disponibilidad.REGULAR);
         ToggleSwitch merma = new ToggleSwitch("Sujeto a merma: pierde peso al limpiarlo o cortarlo (ej. jamón, queso)");
         merma.setSelected(conBase && base.sujetoMerma());
@@ -192,7 +195,7 @@ final class DialogoProducto {
         plazo.setPrefColumnCount(5);
         ComboBox<AvisoSinVenta.Unidad> unidadPlazo = new ComboBox<>(
                 FXCollections.observableArrayList(AvisoSinVenta.Unidad.values()));
-        unidadPlazo.setValue(avisoActual == null ? AvisoSinVenta.Unidad.MINUTOS : avisoActual.unidad());
+        unidadPlazo.setValue(avisoActual == null ? AvisoSinVenta.Unidad.DIAS : avisoActual.unidad());
         unidadPlazo.setPrefWidth(130);
         CheckBox avisarAdmin = new CheckBox("Administrador");
         CheckBox avisarSupervisor = new CheckBox("Supervisor");
@@ -314,10 +317,10 @@ final class DialogoProducto {
         actualizarGramaje.run();
         // Lo demás casi nunca hace falta: queda guardado en «Más opciones» y sale abierto solo si ya tiene algo.
         VBox masOpciones = new VBox(14,
-                Formulario.seccionSeparada("Claves y disponibilidad", null,
-                        Formulario.fila(Formulario.campo("Clave / PLU", clave),
+                Formulario.seccionSeparada("Claves y temporada", null,
+                        Formulario.fila(Formulario.campo("Clave corta", clave),
                                 Formulario.campo("Código de inventario", codigoInventario),
-                                Formulario.campo("Disponibilidad", disponibilidad)), campoSat),
+                                Formulario.campo("¿Cuándo se vende?", disponibilidad)), campoSat),
                 seccionTemporada, seccionMerma, seccionAviso);
         boolean kiloDistinto = unidad.getValor() == Unidad.KG && gramaje.gramos().map(g -> g.compareTo(UN_KILO) != 0).orElse(false);
         boolean abiertas = !clave.getText().isBlank() || !codigoInventario.getText().isBlank() || merma.isSelected()
@@ -328,7 +331,7 @@ final class DialogoProducto {
         Button verMas = Ui.boton("", abiertas ? "mdi2c-chevron-up" : "mdi2c-chevron-down", "flat");
         Runnable textoVerMas = () -> verMas.setText(masOpciones.isVisible()
                 ? "Ocultar más opciones"
-                : "Más opciones: clave, código de inventario, disponibilidad, temporada, merma y avisos");
+                : "Más opciones: clave, código de inventario, temporada, merma y avisos");
         textoVerMas.run();
         verMas.setOnAction(x -> {
             boolean ver = !masOpciones.isVisible();

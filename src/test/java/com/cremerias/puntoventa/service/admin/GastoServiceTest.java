@@ -144,6 +144,14 @@ class GastoServiceTest {
     }
 
     @Test
+    void laLuzTambienSeOfreceAunqueCambieDeMonto() {
+        Instant dia15 = YearMonth.of(2026, 11).atDay(15).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        gastos.guardar(new Gasto(null, null, matriz, dia15, CategoriaGasto.ELECTRICIDAD, TipoGasto.VARIABLE,
+                "Electricidad de noviembre", 120000, null, null, null), admin);
+        assertEquals(1, gastos.fijosPorRepetir(admin, matriz, YearMonth.of(2026, 12)).size());
+    }
+
+    @Test
     void elMontoDebeSerMayorACero() {
         Gasto invalido = new Gasto(null, null, matriz, hoy(), CategoriaGasto.RENTA, TipoGasto.FIJO,
                 "Renta", 0, null, null, null);

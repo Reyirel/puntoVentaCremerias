@@ -136,6 +136,8 @@ public class CajaController {
     private Turno turno;
     /** Devolución tipo «cambio» que se liga a la siguiente venta que se cobre. */
     private String cambioPendiente;
+    /** El cambio que acompaña a cada venta en espera: al recuperarla sigue siendo suyo y no del cliente de en medio. */
+    private final java.util.Map<String, String> cambiosEnEspera = new java.util.HashMap<>();
     private BigDecimal multiplicadorPendiente;
     private boolean restaurando;
     private Label textoRecuperar;
@@ -453,6 +455,10 @@ public class CajaController {
         CeldaCantidad() {
             piezas.setAlignment(Pos.CENTER_LEFT);
             valor.getStyleClass().add("celda-cantidad-valor");
+            // Para llevar 24 se toca el número y se escribe, en vez de pulsar + muchas veces.
+            valor.setCursor(javafx.scene.Cursor.HAND);
+            valor.setTooltip(new javafx.scene.control.Tooltip("Toca para escribir la cantidad"));
+            valor.setOnMouseClicked(e -> editarCantidad(getItem()));
             peso.getStyleClass().addAll("boton-peso");
             peso.setGraphic(new FontIcon("mdi2s-scale-balance"));
             peso.setFocusTraversable(false);
@@ -571,7 +577,7 @@ public class CajaController {
 
             Label precio = new Label(Dinero.formatear(p.precioCentavos()));
             precio.getStyleClass().add("resultado-precio");
-            Label unidad = new Label(p.unidad() == Unidad.KG ? "por kg" : "por pieza");
+            Label unidad = new Label("por " + p.seCobraPor());
             unidad.getStyleClass().add("resultado-unidad");
             VBox precios = new VBox(0, precio, unidad);
             precios.setAlignment(Pos.CENTER_RIGHT);
@@ -656,7 +662,7 @@ public class CajaController {
             Label tecla = new Label(a.tecla());
             tecla.getStyleClass().add("kbd");
             tecla.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            HBox contenido = new HBox(10, new FontIcon(a.icono()), texto, new Spacer(), tecla);
+            HBox contenido = new HBox(8, new FontIcon(a.icono()), texto, new Spacer(), tecla);
             contenido.setAlignment(Pos.CENTER_LEFT);
             Button boton = new Button(null, contenido);
             boton.getStyleClass().add("boton-accion");
@@ -670,7 +676,7 @@ public class CajaController {
             // El texto va dentro del gráfico: sin esto un lector de pantalla no sabría qué botón es.
             boton.setAccessibleText(a.texto() + " (" + a.tecla() + "): " + a.ayuda());
             boton.setOnAction(e -> a.hacer().run());
-            contenido.prefWidthProperty().bind(boton.widthProperty().subtract(28));
+            contenido.prefWidthProperty().bind(boton.widthProperty().subtract(24));
             if ("F4".equals(a.tecla())) {
                 textoRecuperar = texto;
             }
@@ -1040,8 +1046,7 @@ public class CajaController {
 
     private void mostrarUltimo(Producto producto, BigDecimal cantidad, long importe, String precioCaja) {
         ultimoNombre.setText(producto.nombre());
-        String piezas = producto.unidad().formatear(cantidad)
-                + (producto.unidad() == Unidad.PZA ? (cantidad.compareTo(BigDecimal.ONE) == 0 ? " pza" : " pzas") : "");
+        String piezas = producto.cuantos(cantidad);
         // Con precio de caja el importe no es cantidad × precio de pieza: se dice por qué.
         ultimoDetalle.setText(precioCaja != null ? piezas + "  ·  con precio de caja"
                 : piezas + "  ×  " + Dinero.formatear(producto.precioCentavos())
@@ -1312,25 +1317,33 @@ public class CajaController {
             avisos.info("No hay una venta en curso para poner en espera.");
             return;
         }
-        DialogoTexto.mostrar(dialogos, "Poner venta en espera", "Atiende a otro cliente y retómala después con F4.",
-                "mdi2p-pause-circle-outline", "Nota para identificarla (opcional)", "Ej. Señora de la bolsa roja",
-                false, "Poner en espera", nota -> {
-                    try {
-                        ctx.ventasEspera().ponerEnEspera(sesion.usuario().id(), nota.isBlank() ? null : nota,
-                                List.copyOf(carrito.lineas()));
-                    } catch (RuntimeException e) {
-                        log.error("No se pudo guardar la venta en espera", e);
-                        avisos.error("No se pudo poner en espera: " + mensaje(e));
-                        return;
-                    }
-                    restaurando = true;
-                    vaciarCarrito();
-                    restaurando = false;
-                    ocultarUltimo();
-                    actualizarContadorEspera();
-                    avisos.exito("Venta en espera. Recupérala con F4.");
-                    enfocarBusqueda();
-                });
+        if (guardarEnEspera()) {
+            avisos.exito("Venta en espera. Recupérala con F4.");
+            enfocarBusqueda();
+        }
+    }
+
+    /** Aparta la venta de la pantalla, sin preguntar nada: en la lista se reconoce por su primer producto. */
+    private boolean guardarEnEspera() {
+        String id;
+        try {
+            id = ctx.ventasEspera().ponerEnEspera(sesion.usuario().id(), carrito.lineas().getFirst().producto().nombre(),
+                    List.copyOf(carrito.lineas()));
+        } catch (RuntimeException e) {
+            log.error("No se pudo guardar la venta en espera", e);
+            avisos.error("No se pudo poner en espera: " + mensaje(e));
+            return false;
+        }
+        if (cambioPendiente != null) {
+            cambiosEnEspera.put(id, cambioPendiente);
+            cambioPendiente = null;
+        }
+        restaurando = true;
+        vaciarCarrito();
+        restaurando = false;
+        ocultarUltimo();
+        actualizarContadorEspera();
+        return true;
     }
 
     private void recuperarEspera() {
@@ -1342,32 +1355,22 @@ public class CajaController {
             avisos.info("No hay ventas en espera.");
             return;
         }
-        if (!carrito.vacio()) {
-            // Antes había que poner la actual en espera a mano (F3) y luego volver a F4: se guarda sola.
-            // La lista se leyó antes, así que la que se acaba de guardar no aparece para elegir.
-            try {
-                ctx.ventasEspera().ponerEnEspera(sesion.usuario().id(), null, List.copyOf(carrito.lineas()));
-            } catch (RuntimeException e) {
-                log.error("No se pudo guardar la venta en espera", e);
-                avisos.error("No se pudo guardar la venta actual: " + mensaje(e));
+        DialogoVentasEspera.mostrar(dialogos, ventas, v -> {
+            // La que estaba en pantalla se aparta sola, y solo si de verdad se eligió otra: mirar la lista no la mueve.
+            boolean habiaOtra = !carrito.vacio();
+            if (habiaOtra && !guardarEnEspera()) {
                 return;
             }
-            restaurando = true;
-            vaciarCarrito();
-            restaurando = false;
-            ocultarUltimo();
-            actualizarContadorEspera();
-            avisos.info("La venta que tenías quedó en espera; la recuperas con F4.");
-        }
-        DialogoVentasEspera.mostrar(dialogos, ventas, v -> {
             cargarRenglones(ctx.ventasEspera().recuperar(v.id()));
+            cambioPendiente = cambiosEnEspera.remove(v.id());
             actualizarContadorEspera();
-            avisos.exito("Venta recuperada.");
+            avisos.exito(habiaOtra ? "Venta recuperada. La que tenías quedó en espera." : "Venta recuperada.");
             enfocarBusqueda();
         }, v -> DialogoConfirmacion.mostrar(dialogos, "¿Descartar la venta en espera?",
                 "Se eliminará la venta pausada" + (v.nota() != null ? " \"" + v.nota() + "\"" : "") + ".",
                 "Descartar", true, () -> {
                     ctx.ventasEspera().descartar(v.id());
+                    cambiosEnEspera.remove(v.id());
                     actualizarContadorEspera();
                     avisos.info("Venta en espera descartada.");
                 }));
@@ -1519,7 +1522,7 @@ public class CajaController {
         DialogoTexto.motivo(dialogos, "Cancelar venta " + venta.folio(),
                 "Total " + Dinero.formatear(venta.totalCentavos()) + ". Los productos regresarán al inventario.",
                 "mdi2c-close-circle-outline", "Motivo de la cancelación", "Ej. El cliente devolvió la mercancía",
-                "Continuar", List.of("Se cobró dos veces", "Producto equivocado", "El cliente ya no lo quiso"),
+                "Continuar", List.of("El cliente no se lo llevó", "Se cobró dos veces", "Producto equivocado", "Ya no lo quiso"),
                 motivo -> autorizar("cancelar la venta " + venta.folio(), autorizador -> {
                             try {
                                 ctx.ventas().cancelar(venta.id(), turno, sesion.usuario(), autorizador, motivo);
@@ -1555,7 +1558,7 @@ public class CajaController {
             return;
         }
         long disponible = ctx.caja().resumen(turno).efectivoEsperado();
-        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), proveedoresActivos(), (tipo, monto, concepto) -> {
+        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), sesion.usuario().rol() == Rol.CAJERO, proveedoresActivos(), (tipo, monto, concepto) -> {
             if (tipo == TipoMovimiento.RETIRO) {
                 autorizar("retiro de " + Dinero.formatear(monto),
                         autorizador -> registrarMovimiento(tipo, monto, concepto, autorizador));
@@ -1588,8 +1591,12 @@ public class CajaController {
      * Después del corte no se abre otro turno: quedaría uno vacío a nombre de quien ya se va y el siguiente
      * encontraría la caja ocupada. Si vuelve a vender, se abre solo.
      */
-    private void turnoTerminado() {
+    private void turnoTerminado(Turno cerrado) {
         enfocarBusqueda();
+        if (!cerrado.usuarioId().equals(sesion.usuario().id())) {
+            avisos.exito("Se hizo el corte de " + cerrado.usuarioNombre() + ". Ya puedes vender en tu propio turno.");
+            return;
+        }
         avisos.conAccion("Tu turno quedó cerrado. Si vuelves a vender, se abre otro solo.", "Cerrar sesión",
                 navegador::cerrarSesion);
     }
@@ -1603,6 +1610,10 @@ public class CajaController {
         return false;
     }
 
+    private static boolean deOtroDia(Turno t) {
+        return t.abiertoEn().atZone(ZoneId.systemDefault()).toLocalDate().isBefore(java.time.LocalDate.now());
+    }
+
     private void corteCaja() {
         if (sinTurnoQueVer() || !cajaAbierta()) {
             return;
@@ -1611,11 +1622,26 @@ public class CajaController {
             avisos.advertencia("Cobra, cancela o pon en espera la venta actual antes del corte.");
             return;
         }
-        ResumenTurno resumen = ctx.caja().resumen(turno);
+        hacerCorte(turno);
+    }
+
+    /** Quien solo vende hace su propio corte; el de otra persona lo hace ella o un supervisor. */
+    private boolean puedeCortar(Turno t) {
+        return sesion.usuario().rol() != Rol.CAJERO || t.usuarioId().equals(sesion.usuario().id());
+    }
+
+    private void hacerCorte(Turno t) {
+        if (!puedeCortar(t)) {
+            // Se dice antes de contar el cajón: antes lo rechazaba al final y se perdía todo el conteo.
+            avisos.advertencia("Este turno es de " + t.usuarioNombre() + ": su corte lo hace " + t.usuarioNombre()
+                    + " o un supervisor.");
+            return;
+        }
+        ResumenTurno resumen = ctx.caja().resumen(t);
         DialogoCorte.mostrar(dialogos, resumen, deSucursal(), (contado, notas) -> {
             ResumenTurno final_;
             try {
-                final_ = ctx.caja().cerrar(turno, contado, notas, sesion.usuario());
+                final_ = ctx.caja().cerrar(t, contado, notas, sesion.usuario());
             } catch (RuntimeException e) {
                 log.error("No se pudo cerrar el turno", e);
                 avisos.error("No se pudo cerrar el turno: " + mensaje(e));
@@ -1632,7 +1658,7 @@ public class CajaController {
                     deSucursal() ? "Contaste " + Dinero.formatear(contado) + ". La sede principal lo revisa."
                             : diferencia == 0 ? "La caja cuadró exacto." : (diferencia < 0 ? "Faltante de " : "Sobrante de ")
                             + Dinero.formatear(Math.abs(diferencia)),
-                    texto, this::turnoTerminado);
+                    texto, () -> turnoTerminado(t));
         });
     }
 
@@ -1656,14 +1682,19 @@ public class CajaController {
         if (t.usuarioId().equals(sesion.usuario().id())) {
             turno = t;
             iniciarTurno();
+            if (deOtroDia(t)) {
+                avisos.conAccion("Tu caja sigue abierta desde otro día: haz su corte antes de seguir vendiendo.", "Hacer corte",
+                        this::corteCaja);
+            }
             return;
         }
         actualizarInfoTurno();
         Dialogo d = new Dialogo("Caja con turno abierto",
-                "El turno de " + t.usuarioNombre() + " sigue abierto desde las "
-                        + HORA.format(t.abiertoEn().atZone(ZoneId.systemDefault())) + ".",
+                "El turno de " + t.usuarioNombre() + (deOtroDia(t) ? " sigue abierto desde otro día."
+                        : " sigue abierto desde las " + HORA.format(t.abiertoEn().atZone(ZoneId.systemDefault())) + "."),
                 "mdi2a-alert-outline", Dialogo.Tono.ADVERTENCIA);
-        Label texto = new Label("Para vender con tu propio turno, primero haz el corte del de " + t.usuarioNombre()
+        Label texto = new Label((puedeCortar(t) ? "Para vender con tu propio turno, primero haz el corte del de " + t.usuarioNombre()
+                : "Para vender con tu propio turno, pídele a un supervisor que haga el corte del de " + t.usuarioNombre())
                 + ". Si solo lo vas a cubrir un rato, vende en su turno: lo que cobres se suma a su corte.");
         texto.setWrapText(true);
         texto.getStyleClass().add("dialogo-texto");
@@ -1673,12 +1704,12 @@ public class CajaController {
             navegador.cerrarSesion();
         }, "flat");
         d.separarBotones();
-        d.agregarBoton("Hacer su corte", "mdi2c-calculator-variant-outline", () -> {
-            d.cerrar();
-            turno = t;
-            iniciarTurno();
-            corteCaja();
-        }, "");
+        if (puedeCortar(t)) {
+            d.agregarBoton("Hacer su corte", "mdi2c-calculator-variant-outline", () -> {
+                d.cerrar();
+                hacerCorte(t);
+            }, "");
+        }
         Button continuar = d.agregarBoton("Vender en su turno", null, () -> {
             d.cerrar();
             turno = t;
@@ -1815,6 +1846,7 @@ public class CajaController {
         }
         avisoOfertarTitulo.setText(sinVenta.size() == 1 ? "1 producto para ofertar"
                 : sinVenta.size() + " productos para ofertar");
+        avisoOfertar.setAccessibleText(avisoOfertarTitulo.getText());
         avisoOfertar.setVisible(!sinVenta.isEmpty());
 
         Set<String> actuales = new HashSet<>();

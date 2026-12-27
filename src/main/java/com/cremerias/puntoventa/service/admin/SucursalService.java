@@ -214,6 +214,21 @@ public class SucursalService {
         Permisos.exigirAdministrador(quien, "eliminar sucursales");
         return database.enTransaccion(c -> {
             validarSinCajasAbiertas(c, sucursal);
+            // Lo que tenga o deba se perdería de vista: primero se regresa y se liquida.
+            if (CreditoService.saldo(c, sucursal.id()) > 0) {
+                throw new IllegalStateException("La sucursal todavía le debe al almacén. Registra su abono o deshabilítala.");
+            }
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT 1 FROM movimientos_inventario WHERE sucursal_id = ?
+                    GROUP BY producto_id HAVING SUM(cantidad) > 0.0005 LIMIT 1""")) {
+                ps.setString(1, sucursal.id());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        throw new IllegalStateException("La sucursal todavía tiene mercancía. Mándala a otra tienda o "
+                                + "regrésala al almacén, o deshabilita la sucursal.");
+                    }
+                }
+            }
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT COUNT(*) FROM usuarios WHERE sucursal_id = ? AND eliminado_en IS NULL")) {
                 ps.setString(1, sucursal.id());

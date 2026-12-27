@@ -23,7 +23,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 public class Avisos {
 
     private static final Duration DURACION = Duration.seconds(4);
-    private static final Duration DURACION_CON_ACCION = Duration.seconds(7);
+    private static final Duration DURACION_CON_ACCION = Duration.seconds(12);
     private static final Duration DURACION_ERROR = Duration.seconds(7);
     private static final int MAXIMO = 4;
 

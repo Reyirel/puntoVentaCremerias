@@ -71,6 +71,7 @@ public class MenuLateral extends VBox {
     }
     private final ReadOnlyStringWrapper grupoActual = new ReadOnlyStringWrapper("");
     private final ReadOnlyStringWrapper paginaActual = new ReadOnlyStringWrapper("");
+    private final ScrollPane desplazable = new ScrollPane();
     private final BooleanProperty compacto = new SimpleBooleanProperty(false);
     private final VBox textosMarca;
     private final Button alternar = new Button();
@@ -101,7 +102,7 @@ public class MenuLateral extends VBox {
         marca.getStyleClass().add("nav-marca");
 
         opciones.getStyleClass().add("nav-contenido");
-        ScrollPane desplazable = new ScrollPane(opciones);
+        desplazable.setContent(opciones);
         desplazable.getStyleClass().add("nav-scroll");
         desplazable.setFitToWidth(true);
         desplazable.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -318,6 +319,27 @@ public class MenuLateral extends VBox {
         ICONO_ACTUAL.set(o.icono());
         grupoActual.set(o.grupo());
         paginaActual.set(o.texto());
+        // Su grupo se acaba de abrir: se espera a que las opciones tomen su lugar.
+        javafx.application.Platform.runLater(() -> traerALaVista(o.boton()));
+    }
+
+    /** La opción abierta siempre se ve, aunque el menú sea más alto que la ventana. */
+    private void traerALaVista(ToggleButton boton) {
+        opciones.applyCss();
+        opciones.layout();
+        double alto = desplazable.getViewportBounds().getHeight();
+        double sobra = opciones.getHeight() - alto;
+        if (sobra <= 1 || !boton.isVisible()) {
+            return;
+        }
+        double desde = desplazable.getVvalue() * sobra;
+        double arriba = boton.getBoundsInParent().getMinY();
+        double abajo = boton.getBoundsInParent().getMaxY() + 8;
+        if (arriba < desde) {
+            desplazable.setVvalue(arriba / sobra);
+        } else if (abajo > desde + alto) {
+            desplazable.setVvalue(Math.min(1, (abajo - alto) / sobra));
+        }
     }
 
     /** Otras palabras con las que «Ir a…» encuentra esta sección, separadas con comas; en el menú no se ven. */

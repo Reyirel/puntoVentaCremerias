@@ -102,7 +102,7 @@ public class ConteoService {
             for (ProductoCatalogo p : productos.listar(c)) {
                 BigDecimal existencia = p.unidad().normalizar(existencias.getOrDefault(p.id(), BigDecimal.ZERO));
                 long venta = movido.getOrDefault(p.id(), 0L);
-                if (!p.activo() || existencia.signum() == 0 && venta <= 0) {
+                if (existencia.signum() == 0 && (!p.activo() || venta <= 0)) {
                     continue;
                 }
                 Instant ultimo = contado.get(p.id());

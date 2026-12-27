@@ -325,7 +325,8 @@ class AdministracionTest {
                         new SurtidoService.Linea(queso, BigDecimal.ONE,
                                 admin.surtidos().preciosSugeridos(matriz.id(), queso.id()))),
                 null, administrador, List.of(deLeche.id(), deQueso.id()));
-        assertEquals(0, admin.ordenes().contarPendientes());
+        // Del queso solo se mandó una parte y sigue en su mínimo: lo que falta se vuelve a pedir.
+        assertEquals(List.of(queso.id()), admin.ordenes().pendientes().stream().map(o -> o.productoId()).toList());
         assertTrue(admin.ordenes().atendidas().stream().allMatch(o -> "APROBADA".equals(o.estado())));
         assertEquals(2, admin.ordenes().atendidas().size());
         assertTrue(detalle.resumen().folio().startsWith("SUR-"));
@@ -518,10 +519,19 @@ class AdministracionTest {
     }
 
     @Test
-    void unProductoRegularNoSeDeshabilitaAMano() {
+    void unProductoYaUsadoSeDeshabilitaPeroNoSeElimina() {
         ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
-        assertThrows(IllegalArgumentException.class,
-                () -> admin.productos().cambiarActivo(leche, false, administrador));
+        assertThrows(IllegalStateException.class, () -> admin.productos().cambiarActivo(leche, false, null));
+        assertTrue(assertThrows(IllegalStateException.class, () -> admin.productos().eliminar(leche, administrador))
+                .getMessage().contains("deshabilítalo"));
+        admin.productos().cambiarActivo(leche, false, administrador);
+        ProductoCatalogo apagada = catalogoAdmin("Leche entera 1 L");
+        assertFalse(apagada.activo());
+        // Editarla no la vuelve a prender sin querer.
+        admin.productos().guardar(new ProductoAdminService.Datos(apagada.id(), apagada.nombre(), "Lácteos", null, null, null,
+                apagada.unidad(), false, Disponibilidad.REGULAR, null, apagada.presentaciones(), List.of(),
+                apagada.gramajeGramos(), null, null), administrador);
+        assertFalse(catalogoAdmin("Leche entera 1 L").activo());
     }
 
     @Test

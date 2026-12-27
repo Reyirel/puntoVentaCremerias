@@ -75,7 +75,7 @@ public class CompararPagina extends Pagina {
         tabla.setClave(c -> c.sucursal().id());
         tabla.texto("Sucursal", c -> c.sucursal().nombre()).flexible(170);
         tabla.dinero("Vendido", Comparacion::ahora).ancho(130).clase("columna-fuerte");
-        tabla.dinero("Antes", Comparacion::antes).ancho(130).ayuda("Hasta el mismo día, si el mes va corriendo.");
+        tabla.formato("Antes", Comparacion::antes, (c, v) -> v == 0 ? "—" : Dinero.formatear(v)).numero().ancho(130).ayuda("Hasta el mismo día, si el mes va corriendo.");
         tabla.etiqueta("Cambio", c -> c.cambioPct() == null ? Double.NEGATIVE_INFINITY : c.cambioPct(),
                 CompararPagina::porcentaje, CompararPagina::tono).ancho(124);
         tabla.cantidad("Kilos", c -> kilos(c.gramosAhora()), c -> Unidad.KG).ancho(126);

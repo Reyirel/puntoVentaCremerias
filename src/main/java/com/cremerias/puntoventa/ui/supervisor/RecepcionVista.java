@@ -76,8 +76,7 @@ public class RecepcionVista {
         tabla.fecha("Enviado", RecepcionSurtidoService.PorRecibir::fecha, FECHA).ancho(150);
         tabla.dosLineas("Surtido", RecepcionSurtidoService.PorRecibir::folio,
                 p -> "CREDITO".equals(p.formaPago()) ? "A crédito" : "De contado").ancho(220);
-        tabla.textoLargo("Productos", p -> String.join(" · ", p.lineas().stream()
-                .map(l -> l.producto() + " " + Cantidades.formatear(l.unidad(), l.enviada())).toList())).flexible(280);
+        tabla.textoLargo("Productos", RecepcionVista::resumen).flexible(280);
         tabla.nodo("", p -> {
             Button recibir = Ui.boton("Recibir", "mdi2t-truck-check-outline", "accent", "small");
             recibir.setOnAction(e -> recibir(p));
@@ -91,6 +90,15 @@ public class RecepcionVista {
         VBox panel = Ui.panelTabla(null, tabla);
         pagina.getChildren().add(panel);
         raiz = Ui.ajustable(pagina, panel, 260);
+    }
+
+    /** Pocos productos se dicen todos; de un surtido grande, cuántos son y los primeros (completo sale al recibirlo). */
+    private static String resumen(RecepcionSurtidoService.PorRecibir p) {
+        int total = p.lineas().size();
+        int seDicen = total <= 3 ? total : 2;
+        String primeros = String.join(" · ", p.lineas().stream().limit(seDicen)
+                .map(l -> l.producto() + " " + Cantidades.formatear(l.unidad(), l.enviada())).toList());
+        return total == seDicen ? primeros : total + " productos: " + primeros + " y " + (total - seDicen) + " más";
     }
 
     public Node nodo() {
@@ -367,16 +375,21 @@ public class RecepcionVista {
         d.setAlConfirmar(() -> {
             if (d.getScene() != null && d.getScene().getFocusOwner() == escaner) {
                 escaner.getOnAction().handle(new javafx.event.ActionEvent(escaner, escaner));
+                return;
+            }
+            // Enter en una cantidad pasa a la siguiente; registrar siempre es con el botón, nunca a media captura.
+            int i = d.getScene() == null ? -1 : campos.indexOf(d.getScene().getFocusOwner());
+            if (i >= 0 && i < campos.size() - 1) {
+                campos.get(i + 1).requestFocus();
             } else {
-                confirmar.run();
+                botonConfirmar[0].requestFocus();
             }
         });
         d.vigilarCambios(campos.toArray(TextField[]::new));
         d.vigilarCambios(motivos.toArray(javafx.scene.Node[]::new));
         d.vigilarCambios(notas);
-        if (!campos.isEmpty()) {
-            d.setFocoInicial(campos.getFirst());
-        }
+        // Casi siempre llega todo: el cursor empieza en el botón y basta un Enter.
+        d.setFocoInicial(botonConfirmar[0]);
         dialogos.mostrar(d);
     }
 

@@ -31,10 +31,12 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Surtido del almacén a una sucursal. La mercancía sale de los lotes más antiguos del almacén
@@ -118,6 +120,8 @@ public class SurtidoService {
     private final CaducidadRepository caducidades = new CaducidadRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final OrdenRepository ordenes = new OrdenRepository();
+    private final com.cremerias.puntoventa.service.ReabastecimientoAutomatico reabastecimiento =
+            new com.cremerias.puntoventa.service.ReabastecimientoAutomatico();
     private final BitacoraRepository bitacora = new BitacoraRepository();
 
     public SurtidoService(Database database, String dispositivoId, AlmacenService almacen, PreciosService precios) {
@@ -210,6 +214,75 @@ public class SurtidoService {
     }
 
     /**
+     * El costo subió desde que se puso el precio que tiene la sucursal.
+     *
+     * @param costoAntes lo que costaba entonces, por unidad base
+     * @param nuevos     presentación → precio con la ganancia de hoy; vacío si no hay ganancia de dónde sacarlo
+     */
+    public record Subida(long costoAntes, Map<String, Long> nuevos) {
+    }
+
+    /**
+     * Si conviene subir el precio que la sucursal ya tenía. Se compara con el costo de cuando se puso ese precio,
+     * no con el del surtido anterior: si una vez se dejó igual, la siguiente vuelve a avisar.
+     */
+    public Optional<Subida> subioElCosto(String sucursalId, ProductoCatalogo producto, Costeo costeo) {
+        long costo = costeo == null ? 0 : costeo.costoUnitarioCentavos();
+        if (costo <= 0) {
+            return Optional.empty();
+        }
+        Map<String, Long> costoAlPoner = new HashMap<>();
+        Map<String, Long> precioActual = new HashMap<>();
+        Set<String> listas = new HashSet<>();
+        database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT lp.presentacion_id, lp.precio_centavos, l.costo_unitario_centavos, lp.cambiado_en
+                    FROM lote_precios lp JOIN lotes l ON l.id = lp.lote_id
+                    WHERE l.sucursal_id = ? AND l.producto_id = ?
+                    ORDER BY l.fecha_ingreso DESC, l.creado_en DESC""")) {
+                ps.setString(1, sucursalId);
+                ps.setString(2, producto.id());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String id = rs.getString(1);
+                        if (listas.contains(id)) {
+                            continue;
+                        }
+                        if (precioActual.putIfAbsent(id, rs.getLong(2)) != null && precioActual.get(id) != rs.getLong(2)) {
+                            listas.add(id); // de aquí para atrás tenía otro precio
+                            continue;
+                        }
+                        if (rs.getLong(3) > 0) { // lo regalado no dice cuánto costaba
+                            costoAlPoner.put(id, rs.getLong(3));
+                        }
+                        if (rs.getString(4) != null) {
+                            listas.add(id); // se lo cambiaron ya con esta mercancía en la tienda
+                        }
+                    }
+                }
+            }
+            return null;
+        });
+        List<String> subieron = producto.presentaciones().stream().filter(Presentacion::activo).map(Presentacion::id)
+                .filter(id -> costoAlPoner.containsKey(id) && costo > costoAlPoner.get(id)).toList();
+        if (subieron.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Long> conGanancia = preciosConMargen(sucursalId, producto, costeo);
+        Map<String, Long> nuevos = new HashMap<>();
+        boolean sinGanancia = false;
+        for (String id : subieron) {
+            Long nuevo = conGanancia.get(id);
+            sinGanancia |= nuevo == null;
+            if (nuevo != null && nuevo > precioActual.get(id)) {
+                nuevos.put(id, nuevo);
+            }
+        }
+        return nuevos.isEmpty() && !sinGanancia ? Optional.empty()
+                : Optional.of(new Subida(costoAlPoner.get(subieron.getFirst()), nuevos));
+    }
+
+    /**
      * Precio promedio de cada presentación entre los lotes que la sucursal ya tiene del producto.
      *
      * @param precios       presentación → promedio en centavos (solo las que tienen precio en algún lote)
@@ -295,11 +368,24 @@ public class SurtidoService {
     /** También anota quién lo preparó y quién lo lleva, si se dijo. */
     public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
                                        LlegadaSurtidoService.Encargados encargados, Usuario quien, List<String> ordenIds) {
+        return registrarConOrdenes(sucursal, formaPago, lineas, notas, encargados, quien, ordenIds, 0);
+    }
+
+    /**
+     * @param envioCentavos lo que costó llevarlo (gasolina, flete). Se reparte entre los productos según lo que cuestan y
+     *                      queda en su costo en la tienda, para que la ganancia salga real. No se le cobra a la sucursal.
+     */
+    public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
+                                       LlegadaSurtidoService.Encargados encargados, Usuario quien, List<String> ordenIds,
+                                       long envioCentavos) {
         validar(sucursal, lineas);
+        if (envioCentavos < 0) {
+            throw new IllegalArgumentException("El costo del envío no puede ser negativo.");
+        }
         Permisos.exigirAdministrador(quien, "surtir sucursales");
         String surtidoId = Ids.nuevo();
         database.enTransaccion(c -> {
-            registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of());
+            registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of(), envioCentavos);
             LlegadaSurtidoService.guardarEncargados(c, surtidoId, encargados, quien);
             return null;
         });
@@ -333,6 +419,12 @@ public class SurtidoService {
      */
     void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
                    Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos) throws SQLException {
+        registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, lotesFijos, 0);
+    }
+
+    private void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas,
+                           String notas, Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos,
+                           long envioCentavos) throws SQLException {
         String folio = bitacora.siguienteFolio(c, AccionBitacora.SURTIDO.prefijo(), dispositivoId);
         ReglaPrecio.Canal canal = canal(c, sucursal.id());
         List<long[]> totales = new ArrayList<>();
@@ -353,6 +445,13 @@ public class SurtidoService {
             costoTotal += costo;
             ventaTotal += venta;
             internoTotal += interno.importeCentavos();
+        }
+        if (envioCentavos > 0) {
+            if (costoTotal <= 0) {
+                throw new IllegalArgumentException("Esta mercancía no tiene costo: no se puede repartir el envío. Déjalo vacío.");
+            }
+            notas = (notas == null || notas.isBlank() ? "" : notas.strip() + " · ") + "Envío " + Dinero.formatear(envioCentavos)
+                    + " (no se le cobra a la tienda)";
         }
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO surtidos (id, folio, sucursal_id, forma_pago, total_costo_centavos, total_venta_centavos,
@@ -378,7 +477,10 @@ public class SurtidoService {
                 inventario.registrar(c, l.producto().id(), almacen.almacenId(), s.lote().id(), "SURTIDO_SALIDA",
                         s.cantidad().negate(), surtidoId, quien.id(), "Surtido " + folio);
             }
-            long costoUnitario = BigDecimal.valueOf(costo).divide(l.cantidad(), 0, RoundingMode.HALF_UP).longValue();
+            BigDecimal conEnvio = envioCentavos == 0 ? BigDecimal.valueOf(costo) : BigDecimal.valueOf(costo)
+                    .add(BigDecimal.valueOf(envioCentavos).multiply(BigDecimal.valueOf(costo))
+                            .divide(BigDecimal.valueOf(costoTotal), 4, RoundingMode.HALF_UP));
+            long costoUnitario = conEnvio.divide(l.cantidad(), 0, RoundingMode.HALF_UP).longValue();
             String lote = lotes.insertar(c, folio, l.producto().id(), sucursal.id(), "SURTIDO", surtidoId,
                     l.cantidad(), costoUnitario, quien.id());
             caducidades.heredar(c, lote, surtidoId, l.producto().id(), quien.id());
@@ -416,6 +518,12 @@ public class SurtidoService {
             ordenes.resolver(c, ordenId, "APROBADA", quien.id(), null, surtidoId);
             ordenes.porId(c, ordenId).map(OrdenRepository.Orden::folio).ifPresent(folios::add);
         }
+        // Si solo se mandó una parte y la tienda sigue en su mínimo, lo que falta se vuelve a pedir.
+        if (!ordenIds.isEmpty()) {
+            for (Linea l : lineas) {
+                reabastecimiento.revisar(c, sucursal.id(), l.producto().id(), quien, dispositivoId);
+            }
+        }
         String orden = folios.isEmpty() ? ""
                 : (folios.size() == 1 ? " · surte la orden " : " · surte las órdenes ") + String.join(", ", folios);
         bitacora.registrar(c, AccionBitacora.SURTIDO, quien, dispositivoId, "surtidos", surtidoId,
@@ -423,6 +531,21 @@ public class SurtidoService {
                         + EnPalabras.plural(lineas.size(), "producto", "productos") + ", costo " + Dinero.formatear(costoTotal)
                         + (internoTotal == costoTotal ? "" : ", precio interno " + Dinero.formatear(internoTotal))
                         + ", valor de venta " + Dinero.formatear(ventaTotal) + orden, folio);
+    }
+
+    /**
+     * Lo que costó cada unidad de un lote sin el envío: al regresar al almacén el viaje ya no cuenta, y si contara subiría
+     * el precio sugerido de esa mercancía.
+     */
+    static long costoSinEnvio(Connection c, String loteId, long costoDelLote) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT costo_total_centavos, cantidad FROM surtido_detalle WHERE lote_destino_id = ?")) {
+            ps.setString(1, loteId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? BigDecimal.valueOf(rs.getLong(1)).divide(BigDecimal.valueOf(rs.getDouble(2)), 0,
+                        RoundingMode.HALF_UP).longValue() : costoDelLote;
+            }
+        }
     }
 
     public List<Resumen> listar(LocalDate desde, LocalDate hasta, String sucursalId) {

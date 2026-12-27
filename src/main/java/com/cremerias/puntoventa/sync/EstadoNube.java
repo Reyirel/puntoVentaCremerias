@@ -8,6 +8,8 @@ public enum EstadoNube {
     SIN_CONEXION,
     SINCRONIZANDO,
     AL_DIA,
-    /** Supabase rechazó algo (cuenta de la caja, permisos, datos): ver el detalle. */
+    /** Hay internet, pero la nube ya no acepta la cuenta de esta caja: hay que conectarla de nuevo. */
+    POR_CONECTAR,
+    /** Supabase falló o rechazó algo (permisos, datos): ver el detalle. */
     ERROR
 }

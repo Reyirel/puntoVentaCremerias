@@ -19,7 +19,6 @@ module com.cremerias.puntoventa {
     requires com.google.zxing;
 
     opens com.cremerias.puntoventa.ui to javafx.fxml;
-    opens com.cremerias.puntoventa.ui.roles to javafx.fxml;
     opens com.cremerias.puntoventa.ui.caja to javafx.fxml;
     opens com.cremerias.puntoventa.ui.supervisor to javafx.fxml;
     opens com.cremerias.puntoventa.ui.admin to javafx.fxml;

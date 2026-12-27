@@ -88,6 +88,11 @@ public class AccesoService {
 
     /** Guarda los 7 días de la semana. Devuelve el folio. */
     public String guardarHorario(Usuario empleado, List<HorarioDia> semana, Usuario quien) {
+        return guardarHorario(List.of(empleado), semana, quien);
+    }
+
+    /** El mismo horario para varias personas: se guarda el de todas o el de ninguna. Devuelve el folio de la primera. */
+    public String guardarHorario(List<Usuario> empleados, List<HorarioDia> semana, Usuario quien) {
         Permisos.exigirAdministrador(quien, "cambiar horarios");
         for (HorarioDia dia : semana) {
             String error = dia.validar();
@@ -96,35 +101,44 @@ public class AccesoService {
             }
         }
         return database.enTransaccion(c -> {
-            String ahora = Tiempo.ahora();
-            for (HorarioDia dia : semana) {
-                try (PreparedStatement ps = c.prepareStatement("""
-                        INSERT INTO horarios (id, usuario_id, dia_semana, labora, entrada, salida, descanso_inicio,
-                                              descanso_fin, creado_en, actualizado_en)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT (usuario_id, dia_semana) DO UPDATE SET
-                            labora = excluded.labora, entrada = excluded.entrada, salida = excluded.salida,
-                            descanso_inicio = excluded.descanso_inicio, descanso_fin = excluded.descanso_fin,
-                            actualizado_en = excluded.actualizado_en""")) {
-                    ps.setString(1, Ids.nuevo());
-                    ps.setString(2, empleado.id());
-                    ps.setInt(3, dia.dia().getValue());
-                    ps.setBoolean(4, dia.labora());
-                    ps.setString(5, texto(dia.labora() ? dia.entrada() : null));
-                    ps.setString(6, texto(dia.labora() ? dia.salida() : null));
-                    ps.setString(7, texto(dia.tieneDescanso() ? dia.descansoInicio() : null));
-                    ps.setString(8, texto(dia.tieneDescanso() ? dia.descansoFin() : null));
-                    ps.setString(9, ahora);
-                    ps.setString(10, ahora);
-                    ps.executeUpdate();
-                }
+            String folio = null;
+            for (Usuario empleado : empleados) {
+                String suyo = guardarHorario(c, empleado, semana, quien);
+                folio = folio == null ? suyo : folio;
             }
-            long dias = semana.stream().filter(HorarioDia::labora).count();
-            return bitacora.registrar(c, AccionBitacora.HORARIO_ACTUALIZADO, quien, dispositivoId, "usuarios",
-                    empleado.id(), "Horario de " + empleado.nombreCompleto() + ": "
-                            + (dias == 0 ? "sin horario, entra a cualquier hora"
-                            : EnPalabras.plural(dias, "día laborable", "días laborables")));
+            return folio;
         });
+    }
+
+    private String guardarHorario(Connection c, Usuario empleado, List<HorarioDia> semana, Usuario quien) throws SQLException {
+        String ahora = Tiempo.ahora();
+        for (HorarioDia dia : semana) {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    INSERT INTO horarios (id, usuario_id, dia_semana, labora, entrada, salida, descanso_inicio,
+                                          descanso_fin, creado_en, actualizado_en)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (usuario_id, dia_semana) DO UPDATE SET
+                        labora = excluded.labora, entrada = excluded.entrada, salida = excluded.salida,
+                        descanso_inicio = excluded.descanso_inicio, descanso_fin = excluded.descanso_fin,
+                        actualizado_en = excluded.actualizado_en""")) {
+                ps.setString(1, Ids.nuevo());
+                ps.setString(2, empleado.id());
+                ps.setInt(3, dia.dia().getValue());
+                ps.setBoolean(4, dia.labora());
+                ps.setString(5, texto(dia.labora() ? dia.entrada() : null));
+                ps.setString(6, texto(dia.labora() ? dia.salida() : null));
+                ps.setString(7, texto(dia.tieneDescanso() ? dia.descansoInicio() : null));
+                ps.setString(8, texto(dia.tieneDescanso() ? dia.descansoFin() : null));
+                ps.setString(9, ahora);
+                ps.setString(10, ahora);
+                ps.executeUpdate();
+            }
+        }
+        long dias = semana.stream().filter(HorarioDia::labora).count();
+        return bitacora.registrar(c, AccionBitacora.HORARIO_ACTUALIZADO, quien, dispositivoId, "usuarios",
+                empleado.id(), "Horario de " + empleado.nombreCompleto() + ": "
+                        + (dias == 0 ? "sin horario, entra a cualquier hora"
+                        : EnPalabras.plural(dias, "día laborable", "días laborables")));
     }
 
     // ---------------------------------------------------------------------

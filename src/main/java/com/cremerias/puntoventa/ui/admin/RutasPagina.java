@@ -426,7 +426,7 @@ public class RutasPagina extends Pagina {
                     .count();
             enRuta.setValor(ahora)
                     .setContexto(ahora == 0 ? "Ningún camión en la calle" : sinSenal > 0
-                            ? Texto.plural(sinSenal, "sin ubicación reciente", "sin ubicación reciente") : "Todos con ubicación")
+                            ? sinSenal + " sin señal" : "Todos con ubicación")
                     .setTono(sinSenal > 0 ? Etiqueta.Tono.AVISO : null);
             long total = lista.stream().mapToLong(Jornada::vendido).sum();
             int ventas = lista.stream().mapToInt(Jornada::ventas).sum();
@@ -439,14 +439,14 @@ public class RutasPagina extends Pagina {
             chequeos.setValor(Texto.numero(lista.size() - criticos - fallas - sin) + " bien")
                     .setContexto(criticos + fallas + sin == 0 ? (lista.isEmpty() ? "—" : "Todos bien")
                             : String.join(", ", new ArrayList<>(List.of(
-                                    criticos > 0 ? criticos + " con falla crítica" : "",
+                                    criticos > 0 ? criticos + " grave" : "",
                                     fallas > 0 ? fallas + " con fallas" : "",
-                                    sin > 0 ? sin + " sin chequeo" : "")).stream().filter(s -> !s.isEmpty()).toList()))
+                                    sin > 0 ? sin + " sin revisar" : "")).stream().filter(s -> !s.isEmpty()).toList()))
                     .setTono(criticos > 0 ? Etiqueta.Tono.PELIGRO : fallas + sin > 0 ? Etiqueta.Tono.AVISO : null);
             long cargo = lista.stream().mapToLong(j -> j.aCargo() == null ? 0 : j.aCargo()).sum();
             long conCargo = lista.stream().filter(j -> j.aCargo() != null && j.aCargo() > 0).count();
             aCargo.setValor(Dinero.formatear(cargo))
-                    .setContexto(conCargo == 0 ? "Todos entregaron su efectivo" : Texto.plural(conCargo, "jornada", "jornadas"))
+                    .setContexto(conCargo == 0 ? "Todo entregado" : Texto.plural(conCargo, "jornada", "jornadas"))
                     .setTono(cargo > 0 ? Etiqueta.Tono.PELIGRO : null);
         }
 
@@ -626,7 +626,7 @@ public class RutasPagina extends Pagina {
     private void cancelarVenta(VentaRuta v, Dialogo detalle, Jornada j) {
         DialogoTexto.motivo(a.dialogos(), "Cancelar la venta " + v.folio(), Dinero.formatear(v.total()),
                 "mdi2c-cancel", "¿Por qué se cancela?", "Ej. Se cobró dos veces", "Cancelar venta",
-                java.util.List.of("Se cobró dos veces", "Producto equivocado", "El cliente ya no lo quiso"), motivo ->
+                java.util.List.of("El cliente no se lo llevó", "Se cobró dos veces", "Producto equivocado", "Ya no lo quiso"), motivo ->
                         ConexionNube.guardar(a, null, s -> RutasDatos.cancelarVenta(s, v.id(), motivo), r -> {
                             a.avisos().exito("Venta " + v.folio() + " cancelada: la mercancía regresó al camión.");
                             detalle.cerrar();
@@ -717,7 +717,7 @@ public class RutasPagina extends Pagina {
                 recibidos.setValor(lista.stream().filter(p -> p.recibido() != null).count());
                 long dif = lista.stream().filter(Pedido::conDiferencia).count();
                 conDiferencias.setValor(dif).setTono(dif > 0 ? Etiqueta.Tono.PELIGRO : null)
-                        .setContexto(dif > 0 ? "Revísalas en Surtir sucursales › Diferencias" : "Todo llegó completo");
+                        .setContexto(dif > 0 ? "Revísalas en «Lo que no cuadró»" : "Todo llegó completo");
                 filtrar();
             }, e -> fallo(tabla, "No se pudieron consultar los pedidos.", e, this::cargar));
         }
@@ -881,6 +881,16 @@ public class RutasPagina extends Pagina {
                 prefijo.setText(y.toUpperCase(Locale.ROOT));
             }
         });
+        if (nueva) {
+            // Sale del nombre («Ruta Norte» → RNORTE) mientras no lo escriban a mano.
+            String[] puesto = {""};
+            nombre.textProperty().addListener((o, x, y) -> {
+                if (prefijo.getText().equals(puesto[0])) {
+                    puesto[0] = prefijoPara(y, listaRutas.stream().map(Ruta::prefijo).toList());
+                    prefijo.setText(puesto[0]);
+                }
+            });
+        }
         List<Vehiculo> opcionesVehiculo = new ArrayList<>();
         opcionesVehiculo.add(null);
         opcionesVehiculo.addAll(listaVehiculos.stream().filter(Vehiculo::activo).toList());
@@ -1210,5 +1220,22 @@ public class RutasPagina extends Pagina {
     /** Para pruebas: cambia de vista. */
     void verVista(Vista v) {
         vista.setValor(v);
+    }
+
+    /** «Ruta Norte» → RNORTE; si ya lo usa otra ruta, RNORTE2. */
+    static String prefijoPara(String nombre, List<String> usados) {
+        String limpio = java.text.Normalizer.normalize(nombre == null ? "" : nombre, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9 ]", " ").strip();
+        if (limpio.isEmpty()) {
+            return "";
+        }
+        String[] palabras = limpio.split("\\s+");
+        String base = palabras.length == 1 ? palabras[0] : palabras[0].charAt(0) + palabras[palabras.length - 1];
+        base = base.substring(0, Math.min(8, base.length()));
+        String prefijo = base;
+        for (int i = 2; usados.contains(prefijo); i++) {
+            prefijo = base + i;
+        }
+        return prefijo;
     }
 }

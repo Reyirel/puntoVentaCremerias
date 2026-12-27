@@ -232,7 +232,7 @@ public class ProductosVista {
     /** Categoría y clave/PLU debajo del nombre. */
     private static String detalle(Fila f) {
         var p = f.producto();
-        return Stream.of(p.categoria(), p.clave() == null ? null : "Clave " + p.clave())
+        return Stream.of(p.activo() ? null : "Deshabilitado: ya no se vende", p.categoria(), p.clave() == null ? null : "Clave " + p.clave())
                 .filter(v -> v != null && !v.isBlank())
                 .collect(Collectors.joining(" · "));
     }

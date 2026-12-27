@@ -271,6 +271,7 @@ public class Navegador {
     private void salir() {
         contexto.sesionActual().obtener().ifPresent(s -> contexto.auth().cerrarSesion(s, "CIERRE_USUARIO"));
         contexto.sesionActual().limpiar();
+        com.cremerias.puntoventa.ui.admin.ConexionNube.olvidar();
         contexto.sincronizador().revisarAhora();
         mostrarLogin();
     }

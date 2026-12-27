@@ -129,12 +129,12 @@ public class HistorialPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(BitacoraRepository.Registro::id);
-        tabla.fecha("Fecha", BitacoraRepository.Registro::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        tabla.fecha("Fecha", BitacoraRepository.Registro::fecha, Formatos.FECHA_HORA_CORTA).ancho(114).minimo(114);
         tabla.texto("Folio", BitacoraRepository.Registro::folio).ancho(162).minimo(162);
         tabla.etiqueta("Acción", BitacoraRepository.Registro::accion, AccionBitacora::descripcion,
-                HistorialPagina::tono).ancho(230);
+                HistorialPagina::tono).ancho(222);
         tabla.textoLargo("Descripción", BitacoraRepository.Registro::descripcion).flexible(300);
-        tabla.dosLineas("Usuario", BitacoraRepository.Registro::usuario, BitacoraRepository.Registro::sucursal).ancho(210);
+        tabla.dosLineas("Usuario", BitacoraRepository.Registro::usuario, BitacoraRepository.Registro::sucursal).ancho(190).minimo(184);
         tabla.setVacio(new EstadoVacio("mdi2h-history", "No hay acciones con estos filtros.",
                 "Amplía el periodo o cambia el tipo de acción."));
         tabla.setSinResultados(new EstadoVacio("mdi2h-history", "No hay acciones con estos filtros.", null));

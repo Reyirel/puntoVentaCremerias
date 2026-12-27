@@ -52,6 +52,20 @@ public class ProductoAdminService {
         return database.con(productos::listar);
     }
 
+    /** Los que se pueden contar, ajustar o regresar: los activos y los deshabilitados que todavía tienen mercancía en algún lado. */
+    public List<ProductoCatalogo> conMercanciaOActivos() {
+        return database.con(c -> {
+            Set<String> hay = new HashSet<>();
+            try (java.sql.PreparedStatement ps = c.prepareStatement("SELECT DISTINCT producto_id FROM v_existencias WHERE existencia > 0.0005");
+                 java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    hay.add(rs.getString(1));
+                }
+            }
+            return productos.listar(c).stream().filter(p -> p.activo() || hay.contains(p.id())).toList();
+        });
+    }
+
     public List<ProductoRepository.Categoria> categorias() {
         return database.con(productos::categorias);
     }
@@ -66,6 +80,7 @@ public class ProductoAdminService {
      * puede seguir con él (asignarlo a sus sucursales) sin tener que buscarlo.
      */
     public String guardar(Datos d, String idSiEsNuevo, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         validar(d);
         return database.enTransaccion(c -> {
             String clave = d.clave() == null || d.clave().isBlank() ? null : d.clave().strip();
@@ -98,6 +113,7 @@ public class ProductoAdminService {
             String id = nuevo ? idSiEsNuevo : d.id();
             BigDecimal gramaje = d.gramajeGramos();
             BigDecimal merma = d.sujetoMerma() && d.mermaGramos() != null ? d.mermaGramos() : BigDecimal.ZERO;
+            boolean eraDeTemporada = !nuevo && hay(c, "SELECT 1 FROM productos WHERE id = ? AND disponibilidad = 'TEMPORADA'", id);
             if (nuevo) {
                 productos.insertar(c, id, d.nombre().strip(), categoriaId, marca, clave, codigoInventario, d.unidad(),
                         d.sujetoMerma(), d.disponibilidad(), gramaje, merma);
@@ -110,8 +126,8 @@ public class ProductoAdminService {
             productos.guardarTemporada(c, id, temporada);
             if (temporada != null) {
                 productos.cambiarActivo(c, id, temporada.vigente(LocalDate.now(reloj)));
-            } else if (d.disponibilidad() == Disponibilidad.REGULAR) {
-                // Uno que dejó de ser de temporada se quedaría apagado sin forma de volver a prenderlo.
+            } else if (eraDeTemporada) {
+                // Dejó de ser de temporada: ya se vende siempre. Al editar uno deshabilitado a mano, se queda así.
                 productos.cambiarActivo(c, id, true);
             }
             for (String eliminada : d.presentacionesEliminadas()) {
@@ -170,10 +186,7 @@ public class ProductoAdminService {
     }
 
     public String cambiarActivo(ProductoCatalogo producto, boolean activo, Usuario quien) {
-        if (producto.disponibilidad() == Disponibilidad.REGULAR) {
-            throw new IllegalArgumentException(
-                    "Los productos regulares no se deshabilitan a mano; cambia su disponibilidad si ya no se vende.");
-        }
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "habilitar o deshabilitar productos");
         return database.enTransaccion(c -> {
             productos.cambiarActivo(c, producto.id(), activo);
             return bitacora.registrar(c, activo ? AccionBitacora.PRODUCTO_HABILITADO : AccionBitacora.PRODUCTO_DESHABILITADO,
@@ -190,6 +203,7 @@ public class ProductoAdminService {
      * antes para «Deshacer».
      */
     public List<Antes> ponerCategoria(List<ProductoCatalogo> lista, String categoria, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         if (categoria == null || categoria.isBlank()) {
             throw new IllegalArgumentException("Escribe o elige la categoría.");
         }
@@ -209,6 +223,7 @@ public class ProductoAdminService {
 
     /** Regresa a cada producto la categoría que tenía (deshacer de {@link #ponerCategoria}). */
     public void regresarCategorias(List<Antes> antes, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         database.enTransaccion(c -> {
             for (Antes x : antes) {
                 String catId = x.valor() == null || x.valor().isBlank() ? null : productos.categoria(c, x.valor());
@@ -222,6 +237,7 @@ public class ProductoAdminService {
 
     /** Pone la misma marca a varios productos; vacío la quita. Devuelve lo que tenían antes. */
     public List<Antes> ponerMarca(List<ProductoCatalogo> lista, String marca, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         String nueva = marca == null || marca.isBlank() ? null : marca.strip();
         return database.enTransaccion(c -> {
             List<Antes> antes = new java.util.ArrayList<>();
@@ -236,6 +252,7 @@ public class ProductoAdminService {
     }
 
     public void regresarMarcas(List<Antes> antes, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         database.enTransaccion(c -> {
             for (Antes x : antes) {
                 actualizar(c, "UPDATE productos SET marca = ?, actualizado_en = ? WHERE id = ?", x.valor(), x.id());
@@ -247,14 +264,14 @@ public class ProductoAdminService {
     }
 
     /**
-     * Habilita o deshabilita varios. Los regulares se saltan (no se deshabilitan a mano) y los que ya
-     * estaban así no cuentan. Devuelve los ids que sí cambiaron.
+     * Habilita o deshabilita varios. Los que ya estaban así no cuentan. Devuelve los ids que sí cambiaron.
      */
     public List<String> cambiarActivo(List<ProductoCatalogo> lista, boolean activo, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "habilitar o deshabilitar productos");
         return database.enTransaccion(c -> {
             List<String> cambiados = new java.util.ArrayList<>();
             for (ProductoCatalogo p : lista) {
-                if (p.disponibilidad() == Disponibilidad.REGULAR || p.activo() == activo) {
+                if (p.activo() == activo) {
                     continue;
                 }
                 productos.cambiarActivo(c, p.id(), activo);
@@ -267,6 +284,7 @@ public class ProductoAdminService {
     }
 
     public void regresarActivo(List<String> ids, boolean activoAntes, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "habilitar o deshabilitar productos");
         database.enTransaccion(c -> {
             for (String id : ids) {
                 productos.cambiarActivo(c, id, activoAntes);
@@ -289,6 +307,7 @@ public class ProductoAdminService {
 
     /** Habilita de nuevo un producto de temporada ya vencido, con su nueva ventana de fechas. */
     public String renovarTemporada(ProductoCatalogo producto, Temporada nueva, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar temporadas");
         if (producto.disponibilidad() != Disponibilidad.TEMPORADA) {
             throw new IllegalArgumentException("Solo los productos de temporada tienen ventana de fechas.");
         }
@@ -344,8 +363,32 @@ public class ProductoAdminService {
         });
     }
 
+    /** Si ya entró o salió mercancía suya, no se elimina: se deshabilita y conserva su historia. */
+    public boolean yaSeUso(String productoId) {
+        return database.con(c -> yaSeUso(c, productoId));
+    }
+
+    private static boolean yaSeUso(java.sql.Connection c, String productoId) throws java.sql.SQLException {
+        return hay(c, "SELECT 1 FROM movimientos_inventario WHERE producto_id = ? LIMIT 1", productoId);
+    }
+
+    private static boolean hay(java.sql.Connection c, String sql, String id) throws java.sql.SQLException {
+        try (java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, id);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /** Solo para uno dado de alta por error, que nunca se compró ni se vendió. */
     public String eliminar(ProductoCatalogo producto, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "eliminar productos");
         return database.enTransaccion(c -> {
+            if (yaSeUso(c, producto.id())) {
+                throw new IllegalStateException(producto.nombre() + " ya tuvo compras o ventas: mejor deshabilítalo, "
+                        + "así deja de venderse y conserva su historia.");
+            }
             productos.eliminar(c, producto.id());
             new com.cremerias.puntoventa.repository.OrdenRepository().cerrarDeProducto(c, producto.id(), quien.id());
             return bitacora.registrar(c, AccionBitacora.PRODUCTO_ELIMINADO, quien, dispositivoId, "productos",
@@ -376,6 +419,10 @@ public class ProductoAdminService {
             throw new IllegalArgumentException(d.unidad() == Unidad.KG
                     ? "Escribe el gramaje de referencia por kilo (normalmente 1000 g)."
                     : "Escribe el gramaje del producto (lo que pesa una pieza).");
+        }
+        if (d.gramajeGramos().compareTo(new BigDecimal(d.unidad() == Unidad.KG ? "10000" : "1000000")) > 0) {
+            throw new IllegalArgumentException("El peso (" + Masa.formatear(d.gramajeGramos())
+                    + ") es demasiado: revisa si va en gramos o en kilos.");
         }
         if (d.sujetoMerma()) {
             if (d.mermaGramos() == null || d.mermaGramos().signum() <= 0) {

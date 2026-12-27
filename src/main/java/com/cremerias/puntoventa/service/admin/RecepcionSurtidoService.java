@@ -450,6 +450,7 @@ public class RecepcionSurtidoService {
                         productoId = rs.getString(1);
                         costoUnitario = rs.getLong(2);
                         loteOrigen = rs.getString(3);
+                        costoUnitario = SurtidoService.costoSinEnvio(c, loteOrigen, costoUnitario);
                     }
                 }
                 String lote = lotes.insertar(c, folio, productoId, almacenId, "ENTRADA", aclaracionId, diferencia.cantidad(),

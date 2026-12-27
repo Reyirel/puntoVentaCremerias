@@ -20,7 +20,7 @@
     /* --- Texto --- */
     -texto: #20242A;                /* 15.6:1 sobre blanco */
     -texto-secundario: #59636F;     /* 6.1:1 */
-    -texto-tenue: #737D89;          /* solo marcadores de posición y deshabilitado */
+    -texto-tenue: #646E7A;          /* solo marcadores de posición y deshabilitado */
     -texto-inverso: #FFFFFF;
 
     /* --- Navegación lateral: blanca, con lo elegido en una píldora naranja suave --- */

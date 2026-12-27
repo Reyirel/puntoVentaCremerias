@@ -90,6 +90,26 @@ class DevolucionesTest extends EscenarioBase {
     }
 
     @Test
+    void seProponeRegresarElDineroComoPagoElCliente() {
+        Ticket t = vender(turno, articulo("Refresco de cola 600 ml"), "1");
+        assertEquals(DevolucionService.Metodo.EFECTIVO, venta(t).pagoUnico());
+        cambiarPago("UPDATE venta_pagos SET metodo = 'TARJETA' WHERE venta_id = '" + t.ventaId() + "'");
+        assertEquals(DevolucionService.Metodo.TARJETA, venta(t).pagoUnico());
+        cambiarPago("INSERT INTO venta_pagos (id, venta_id, metodo, monto_centavos, recibido_centavos) VALUES ('otro', '"
+                + t.ventaId() + "', 'EFECTIVO', 100, 100)");
+        org.junit.jupiter.api.Assertions.assertNull(venta(t).pagoUnico(), "pagó de dos formas");
+    }
+
+    private void cambiarPago(String sql) {
+        db.enTransaccion(c -> {
+            try (var st = c.createStatement()) {
+                st.executeUpdate(sql);
+            }
+            return null;
+        });
+    }
+
+    @Test
     void unaDevolucionParcialRegresaLoVendibleYSeRestaDelEfectivoDelCorte() {
         Producto refresco = articulo("Refresco de cola 600 ml");
         String productoId = refresco.productoId();

@@ -9,14 +9,14 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
-import javafx.scene.shape.Circle;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.List;
 
 /**
- * Cómo está la caja con la nube y cuántos cambios locales faltan por subir. El estado se dice con
- * texto; el punto de color solo lo refuerza. El detalle completo aparece al pasar el mouse.
+ * Cómo está la caja con la nube y cuántos cambios locales faltan por subir. Cada estado tiene su propio
+ * ícono (no solo otro color); cuando algo no va bien, además se dice con palabras. El detalle completo
+ * aparece al pasar el mouse.
  */
 public class IndicadorConexion extends HBox {
 
@@ -26,26 +26,30 @@ public class IndicadorConexion extends HBox {
     private static final PseudoClass ERROR = PseudoClass.getPseudoClass("error");
 
     private final HBox estado = new HBox();
+    private final FontIcon icono = new FontIcon("mdi2c-cloud-outline");
     private final Label texto = new Label();
     private final Label pendientes = new Label();
 
     public IndicadorConexion(Sincronizador sincronizador) {
-        this(sincronizador, null);
+        this(sincronizador, null, null);
     }
 
     /**
      * Con {@code dialogos}, los cambios que la nube no aceptó se muestran como un aviso que se toca para ver
-     * qué fue y volver a intentar.
+     * qué fue y volver a intentar. Con {@code conectar}, si la nube ya no reconoce esta caja sale el botón para
+     * conectarla ahí mismo; sin él, solo se dice qué pasa.
      */
-    public IndicadorConexion(Sincronizador sincronizador, com.cremerias.puntoventa.ui.componentes.Dialogos dialogos) {
+    public IndicadorConexion(Sincronizador sincronizador, com.cremerias.puntoventa.ui.componentes.Dialogos dialogos,
+                             Runnable conectar) {
         getStyleClass().add("indicador-conexion");
         setSpacing(8);
         setAlignment(Pos.CENTER_LEFT);
 
-        Circle punto = new Circle(4);
-        punto.getStyleClass().add("punto-estado");
+        icono.getStyleClass().add("icono-conexion");
+        // Si todo va bien basta el ícono; las palabras salen solo cuando algo necesita atención.
+        texto.managedProperty().bind(texto.visibleProperty());
         estado.getStyleClass().add("estado-conexion");
-        estado.getChildren().addAll(punto, texto);
+        estado.getChildren().addAll(icono, texto);
         // Primero qué significa el estado para quien atiende (¿puedo seguir vendiendo?); debajo, el detalle técnico.
         Tooltip ayudaEstado = new Tooltip();
         ayudaEstado.setWrapText(true);
@@ -60,15 +64,17 @@ public class IndicadorConexion extends HBox {
         pendientes.setGraphic(new FontIcon("mdi2c-cloud-upload-outline"));
         pendientes.getStyleClass().add("pendientes-subir");
         pendientes.textProperty().bind(Bindings.createStringBinding(() -> {
-            int n = sincronizador.pendientesProperty().get();
-            return n == 1 ? "1 cambio por subir" : n + " cambios por subir";
-        }, sincronizador.pendientesProperty()));
+            int n = porSubir(sincronizador);
+            return String.valueOf(n);
+        }, sincronizador.pendientesProperty(), sincronizador.conProblemaProperty()));
         // Una caja sin nube no sube nada: si se conecta, sus datos se cambian por los de la nube.
-        pendientes.visibleProperty().bind(sincronizador.pendientesProperty().greaterThan(0)
+        pendientes.visibleProperty().bind(Bindings.createBooleanBinding(() -> porSubir(sincronizador) > 0,
+                        sincronizador.pendientesProperty(), sincronizador.conProblemaProperty())
                 .and(sincronizador.estadoProperty().isNotEqualTo(EstadoNube.SOLO_LOCAL)));
         pendientes.managedProperty().bind(pendientes.visibleProperty());
         Tooltip.install(pendientes, new Tooltip(
-                "Guardados de forma segura en este equipo.\nSe suben a la nube en cuanto hay conexión."));
+                "Cambios por subir. Están guardados de forma segura en este equipo\ny se suben a la nube en cuanto hay conexión."));
+        pendientes.accessibleTextProperty().bind(pendientes.textProperty().concat(" cambios por subir"));
 
         Button problemas = new Button();
         problemas.setGraphic(new FontIcon("mdi2c-cloud-alert"));
@@ -88,7 +94,16 @@ public class IndicadorConexion extends HBox {
             }
         });
 
-        getChildren().addAll(estado, pendientes, problemas);
+        Button porConectar = new Button("Conectar", new FontIcon("mdi2c-cloud-sync-outline"));
+        porConectar.getStyleClass().addAll("problemas-subir", "flat");
+        porConectar.visibleProperty().bind(sincronizador.estadoProperty().isEqualTo(EstadoNube.POR_CONECTAR)
+                .and(new javafx.beans.property.SimpleBooleanProperty(conectar != null)));
+        porConectar.managedProperty().bind(porConectar.visibleProperty());
+        porConectar.setTooltip(new Tooltip("Conecta esta computadora con la nube. No se pierde nada."));
+        porConectar.setAccessibleText("Conectar esta computadora con la nube");
+        porConectar.setOnAction(e -> conectar.run());
+
+        getChildren().addAll(estado, porConectar, pendientes, problemas);
 
         sincronizador.estadoProperty().addListener((obs, antes, ahora) -> {
             actualizar(ahora);
@@ -119,14 +134,19 @@ public class IndicadorConexion extends HBox {
         }
     }
 
+    /** Los que solo esperan su turno; los que la nube no aceptó se cuentan aparte, no dos veces. */
+    private static int porSubir(Sincronizador s) {
+        return Math.max(0, s.pendientesProperty().get() - s.conProblemaProperty().get());
+    }
+
     private void actualizar(EstadoNube nube) {
         for (PseudoClass p : List.of(EN_LINEA, SINCRONIZANDO, SIN_CONEXION, ERROR)) {
             estado.pseudoClassStateChanged(p, false);
         }
         switch (nube) {
-            case SOLO_LOCAL -> texto.setText("Sin nube · solo esta caja");
+            case SOLO_LOCAL -> texto.setText("Solo esta caja");
             case SIN_CONEXION -> {
-                texto.setText("Sin conexión · trabajo local");
+                texto.setText("Sin internet");
                 estado.pseudoClassStateChanged(SIN_CONEXION, true);
             }
             case SINCRONIZANDO -> {
@@ -137,18 +157,33 @@ public class IndicadorConexion extends HBox {
                 texto.setText("En línea");
                 estado.pseudoClassStateChanged(EN_LINEA, true);
             }
+            case POR_CONECTAR -> {
+                texto.setText("Sin conectar a la nube");
+                estado.pseudoClassStateChanged(ERROR, true);
+            }
             case ERROR -> {
-                texto.setText("Hay cambios sin subir");
+                texto.setText("La nube no responde bien");
                 estado.pseudoClassStateChanged(ERROR, true);
             }
         }
+        icono.setIconLiteral(switch (nube) {
+            case SOLO_LOCAL -> "mdi2l-laptop";
+            case SIN_CONEXION -> "mdi2w-wifi-off";
+            case SINCRONIZANDO -> "mdi2c-cloud-sync-outline";
+            case AL_DIA -> "mdi2c-cloud-check-outline";
+            case POR_CONECTAR -> "mdi2c-cloud-off-outline";
+            case ERROR -> "mdi2c-cloud-alert";
+        });
+        texto.setVisible(nube != EstadoNube.AL_DIA && nube != EstadoNube.SINCRONIZANDO);
         String explicacion = switch (nube) {
             case SOLO_LOCAL -> "Esta caja trabaja sin nube: todo se guarda solo en este equipo.";
             case SIN_CONEXION -> "No hay internet, pero puedes seguir vendiendo con normalidad.\n"
                     + "Todo se guarda en este equipo y se sube solo cuando vuelva la conexión.";
             case SINCRONIZANDO -> "Subiendo y bajando cambios de la nube. Puedes seguir trabajando.";
             case AL_DIA -> "Conectado a la nube: los cambios se comparten con las demás sucursales.";
-            case ERROR -> "La nube no aceptó algunos cambios. Se reintentan solos; toca el aviso naranja para ver cuáles.\n"
+            case POR_CONECTAR -> "Hay internet, pero la nube ya no reconoce esta computadora: no sube ni baja nada.\n"
+                    + "Puedes seguir vendiendo; todo se guarda aquí y se sube al conectarla de nuevo.";
+            case ERROR -> "La nube contestó con un error. Se vuelve a intentar solo cada pocos segundos.\n"
                     + "Puedes seguir vendiendo: nada se pierde.";
         };
         this.explicacion.set(explicacion);

@@ -840,8 +840,8 @@ final class DatosPrueba {
                 avanzar(2);
             }
         }
-        // El proveedor descontinuó el queso de bola: se elimina antes de surtirlo.
-        adm.productos().eliminar(pc(prod("Queso de bola holandés")), admin);
+        // El proveedor descontinuó el queso de bola: se deshabilita antes de surtirlo.
+        adm.productos().cambiarActivo(pc(prod("Queso de bola holandés")), false, admin);
         refrescarProductos();
 
         ir(desde.minusDays(1), 7, 0);

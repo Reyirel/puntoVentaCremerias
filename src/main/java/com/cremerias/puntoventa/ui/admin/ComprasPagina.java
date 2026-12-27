@@ -73,6 +73,11 @@ public class ComprasPagina extends Pagina {
     private BarraHerramientas barraDevoluciones;
     private TablaDatos<CompraService.DevolucionResumen> devoluciones;
     private ToggleButton pestanaPagos;
+    private ToggleButton pestanaComparar;
+    private final com.cremerias.puntoventa.ui.componentes.Cargador cargaComparar =
+            new com.cremerias.puntoventa.ui.componentes.Cargador();
+    private BarraHerramientas barraComparar;
+    private TablaDatos<com.cremerias.puntoventa.service.admin.ControlService.Comparado> comparados;
     private BarraHerramientas barraPagos;
     private TablaDatos<CompraService.PagoEnCaja> pagos;
 
@@ -89,6 +94,7 @@ public class ComprasPagina extends Pagina {
     public TextField busqueda() {
         BarraHerramientas barra = pestanaCompras.isSelected() ? barraCompras
                 : pestanaProveedores.isSelected() ? barraProveedores : pestanaPagos.isSelected() ? barraPagos
+                : pestanaComparar.isSelected() ? barraComparar
                 : barraDevoluciones;
         return barra.campoBusqueda();
     }
@@ -113,6 +119,7 @@ public class ComprasPagina extends Pagina {
         pestanaProveedores = pestanas.agregar("Proveedores");
         pestanaPagos = pestanas.agregar("Pagos en caja");
         pestanaDevoluciones = pestanas.agregar("Devoluciones a proveedor");
+        pestanaComparar = pestanas.agregar("Quién vende más barato");
 
         desde = new DatePicker(LocalDate.now().minusDays(29));
         hasta = new DatePicker(LocalDate.now());
@@ -126,11 +133,15 @@ public class ComprasPagina extends Pagina {
         VBox vistaProveedores = construirProveedores();
         VBox vistaDevoluciones = construirDevoluciones();
         VBox vistaPagos = construirPagos();
+        VBox vistaComparar = construirComparar();
         StackPane zona = new StackPane(vistaCompras);
         pestanas.seleccionProperty().addListener((o, x, y) -> {
             zona.getChildren().setAll(pestanaCompras.isSelected() ? vistaCompras
                     : pestanaProveedores.isSelected() ? vistaProveedores : pestanaPagos.isSelected() ? vistaPagos
-                    : vistaDevoluciones);
+                    : pestanaComparar.isSelected() ? vistaComparar : vistaDevoluciones);
+            if (pestanaComparar.isSelected()) {
+                cargarComparar();
+            }
             // Las fechas se comparten entre compras, pagos y devoluciones.
             HBox periodo = periodo();
             if (pestanaCompras.isSelected()) {
@@ -140,13 +151,57 @@ public class ComprasPagina extends Pagina {
             } else if (pestanaPagos.isSelected()) {
                 barraPagos.agregar(periodo);
             }
-            principal.setVisible(!pestanaPagos.isSelected());
+            principal.setVisible(!pestanaPagos.isSelected() && !pestanaComparar.isSelected());
             principal.setText(pestanaProveedores.isSelected() ? "Nuevo proveedor"
                     : pestanaDevoluciones.isSelected() ? "Devolver a proveedor" : "Nueva compra");
         });
         barraCompras.agregar(periodo());
         pagina.getChildren().addAll(pestanas, zona);
         return Ui.ajustable(pagina, zona, 320);
+    }
+
+    // ------------------------------------------------------------------ quién vende más barato
+
+    private VBox construirComparar() {
+        barraComparar = new BarraHerramientas();
+        barraComparar.buscador("Buscar producto o proveedor");
+        barraComparar.setAlCambiar(this::filtrarComparar);
+        comparados = new TablaDatos<>(Diseno.Densidad.NORMAL);
+        comparados.setClave(x -> x.productoId());
+        comparados.dosLineas("Producto", x -> x.producto(), x -> x.ofertas().stream()
+                .map(o -> o.proveedor() + " " + Dinero.formatear(o.costoCentavos()))
+                .collect(java.util.stream.Collectors.joining(" · "))).flexible(260);
+        comparados.dosLineas("Más barato", x -> x.mejor().proveedor(), x -> costo(x.unidad(), x.mejor())).ancho(210);
+        comparados.dosLineas("Última compra", x -> x.ultima().proveedor(), x -> costo(x.unidad(), x.ultima())).ancho(210);
+        comparados.etiqueta("Pagaste", x -> x.deMas(), v -> v <= 0 ? "El mejor precio" : Dinero.formatear(v) + " de más",
+                v -> v <= 0 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.AVISO).ancho(160).ayuda("Por pieza o por kilo, contra el más barato.");
+        comparados.setVacio(new EstadoVacio("mdi2s-scale-balance", "Todavía no hay qué comparar.",
+                "Salen los productos que compraste a dos o más proveedores en los últimos seis meses."));
+        comparados.setSinResultados(EstadoVacio.sinResultados("No encontramos ese producto.", () -> barraComparar.limpiar()));
+        VBox panel = Ui.panelTabla(barraComparar, comparados);
+        VBox.setVgrow(panel, Priority.ALWAYS);
+        return new VBox(panel);
+    }
+
+    private static String costo(com.cremerias.puntoventa.model.Unidad unidad,
+                                com.cremerias.puntoventa.service.admin.ControlService.Oferta o) {
+        return Dinero.formatear(o.costoCentavos()) + (unidad == com.cremerias.puntoventa.model.Unidad.PZA ? " / pza · " : " / kg · ")
+                + Formatos.fechaCorta(o.fecha());
+    }
+
+    private void cargarComparar() {
+        comparados.cargando("Comparando proveedores…");
+        cargaComparar.cargar(() -> a.admin().control().proveedores(a.usuario()), lista -> {
+            comparados.setDatos(lista);
+            filtrarComparar();
+        }, e -> comparados.error("No se pudieron comparar los proveedores.", AdminContexto.mensaje(e), this::cargarComparar));
+    }
+
+    private void filtrarComparar() {
+        String t = barraComparar.busqueda();
+        comparados.setFiltro(x -> Texto.contiene(t, x.producto()) || x.ofertas().stream().anyMatch(o -> Texto.contiene(t, o.proveedor())));
+        barraComparar.exportar(comparados, "Quien vende mas barato");
+        barraComparar.setResultados(Texto.plural(comparados.mostrados(), "producto", "productos"));
     }
 
     private HBox periodoActual;
@@ -398,7 +453,7 @@ public class ComprasPagina extends Pagina {
         devoluciones.texto("Proveedor", CompraService.DevolucionResumen::proveedor).ancho(200);
         devoluciones.textoLargo("Motivo", CompraService.DevolucionResumen::motivo).flexible(200);
         devoluciones.etiqueta("Compensación", CompraService.DevolucionResumen::tratamiento, CompraService.Tratamiento::nombre,
-                t -> t == CompraService.Tratamiento.POR_DEFINIR ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(210);
+                t -> Etiqueta.Tono.NEUTRO).ancho(210);
         devoluciones.dinero("Costo", CompraService.DevolucionResumen::costoCentavos).ancho(120)
                 .ayuda("Lo que costó la mercancía que salió del almacén.");
         devoluciones.texto("Registró", CompraService.DevolucionResumen::usuario).ancho(170).oculta();
@@ -434,7 +489,11 @@ public class ComprasPagina extends Pagina {
         }
         Formulario.Campo campoProveedor = Formulario.campo("Proveedor", proveedor);
 
-        List<ProductoCatalogo> productos = a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList();
+        // De una compra solo se regresa lo que venía en ella: lo demás se rechazaba al guardar.
+        java.util.Set<String> deLaCompra = compra == null ? null : a.admin().compras().detalle(compra.id()).lineas().stream()
+                .map(CompraService.DetalleLinea::productoId).collect(java.util.stream.Collectors.toSet());
+        List<ProductoCatalogo> productos = a.admin().productos().listar().stream()
+                .filter(p -> deLaCompra == null ? p.activo() : deLaCompra.contains(p.id())).toList();
         ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(productos);
         producto.setMaxWidth(Double.MAX_VALUE);
         TextField cantidad = new TextField();
@@ -520,6 +579,13 @@ public class ComprasPagina extends Pagina {
                 campoMotivo.setError("Escribe por qué se regresa.");
                 valido = false;
             }
+            // Lo elegido sin pulsar «Agregar» también va: antes se perdía sin avisar.
+            if (SelectorProducto.pendiente(producto)) {
+                accionAgregar.run();
+                if (SelectorProducto.pendiente(producto)) {
+                    return; // ahí mismo dice qué falta
+                }
+            }
             if (lineas.isEmpty()) {
                 d.mostrarError("Agrega al menos un producto.");
                 valido = false;
@@ -598,12 +664,8 @@ public class ComprasPagina extends Pagina {
                             || p.estado() == CompraService.EstadoPago.DE_MAS).count(), true);
             filtrarPagos();
             long devuelto = datos.devoluciones().stream().mapToLong(CompraService.DevolucionResumen::costoCentavos).sum();
-            long porDefinir = datos.devoluciones().stream()
-                    .filter(x -> x.tratamiento() == CompraService.Tratamiento.POR_DEFINIR).count();
-            metricaDevuelto.setValor(Dinero.formatear(devuelto)).setContexto(porDefinir == 0
-                    ? Texto.plural(datos.devoluciones().size(), "devolución", "devoluciones")
-                    : Texto.plural(porDefinir, "compensación por definir", "compensaciones por definir"))
-                    .setTono(porDefinir > 0 ? Etiqueta.Tono.AVISO : null);
+            metricaDevuelto.setValor(Dinero.formatear(devuelto))
+                    .setContexto(Texto.plural(datos.devoluciones().size(), "devolución", "devoluciones"));
             filtrarCompras();
             filtrarProveedores();
             if (proveedorPorVer != null) {

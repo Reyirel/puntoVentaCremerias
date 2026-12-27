@@ -91,6 +91,8 @@ class AsistenciaTest extends EscenarioBase {
         assertEquals(20, p.minutosTarde());
         assertEquals(1, p.salidasAntes(), "salir a comer y regresar no es irse antes");
         assertEquals(30, p.dias().get(2).minutosAntes());
+        assertEquals(60, p.dias().get(2).fuera().getFirst().minutos());
+        assertTrue(p.dias().get(0).fuera().isEmpty());
         assertEquals(Estado.FALTO, p.dias().get(3).estado());
         assertEquals(Estado.NADIE, p.dias().get(4).estado());
     }

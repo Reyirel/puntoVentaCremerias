@@ -25,8 +25,10 @@ public class SyncOutboxRepository {
     public record Pendiente(long id, String tabla, String registroId) {
     }
 
+    /** Registros que faltan de subir, contando los que van en camino: así el número no brinca a media subida. */
     public int contarPendientes(Connection c) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL");
+        try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM (SELECT DISTINCT tabla, registro_id"
+                + " FROM sync_outbox WHERE enviado_en IS NULL OR enviado_en = '" + ENVIANDO + "')");
              ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getInt(1) : 0;
         }
@@ -52,8 +54,8 @@ public class SyncOutboxRepository {
 
     public int contarConProblema(Connection c) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COUNT(*) FROM sync_outbox
-                WHERE enviado_en IS NULL AND ultimo_error IS NOT NULL AND intentos >= ?""")) {
+                SELECT COUNT(*) FROM (SELECT DISTINCT tabla, registro_id FROM sync_outbox
+                WHERE enviado_en IS NULL AND ultimo_error IS NOT NULL AND intentos >= ?)""")) {
             ps.setInt(1, INTENTOS_PARA_AVISAR);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getInt(1) : 0;
@@ -124,6 +126,45 @@ public class SyncOutboxRepository {
             ps.setString(1, error);
             ps.setLong(2, id);
             ps.executeUpdate();
+        }
+    }
+
+    /**
+     * Encola el registro del que depende uno rechazado. Si ya va en este mismo envío no se repite: antes se
+     * agregaba otra vez en cada vuelta y la cola crecía sola.
+     */
+    public void encolarPadre(Connection c, String tabla, String registroId, String cuando) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT 1 FROM sync_outbox WHERE tabla = ? AND registro_id = ? AND enviado_en = ?")) {
+            ps.setString(1, tabla);
+            ps.setString(2, registroId);
+            ps.setString(3, ENVIANDO);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return;
+                }
+            }
+        }
+        encolar(c, tabla, registroId, cuando);
+    }
+
+    /** El de la nube no cupo porque aquí hay otro igual: queda anotado como repetido, para unirlos. */
+    public void encolarRepetido(Connection c, String tabla, String registroId, String cuando) throws SQLException {
+        encolar(c, tabla, registroId, cuando);
+        try (PreparedStatement ps = c.prepareStatement("UPDATE sync_outbox SET ultimo_error = 'duplicate key'"
+                + " WHERE tabla = ? AND registro_id = ? AND enviado_en IS NULL AND ultimo_error IS NULL")) {
+            ps.setString(1, tabla);
+            ps.setString(2, registroId);
+            ps.executeUpdate();
+        }
+    }
+
+    /** Al arrancar: deja una sola vez cada registro que espera (se sube como esté en ese momento). */
+    public int quitarDobles(Connection c) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                DELETE FROM sync_outbox WHERE enviado_en IS NULL AND id NOT IN
+                (SELECT MIN(id) FROM sync_outbox WHERE enviado_en IS NULL GROUP BY tabla, registro_id)""")) {
+            return ps.executeUpdate();
         }
     }
 

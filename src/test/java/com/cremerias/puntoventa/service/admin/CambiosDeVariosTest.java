@@ -90,10 +90,10 @@ class CambiosDeVariosTest {
     }
 
     @Test
-    void losProductosDeSiempreNoSeDeshabilitanDeUnJalon() {
+    void losProductosDeSiempreTambienSeDeshabilitanDeUnJalon() {
         List<ProductoCatalogo> regulares = productos.listar().stream()
                 .filter(p -> p.disponibilidad() == Disponibilidad.REGULAR).limit(2).toList();
-        assertTrue(productos.cambiarActivo(regulares, false, admin).isEmpty());
-        regulares.forEach(p -> assertTrue(buscar(p.id()).activo()));
+        assertEquals(2, productos.cambiarActivo(regulares, false, admin).size());
+        regulares.forEach(p -> assertTrue(!buscar(p.id()).activo()));
     }
 }

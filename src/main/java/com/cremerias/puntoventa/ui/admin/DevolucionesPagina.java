@@ -113,6 +113,8 @@ public class DevolucionesPagina extends Pagina {
             pestanas.setManaged(false);
             pestanaSucursales.setDisable(true);
             ResumenMetricas.quitar(metricaSucursales);
+            // Lo que costó la mercancía solo lo ve la sede principal.
+            ResumenMetricas.quitar(metricaPerdida);
         }
 
         desde = new DatePicker(LocalDate.now().minusDays(29));
@@ -155,8 +157,10 @@ public class DevolucionesPagina extends Pagina {
         clientes.etiqueta("Tipo", DevolucionService.Resumen::tipo, t -> t == DevolucionService.Tipo.CAMBIO ? "Cambio"
                 : "Devolución", t -> t == DevolucionService.Tipo.CAMBIO ? Etiqueta.Tono.INFO : Etiqueta.Tono.AVISO).ancho(114);
         clientes.dosLineas("Reembolso", d -> Dinero.formatear(d.reembolsoCentavos()), d -> d.metodo().nombre()).ancho(136);
-        clientes.dinero("No vendible", DevolucionService.Resumen::costoNoVendibleCentavos).ancho(108)
-                .ayuda("Costo de lo que regresó dañado o caducado (no vuelve a venderse).");
+        if (fija == null) {
+            clientes.dinero("No vendible", DevolucionService.Resumen::costoNoVendibleCentavos).ancho(108)
+                    .ayuda("Costo de lo que regresó dañado o caducado (no vuelve a venderse).");
+        }
         clientes.dosLineas("Motivo", DevolucionService.Resumen::motivo, d -> "Atendió " + d.usuario()
                 + (d.autorizo() == null || d.autorizo().equals(d.usuario()) ? "" : " · autorizó " + d.autorizo())).flexible(180);
         clientes.acciones(Accion.<DevolucionService.Resumen>boton("mdi2p-printer-outline", "Comprobante", this::comprobante));
@@ -226,7 +230,7 @@ public class DevolucionesPagina extends Pagina {
         clientes.cargando("Cargando devoluciones…");
         sucursales.cargando("Cargando devoluciones…");
         carga.cargar(() -> new Datos(a.ctx().devoluciones().listar(sucursalId, d, h, a.usuario()),
-                fija != null ? List.of() : a.admin().devolucionesSucursal().listar(d, h, sucursalId, a.usuario()),
+                fija != null ? List.of() : a.admin().devolucionesSucursal().listar(d, h, null, a.usuario()), // su pestaña no enseña el filtro: van todas
                 fija != null ? List.of(fija) : a.admin().sucursales().activas()), datos -> {
             List<Sucursal> opciones = new ArrayList<>();
             opciones.add(TODAS);

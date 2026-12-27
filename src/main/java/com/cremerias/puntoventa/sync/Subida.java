@@ -173,7 +173,7 @@ class Subida {
                 database.enTransaccion(c -> {
                     outbox.marcarError(c, rechazado.outboxId(), e.getMessage());
                     for (String id : faltantes.ids()) {
-                        outbox.encolar(c, faltantes.tabla(), id, Tiempo.ahora());
+                        outbox.encolarPadre(c, faltantes.tabla(), id, Tiempo.ahora());
                     }
                     return null;
                 });

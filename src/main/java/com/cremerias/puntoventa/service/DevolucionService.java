@@ -111,7 +111,10 @@ public class DevolucionService {
     }
 
     public record VentaDevolvible(String ventaId, String folio, Instant fecha, String sucursalId, long totalCentavos,
-                                  long devueltoCentavos, boolean cancelada, List<RenglonDevolvible> renglones) {
+                                  long devueltoCentavos, boolean cancelada, List<RenglonDevolvible> renglones,
+                                  Metodo pagoUnico) {
+
+        // pagoUnico: cómo pagó el cliente, o null si repartió el pago entre varias formas.
 
         public boolean algoPorDevolver() {
             return !cancelada && renglones.stream().anyMatch(r -> r.disponible().signum() > 0);
@@ -238,7 +241,18 @@ public class DevolucionService {
                 }
             }
         }
-        return new VentaDevolvible(ventaId, folio, fecha, sucursalId, total, devuelto, cancelada, renglones);
+        return new VentaDevolvible(ventaId, folio, fecha, sucursalId, total, devuelto, cancelada, renglones, pagoUnico(c, ventaId));
+    }
+
+    private static Metodo pagoUnico(Connection c, String ventaId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT DISTINCT metodo FROM venta_pagos WHERE venta_id = ? AND monto_centavos > 0")) {
+            ps.setString(1, ventaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                Metodo unico = rs.next() ? Metodo.valueOf(rs.getString(1)) : null;
+                return rs.next() ? null : unico;
+            }
+        }
     }
 
     /**

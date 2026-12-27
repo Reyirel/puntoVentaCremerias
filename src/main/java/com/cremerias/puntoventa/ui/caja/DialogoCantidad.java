@@ -32,14 +32,14 @@ final class DialogoCantidad {
 
     static void mostrar(Dialogos dialogos, Producto producto, BigDecimal actual, Consumer<BigDecimal> alAceptar) {
         boolean granel = producto.unidad() == Unidad.KG;
-        String precio = Dinero.formatear(producto.precioCentavos()) + (granel ? " por kg" : " por pieza");
+        String precio = Dinero.formatear(producto.precioCentavos()) + " por " + producto.seCobraPor();
         Dialogo d = new Dialogo(producto.nombre(), precio, granel ? "mdi2s-scale-balance" : "mdi2p-package-variant-closed",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(500);
 
         CustomTextField campo = new CustomTextField();
         campo.getStyleClass().addAll("campo-dinero", "campo-cantidad");
-        Label sufijo = new Label(granel ? "kg" : "pzas");
+        Label sufijo = new Label(granel ? "kg" : producto.cuantos(BigDecimal.TWO).substring(2));
         sufijo.getStyleClass().add("campo-dinero-signo");
         campo.setRight(sufijo);
         Campos.soloNumeros(campo, granel ? 3 : 0);
@@ -52,6 +52,8 @@ final class DialogoCantidad {
         Label error = new Label();
         error.getStyleClass().add("texto-error");
         error.managedProperty().bind(error.visibleProperty());
+        error.setWrapText(true);
+        error.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         error.setVisible(false);
 
         ToggleGroup modo = new ToggleGroup();
@@ -66,20 +68,22 @@ final class DialogoCantidad {
         porImporte.setFocusTraversable(false);
 
         HBox rapidos = new HBox(8);
+        // Al agregar, el botón rápido ya dice todo: agrega de una vez. Al corregir solo llena el campo.
+        Runnable[] alElegir = {() -> { }};
         Runnable llenarRapidos = () -> {
             rapidos.getChildren().clear();
             if (!granel) {
                 for (int n : new int[]{1, 2, 3, 5, 10, 12}) {
-                    rapidos.getChildren().add(chip(String.valueOf(n), () -> campo.setText(String.valueOf(n)), campo));
+                    rapidos.getChildren().add(chip(String.valueOf(n), () -> campo.setText(String.valueOf(n)), campo, alElegir));
                 }
             } else if (porPeso.isSelected()) {
                 String[][] pesos = {{"¼ kg", "0.250"}, {"½ kg", "0.500"}, {"¾ kg", "0.750"}, {"1 kg", "1"}, {"2 kg", "2"}};
                 for (String[] p : pesos) {
-                    rapidos.getChildren().add(chip(p[0], () -> campo.setText(p[1]), campo));
+                    rapidos.getChildren().add(chip(p[0], () -> campo.setText(p[1]), campo, alElegir));
                 }
             } else {
                 for (int pesos : new int[]{20, 50, 100, 150, 200}) {
-                    rapidos.getChildren().add(chip("$" + pesos, () -> campo.setText(String.valueOf(pesos)), campo));
+                    rapidos.getChildren().add(chip("$" + pesos, () -> campo.setText(String.valueOf(pesos)), campo, alElegir));
                 }
             }
         };
@@ -105,7 +109,7 @@ final class DialogoCantidad {
         Runnable actualizar = () -> {
             error.setVisible(false);
             vistaPrevia.setText(cantidad.get()
-                    .map(c -> producto.unidad().formatear(c) + (granel ? "" : c.compareTo(BigDecimal.ONE) == 0 ? " pza" : " pzas") + "  ·  "
+                    .map(c -> producto.cuantos(c) + "  ·  "
                             + Dinero.formatear(producto.importe(c)))
                     .orElse(" "));
         };
@@ -141,6 +145,8 @@ final class DialogoCantidad {
             d.setContenido(contenido);
         }
 
+        // En lo demás del sistema el peso va en gramos: «250» aquí casi siempre quiso decir 250 g.
+        String[] confirmado = {null};
         Runnable aceptar = () -> {
             Optional<BigDecimal> valor = cantidad.get();
             if (valor.isEmpty()) {
@@ -149,9 +155,22 @@ final class DialogoCantidad {
                 campo.requestFocus();
                 return;
             }
+            if (granel && porPeso.isSelected() && valor.get().compareTo(BigDecimal.valueOf(50)) >= 0
+                    && !campo.getText().equals(confirmado[0])) {
+                confirmado[0] = campo.getText();
+                error.setText("¿Son " + producto.unidad().formatear(valor.get()) + "? Si son gramos, escribe "
+                        + valor.get().movePointLeft(3).stripTrailingZeros().toPlainString() + ". Si está bien, acepta otra vez.");
+                error.setVisible(true);
+                campo.requestFocus();
+                campo.selectAll();
+                return;
+            }
             d.cerrar();
             alAceptar.accept(valor.get());
         };
+        if (actual == null) {
+            alElegir[0] = aceptar;
+        }
         d.agregarBoton("Cancelar", null, d::cerrar, "flat");
         d.agregarBoton(actual == null ? "Agregar" : "Cambiar", "mdi2c-check", aceptar, "accent");
         d.setAlCancelar(d::cerrar);
@@ -176,7 +195,7 @@ final class DialogoCantidad {
         return b;
     }
 
-    private static Button chip(String texto, Runnable accion, CustomTextField campo) {
+    private static Button chip(String texto, Runnable accion, CustomTextField campo, Runnable[] alElegir) {
         Button b = new Button(texto);
         b.getStyleClass().add("chip-rapido");
         b.setFocusTraversable(false);
@@ -184,6 +203,7 @@ final class DialogoCantidad {
             accion.run();
             campo.requestFocus();
             campo.end();
+            alElegir[0].run();
         });
         return b;
     }

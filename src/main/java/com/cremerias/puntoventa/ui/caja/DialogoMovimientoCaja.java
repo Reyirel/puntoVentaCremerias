@@ -29,7 +29,8 @@ final class DialogoMovimientoCaja {
     private DialogoMovimientoCaja() {
     }
 
-    static void mostrar(Dialogos dialogos, long efectivoDisponible, boolean ciego, java.util.List<String> proveedores,
+    static void mostrar(Dialogos dialogos, long efectivoDisponible, boolean ciego, boolean pideAutorizacion,
+                        java.util.List<String> proveedores,
                         Resultado alAceptar) {
         Dialogo d = new Dialogo("Entrada / retiro de efectivo",
                 ciego ? "Queda anotado para tu corte." : "Efectivo en caja: " + Dinero.formatear(efectivoDisponible), "mdi2s-swap-horizontal",
@@ -58,8 +59,20 @@ final class DialogoMovimientoCaja {
         ComboBox<String> concepto = new ComboBox<>();
         concepto.setEditable(true);
         concepto.setMaxWidth(Double.MAX_VALUE);
-        concepto.getItems().addAll("Retiro parcial de efectivo", PagoProveedor.CONCEPTO, "Compra de insumos",
-                "Cambio / morralla", "Gastos del local");
+        // Cada quien con lo suyo: al meter dinero no se ofrece «Pago a proveedor».
+        java.util.List<String> deRetiro = java.util.List.of("Retiro parcial de efectivo", PagoProveedor.CONCEPTO,
+                "Compra de insumos", "Cambio / morralla", "Gastos del local");
+        java.util.List<String> deEntrada = java.util.List.of("Cambio / morralla");
+        concepto.getItems().setAll(deRetiro);
+        entrada.selectedProperty().addListener((o, x, esEntrada) -> {
+            String escrito = concepto.getEditor().getText();
+            boolean propio = escrito != null && !escrito.isBlank() && !deRetiro.contains(escrito);
+            concepto.getItems().setAll(esEntrada ? deEntrada : deRetiro);
+            if (!propio) {
+                concepto.setValue(esEntrada ? deEntrada.getFirst() : null);
+                concepto.getEditor().setText(esEntrada ? deEntrada.getFirst() : "");
+            }
+        });
         concepto.setPromptText("Concepto");
         concepto.getStyleClass().add("campo-grande");
 
@@ -80,7 +93,8 @@ final class DialogoMovimientoCaja {
 
         Label nota = new Label("Los retiros requieren autorización de un supervisor.");
         nota.getStyleClass().add("texto-ayuda");
-        nota.visibleProperty().bind(retiro.selectedProperty());
+        nota.visibleProperty().bind(retiro.selectedProperty().and(new javafx.beans.property.SimpleBooleanProperty(pideAutorizacion)));
+        nota.managedProperty().bind(nota.visibleProperty());
         Label error = new Label();
         error.getStyleClass().add("texto-error");
         error.managedProperty().bind(error.visibleProperty());

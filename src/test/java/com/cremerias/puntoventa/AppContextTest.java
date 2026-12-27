@@ -123,6 +123,67 @@ class AppContextTest {
         }
     }
 
+    /**
+     * La nube se rehízo y no conoce esta computadora: un cajero no la conecta (se mezclarían datos viejos con los
+     * de la empresa) y a un administrador se le pregunta, también al segundo intento, cuando la nube ya la conoce.
+     */
+    @Test
+    void siLaNubeNoConoceLaCajaSoloUnAdministradorDecideQueHacerConLosDatosDeAntes() throws Exception {
+        Database database = baseConDatosDeEjemplo();
+        database.enTransaccion(c -> {
+            new ConfigLocalRepository().guardar(c, "nube.bajada.usuarios", "2026-10-07T05:00:00+00:00|x");
+            return null;
+        });
+        cuentaHechaAMano().guardar(AppPaths.configNube());
+        String conexionAntes = java.nio.file.Files.readString(AppPaths.configNube());
+        int productos = contar(database, "SELECT COUNT(*) FROM productos");
+
+        try (var servidor = new java.net.ServerSocket(0, 20, java.net.InetAddress.getLoopbackAddress());
+             AppContext contexto = AppContext.iniciar()) {
+            var vueltas = new java.util.concurrent.atomic.AtomicInteger();
+            Thread.ofVirtual().start(() -> responder(servidor, vueltas));
+            var proyecto = new com.cremerias.puntoventa.sync.ProyectoNube(
+                    java.net.URI.create("http://127.0.0.1:" + servidor.getLocalPort()), "sb_publishable_x");
+
+            var cajero = org.junit.jupiter.api.Assertions.assertThrows(com.cremerias.puntoventa.sync.DatosPorDecidir.class,
+                    () -> contexto.conectar(proyecto, "cajera", "x".toCharArray(), false));
+            assertFalse(cajero.administrador());
+            var jefe = org.junit.jupiter.api.Assertions.assertThrows(com.cremerias.puntoventa.sync.DatosPorDecidir.class,
+                    () -> contexto.conectar(proyecto, "Jefa", "x".toCharArray(), null));
+            assertTrue(jefe.administrador());
+            assertTrue(jefe.loQueHay().startsWith(productos + " producto"), jefe.loQueHay());
+            assertEquals(2, vueltas.get());
+            // No cambió nada: ni la conexión guardada ni los datos.
+            assertEquals(conexionAntes, java.nio.file.Files.readString(AppPaths.configNube()));
+            assertEquals(productos, contar(contexto.database(), "SELECT COUNT(*) FROM productos"));
+        }
+    }
+
+    /** Una nube mínima: conecta la caja (nueva la primera vez), le da sesión y dice quién es administrador. */
+    private static void responder(java.net.ServerSocket servidor, java.util.concurrent.atomic.AtomicInteger vueltas) {
+        while (!servidor.isClosed()) {
+            try (var s = servidor.accept()) {
+                var in = new java.io.BufferedInputStream(s.getInputStream());
+                StringBuilder cabeza = new StringBuilder();
+                while (cabeza.indexOf("\r\n\r\n") < 0) {
+                    cabeza.append((char) in.read());
+                }
+                var largo = java.util.regex.Pattern.compile("(?i)content-length: (\\d+)").matcher(cabeza);
+                if (largo.find()) {
+                    in.readNBytes(Integer.parseInt(largo.group(1)));
+                }
+                String cuerpo = cabeza.indexOf("vincular-caja") > 0
+                        ? "{\"correo\":\"c@x\",\"contrasena\":\"y\",\"ya_registrada\":" + (vueltas.getAndIncrement() > 0) + "}"
+                        : cabeza.indexOf("/auth/v1/token") > 0 ? "{\"access_token\":\"t\",\"expires_in\":3600}"
+                        : "[{\"usuario\":\"jefa\",\"rol\":\"ADMINISTRADOR\",\"activo\":true,\"eliminado_en\":null}]";
+                s.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n"
+                        + "Content-Length: " + cuerpo.length() + "\r\n\r\n" + cuerpo).getBytes());
+            } catch (java.io.IOException e) {
+                return;
+            }
+        }
+    }
+
     private static Database baseConDatosDeEjemplo() {
         AppPaths.crearDirectorios();
         Database database = new Database(AppPaths.baseDeDatos());

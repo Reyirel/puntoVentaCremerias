@@ -61,6 +61,23 @@ public class EstadoVacio extends VBox {
         return this;
     }
 
+    /** Los pasos para empezar, numerados y en una fila: quien llega por primera vez sabe qué sigue. */
+    public EstadoVacio pasos(String... pasos) {
+        javafx.scene.layout.FlowPane fila = new javafx.scene.layout.FlowPane(8, 8);
+        fila.getStyleClass().add("estado-vacio-pasos");
+        fila.setMinHeight(Region.USE_PREF_SIZE);
+        for (int i = 0; i < pasos.length; i++) {
+            Label numero = new Label(String.valueOf(i + 1));
+            numero.getStyleClass().add("guia-etapa-numero");
+            HBox paso = new HBox(numero, new Label(pasos[i]));
+            paso.getStyleClass().add("estado-vacio-paso");
+            fila.getChildren().add(paso);
+        }
+        setMaxWidth(720);
+        getChildren().add(getChildren().indexOf(acciones), fila);
+        return this;
+    }
+
     public EstadoVacio compacto() {
         getStyleClass().add("compacto");
         return this;

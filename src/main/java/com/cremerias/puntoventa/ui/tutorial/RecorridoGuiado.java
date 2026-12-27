@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.ui.tutorial;
 
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
+import javafx.animation.Animation;
 import javafx.animation.AnimationTimer;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -10,6 +11,7 @@ import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.ListChangeListener;
+import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.event.EventHandler;
@@ -22,8 +24,11 @@ import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -31,14 +36,17 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.Shape;
+import javafx.scene.transform.Scale;
 import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Recorrido guiado sobre la pantalla real: oscurece todo menos la parte que explica, pone una burbuja
@@ -53,22 +61,26 @@ public final class RecorridoGuiado {
 
     public enum Modo { VER, HACER }
 
-    /** Un paso. {@code objetivo} puede ser null (burbuja al centro) y {@code lienzo} un dibujo opcional. */
+    /** Un paso. {@code objetivo} puede ser null (burbuja al centro) y {@code escena} un dibujo animado opcional. */
     public record Paso(Function<Parent, Node> objetivo, String icono, String titulo, String texto, Modo modo,
-                       Node lienzo, boolean enVentana) {
+                       Supplier<Ilustraciones.Escena> escena, boolean enVentana) {
         public Paso(Function<Parent, Node> objetivo, String icono, String titulo, String texto, Modo modo,
-                    Node lienzo) {
-            this(objetivo, icono, titulo, texto, modo, lienzo, false);
+                    Supplier<Ilustraciones.Escena> escena) {
+            this(objetivo, icono, titulo, texto, modo, escena, false);
         }
 
         /** El mismo paso, marcado como parte de una ventana (alta, surtido…) que la persona abrió. */
         public Paso dentroDeVentana() {
-            return new Paso(objetivo, icono, titulo, texto, modo, lienzo, true);
+            return new Paso(objetivo, icono, titulo, texto, modo, escena, true);
         }
     }
 
     private static final double MARGEN = 6;
     private static final double ANCHO_BURBUJA = 360;
+    /** Lo que la burbuja le suma de ancho al dibujo (sus orillas), y de alto lo que va debajo de él. */
+    private static final double ORILLAS = 38;
+    private static final double ALTO_TEXTOS = 260;
+    private static final PseudoClass PUNTO_ACTUAL = PseudoClass.getPseudoClass("actual");
     /** Si un objetivo no aparece en este tiempo, el paso se muestra al centro y se puede seguir. */
     private static final long ESPERA_NS = 2_500_000_000L;
 
@@ -80,13 +92,17 @@ public final class RecorridoGuiado {
     private final Pane capa = new Pane();
     private final Rectangle anillo = new Rectangle();
     private final VBox burbuja = new VBox(8);
-    private final StackPane lienzo = new StackPane();
+    private final Pane lienzo = new Pane();
+    private final Scale escala = new Scale(1, 1);
+    private final HBox puntos = new HBox(5);
+    private final String textoFinal;
+    private Animation animacion;
     private final Label contador = new Label();
     private final Label titulo = new Label();
     private final Label texto = new Label();
     private final HBox pista = new HBox(6);
     private final Label pistaTexto = new Label();
-    private final Button atras = new Button("Atrás");
+    private final Button atras = new Button("Anterior", new FontIcon("mdi2c-chevron-left"));
     private final Button siguiente = new Button("Siguiente");
     private final Button saltar = new Button("Saltar este paso");
     private final ListChangeListener<Node> alCambiarCapas = c -> Platform.runLater(this::alFrente);
@@ -107,9 +123,11 @@ public final class RecorridoGuiado {
     /** Ventanas abiertas al empezar el paso (sin el truco de {@link #ventanasAlEmpezar}). */
     private int ventanasAlEntrar;
 
-    private RecorridoGuiado(StackPane raiz, List<Paso> pasos, Runnable alTerminar) {
+    private RecorridoGuiado(StackPane raiz, List<Paso> pasos, String textoSalir, String textoFinal,
+                            Runnable alTerminar) {
         this.raiz = raiz;
         this.pasos = List.copyOf(pasos);
+        this.textoFinal = textoFinal;
         this.alTerminar = alTerminar;
         capa.getStyleClass().add("recorrido-capa");
         capa.setPickOnBounds(false);
@@ -136,9 +154,8 @@ public final class RecorridoGuiado {
         pista.getChildren().addAll(new FontIcon("mdi2g-gesture-tap"), pistaTexto);
         pista.managedProperty().bind(pista.visibleProperty());
         lienzo.managedProperty().bind(lienzo.visibleProperty());
-        lienzo.getStyleClass().add("recorrido-lienzo");
 
-        Button salir = new Button("Salir");
+        Button salir = new Button(textoSalir);
         salir.getStyleClass().add("flat");
         salir.setOnAction(e -> terminar());
         atras.getStyleClass().add("flat");
@@ -153,7 +170,22 @@ public final class RecorridoGuiado {
         HBox.setHgrow(hueco, Priority.ALWAYS);
         HBox botones = new HBox(6, salir, hueco, atras, saltar, siguiente);
         botones.setAlignment(Pos.CENTER_RIGHT);
-        burbuja.getChildren().addAll(lienzo, contador, titulo, texto, pista, botones);
+        siguiente.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
+        puntos.setAlignment(Pos.CENTER);
+        puntos.managedProperty().bind(puntos.visibleProperty());
+        puntos.setVisible(pasos.size() > 1);
+        for (int i = 0; i < pasos.size(); i++) {
+            Circle c = new Circle(4);
+            c.getStyleClass().add("tut-punto");
+            int destino = i;
+            // A lo que está dentro de una ventana solo se llega abriéndola.
+            if (!pasos.get(i).enVentana()) {
+                c.setOnMouseClicked(e -> ir(destino));
+            }
+            puntos.getChildren().add(c);
+        }
+        burbuja.getChildren().addAll(lienzo, contador, titulo, texto, pista, puntos, botones);
+        burbuja.addEventFilter(KeyEvent.KEY_PRESSED, e -> conTeclado(e, salir));
         burbuja.setManaged(false);
 
         capa.getChildren().addAll(anillo, burbuja);
@@ -163,7 +195,7 @@ public final class RecorridoGuiado {
             latido.setFromValue(1);
             latido.setToValue(0.45);
             latido.setAutoReverse(true);
-            latido.setCycleCount(javafx.animation.Animation.INDEFINITE);
+            latido.setCycleCount(Animation.INDEFINITE);
             latido.play();
         }
         reloj = new AnimationTimer() {
@@ -178,11 +210,17 @@ public final class RecorridoGuiado {
 
     /** Empieza un recorrido encima de todo lo que hay en {@code raiz}; cierra el que hubiera. */
     public static void iniciar(StackPane raiz, List<Paso> pasos, Runnable alTerminar) {
+        iniciar(raiz, pasos, "Salir", "Terminar", alTerminar);
+    }
+
+    /** Igual, diciendo cómo se llaman el botón para dejarlo y el del último paso. */
+    public static void iniciar(StackPane raiz, List<Paso> pasos, String textoSalir, String textoFinal,
+                               Runnable alTerminar) {
         cerrarActual();
         if (raiz == null || pasos.isEmpty()) {
             return;
         }
-        RecorridoGuiado r = new RecorridoGuiado(raiz, pasos, alTerminar);
+        RecorridoGuiado r = new RecorridoGuiado(raiz, pasos, textoSalir, textoFinal, alTerminar);
         actual = r;
         raiz.getChildren().add(r.capa);
         raiz.getChildren().addListener(r.alCambiarCapas);
@@ -210,6 +248,81 @@ public final class RecorridoGuiado {
     }
 
     // ------------------------------------------------------------------ pasos
+
+    /** Flechas para ir y venir, Enter para seguir y Esc para salir, sin soltar el teclado. */
+    private void conTeclado(KeyEvent e, Button salir) {
+        if (e.getCode() == KeyCode.RIGHT && siguiente.isVisible()) {
+            siguiente.fire();
+        } else if (e.getCode() == KeyCode.LEFT && !atras.isDisabled()) {
+            atras.fire();
+        } else if (e.getCode() == KeyCode.ESCAPE) {
+            salir.fire();
+        } else if (e.getCode() == KeyCode.ENTER && e.getTarget() instanceof Button b) {
+            b.fire();
+        } else {
+            return;
+        }
+        e.consume();
+    }
+
+    /** Pone el dibujo del paso y lo echa a andar; con «Reducir animaciones» se queda quieto y completo. */
+    private void ponerEscena(Supplier<Ilustraciones.Escena> escena) {
+        detenerEscena();
+        lienzo.setVisible(escena != null);
+        if (escena == null) {
+            return;
+        }
+        Ilustraciones.Escena nueva = escena.get();
+        nueva.lienzo().getTransforms().setAll(escala);
+        lienzo.getChildren().setAll(nueva.lienzo());
+        animacion = nueva.animacion();
+        if (!Diseno.movimientoReducido()) {
+            animacion.playFromStart();
+        }
+    }
+
+    private void detenerEscena() {
+        if (animacion != null) {
+            animacion.stop();
+            animacion = null;
+        }
+        lienzo.getChildren().clear();
+    }
+
+    /** El dibujo se achica en ventanas chicas para que siempre quepan el texto y los botones. */
+    private double anchoBurbuja(double w, double h) {
+        if (!lienzo.isVisible()) {
+            return Math.min(ANCHO_BURBUJA, w - 24);
+        }
+        double e = Math.min(1, Math.min((w - 24 - ORILLAS) / Ilustraciones.ANCHO,
+                (h - ALTO_TEXTOS) / Ilustraciones.ALTO));
+        e = Math.max(0.55, e);
+        if (Math.abs(escala.getX() - e) > 0.001 || lienzo.getPrefWidth() <= 0) {
+            escala.setX(e);
+            escala.setY(e);
+            lienzo.setMinSize(Ilustraciones.ANCHO * e, Ilustraciones.ALTO * e);
+            lienzo.setPrefSize(Ilustraciones.ANCHO * e, Ilustraciones.ALTO * e);
+            lienzo.setMaxSize(Ilustraciones.ANCHO * e, Ilustraciones.ALTO * e);
+        }
+        return Math.min(w - 24, Ilustraciones.ANCHO * e + ORILLAS);
+    }
+
+    /** Si lo que se señala quedó fuera de la vista (menú o página larga), se recorre hasta que se vea. */
+    private static void traerALaVista(Node nodo) {
+        for (Node p = nodo.getParent(); p != null; p = p.getParent()) {
+            if (p instanceof ScrollPane s && s.getContent() != null) {
+                Bounds b = s.getContent().sceneToLocal(nodo.localToScene(nodo.getBoundsInLocal()));
+                double visible = s.getViewportBounds().getHeight();
+                double sobra = s.getContent().getBoundsInLocal().getHeight() - visible;
+                double desde = s.getVvalue() * Math.max(0, sobra);
+                if (sobra > 1 && (b.getMinY() < desde || b.getMaxY() > desde + visible)) {
+                    double arriba = b.getHeight() > visible ? b.getMinY() : b.getCenterY() - visible / 2;
+                    s.setVvalue(Math.max(0, Math.min(1, arriba / sobra)));
+                }
+                return;
+            }
+        }
+    }
 
     /** Si se salta el «hazlo tú» que abre una ventana, tampoco tiene caso explicar lo que hay en ella. */
     private int despuesDeSaltar() {
@@ -249,14 +362,21 @@ public final class RecorridoGuiado {
         titulo.setText(p.titulo());
         titulo.setGraphic(p.icono() == null ? null : new FontIcon(p.icono()));
         texto.setText(p.texto());
-        lienzo.getChildren().setAll(p.lienzo() == null ? List.of() : List.of(p.lienzo()));
-        lienzo.setVisible(p.lienzo() != null);
+        ponerEscena(p.escena());
+        // Con dibujo, el texto aparta siempre el mismo alto para que los botones no brinquen.
+        texto.setMinHeight(p.escena() == null ? Region.USE_PREF_SIZE : 84);
+        texto.setAlignment(Pos.TOP_LEFT);
+        for (int i = 0; i < puntos.getChildren().size(); i++) {
+            puntos.getChildren().get(i).pseudoClassStateChanged(PUNTO_ACTUAL, i == indice);
+        }
         boolean hacer = p.modo() == Modo.HACER && p.objetivo() != null;
         pista.setVisible(hacer);
         pistaTexto.setText("Hazlo tú: pulsa lo que está resaltado para seguir.");
         siguiente.setVisible(!hacer);
         saltar.setVisible(hacer);
-        siguiente.setText(indice == pasos.size() - 1 ? "Terminar" : "Siguiente");
+        boolean ultimo = indice == pasos.size() - 1;
+        siguiente.setText(ultimo ? textoFinal : "Siguiente");
+        siguiente.setGraphic(new FontIcon(ultimo ? "mdi2c-check" : "mdi2c-chevron-right"));
         atras.setDisable(indice == 0);
         burbuja.setAccessibleText(titulo.getText() + ". " + texto.getText());
         animarEntrada();
@@ -316,6 +436,7 @@ public final class RecorridoGuiado {
             objetivo = nodo;
             if (nodo != null) {
                 objetivoVisto = true;
+                traerALaVista(nodo);
                 engancharObjetivo(nodo, p);
             }
         }
@@ -325,7 +446,7 @@ public final class RecorridoGuiado {
             return;
         }
         if (objetivo != null) {
-            Bounds b = capa.sceneToLocal(objetivo.localToScene(objetivo.getBoundsInLocal()));
+            Bounds b = capa.sceneToLocal(objetivo.localToScene(objetivo.getLayoutBounds()));
             hx = Math.max(4, b.getMinX() - MARGEN);
             hy = Math.max(4, b.getMinY() - MARGEN);
             hw = Math.min(w - 8, b.getWidth() + 2 * MARGEN);
@@ -390,7 +511,7 @@ public final class RecorridoGuiado {
     }
 
     private void colocarBurbuja(double w, double h) {
-        double bw = Math.min(ANCHO_BURBUJA, w - 24);
+        double bw = anchoBurbuja(w, h);
         double bh = burbuja.prefHeight(bw);
         burbuja.resize(bw, bh);
         double x, y;
@@ -400,7 +521,12 @@ public final class RecorridoGuiado {
         } else {
             double abajo = sy + sh + 14;
             double arriba = sy - bh - 14;
-            if (abajo + bh <= h - 12) {
+            boolean delMenu = sx < 40 && sw < w / 3 && sx + sw + 14 + bw <= w - 12;
+            if (delMenu) {
+                // Una opción del menú: al lado, para no tapar las demás.
+                x = sx + sw + 14;
+                y = Math.min(Math.max(12, sy + sh / 2 - bh / 2), h - bh - 12);
+            } else if (abajo + bh <= h - 12) {
                 y = abajo;
                 x = sx + sw / 2 - bw / 2;
             } else if (arriba >= 12) {
@@ -492,6 +618,7 @@ public final class RecorridoGuiado {
             latido.stop();
         }
         soltarObjetivo();
+        detenerEscena();
         raiz.getChildren().removeListener(alCambiarCapas);
         raiz.getChildren().remove(capa);
         if (actual == this) {
@@ -631,6 +758,27 @@ public final class RecorridoGuiado {
 
     public static Function<Parent, Node> id(String id) {
         return r -> r.lookup("#" + id);
+    }
+
+    /**
+     * Una opción del menú de la izquierda. Si su grupo está plegado se señala el título del grupo, que es
+     * lo que hay que tocar para verla; con {@code grupo} null no hay a dónde más apuntar.
+     */
+    public static Function<Parent, Node> menu(String clave, String grupo) {
+        return r -> {
+            Node opcion = r.lookup("#nav-" + clave);
+            if (opcion != null && visible(opcion)) {
+                return opcion;
+            }
+            return grupo == null ? null : r.lookupAll(".nav-grupo").stream()
+                    .filter(n -> visible(n) && sinMarcas(n.getAccessibleText()).startsWith(sinMarcas(grupo)))
+                    .findFirst().orElse(null);
+        };
+    }
+
+    /** Una parte fija de la ventana (el menú completo, la conexión, la cuenta) por su clase. */
+    public static Function<Parent, Node> fija(String clase) {
+        return r -> r.lookup("." + clase);
     }
 
     public static Function<Parent, Node> clase(String clase) {
