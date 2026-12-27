@@ -163,8 +163,8 @@ public class AvisosPagina extends Pagina {
                 accion("Qué contar hoy", "Diez productos, en unos minutos", "mdi2c-clipboard-check-outline",
                         () -> DialogoConteo.deHoy(a, () -> { })),
                 accion("Nuevo producto", "Darlo de alta una sola vez", "mdi2p-package-variant-plus", "productos#nuevo"),
-                accion("Ventas de hoy", "Tickets de todas las sucursales", "mdi2r-receipt-text-outline", "ventas"),
-                accion("Cortes de caja", "Cómo cerraron los cajeros", "mdi2c-calculator-variant-outline", "cortes"),
+                accion("Ventas de hoy", "Tickets de todas las sucursales", "mdi2r-receipt-text-outline", "ventas#hoy"),
+                accion("Cortes de caja", "Cómo cerraron los cajeros", "mdi2c-calculator-variant-outline", "cortes#hoy"),
                 accion("Resumen del día", "Listo para mandar por WhatsApp", "mdi2c-clipboard-text-outline",
                         () -> DialogoResumenDia.abrir(a)));
         return new VBox(10, titulo, botones);
@@ -281,11 +281,11 @@ public class AvisosPagina extends Pagina {
         if (hoy.cortes() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.cortes(), palabra(hoy.cortes(), "corte no cuadró hoy", "cortes no cuadraron hoy")
                     + (hoy.faltante() < 0 ? " (faltan " + com.cremerias.puntoventa.util.Dinero.formatear(-hoy.faltante()) + ")" : ""),
-                    "Ver por qué", () -> a.irA().accept("cortes")));
+                    "Ver por qué", () -> a.irA().accept("cortes#hoy")));
         }
         if (hoy.sinCerrar() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.sinCerrar(), palabra(hoy.sinCerrar(), "caja sigue abierta desde otro día: falta su corte",
-                    "cajas siguen abiertas desde otro día: falta su corte"), "Ver cuáles", () -> a.irA().accept("cortes")));
+                    "cajas siguen abiertas desde otro día: falta su corte"), "Ver cuáles", () -> a.irA().accept("cortes#hoy")));
         }
         if (!p.ordenes().isEmpty()) {
             t.add(new Tarea(Grupo.URGENTE, p.ordenes().size(), palabra(p.ordenes().size(), "sucursal pide mercancía",

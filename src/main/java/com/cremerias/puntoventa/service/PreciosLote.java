@@ -28,17 +28,24 @@ final class PreciosLote {
                      String presentacionId) {
         List<Tarifa.Tramo> tramos = new ArrayList<>();
         Tarifa.Tramo extra = null;
+        // Una presentación que se creó después no tiene precio en lo que ya estaba: ahí se cobra el más reciente. Si se
+        // saltara esa mercancía, lo vendido saldría de más del lote nuevo.
+        Long reciente = null;
         for (LoteRepository.Lote lote : lotesPeps) {
             Long precio = precios.getOrDefault(lote.id(), Map.of()).get(presentacionId);
-            if (precio == null) {
-                continue;
-            }
+            reciente = precio == null ? reciente : precio;
+        }
+        if (reciente == null) {
+            return null;
+        }
+        for (LoteRepository.Lote lote : lotesPeps) {
+            long precio = precios.getOrDefault(lote.id(), Map.of()).getOrDefault(presentacionId, reciente);
             Tarifa.Tramo tramo = new Tarifa.Tramo(lote.id(), lote.existencia(), precio);
             if (lote.existencia().signum() > 0) {
                 tramos.add(tramo);
             }
             extra = tramo;
         }
-        return extra == null ? null : new Tramos(tramos, extra);
+        return new Tramos(tramos, extra);
     }
 }

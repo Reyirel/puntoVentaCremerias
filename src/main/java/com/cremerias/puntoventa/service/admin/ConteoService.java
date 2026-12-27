@@ -70,9 +70,9 @@ public class ConteoService {
         LocalDate hoy = LocalDate.now(reloj);
         ZoneId zona = reloj.getZone();
         return database.con(c -> {
-            Map<String, BigDecimal> existencias = new HashMap<>();
-            leer(c, "SELECT producto_id, SUM(cantidad) FROM movimientos_inventario WHERE sucursal_id = ? GROUP BY producto_id",
-                    rs -> existencias.put(rs.getString(1), BigDecimal.valueOf(rs.getDouble(2))), lugar.id());
+            // Solo lo que ya está ahí: lo que viene en camino no se puede contar.
+            Map<String, BigDecimal> existencias = new com.cremerias.puntoventa.repository.LoteRepository()
+                    .existenciasEnPiso(c, lugar.id());
             Map<String, Long> movido = new HashMap<>();
             leer(c, """
                     SELECT m.producto_id, SUM(-m.cantidad * MAX(l.costo_unitario_centavos, 1))

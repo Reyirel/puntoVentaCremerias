@@ -40,10 +40,12 @@ public class VentasPagina extends Pagina {
 
     private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
 
-    private record Datos(List<VentaService.Registro> ventas, List<Sucursal> sucursales) {
+    private record Datos(List<VentaService.Registro> ventas, long devuelto, List<Sucursal> sucursales) {
     }
 
     private final Cargador carga = new Cargador();
+    /** Lo devuelto en estas fechas, de cualquier venta. */
+    private long devueltoPeriodo;
     private DatePicker desde;
     private DatePicker hasta;
     private ComboBox<Sucursal> sucursal;
@@ -141,6 +143,14 @@ public class VentasPagina extends Pagina {
     }
 
     @Override
+    public void abrir(String seccion) {
+        if ("hoy".equals(seccion)) {
+            desde.setValue(LocalDate.now());
+            hasta.setValue(LocalDate.now());
+        }
+    }
+
+    @Override
     public void alMostrar() {
         cargar();
     }
@@ -159,7 +169,7 @@ public class VentasPagina extends Pagina {
         String sucursalId = s == null ? null : s.id();
         tabla.cargando("Cargando ventas…");
         carga.cargar(() -> new Datos(a.ctx().ventas().listar(sucursalId, d, h, a.usuario()),
-                a.admin().sucursales().activas()), datos -> {
+                a.ctx().ventas().devueltoEn(sucursalId, d, h, a.usuario()), a.admin().sucursales().activas()), datos -> {
             List<Sucursal> opciones = new ArrayList<>();
             opciones.add(TODAS);
             datos.sucursales().stream().filter(x -> !x.esAlmacen()).forEach(opciones::add);
@@ -169,6 +179,7 @@ public class VentasPagina extends Pagina {
                 sucursal.setValue(elegida == null || elegida.id() == null ? TODAS : opciones.stream()
                         .filter(x -> Objects.equals(x.id(), elegida.id())).findFirst().orElse(TODAS));
             }
+            devueltoPeriodo = datos.devuelto();
             tabla.setDatos(datos.ventas());
             filtrar();
         }, e -> tabla.error("No se pudieron cargar las ventas.", AdminContexto.mensaje(e), this::cargar));
@@ -195,8 +206,10 @@ public class VentasPagina extends Pagina {
         List<VentaService.Registro> todas = tabla.datos().stream().filter(v -> Texto.contiene(t, v.folio(), v.cajero(),
                 v.metodos(), v.sucursal(), v.estado())).toList();
         List<VentaService.Registro> validas = todas.stream().filter(v -> !v.cancelada()).toList();
-        long total = validas.stream().mapToLong(VentaService.Registro::netoCentavos).sum();
-        long devuelto = validas.stream().mapToLong(VentaService.Registro::devueltoCentavos).sum();
+        // Buscando algo solo se sabe lo devuelto de esas ventas; sin buscar, lo que se devolvió en estas fechas.
+        long devuelto = t != null && !t.isBlank() ? validas.stream().mapToLong(VentaService.Registro::devueltoCentavos).sum()
+                : devueltoPeriodo;
+        long total = validas.stream().mapToLong(VentaService.Registro::totalCentavos).sum() - devuelto;
         long canceladasN = todas.stream().filter(VentaService.Registro::cancelada).count();
         metricaTotal.setValor(Dinero.formatear(total)).setContexto(devuelto == 0
                 ? Formatos.periodo(desde.getValue(), hasta.getValue())

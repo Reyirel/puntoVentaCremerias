@@ -85,9 +85,12 @@ public class GastoService {
     private static String claveRepetido(Gasto g) {
         String concepto = java.text.Normalizer.normalize(g.concepto() == null ? "" : g.concepto().strip(),
                 java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        String sinMes = concepto;
         for (String m : MESES) {
-            concepto = concepto.replaceAll("\\b" + m + "\\b", "");
+            sinMes = sinMes.replaceAll("\\b" + m + "\\b", "");
         }
+        // «Internet diciembre 2026» e «Internet enero 2027» son el mismo pago.
+        concepto = sinMes.equals(concepto) ? concepto : sinMes.replaceAll("\\b20\\d\\d\\b", "");
         return g.sucursalId() + "|" + g.categoria() + "|" + concepto.replaceAll("\\s+", " ").strip();
     }
 
@@ -106,7 +109,8 @@ public class GastoService {
             String mayus = Character.toUpperCase(m.charAt(0)) + m.substring(1);
             resultado = resultado.replaceAll("\\b" + mayus + "\\b", Character.toUpperCase(nuevo.charAt(0)) + nuevo.substring(1));
         }
-        return resultado;
+        return resultado.equals(concepto) && !concepto.toLowerCase(java.util.Locale.ROOT).contains(nuevo) ? resultado
+                : resultado.replaceAll("\\b20\\d\\d\\b", String.valueOf(mes.getYear()));
     }
 
     /** Crea (id nulo) o edita un gasto. Devuelve el folio. */
@@ -159,6 +163,9 @@ public class GastoService {
         }
         if (g.fecha() == null) {
             throw new IllegalArgumentException("Elige la fecha del gasto.");
+        }
+        if (g.fecha().isAfter(Instant.now().plus(java.time.Duration.ofDays(40)))) {
+            throw new IllegalArgumentException("Esa fecha todavía está muy lejos: revisa el mes y el año.");
         }
         if (g.categoria() == null) {
             throw new IllegalArgumentException("Elige la categoría.");

@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.ui.Splash;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,10 @@ public class App extends Application {
         }
         servicios = getHostServices();
         Fuentes.cargar();
+        iniciar(stage);
+    }
+
+    private void iniciar(Stage stage) {
         // Mientras la caja prepara su base (migraciones, respaldo), se ve el splash con su animación.
         Splash splash = new Splash();
         splash.mostrar();
@@ -52,7 +57,7 @@ public class App extends Application {
             } catch (Throwable e) {
                 // También errores graves (una librería que no carga): nunca dejar el splash a la vista sin salida.
                 log.error("No se pudo iniciar la aplicación", e);
-                Platform.runLater(() -> splash.cerrar(() -> fallo(e)));
+                Platform.runLater(() -> splash.cerrar(() -> fallo(stage, e)));
             }
         }, "inicio");
         // No es de fondo: si se cierra la app, primero termina de preparar la base (respaldo incluido).
@@ -74,6 +79,42 @@ public class App extends Application {
         navegador.mostrarLogin();
         stage.centerOnScreen();
         stage.show();
+    }
+
+    private void fallo(Stage stage, Throwable e) {
+        if (com.cremerias.puntoventa.db.Respaldos.estaDanada(e)) {
+            ofrecerRespaldo(stage);
+            return;
+        }
+        fallo(e);
+    }
+
+    /** El archivo de la caja se dañó: con un botón se pone el último respaldo y se sigue trabajando. */
+    private void ofrecerRespaldo(Stage stage) {
+        ButtonType poner = new ButtonType("Usar el último respaldo", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        ButtonType salir = new ButtonType("Cerrar", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert alerta = new Alert(Alert.AlertType.WARNING, "Puede pasar si se fue la luz o falló el disco.\n\n"
+                + "El sistema guarda un respaldo cada día. Al usarlo, lo que se hizo después de ese respaldo y no alcanzó a "
+                + "subir a la nube no va a aparecer. El archivo dañado se guarda aparte, por si se puede rescatar.",
+                poner, salir);
+        alerta.setHeaderText("Se dañó el archivo donde la caja guarda sus datos");
+        alerta.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        if (alerta.showAndWait().orElse(salir) != poner) {
+            Platform.exit();
+            return;
+        }
+        try {
+            var fecha = com.cremerias.puntoventa.db.Respaldos.restaurar(AppPaths.baseDeDatos(), AppPaths.respaldos());
+            if (fecha.isEmpty()) {
+                fallo(new IllegalStateException("No hay ningún respaldo que sirva. No borres nada y pide ayuda: el archivo está en "
+                        + AppPaths.home() + "."));
+                return;
+            }
+            iniciar(stage);
+        } catch (Exception x) {
+            log.error("No se pudo poner el respaldo", x);
+            fallo(x);
+        }
     }
 
     private static void fallo(Throwable e) {

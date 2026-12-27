@@ -198,6 +198,11 @@ public class VentaService {
             if (r.cantidad().signum() <= 0) {
                 throw new IllegalArgumentException("Cantidad inválida para " + r.producto().nombre());
             }
+            if (!r.producto().unidad().esGranel() && r.cantidad().stripTrailingZeros().scale() > 0
+                    || r.producto().unidad().normalizar(r.cantidad()).signum() <= 0) {
+                throw new IllegalArgumentException(r.producto().nombre() + (r.producto().unidad().esGranel()
+                        ? ": la cantidad es demasiado chica." : " se vende por pieza completa."));
+            }
         }
         Usuario usuario = sesion.usuario();
         String sucursalId = turno.sucursalId();
@@ -454,6 +459,32 @@ public class VentaService {
     }
 
     /**
+     * Lo que se devolvió a clientes en esas fechas, aunque la venta haya sido de antes: así lo vendido de un día ya
+     * pasado no cambia después, y es lo mismo que dicen los indicadores y el corte.
+     */
+    public long devueltoEn(String sucursalId, LocalDate desde, LocalDate hasta, Usuario quien) {
+        if (sucursalId == null) {
+            Permisos.exigirAdministrador(quien, "ver las ventas de todas las sucursales");
+        } else {
+            Permisos.exigirAlcance(quien, sucursalId, "ver las ventas");
+        }
+        java.time.ZoneId zona = java.time.ZoneId.systemDefault();
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT COALESCE(SUM(reembolso_centavos), 0) FROM devoluciones_venta
+                    WHERE fecha >= ?1 AND fecha < ?2 AND (?3 IS NULL OR sucursal_id = ?3)""")) {
+                ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
+                ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
+                ps.setString(3, sucursalId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    return rs.getLong(1);
+                }
+            }
+        });
+    }
+
+    /**
      * Ventas de un periodo para consultarlas y ver su ticket. Sin sucursal, las de todas (solo el
      * administrador); con sucursal, las de esa (quien tiene alcance sobre ella).
      */
@@ -569,7 +600,13 @@ public class VentaService {
             if (ventas.tieneDevoluciones(c, ventaId)) {
                 throw new IllegalStateException("La venta ya tiene devoluciones: no se puede cancelar completa.");
             }
+            Turno actual = turnos.abiertoPorId(c, turno.id()).orElse(turno);
+            long habia = turnos.resumen(c, actual).efectivoEsperado();
             ventas.marcarCancelada(c, ventaId, usuario.id(), autorizador.id(), motivoLimpio);
+            long queda = turnos.resumen(c, actual).efectivoEsperado();
+            if (queda < 0 && queda < habia) {
+                throw new IllegalStateException("No hay tanto efectivo en la caja para regresarlo: ya se retiró.");
+            }
             for (VentaRepository.SalidaLote s : ventas.salidasDeVenta(c, ventaId)) {
                 inventario.registrar(c, s.productoId(), datos.sucursalId(), s.loteId(), "CANCELACION_VENTA",
                         s.cantidad(), ventaId, usuario.id(), motivoLimpio);

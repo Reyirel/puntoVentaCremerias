@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.service;
 
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.service.admin.RecepcionSurtidoService;
 import com.cremerias.puntoventa.service.admin.ConteoService;
 import com.cremerias.puntoventa.service.admin.LimitesService;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
@@ -141,8 +142,13 @@ class InventarioDelDiaTest extends EscenarioBase {
         db.con(c -> c.createStatement().execute("DELETE FROM movimientos_inventario WHERE sucursal_id = '" + matriz.id() + "'"));
         Map<String, Long> precios = new HashMap<>();
         leche.presentaciones().forEach(p -> precios.put(p.id(), 100_000L));
-        admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO,
-                List.of(new SurtidoService.Linea(leche, BigDecimal.TEN, precios)), null, administrador, null);
+        String surtido = admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO,
+                List.of(new SurtidoService.Linea(leche, BigDecimal.TEN, precios)), null, administrador, null).resumen().id();
+        // Mientras viene en camino no se puede mandar a otra tienda.
+        assertThrows(IllegalStateException.class, () -> admin.traslados().enviar(Ids.nuevo(), matriz, norte,
+                List.of(new TrasladoService.Linea(leche, BigDecimal.ONE)), true, administrador));
+        admin.recepciones().recibir(Ids.nuevo(), surtido, admin.recepciones().porRecibir(surtido).lineas().stream()
+                .map(l -> new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), l.enviada())).toList(), null, administrador);
         long debia = admin.credito().saldo(matriz.id());
         assertTrue(debia > 0);
 

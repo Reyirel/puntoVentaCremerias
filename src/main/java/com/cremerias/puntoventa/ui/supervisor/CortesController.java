@@ -254,6 +254,10 @@ public class CortesController {
         });
     }
 
+    public void verHoy() {
+        fecha.setValue(LocalDate.now());
+    }
+
     public void actualizar() {
         actualizar(true);
     }

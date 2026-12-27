@@ -127,7 +127,7 @@ class Bajada {
                 break;
             }
         }
-        return total;
+        return total + database.enTransaccionInmediata(this::reintentarEnEspera);
     }
 
     private List<String> lasQueEstan() {
@@ -202,6 +202,7 @@ class Bajada {
         String error = null;
         JsonNode ultima = null;
         List<String> repetidos = new ArrayList<>();
+        List<String> volverASubir = new ArrayList<>();
         for (JsonNode fila : filas) {
             String id = fila.path(llave).asText();
             if (!sinSubir.contains(id)) {
@@ -213,30 +214,124 @@ class Bajada {
                         guardarFila(c, tabla, llave, fila);
                     }
                     c.releaseSavepoint(punto);
+                    quitarDeEspera(c, tabla, id);
                     guardadas++;
                 } catch (SQLException e) {
                     c.rollback(punto);
-                    if (!esDuplicado(e)) {
+                    if (!esRestriccion(e)) {
                         error = e.getMessage();
                         break;
                     }
-                    // Choca con otro registro local por un dato único (p. ej. dos órdenes pendientes
-                    // del mismo producto): no se puede resolver solo, se deja la versión local.
-                    log.warn("No se guardó {} {} de la nube: {}", tabla, id, e.getMessage());
-                    repetidos.addAll(Repetidos.choques(c, tabla, fila));
+                    // Una fila que no cabe nunca detiene a las demás: si es lo mismo capturado dos veces se une; si no,
+                    // queda en espera y se vuelve a intentar.
+                    if (esDuplicado(e) && Repetidos.unirPorLlaveNatural(c, this, tabla, fila, volverASubir)) {
+                        quitarDeEspera(c, tabla, id);
+                        guardadas++;
+                    } else {
+                        log.warn("Queda en espera {} {} de la nube: {}", tabla, id, e.getMessage());
+                        ponerEnEspera(c, tabla, id, fila, e.getMessage());
+                        if (esDuplicado(e)) {
+                            guardarSinElDatoRepetido(c, tabla, llave, fila);
+                            repetidos.addAll(Repetidos.choques(c, tabla, fila));
+                        }
+                    }
                 }
             }
             ultima = fila;
         }
         outbox.borrarPosteriores(c, ultimoEncolado);
         for (String repetido : repetidos) {
-            outbox.encolarRepetido(c, tabla, repetido, com.cremerias.puntoventa.util.Tiempo.ahora());
+            outbox.encolarRepetido(c, tabla, repetido, Tiempo.ahora());
+        }
+        for (String registro : volverASubir) {
+            outbox.encolar(c, tabla, registro, Tiempo.ahora());
         }
         if (ultima != null) {
             config.guardar(c, PREFIJO_CURSOR + tabla,
                     ultima.path("sincronizado_en").asText() + "|" + ultima.path(llave).asText());
         }
         return new Resultado(guardadas, error);
+    }
+
+    /**
+     * El registro de la nube choca con otro distinto de aquí (el mismo código de barras en dos productos): se guarda sin
+     * ese dato, para que lo que depende de él sí quepa. El dato completo sigue en espera hasta que se corrija.
+     */
+    private void guardarSinElDatoRepetido(Connection c, String tabla, String llave, JsonNode fila) throws SQLException {
+        ObjectNode ajustada = Repetidos.sinRepetir(c, tabla, fila);
+        if (ajustada == null) {
+            return;
+        }
+        Savepoint punto = c.setSavepoint();
+        try {
+            guardarFila(c, tabla, llave, ajustada);
+            c.releaseSavepoint(punto);
+        } catch (SQLException e) {
+            c.rollback(punto);
+            log.warn("Tampoco cupo {} {} sin el dato repetido: {}", tabla, fila.path(llave).asText(), e.getMessage());
+        }
+    }
+
+    private static void ponerEnEspera(Connection c, String tabla, String id, JsonNode fila, String motivo)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO bajada_en_espera (tabla, registro_id, fila, motivo, desde) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (tabla, registro_id) DO UPDATE SET fila = excluded.fila, motivo = excluded.motivo""")) {
+            ps.setString(1, tabla);
+            ps.setString(2, id);
+            ps.setString(3, fila.toString());
+            ps.setString(4, motivo);
+            ps.setString(5, Tiempo.ahora());
+            ps.executeUpdate();
+        }
+    }
+
+    private static void quitarDeEspera(Connection c, String tabla, String id) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "DELETE FROM bajada_en_espera WHERE tabla = ? AND registro_id = ?")) {
+            ps.setString(1, tabla);
+            ps.setString(2, id);
+            ps.executeUpdate();
+        }
+    }
+
+    /** Vuelve a intentar lo que no cupo, primero lo que otros necesitan. */
+    private int reintentarEnEspera(Connection c) throws SQLException {
+        List<String[]> enEspera = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("SELECT tabla, registro_id, fila FROM bajada_en_espera");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                enEspera.add(new String[] {rs.getString(1), rs.getString(2), rs.getString(3)});
+            }
+        }
+        if (enEspera.isEmpty()) {
+            return 0;
+        }
+        enEspera.sort(java.util.Comparator.comparingInt(f -> TablasNube.ORDEN.indexOf(f[0])));
+        long ultimoEncolado = outbox.ultimoId(c);
+        int guardadas = 0;
+        for (String[] f : enEspera) {
+            if (outbox.registrosSinSubir(c, f[0]).contains(f[1])) {
+                continue; // aquí hay un cambio más nuevo por subir
+            }
+            Savepoint punto = c.setSavepoint();
+            try {
+                guardarFila(c, f[0], TablasNube.llave(f[0]), json.readTree(f[2]));
+                c.releaseSavepoint(punto);
+                quitarDeEspera(c, f[0], f[1]);
+                guardadas++;
+            } catch (SQLException e) {
+                c.rollback(punto);
+                if (!esRestriccion(e)) {
+                    throw e;
+                }
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                c.rollback(punto);
+                quitarDeEspera(c, f[0], f[1]);
+            }
+        }
+        outbox.borrarPosteriores(c, ultimoEncolado);
+        return guardadas;
     }
 
     void guardarFila(Connection c, String tabla, String llave, JsonNode fila) throws SQLException {
@@ -333,6 +428,11 @@ class Bajada {
             columnas.put(tabla, lista);
         }
         return lista;
+    }
+
+    /** La base no la admite (repetida, le falta su padre…), a diferencia de un problema del disco o de la base. */
+    private static boolean esRestriccion(SQLException e) {
+        return (e.getErrorCode() & 0xff) == 19 || String.valueOf(e.getMessage()).contains("constraint failed");
     }
 
     private static boolean esDuplicado(SQLException e) {

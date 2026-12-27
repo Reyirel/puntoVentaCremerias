@@ -176,6 +176,21 @@ public class OrdenRepository {
         cerrar(c, "producto_id", productoId, usuarioId, "El producto se eliminó");
     }
 
+    /** Quita el pedido pendiente de un producto en una sucursal. */
+    public void cerrarDe(Connection c, String sucursalId, String productoId, String usuarioId, String motivo)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("UPDATE ordenes_reabastecimiento SET estado = 'RECHAZADA', "
+                + "resuelto_por = ?, resuelto_en = ?, motivo_rechazo = ? WHERE estado = 'PENDIENTE' AND sucursal_id = ?"
+                + " AND producto_id = ?")) {
+            ps.setString(1, usuarioId);
+            ps.setString(2, Tiempo.ahora());
+            ps.setString(3, motivo);
+            ps.setString(4, sucursalId);
+            ps.setString(5, productoId);
+            ps.executeUpdate();
+        }
+    }
+
     private static void cerrar(Connection c, String columna, String id, String usuarioId, String motivo)
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("UPDATE ordenes_reabastecimiento SET estado = 'RECHAZADA', "

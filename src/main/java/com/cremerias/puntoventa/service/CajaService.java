@@ -128,7 +128,8 @@ public class CajaService {
             throw new IllegalArgumentException("El efectivo contado no puede ser negativo.");
         }
         return database.enTransaccion(c -> {
-            ResumenTurno resumen = turnos.resumen(c, turno);
+            // El fondo pudo anotarse después de abrir esta pantalla: se toma el de la base.
+            ResumenTurno resumen = turnos.resumen(c, turnos.abiertoPorId(c, turno.id()).orElse(turno));
             turnos.cerrar(c, turno.id(), resumen.efectivoEsperado(), efectivoContado,
                     notas == null || notas.isBlank() ? null : notas.strip(), quien.id());
             long diferencia = efectivoContado - resumen.efectivoEsperado();

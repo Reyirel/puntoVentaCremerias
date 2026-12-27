@@ -70,4 +70,33 @@ class RespaldosTest {
         new Migraciones(vieja).aplicarHasta(20);
         assertTrue(new Migraciones(vieja).hayPorAplicar());
     }
+
+    @Test
+    void unRespaldoConFechaDelFuturoNoBorraLosBuenos() throws IOException {
+        Path futuro = carpeta.resolve("respaldos/cremerias_20991226_090000.db");
+        Files.write(futuro, new byte[] {1});
+        Files.setLastModifiedTime(futuro, FileTime.from(Instant.now().plus(Duration.ofDays(365))));
+        respaldos.respaldarSiCorresponde();
+        assertEquals(2, archivos().size(), "Hace el de hoy aunque haya uno «más nuevo»");
+        respaldos.respaldarSiCorresponde();
+        assertEquals(2, archivos().size());
+    }
+
+    @Test
+    void siLaBaseSeDanaSePoneElUltimoRespaldoYLaDanadaSeGuarda() throws IOException {
+        db.con(c -> c.createStatement().executeUpdate("INSERT INTO contadores (clave, valor) VALUES ('PRUEBA', 7)"));
+        respaldos.respaldar();
+        Path base = carpeta.resolve("otra.db");
+        Files.writeString(base, "esto ya no es una base de datos".repeat(200));
+        Exception falla = org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
+                () -> new Database(base).con(c -> c.createStatement().executeQuery("SELECT COUNT(*) FROM contadores").next()));
+        assertTrue(Respaldos.estaDanada(falla));
+        assertTrue(Respaldos.restaurar(base, carpeta.resolve("respaldos")).isPresent());
+        assertEquals(Integer.valueOf(1007), new Database(base).con(c -> {
+            try (var rs = c.createStatement().executeQuery("SELECT valor FROM contadores WHERE clave = 'PRUEBA'")) {
+                return rs.next() ? (Integer) rs.getInt(1) : null;
+            }
+        }), "Los folios ya usados no se repiten");
+        assertTrue(archivos().stream().anyMatch(p -> p.getFileName().toString().startsWith("danada_")));
+    }
 }

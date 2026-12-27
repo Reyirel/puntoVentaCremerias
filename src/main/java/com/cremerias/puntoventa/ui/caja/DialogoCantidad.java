@@ -99,8 +99,7 @@ final class DialogoCantidad {
                 if (producto.precioCentavos() == 0) {
                     return Optional.empty();
                 }
-                valor = Dinero.aPesos(Dinero.aCentavos(valor))
-                        .divide(Dinero.aPesos(producto.precioCentavos()), 3, RoundingMode.HALF_UP);
+                valor = pesoPorImporte(producto, Dinero.aCentavos(valor));
             }
             valor = producto.unidad().normalizar(valor);
             return valor.signum() > 0 ? Optional.of(valor) : Optional.empty();
@@ -110,7 +109,7 @@ final class DialogoCantidad {
             error.setVisible(false);
             vistaPrevia.setText(cantidad.get()
                     .map(c -> producto.cuantos(c) + "  ·  "
-                            + Dinero.formatear(producto.importe(c)))
+                            + Dinero.formatear(seCobra(producto, c)))
                     .orElse(" "));
         };
         campo.textProperty().addListener((o, a, b) -> actualizar.run());
@@ -177,6 +176,27 @@ final class DialogoCantidad {
         d.setAlConfirmar(aceptar);
         d.setFocoInicial(campo);
         dialogos.mostrar(d);
+    }
+
+    /** Lo que se va a cobrar de verdad, con su promoción o mayoreo. */
+    static long seCobra(Producto producto, BigDecimal cantidad) {
+        var venta = new com.cremerias.puntoventa.model.Carrito();
+        venta.agregar(producto, cantidad);
+        return venta.total();
+    }
+
+    /** Cuánto peso se da por ese dinero, al precio que de verdad se cobra. */
+    static BigDecimal pesoPorImporte(Producto producto, long centavos) {
+        BigDecimal peso = BigDecimal.valueOf(centavos)
+                .divide(BigDecimal.valueOf(producto.precioCentavos()), 3, RoundingMode.HALF_UP);
+        for (int i = 0; i < 3 && peso.signum() > 0; i++) {
+            long cobro = seCobra(producto, peso);
+            if (cobro <= 0 || cobro == centavos) {
+                break;
+            }
+            peso = peso.multiply(BigDecimal.valueOf(centavos)).divide(BigDecimal.valueOf(cobro), 3, RoundingMode.HALF_UP);
+        }
+        return peso;
     }
 
     private static void ajustar(CustomTextField campo, int delta) {

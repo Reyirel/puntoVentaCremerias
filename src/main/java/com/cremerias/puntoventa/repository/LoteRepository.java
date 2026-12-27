@@ -29,11 +29,18 @@ public class LoteRepository {
             LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
             """;
     /** Un surtido que la sucursal todavía no recibe: la mercancía va en camino. */
-    static final String EN_CAMINO = """
+    public static final String EN_CAMINO = """
             EXISTS (SELECT 1 FROM surtidos t WHERE l.origen = 'SURTIDO' AND t.id = l.referencia_id
                       AND t.requiere_recepcion = 1
                       AND NOT EXISTS (SELECT 1 FROM recepciones_surtido r WHERE r.surtido_id = t.id)
                       AND NOT EXISTS (SELECT 1 FROM cancelaciones_surtido x WHERE x.surtido_id = t.id))""";
+    private static final String EN_PISO = """
+            SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
+                   CASE WHEN %s THEN 0 ELSE COALESCE(e.existencia, 0) END AS existencia,
+                   l.costo_unitario_centavos, l.fecha_ingreso
+            FROM lotes l
+            LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
+            """.formatted(EN_CAMINO);
     private static final String PARA_VENDER = """
             SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
                    CASE WHEN EXISTS (SELECT 1 FROM caducidades_lote k WHERE k.id = l.id AND k.caduca_el < ?) THEN 0
@@ -65,6 +72,25 @@ public class LoteRepository {
 
     public List<Lote> paraVenderEnSucursal(Connection c, String sucursalId) throws SQLException {
         return consultar(c, PARA_VENDER + " WHERE l.sucursal_id = ?" + ORDEN_PEPS, hoy(), sucursalId);
+    }
+
+    /** Lo que de verdad está en la ubicación, aunque ya haya caducado: lo que viene en camino cuenta como cero. */
+    public List<Lote> enPiso(Connection c, String productoId, String sucursalId) throws SQLException {
+        return consultar(c, EN_PISO + " WHERE l.producto_id = ? AND l.sucursal_id = ?" + ORDEN_PEPS,
+                productoId, sucursalId);
+    }
+
+    /** Lo que de verdad hay en la ubicación de cada producto, sin lo que viene en camino. */
+    public Map<String, BigDecimal> existenciasEnPiso(Connection c, String sucursalId) throws SQLException {
+        Map<String, BigDecimal> existencias = new HashMap<>();
+        for (Lote l : consultar(c, EN_PISO + " WHERE l.sucursal_id = ?" + ORDEN_PEPS, sucursalId)) {
+            existencias.merge(l.productoId(), l.existencia(), BigDecimal::add);
+        }
+        return existencias;
+    }
+
+    public static BigDecimal sumar(List<Lote> lotes) {
+        return lotes.stream().map(Lote::existencia).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static String hoy() {

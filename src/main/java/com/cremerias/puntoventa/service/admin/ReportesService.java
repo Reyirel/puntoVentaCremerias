@@ -138,10 +138,13 @@ public class ReportesService {
         LocalDateTime finOtro = otro.plusMonths(1).atDay(1).atStartOfDay();
         LocalDateTime corte = !vaCorriendo ? finOtro
                 : contra == Contra.ANIO_PASADO ? hoy.minusYears(1) : hoy.minusMonths(1);
-        List<Sucursal> tiendas = sucursales.tiendas();
+        List<Sucursal> tiendas = sucursales.tiendasDeSiempre();
         return database.con(c -> {
             List<Comparacion> lista = new ArrayList<>();
             for (Sucursal s : tiendas) {
+                if (!s.activo() && venta(c, s, inicio, fin) == 0 && venta(c, s, inicioOtro, finOtro) == 0) {
+                    continue;
+                }
                 lista.add(new Comparacion(s, venta(c, s, inicio, fin), venta(c, s, inicioOtro, corte),
                         venta(c, s, inicioOtro, finOtro),
                         indicadores.kilosVendidosGramos(c, s.id(), instante(inicio), instante(fin)),
@@ -230,12 +233,12 @@ public class ReportesService {
     public List<Cierre> cierreDelMes(Usuario quien, LocalDate hoy) {
         Permisos.exigirAdministrador(quien, "ver los reportes");
         YearMonth mes = YearMonth.from(hoy);
-        List<Sucursal> lugares = new ArrayList<>(sucursales.tiendas());
+        List<Sucursal> lugares = new ArrayList<>(sucursales.tiendasDeSiempre());
         sucursales.almacen().ifPresent(lugares::add);
         List<Cierre> lista = new ArrayList<>();
         for (Sucursal s : lugares) {
             Cierre x = cierre(quien, s, mes, hoy);
-            if (!s.esAlmacen() || x.queda() != 0) {
+            if (s.activo() && !s.esAlmacen() || x.queda() != 0) {
                 lista.add(x);
             }
         }
@@ -329,7 +332,9 @@ public class ReportesService {
         Permisos.exigirAdministrador(quien, "ver los gastos");
         List<PagoPendiente> lista = new ArrayList<>();
         YearMonth mes = YearMonth.from(hoy);
-        for (Sucursal s : sucursales.listar()) {
+        List<Sucursal> lugares = new ArrayList<>(sucursales.listar());
+        sucursales.almacen().filter(x -> lugares.stream().noneMatch(y -> y.id().equals(x.id()))).ifPresent(lugares::add);
+        for (Sucursal s : lugares) {
             for (Gasto g : gastos.fijosPorRepetir(quien, s.id(), mes)) {
                 int dia = g.fecha() == null ? 1 : g.fecha().atZone(ZoneId.systemDefault()).getDayOfMonth();
                 if (s.activo() && Math.min(dia, mes.lengthOfMonth()) <= hoy.getDayOfMonth()) {

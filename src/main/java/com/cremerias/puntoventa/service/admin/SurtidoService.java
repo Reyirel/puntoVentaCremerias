@@ -150,7 +150,7 @@ public class SurtidoService {
     public PrecioInterno precioInterno(Sucursal sucursal, ProductoCatalogo producto, BigDecimal cantidad,
                                        long costoCentavos) {
         return database.con(c -> precioInterno(c, sucursal.id(), producto, costoCentavos,
-                costoPromedio(lotes.deProducto(c, producto.id(), almacen.almacenId()), cantidad)));
+                costoPromedio(lotes.paraVender(c, producto.id(), almacen.almacenId()), cantidad)));
     }
 
     /**
@@ -189,7 +189,7 @@ public class SurtidoService {
             BigDecimal restante = cantidad;
             BigDecimal disponible = BigDecimal.ZERO;
             long costo = 0;
-            for (LoteRepository.Lote lote : lotes.deProducto(c, producto.id(), almacen.almacenId())) {
+            for (LoteRepository.Lote lote : lotes.paraVender(c, producto.id(), almacen.almacenId())) {
                 if (lote.existencia().signum() <= 0) {
                     continue;
                 }
@@ -409,7 +409,8 @@ public class SurtidoService {
         Permisos.exigirAdministrador(quien, "surtir sucursales");
         String surtidoId = Ids.nuevo();
         database.enTransaccion(c -> {
-            registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of(), envioCentavos, true);
+            registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of(), Map.of(), envioCentavos,
+                    true);
             LlegadaSurtidoService.guardarEncargados(c, surtidoId, encargados, quien);
             return null;
         });
@@ -423,9 +424,13 @@ public class SurtidoService {
         if (lineas.isEmpty()) {
             throw new IllegalArgumentException("Agrega al menos un producto.");
         }
+        java.util.Set<String> vistos = new java.util.HashSet<>();
         for (Linea l : lineas) {
-            if (l.cantidad() == null || l.cantidad().signum() <= 0) {
+            if (l.cantidad() == null || l.producto().unidad().normalizar(l.cantidad()).signum() <= 0) {
                 throw new IllegalArgumentException("La cantidad de " + l.producto().nombre() + " debe ser mayor a cero.");
+            }
+            if (!vistos.add(l.producto().id())) {
+                throw new IllegalArgumentException(l.producto().nombre() + " está dos veces: déjalo en un solo renglón.");
             }
             for (Presentacion p : l.producto().presentaciones()) {
                 if (p.activo() && (l.precios().get(p.id()) == null || l.precios().get(p.id()) <= 0)) {
@@ -441,15 +446,17 @@ public class SurtidoService {
      *
      * @param seCobra    si la tienda queda debiendo esta mercancía (también la de contado, hasta que se confirme su pago)
      * @param lotesFijos producto → entrada del almacén de la que debe salir; los demás salen de la más antigua
+     * @param importes   producto → lo que se le cobra, si ya está decidido (lo que se le descontó a la otra tienda)
      */
     void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
-                   Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos, boolean seCobra) throws SQLException {
-        registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, lotesFijos, 0, seCobra);
+                   Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos, Map<String, Long> importes,
+                   boolean seCobra) throws SQLException {
+        registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, lotesFijos, importes, 0, seCobra);
     }
 
     private void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas,
                            String notas, Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos,
-                           long envioCentavos, boolean seCobra) throws SQLException {
+                           Map<String, Long> importes, long envioCentavos, boolean seCobra) throws SQLException {
         String folio = bitacora.siguienteFolio(c, AccionBitacora.SURTIDO.prefijo(), dispositivoId);
         ReglaPrecio.Canal canal = canal(c, sucursal.id());
         List<long[]> totales = new ArrayList<>();
@@ -459,14 +466,18 @@ public class SurtidoService {
         long internoTotal = 0;
         List<List<AlmacenService.SalidaLote>> salidasPorLinea = new ArrayList<>();
         for (Linea l : lineas) {
-            List<AlmacenService.SalidaLote> salidas = almacen.salidaPeps(c, l.producto(), almacen.almacenId(),
-                    l.cantidad(), lotesFijos.get(l.producto().id()));
+            List<AlmacenService.SalidaLote> salidas = almacen.salidaParaSurtir(c, l.producto(), l.cantidad(),
+                    lotesFijos.get(l.producto().id()));
             long costo = salidas.stream().mapToLong(AlmacenService.SalidaLote::costoCentavos).sum();
             long venta = valorVenta(l.producto(), l.cantidad(), l.precios());
             PrecioInterno interno = precioInterno(c, sucursal.id(), l.producto(), costo,
                     // De tienda a tienda sale una entrada en particular: se cobra con su costo, no con el promedio.
                     lotesFijos.containsKey(l.producto().id()) ? 0
-                            : costoPromedio(lotes.deProducto(c, l.producto().id(), almacen.almacenId()), l.cantidad()));
+                            : costoPromedio(lotes.paraVender(c, l.producto().id(), almacen.almacenId()), l.cantidad()));
+            Long yaDecidido = importes.get(l.producto().id());
+            if (yaDecidido != null) {
+                interno = new PrecioInterno(yaDecidido, null);
+            }
             salidasPorLinea.add(salidas);
             totales.add(new long[]{costo, venta});
             internos.add(interno);

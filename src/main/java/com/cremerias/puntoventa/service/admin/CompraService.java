@@ -114,6 +114,13 @@ public class CompraService {
             return presentacion == null ? BigDecimal.ONE : presentacion.factor();
         }
 
+        /** Si todo fue regalado, es lo que llegó, a costo cero. */
+        Linea sinPagar() {
+            return cantidadPagada != null && cantidadPagada.signum() == 0 && cantidadBonificada != null
+                    && cantidadBonificada.signum() > 0
+                    ? new Linea(producto, presentacion, cantidadBonificada, BigDecimal.ZERO, 0, caduca, claveSat) : this;
+        }
+
         long importe() {
             return Dinero.importe(costoUnitarioCentavos, cantidadPagada);
         }
@@ -268,7 +275,7 @@ public class CompraService {
      * manda dos veces (doble clic, reintento), la segunda devuelve la compra ya registrada sin duplicarla.
      */
     public Detalle registrar(String compraId, Proveedor proveedor, String documento, LocalDate fechaDocumento,
-                             List<Linea> lineas, String notas, Usuario quien) {
+                             List<Linea> capturadas, String notas, Usuario quien) {
         Permisos.exigirAdministrador(quien, "registrar compras");
         if (compraId == null || compraId.isBlank()) {
             throw new IllegalArgumentException("Falta el identificador de la compra.");
@@ -276,12 +283,13 @@ public class CompraService {
         if (proveedor == null) {
             throw new IllegalArgumentException("Elige el proveedor.");
         }
-        if (lineas == null || lineas.isEmpty()) {
+        if (capturadas == null || capturadas.isEmpty()) {
             throw new IllegalArgumentException("Agrega al menos un producto.");
         }
         if (almacenId == null) {
             throw new IllegalStateException("No hay almacén central para recibir la compra.");
         }
+        List<Linea> lineas = capturadas.stream().map(Linea::sinPagar).toList();
         for (Linea l : lineas) {
             validar(l);
         }
@@ -404,7 +412,7 @@ public class CompraService {
             throw new IllegalArgumentException("La presentación no es de " + nombre + ".");
         }
         if (l.cantidadPagada() == null || l.cantidadPagada().signum() <= 0) {
-            throw new IllegalArgumentException("La cantidad pagada de " + nombre + " debe ser mayor a cero.");
+            throw new IllegalArgumentException("Escribe cuánto llegó de " + nombre + ".");
         }
         if (l.cantidadBonificada() == null || l.cantidadBonificada().signum() < 0) {
             throw new IllegalArgumentException("La cantidad bonificada de " + nombre + " no puede ser negativa.");

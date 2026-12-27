@@ -210,7 +210,7 @@ final class DialogoSurtido {
 
     /** Un solo producto para una sucursal, con lo que le falta para su máximo (o 0 para escribirlo). */
     static void deProducto(AdminContexto a, Sucursal sucursal, ProductoCatalogo p, BigDecimal falta, Runnable alTerminar) {
-        Cargador.ejecutar(() -> a.admin().almacen().existencia(p.id(), a.admin().almacen().almacenId()), hay -> {
+        Cargador.ejecutar(() -> a.admin().almacen().paraSurtir(p.id()), hay -> {
             if (hay.signum() <= 0) {
                 ofrecerCompra(a, p.nombre() + " no tiene existencia en el almacén.", List.of(p), alTerminar);
                 return;
@@ -230,7 +230,7 @@ final class DialogoSurtido {
             a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).forEach(p -> activos.put(p.id(), p));
             Map<String, BigDecimal> enAlmacen = new HashMap<>();
             for (OrdenRepository.Orden o : ordenes) {
-                enAlmacen.put(o.productoId(), a.admin().almacen().existencia(o.productoId(), a.admin().almacen().almacenId()));
+                enAlmacen.put(o.productoId(), a.admin().almacen().paraSurtir(o.productoId()));
             }
             Sucursal sucursal = a.admin().sucursales().activas().stream()
                     .filter(s -> s.id().equals(sucursalId)).findFirst().orElse(null);
@@ -312,7 +312,7 @@ final class DialogoSurtido {
         for (var f : suyos) {
             if (f.enMinimo()) {
                 enMinimo.add(new Faltante(f.producto(), f.maximo().subtract(f.existencia()),
-                        a.admin().almacen().existencia(f.producto().id(), a.admin().almacen().almacenId())));
+                        a.admin().almacen().paraSurtir(f.producto().id())));
             } else if (f.maximo().signum() == 0 && f.existencia().signum() <= 0) {
                 sinMaximo++;
                 if (hay.containsKey(f.producto().id())) {

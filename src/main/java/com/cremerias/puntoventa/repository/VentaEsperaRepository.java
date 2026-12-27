@@ -19,16 +19,18 @@ public class VentaEsperaRepository {
     }
 
     public String guardar(Connection c, String tipo, String usuarioId, String nota, List<Renglon> renglones,
-                          long totalCentavos) throws SQLException {
+                          long totalCentavos, String cambioId) throws SQLException {
         String id = Ids.nuevo();
         try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO ventas_espera (id, tipo, usuario_id, nota, creado_en, total_centavos) VALUES (?, ?, ?, ?, ?, ?)")) {
+                "INSERT INTO ventas_espera (id, tipo, usuario_id, nota, creado_en, total_centavos, cambio_id)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?)")) {
             ps.setString(1, id);
             ps.setString(2, tipo);
             ps.setString(3, usuarioId);
             ps.setString(4, nota);
             ps.setString(5, Tiempo.ahora());
             ps.setLong(6, totalCentavos);
+            ps.setString(7, cambioId);
             ps.executeUpdate();
         }
         try (PreparedStatement ps = c.prepareStatement("""
@@ -51,7 +53,7 @@ public class VentaEsperaRepository {
 
     public List<VentaEspera> listarEspera(Connection c) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT e.id, e.nota, e.creado_en, COUNT(d.id), e.total_centavos
+                SELECT e.id, e.nota, e.creado_en, COUNT(d.id), e.total_centavos, e.cambio_id
                 FROM ventas_espera e
                 LEFT JOIN ventas_espera_detalle d ON d.venta_espera_id = e.id
                 WHERE e.tipo = 'ESPERA'
@@ -60,7 +62,7 @@ public class VentaEsperaRepository {
             List<VentaEspera> lista = new ArrayList<>();
             while (rs.next()) {
                 lista.add(new VentaEspera(rs.getString(1), rs.getString(2), Tiempo.leer(rs.getString(3)),
-                        rs.getInt(4), rs.getLong(5)));
+                        rs.getInt(4), rs.getLong(5), rs.getString(6)));
             }
             return lista;
         }

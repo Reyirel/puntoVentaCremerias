@@ -137,8 +137,6 @@ public class CajaController {
     private Turno turno;
     /** Devolución tipo «cambio» que se liga a la siguiente venta que se cobre. */
     private String cambioPendiente;
-    /** El cambio que acompaña a cada venta en espera: al recuperarla sigue siendo suyo y no del cliente de en medio. */
-    private final java.util.Map<String, String> cambiosEnEspera = new java.util.HashMap<>();
     private BigDecimal multiplicadorPendiente;
     private boolean restaurando;
     private Label textoRecuperar;
@@ -965,6 +963,11 @@ public class CajaController {
     }
 
     private void confirmarAgregado(Producto producto, BigDecimal cantidad) {
+        if (!producto.unidad().esGranel() && cantidad.stripTrailingZeros().scale() > 0) {
+            avisos.advertencia(producto.nombre() + " se vende por pieza completa: escribe un número sin punto.");
+            limpiarCaptura();
+            return;
+        }
         BigDecimal normalizada = producto.unidad().normalizar(cantidad);
         if (normalizada.signum() <= 0) {
             avisos.advertencia("La cantidad debe ser mayor a cero.");
@@ -1282,6 +1285,7 @@ public class CajaController {
             return;
         }
         Ticket ticket;
+        long seLeDijo = carrito.total();
         try {
             ticket = ctx.ventas().registrar(renglonesCarrito(), pagos, sesion, turno);
         } catch (RuntimeException e) {
@@ -1294,6 +1298,10 @@ public class CajaController {
         }
         vaciarCarrito();
         ocultarUltimo();
+        if (ticket.totalCentavos() != seLeDijo) {
+            avisos.advertencia("El precio cambió justo al cobrar: fueron " + Dinero.formatear(ticket.totalCentavos())
+                    + " y no " + Dinero.formatear(seLeDijo) + ". Revisa el cambio.");
+        }
         ligarCambio(ticket);
         ctx.catalogo().recargar();
         raiz.fireEvent(new Event(VENTA_REGISTRADA));
@@ -1332,19 +1340,16 @@ public class CajaController {
 
     /** Aparta la venta de la pantalla, sin preguntar nada: en la lista se reconoce por su primer producto. */
     private boolean guardarEnEspera() {
-        String id;
         try {
-            id = ctx.ventasEspera().ponerEnEspera(sesion.usuario().id(), carrito.lineas().getFirst().producto().nombre(),
-                    List.copyOf(carrito.lineas()));
+            // El cambio va con su venta: al recuperarla sigue siendo suyo y no del cliente de en medio.
+            ctx.ventasEspera().ponerEnEspera(sesion.usuario().id(), carrito.lineas().getFirst().producto().nombre(),
+                    List.copyOf(carrito.lineas()), cambioPendiente);
         } catch (RuntimeException e) {
             log.error("No se pudo guardar la venta en espera", e);
             avisos.error("No se pudo poner en espera: " + mensaje(e));
             return false;
         }
-        if (cambioPendiente != null) {
-            cambiosEnEspera.put(id, cambioPendiente);
-            cambioPendiente = null;
-        }
+        cambioPendiente = null;
         restaurando = true;
         vaciarCarrito();
         restaurando = false;
@@ -1369,7 +1374,7 @@ public class CajaController {
                 return;
             }
             cargarRenglones(ctx.ventasEspera().recuperar(v.id()));
-            cambioPendiente = cambiosEnEspera.remove(v.id());
+            cambioPendiente = v.cambioId();
             actualizarContadorEspera();
             avisos.exito(habiaOtra ? "Venta recuperada. La que tenías quedó en espera." : "Venta recuperada.");
             enfocarBusqueda();
@@ -1377,7 +1382,6 @@ public class CajaController {
                 "Se eliminará la venta pausada" + (v.nota() != null ? " \"" + v.nota() + "\"" : "") + ".",
                 "Descartar", true, () -> {
                     ctx.ventasEspera().descartar(v.id());
-                    cambiosEnEspera.remove(v.id());
                     actualizarContadorEspera();
                     avisos.info("Venta en espera descartada.");
                 }));

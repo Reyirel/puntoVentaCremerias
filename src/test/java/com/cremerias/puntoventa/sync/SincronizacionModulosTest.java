@@ -138,7 +138,7 @@ class SincronizacionModulosTest {
         BigDecimal existencia(String producto) {
             String productoId = admin.productos().listar().stream().filter(p -> p.nombre().equals(producto))
                     .findFirst().orElseThrow().id();
-            return admin.almacen().existencia(productoId, sucursalId);
+            return db.con(c -> new com.cremerias.puntoventa.repository.LoteRepository().existencia(c, productoId, sucursalId));
         }
     }
 

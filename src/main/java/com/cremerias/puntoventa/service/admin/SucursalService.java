@@ -65,6 +65,11 @@ public class SucursalService {
         return database.con(c -> consultar(c, "WHERE activo = 1 AND es_almacen = 0 AND eliminado_en IS NULL AND tipo <> 'RUTA'"));
     }
 
+    /** Las tiendas de ahora y las que ya se deshabilitaron: lo que vendieron sigue siendo parte del negocio. */
+    public List<Sucursal> tiendasDeSiempre() {
+        return database.con(c -> consultar(c, "WHERE es_almacen = 0 AND eliminado_en IS NULL AND tipo <> 'RUTA'"));
+    }
+
     /** Rutas activas (camiones que venden con la app del teléfono). */
     public List<Sucursal> rutas() {
         return database.con(c -> consultar(c, "WHERE activo = 1 AND eliminado_en IS NULL AND tipo = 'RUTA'"));

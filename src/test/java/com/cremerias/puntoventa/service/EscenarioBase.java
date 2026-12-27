@@ -93,7 +93,7 @@ abstract class EscenarioBase {
     }
 
     BigDecimal existencia(String productoId, String sucursalId) {
-        return admin.almacen().existencia(productoId, sucursalId);
+        return db.con(c -> new com.cremerias.puntoventa.repository.LoteRepository().existencia(c, productoId, sucursalId));
     }
 
     String consultar(String sql) {

@@ -390,6 +390,9 @@ final class DialogoProducto {
                         return folio;
                     }, () -> {
                         alGuardar.run();
+                        if (!nuevo) {
+                            avisarSiCambioLoQueTrae(a, p, datos.presentaciones());
+                        }
                         int seguidos = alta.seguidos() + 1;
                         if (otro) {
                             // Alta de varios productos seguidos: formulario limpio con la misma categoría.
@@ -435,6 +438,15 @@ final class DialogoProducto {
     }
 
     /** Darlo de alta dos veces partiría su inventario en dos: se avisa, sin impedirlo (puede ser de otra marca). */
+    /** Una caja que ahora trae el doble se seguiría vendiendo al precio de antes. */
+    private static void avisarSiCambioLoQueTrae(AdminContexto a, ProductoCatalogo antes, List<com.cremerias.puntoventa.model.Presentacion> ahora) {
+        for (com.cremerias.puntoventa.model.Presentacion x : ahora) {
+            antes.presentaciones().stream().filter(y -> y.id().equals(x.id()) && y.factor().compareTo(x.factor()) != 0)
+                    .findFirst().ifPresent(y -> a.avisos().advertencia("Cambió cuánto trae «" + x.nombre()
+                            + "», pero en las tiendas se sigue cobrando lo de antes. Revisa su precio en «Cambiar precios»."));
+        }
+    }
+
     private static void avisarSiSeRepite(AdminContexto a, TextField nombre, Formulario.Campo campo) {
         com.cremerias.puntoventa.ui.componentes.NombreParecido.vigilar(nombre, campo,
                 () -> a.admin().productos().listar().stream().map(p -> p.nombre()).toList(), null, "un producto");

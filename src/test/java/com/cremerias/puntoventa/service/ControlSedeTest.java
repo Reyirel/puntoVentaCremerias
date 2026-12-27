@@ -91,6 +91,9 @@ class ControlSedeTest extends EscenarioBase {
         ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
         String sin = surtir(queso, "10", 0);
         long costo = numero("SELECT costo_unitario_centavos FROM lotes WHERE referencia_id = '" + sin + "'");
+        var primero = admin.recepciones().porRecibir(sin).lineas().getFirst();
+        admin.recepciones().recibir(Ids.nuevo(), sin, List.of(new RecepcionSurtidoService.LineaRecibida(
+                primero.surtidoDetalleId(), primero.enviada())), null, supervisor);
         String con = surtir(queso, "10", 5000);
         var l = admin.recepciones().porRecibir(con).lineas().getFirst();
         admin.recepciones().recibir(Ids.nuevo(), con, List.of(new RecepcionSurtidoService.LineaRecibida(

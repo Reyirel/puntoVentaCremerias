@@ -134,10 +134,11 @@ class SurtidosRecepcionTest extends EscenarioBase {
         admin.sucursales().guardar(null, "SUR", "Cremería Sur", null, null, administrador);
         Sucursal sur = admin.sucursales().listar().stream().filter(s -> s.codigo().equals("SUR")).findFirst().orElseThrow();
         var surtido = surtir(sur, "2", SurtidoService.FormaPago.EFECTIVO);
-        // Se registra una salida del lote de la sucursal (ajuste) antes de confirmar.
-        new AjusteService(db, dispositivo).registrar(Ids.nuevo(), sur, queso, AjusteService.Motivo.DANO,
-                new BigDecimal("-1.5"), null, null, null, administrador);
-        assertThrows(IllegalStateException.class, () -> recibir(surtido, "0", administrador));
+        // Lo que viene en camino no se puede sacar: así nunca «falta» algo que ya se movió.
+        assertThrows(IllegalStateException.class, () -> new AjusteService(db, dispositivo).registrar(Ids.nuevo(), sur, queso,
+                AjusteService.Motivo.DANO, new BigDecimal("-1.5"), null, null, null, administrador));
+        recibir(surtido, "0", administrador);
+        mismo("0", existencia(queso.id(), sur.id()));
     }
 
     @Test
@@ -173,6 +174,7 @@ class SurtidosRecepcionTest extends EscenarioBase {
         admin.sucursales().guardar(null, "SUR", "Cremería Sur", null, null, administrador);
         Sucursal sur = admin.sucursales().listar().stream().filter(s -> s.codigo().equals("SUR")).findFirst().orElseThrow();
         var vendido = surtir(sur, "2", SurtidoService.FormaPago.EFECTIVO);
+        recibir(vendido, "2", administrador);
         new AjusteService(db, dispositivo).registrar(Ids.nuevo(), sur, queso, AjusteService.Motivo.DANO,
                 new BigDecimal("-0.5"), null, null, null, administrador);
         assertThrows(IllegalStateException.class, () -> recepciones.cancelar(Ids.nuevo(), vendido.resumen().id(),
@@ -183,7 +185,7 @@ class SurtidosRecepcionTest extends EscenarioBase {
     void laSucursalDevuelveALaBodegaYSeLeAcreditaElPrecioInterno() {
         admin.sucursales().guardar(null, "SUR", "Cremería Sur", null, null, administrador);
         Sucursal sur = admin.sucursales().listar().stream().filter(s -> s.codigo().equals("SUR")).findFirst().orElseThrow();
-        surtir(sur, "10", SurtidoService.FormaPago.CREDITO);
+        recibir(surtir(sur, "10", SurtidoService.FormaPago.CREDITO), "10", administrador);
         long saldo = admin.credito().saldo(sur.id());
         BigDecimal enAlmacen = existencia(queso.id(), almacen.id());
 

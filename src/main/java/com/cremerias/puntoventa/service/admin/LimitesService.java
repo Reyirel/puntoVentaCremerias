@@ -181,6 +181,7 @@ public class LimitesService {
         return database.enTransaccion(c -> {
             for (Cambio cambio : cambios) {
                 escribir(c, sucursal.id(), cambio.producto().id(), cambio.minimo(), cambio.maximo());
+                dejarDePedir(c, sucursal.id(), cambio.producto().id(), cambio.maximo(), quien);
             }
             String folio = bitacora.registrar(c, AccionBitacora.LIMITES_ACTUALIZADOS, quien, dispositivoId,
                     "limites_sucursal", sucursal.id(), sucursal.nombre() + ": "
@@ -239,6 +240,7 @@ public class LimitesService {
             List<String> nombres = new ArrayList<>();
             for (CambioSucursal cambio : cambios) {
                 escribir(c, cambio.sucursal().id(), producto.id(), cambio.minimo(), cambio.maximo());
+                dejarDePedir(c, cambio.sucursal().id(), producto.id(), cambio.maximo(), quien);
                 nombres.add(cambio.sucursal().nombre());
                 if (reabastecimiento.revisar(c, cambio.sucursal().id(), producto.id(), quien, dispositivoId) != null) {
                     ordenes++;
@@ -248,6 +250,15 @@ public class LimitesService {
                     "limites_sucursal", producto.id(), producto.nombre() + " en " + String.join(", ", nombres));
             return new Guardado(folio, ordenes);
         });
+    }
+
+    /** Sin máximo ya no se pide solo: el pedido que estaba esperando también se quita. */
+    private static void dejarDePedir(Connection c, String sucursalId, String productoId, BigDecimal maximo, Usuario quien)
+            throws SQLException {
+        if (maximo.signum() == 0) {
+            new com.cremerias.puntoventa.repository.OrdenRepository().cerrarDe(c, sucursalId, productoId, quien.id(),
+                    "Se le quitó el mínimo y el máximo");
+        }
     }
 
     private static void validar(String nombre, BigDecimal minimo, BigDecimal maximo) {

@@ -24,8 +24,13 @@ public class VentaEsperaService {
 
     /** @return el id de la venta guardada */
     public String ponerEnEspera(String usuarioId, String nota, List<LineaVenta> lineas) {
+        return ponerEnEspera(usuarioId, nota, lineas, null);
+    }
+
+    /** @param cambioId la devolución cuyo cambio es esta venta, o nulo */
+    public String ponerEnEspera(String usuarioId, String nota, List<LineaVenta> lineas, String cambioId) {
         return database.enTransaccion(c -> {
-            String id = repo.guardar(c, "ESPERA", usuarioId, nota, renglones(lineas), total(lineas));
+            String id = repo.guardar(c, "ESPERA", usuarioId, nota, renglones(lineas), total(lineas), cambioId);
             repo.eliminarAutoguardado(c, usuarioId);
             return id;
         });
@@ -59,7 +64,7 @@ public class VentaEsperaService {
         database.enTransaccion(c -> {
             repo.eliminarAutoguardado(c, usuarioId);
             if (!lineas.isEmpty()) {
-                repo.guardar(c, "AUTOGUARDADO", usuarioId, null, renglones(lineas), total(lineas));
+                repo.guardar(c, "AUTOGUARDADO", usuarioId, null, renglones(lineas), total(lineas), null);
             }
             return null;
         });

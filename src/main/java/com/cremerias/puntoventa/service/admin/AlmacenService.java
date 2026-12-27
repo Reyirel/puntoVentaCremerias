@@ -85,8 +85,14 @@ public class AlmacenService {
         return database.con(c -> lotes.deProducto(c, productoId, ubicacionId));
     }
 
+    /** Lo que de verdad hay ahí, sin lo que viene en camino. */
     public BigDecimal existencia(String productoId, String ubicacionId) {
-        return database.con(c -> lotes.existencia(c, productoId, ubicacionId));
+        return database.con(c -> LoteRepository.sumar(lotes.enPiso(c, productoId, ubicacionId)));
+    }
+
+    /** Lo que el almacén puede mandar: sin lo que ya caducó. */
+    public BigDecimal paraSurtir(String productoId) {
+        return database.con(c -> LoteRepository.sumar(lotes.paraVender(c, productoId, almacenId())));
     }
 
     /** Entrada de mercancía al almacén: crea un lote nuevo con su costo. Devuelve el folio. */
@@ -160,17 +166,36 @@ public class AlmacenService {
      */
     List<SalidaLote> salidaPeps(Connection c, ProductoCatalogo producto, String ubicacionId, BigDecimal cantidad)
             throws SQLException {
-        return salidaPeps(c, producto, ubicacionId, cantidad, null);
+        return salidaPeps(producto, lotes.enPiso(c, producto.id(), ubicacionId), cantidad);
     }
 
-    /** Con {@code loteId}, sale solo de esa entrada. */
-    List<SalidaLote> salidaPeps(Connection c, ProductoCatalogo producto, String ubicacionId, BigDecimal cantidad, String loteId)
+    /** Lo que se manda a una tienda: nunca lo caducado, porque allá no se podría vender. Con {@code loteId}, sale solo de esa entrada. */
+    List<SalidaLote> salidaParaSurtir(Connection c, ProductoCatalogo producto, BigDecimal cantidad, String loteId)
             throws SQLException {
+        if (loteId != null) {
+            return salidaPeps(producto, lotes.enPiso(c, producto.id(), almacenId()).stream()
+                    .filter(l -> l.id().equals(loteId)).toList(), cantidad);
+        }
+        List<LoteRepository.Lote> vigentes = lotes.paraVender(c, producto.id(), almacenId());
+        BigDecimal caducado = LoteRepository.sumar(lotes.enPiso(c, producto.id(), almacenId()))
+                .subtract(LoteRepository.sumar(vigentes));
+        BigDecimal hay = LoteRepository.sumar(vigentes);
+        if (hay.compareTo(cantidad) < 0 && caducado.signum() > 0) {
+            throw new IllegalStateException("No alcanza " + producto.nombre() + ": hay "
+                    + Cantidades.formatear(producto.unidad(), hay.setScale(3, RoundingMode.HALF_UP)) + " y otros "
+                    + Cantidades.formatear(producto.unidad(), caducado.setScale(3, RoundingMode.HALF_UP))
+                    + " ya caducaron. Lo caducado no se manda a las tiendas.");
+        }
+        return salidaPeps(producto, vigentes, cantidad);
+    }
+
+    private static List<SalidaLote> salidaPeps(ProductoCatalogo producto, List<LoteRepository.Lote> deDonde,
+                                               BigDecimal cantidad) {
         List<SalidaLote> salidas = new ArrayList<>();
         BigDecimal restante = cantidad;
         BigDecimal disponible = BigDecimal.ZERO;
-        for (LoteRepository.Lote lote : lotes.deProducto(c, producto.id(), ubicacionId)) {
-            if (lote.existencia().signum() <= 0 || loteId != null && !loteId.equals(lote.id())) {
+        for (LoteRepository.Lote lote : deDonde) {
+            if (lote.existencia().signum() <= 0) {
                 continue;
             }
             disponible = disponible.add(lote.existencia());

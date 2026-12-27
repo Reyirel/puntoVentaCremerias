@@ -562,6 +562,10 @@ public class RecepcionSurtidoService {
                 ps.setString(6, Tiempo.ahora());
                 ps.executeUpdate();
             }
+            // La tienda se quedó sin lo que iba en camino: si le hace falta, se vuelve a pedir.
+            for (String productoId : surtido.lineas().stream().map(LineaEnviada::productoId).distinct().toList()) {
+                reabastecimiento.revisar(c, surtido.sucursalId(), productoId, quien, dispositivoId);
+            }
             return bitacora.registrar(c, AccionBitacora.CANCELACION_SURTIDO, quien, dispositivoId, "cancelaciones_surtido",
                     cancelacionId, "Surtido " + surtido.folio() + " a " + surtido.sucursal() + " cancelado: la mercancía"
                             + " regresó al almacén" + (acreditado > 0 ? " y se acreditaron " + Dinero.formatear(acreditado)

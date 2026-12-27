@@ -51,6 +51,13 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
     auth: { persistSession: false, autoRefreshToken: false },
 });
 
+// El panel web la llama desde el navegador, que primero pregunta (OPTIONS) si se le permite.
+const CORS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 class Rechazo extends Error {
     constructor(public estado: number, mensaje: string) {
         super(mensaje);
@@ -58,6 +65,7 @@ class Rechazo extends Error {
 }
 
 Deno.serve(async (peticion) => {
+    if (peticion.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (peticion.method !== 'POST') return responder(405, { message: 'Usa POST.' });
     let datos: Record<string, unknown>;
     try {
@@ -160,7 +168,7 @@ async function crearPersona(admin: { id: string; usuario: string }, datos: Recor
     if (!/^[A-Za-z0-9._-]{3,30}$/.test(usuario)) {
         throw new Rechazo(400, 'El usuario debe tener de 3 a 30 letras o números, sin espacios.');
     }
-    if (contrasena.length < 6) throw new Rechazo(400, 'La contraseña debe tener al menos 6 caracteres.');
+    if (contrasena.trim().length < 6) throw new Rechazo(400, 'La contraseña debe tener al menos 6 caracteres.');
     if (!['ADMINISTRADOR', 'SUPERVISOR', 'CAJERO'].includes(rol)) throw new Rechazo(400, 'Elige el rol.');
     if (rol === 'ADMINISTRADOR') {
         // Como en la caja: el administrador trabaja en el almacén central.
@@ -345,5 +353,5 @@ function texto(valor: unknown): string {
 }
 
 function responder(estado: number, cuerpo: unknown): Response {
-    return new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(cuerpo), { status: estado, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }

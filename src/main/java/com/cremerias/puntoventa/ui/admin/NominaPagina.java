@@ -363,6 +363,7 @@ public class NominaPagina extends Pagina {
         Label origen = Ui.texto("", "campo-ayuda");
         origen.setWrapText(true);
         boolean[] precargando = {false};
+        java.util.Set<String> capturados = new java.util.HashSet<>();
         Runnable precargar = () -> {
             LocalDate sem = semana.getValue();
             if (sem == null) {
@@ -374,6 +375,7 @@ public class NominaPagina extends Pagina {
                     entradas.computeIfAbsent(lunes, k -> a.admin().asistencia().personas(a.usuario(), s.id(), k, k.plusDays(6))
                             .stream().collect(java.util.stream.Collectors.toMap(AsistenciaService.Persona::usuarioId, p -> p)))
                             .get(id);
+            capturados.clear();
             int yaCapturados = 0;
             int copiados = 0;
             for (var e : campos.entrySet()) {
@@ -383,6 +385,7 @@ public class NominaPagina extends Pagina {
                         lunes -> deLaSemana.apply(lunes, id) != null && deLaSemana.apply(lunes, id).faltas() > 0);
                 if (ya.isPresent()) {
                     yaCapturados++;
+                    capturados.add(id);
                 } else if (base.isPresent()) {
                     copiados++;
                 }
@@ -417,8 +420,10 @@ public class NominaPagina extends Pagina {
 
         Runnable guardar = () -> {
             LocalDate sem = semana.getValue();
+            // A quien ya estaba capturado y se dejó en blanco se le guarda en cero: si no, seguiría contando.
             var aGuardar = campos.entrySet().stream()
-                    .filter(e -> e.getValue()[0].centavosOCero() + e.getValue()[1].centavosOCero() > 0).toList();
+                    .filter(e -> e.getValue()[0].centavosOCero() + e.getValue()[1].centavosOCero() > 0
+                            || capturados.contains(e.getKey().id())).toList();
             if (aGuardar.isEmpty()) {
                 d.mostrarError("Escribe el salario o la comida de al menos un empleado.");
                 return;

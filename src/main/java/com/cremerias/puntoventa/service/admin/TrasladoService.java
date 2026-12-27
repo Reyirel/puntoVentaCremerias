@@ -92,7 +92,9 @@ public class TrasladoService {
                 return ya.get();
             }
             String salida = Ids.nuevo();
-            devoluciones.registrar(c, salida, origen, salen, "Se mandó a " + destino.nombre(), pasarDeuda, quien);
+            // A la que recibe se le carga lo mismo que se le había cobrado a la que manda: no se pierde ni un peso.
+            Map<String, Long> importes = new HashMap<>();
+            devoluciones.registrar(c, salida, origen, salen, "Se mandó a " + destino.nombre(), pasarDeuda, quien, importes);
             Map<String, String> lotes = new HashMap<>();
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT producto_id, lote_destino_id FROM devolucion_sucursal_detalle WHERE devolucion_id = ?")) {
@@ -105,7 +107,7 @@ public class TrasladoService {
             }
             surtidos.registrar(c, id, destino, pasarDeuda ? SurtidoService.FormaPago.CREDITO : SurtidoService.FormaPago.EFECTIVO,
                     entran, "Lo manda " + origen.nombre(), quien, ordenes.pendientesDe(c, destino.id(), juntas.keySet()), lotes,
-                    pasarDeuda);
+                    pasarDeuda ? importes : Map.of(), pasarDeuda);
             return CompraService.folioDe(c, "surtidos", id).orElseThrow();
         });
     }

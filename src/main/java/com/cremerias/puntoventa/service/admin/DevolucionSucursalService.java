@@ -85,6 +85,12 @@ public class DevolucionSucursalService {
     /** Lo mismo dentro de una transacción ya abierta (el envío de una tienda a otra). */
     String registrar(Connection c, String id, Sucursal sucursal, List<Linea> lineas, String motivoLimpio, boolean acreditar,
                      Usuario quien) throws SQLException {
+        return registrar(c, id, sucursal, lineas, motivoLimpio, acreditar, quien, new java.util.HashMap<>());
+    }
+
+    /** @param importes recibe lo que se le había cobrado a la tienda por cada producto que regresa */
+    String registrar(Connection c, String id, Sucursal sucursal, List<Linea> lineas, String motivoLimpio, boolean acreditar,
+                     Usuario quien, java.util.Map<String, Long> importes) throws SQLException {
         Optional<String> ya = CompraService.folioDe(c, "devoluciones_sucursal", id);
         if (ya.isPresent()) {
             return ya.get();
@@ -104,7 +110,9 @@ public class DevolucionSucursalService {
                         s.cantidad().negate(), id, quien.id(), motivoLimpio);
                 costo += Dinero.importe(SurtidoService.costoSinEnvio(c, s.lote().id(), s.lote().costoUnitarioCentavos()),
                         s.cantidad());
-                internoTotal += interno(c, s);
+                long cobrado = interno(c, s);
+                internoTotal += cobrado;
+                importes.merge(l.producto().id(), cobrado, Long::sum);
             }
             reabastecimiento.revisar(c, sucursal.id(), l.producto().id(), quien, dispositivoId);
             String loteDestino = null;

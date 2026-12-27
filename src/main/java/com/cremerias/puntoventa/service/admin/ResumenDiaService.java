@@ -62,7 +62,7 @@ public class ResumenDiaService {
                       - (SELECT COALESCE(SUM(reembolso_centavos), 0) FROM devoluciones_venta d WHERE d.sucursal_id = s.id
                          AND d.fecha >= ?3 AND d.fecha < ?4)
                     FROM sucursales s
-                    WHERE s.es_almacen = 0 AND s.activo = 1 AND s.eliminado_en IS NULL
+                    WHERE s.es_almacen = 0 AND s.activo = 1 AND s.eliminado_en IS NULL AND s.tipo <> 'RUTA'
                     ORDER BY s.nombre COLLATE NOCASE""")) {
                 ps.setString(1, desde);
                 ps.setString(2, hasta);

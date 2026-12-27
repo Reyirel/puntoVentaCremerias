@@ -295,7 +295,7 @@ public class LlegadaSurtidoService {
                 nuevo = Ids.nuevo();
                 surtidos.registrar(c, nuevo, sucursal, x.credito() ? SurtidoService.FormaPago.CREDITO
                                 : SurtidoService.FormaPago.EFECTIVO, lineas, "Llegó de más en el surtido " + x.surtidoFolio(),
-                        quien, List.of(), Map.of(), x.credito());
+                        quien, List.of(), Map.of(), Map.of(), x.credito());
                 List<RecepcionSurtidoService.LineaRecibida> todo = recepciones.porRecibir(c, nuevo).lineas().stream()
                         .map(l -> new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), l.enviada())).toList();
                 recepciones.recibir(c, Ids.nuevo(), nuevo, todo, null, List.of(), List.of(), quien);

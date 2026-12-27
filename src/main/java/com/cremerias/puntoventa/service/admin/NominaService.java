@@ -90,9 +90,18 @@ public class NominaService {
             boolean existia = nomina.buscar(c, sucursalId, usuarioId, semanaInicio).isPresent();
             nomina.guardar(c, sucursalId, usuarioId, semanaInicio, salarioCentavos, comidaCentavos);
             return bitacora.registrar(c, existia ? AccionBitacora.NOMINA_EDITADA : AccionBitacora.NOMINA_CAPTURADA,
-                    quien, dispositivoId, "nomina_semanal", sucursalId, "Semana del " + EnPalabras.fecha(semanaInicio) + ": "
+                    quien, dispositivoId, "nomina_semanal", sucursalId, nombre(c, usuarioId) + "semana del " + EnPalabras.fecha(semanaInicio) + ": "
                             + Dinero.formatear(salarioCentavos + comidaCentavos));
         });
+    }
+
+    private static String nombre(java.sql.Connection c, String usuarioId) throws java.sql.SQLException {
+        try (var ps = c.prepareStatement("SELECT nombre_completo FROM usuarios WHERE id = ?")) {
+            ps.setString(1, usuarioId);
+            try (var rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) + ", " : "";
+            }
+        }
     }
 
     /**

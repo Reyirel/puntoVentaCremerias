@@ -157,17 +157,17 @@ public class AccesoService {
         if (!aplica(usuario) || !tieneHorario(c, usuario.id())) {
             return Optional.empty();
         }
-        if (usarPermiso(c, usuario.id())) {
+        ZonedDateTime ahora = ZonedDateTime.now(reloj);
+        Instant inicioDelDia = ahora.toLocalDate().atStartOfDay(ahora.getZone()).toInstant();
+        if (usarPermiso(c, usuario.id(), inicioDelDia)) {
             return Optional.empty();
         }
-        ZonedDateTime ahora = ZonedDateTime.now(reloj);
-        vencerIntentos(c, usuario.id(), ahora.toLocalDate().atStartOfDay(ahora.getZone()).toInstant());
+        vencerIntentos(c, usuario.id(), inicioDelDia);
         Optional<Bloqueo> pendiente = pendienteDe(c, usuario.id());
         if (pendiente.isPresent()) {
             return pendiente;
         }
         HorarioDia hoy = horario(c, usuario.id()).get(ahora.getDayOfWeek());
-        Instant inicioDelDia = ahora.toLocalDate().atStartOfDay(ahora.getZone()).toInstant();
         boolean yaEntro = existe(c, "SELECT 1 FROM sesiones WHERE usuario_id = ? AND inicio >= ? LIMIT 1",
                 usuario.id(), inicioDelDia);
         LocalTime ultimaSalida = ultimaSalida(c, usuario.id(), inicioDelDia, ahora);
@@ -250,7 +250,16 @@ public class AccesoService {
         }
     }
 
-    private boolean usarPermiso(Connection c, String usuarioId) throws SQLException {
+    /** El permiso vale solo el día en que se dio: uno que no se usó no abre la caja semanas después. */
+    private boolean usarPermiso(Connection c, String usuarioId, Instant inicioDelDia) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE bloqueos_acceso SET usado_en = ?
+                WHERE usuario_id = ? AND estado = 'AUTORIZADO' AND usado_en IS NULL AND autorizado_en < ?""")) {
+            ps.setString(1, Tiempo.formatear(reloj.instant()));
+            ps.setString(2, usuarioId);
+            ps.setString(3, Tiempo.formatear(inicioDelDia));
+            ps.executeUpdate();
+        }
         try (PreparedStatement ps = c.prepareStatement("""
                 UPDATE bloqueos_acceso SET usado_en = ?
                 WHERE id = (SELECT id FROM bloqueos_acceso

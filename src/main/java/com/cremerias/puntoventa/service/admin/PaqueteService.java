@@ -207,8 +207,8 @@ public class PaqueteService {
             BigDecimal piezas = BigDecimal.valueOf(cuantos);
             long costo = 0;
             for (Componente x : paquete.componentes()) {
-                for (Peps.Salida s : Peps.salida(c, x.productoId(), x.nombre(), x.unidad(), almacenId,
-                        x.cantidad().multiply(piezas), null)) {
+                for (Peps.Salida s : Peps.salidaVigente(c, x.productoId(), x.nombre(), x.unidad(), almacenId,
+                        x.cantidad().multiply(piezas))) {
                     inventario.registrar(c, x.productoId(), almacenId, s.lote().id(), "TRANSFORMACION_SALIDA",
                             s.cantidad().negate(), id, quien.id(), "Para armar " + paquete.nombre() + " " + folio);
                     costo += s.costoCentavos();

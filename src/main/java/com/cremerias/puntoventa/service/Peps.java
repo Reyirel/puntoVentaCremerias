@@ -36,7 +36,18 @@ public final class Peps {
      */
     public static List<Salida> salida(Connection c, String productoId, String nombre, Unidad unidad, String ubicacionId,
                                       BigDecimal cantidad, String loteId) throws SQLException {
-        List<LoteRepository.Lote> lotes = LOTES.deProducto(c, productoId, ubicacionId);
+        // Lo que viene en camino todavía no está ahí: no puede faltar, salir ni regresarse.
+        return salida(LOTES.enPiso(c, productoId, ubicacionId), nombre, unidad, cantidad, loteId);
+    }
+
+    /** Lo mismo, sin tomar lo que ya caducó (lo que se va a vender o a mandar a una tienda). */
+    public static List<Salida> salidaVigente(Connection c, String productoId, String nombre, Unidad unidad,
+                                             String ubicacionId, BigDecimal cantidad) throws SQLException {
+        return salida(LOTES.paraVender(c, productoId, ubicacionId), nombre, unidad, cantidad, null);
+    }
+
+    private static List<Salida> salida(List<LoteRepository.Lote> lotes, String nombre, Unidad unidad, BigDecimal cantidad,
+                                       String loteId) {
         if (loteId != null) {
             lotes = lotes.stream().filter(l -> l.id().equals(loteId)).toList();
             if (lotes.isEmpty()) {
@@ -76,17 +87,30 @@ public final class Peps {
         if (loteId != null) {
             return lotes.stream().filter(l -> l.id().equals(loteId)).findFirst();
         }
+        // En uno que se pueda vender: ni en camino ni caducado. Si solo queda uno caducado, ahí.
+        LoteRepository.Lote caducado = null;
         for (int i = lotes.size() - 1; i >= 0; i--) {
             LoteRepository.Lote lote = lotes.get(i);
-            if (!conPrecio || tienePrecio(c, lote.id())) {
+            if (conPrecio && !tienePrecio(c, lote.id()) || hay(c, "SELECT 1 FROM lotes l WHERE l.id = ? AND "
+                    + LoteRepository.EN_CAMINO, lote.id())) {
+                continue;
+            }
+            if (!hay(c, "SELECT 1 FROM caducidades_lote WHERE id = ? AND caduca_el < date('now', 'localtime')", lote.id())) {
                 return Optional.of(lote);
             }
+            if (caducado == null) {
+                caducado = lote;
+            }
         }
-        return Optional.empty();
+        return Optional.ofNullable(caducado);
     }
 
     private static boolean tienePrecio(Connection c, String loteId) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM lote_precios WHERE lote_id = ? LIMIT 1")) {
+        return hay(c, "SELECT 1 FROM lote_precios WHERE lote_id = ? LIMIT 1", loteId);
+    }
+
+    private static boolean hay(Connection c, String sql, String loteId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, loteId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();

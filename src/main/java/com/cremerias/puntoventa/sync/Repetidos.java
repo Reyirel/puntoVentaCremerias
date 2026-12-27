@@ -44,6 +44,28 @@ class Repetidos {
 
     static final String ERROR_REPETIDO = "duplicate key";
 
+    /**
+     * Tablas donde solo puede haber un registro por cada combinación de estos datos (un mínimo por producto y tienda):
+     * si dos cajas lo capturaron, es el mismo. La columna de fecha dice cuál es el más nuevo.
+     */
+    private record Natural(List<String> llave, String fecha, String solo) {
+    }
+
+    private static final Map<String, Natural> NATURALES = Map.of(
+            "limites_sucursal", new Natural(List.of("sucursal_id", "producto_id"), "actualizado_en", null),
+            "metas_sucursal", new Natural(List.of("sucursal_id", "anio", "mes"), "actualizado_en", null),
+            "nomina_semanal", new Natural(List.of("sucursal_id", "usuario_id", "semana_inicio"), "actualizado_en", null),
+            "horarios", new Natural(List.of("usuario_id", "dia_semana"), "actualizado_en", null),
+            "lote_precios", new Natural(List.of("lote_id", "presentacion_id"), "cambiado_en", null),
+            "ordenes_reabastecimiento", new Natural(List.of("sucursal_id", "producto_id"), "creado_en",
+                    "estado = 'PENDIENTE'"));
+
+    /** Datos que no se pueden repetir: los que se dejan vacíos y los que toman un número al final. */
+    private static final Map<String, List<String>> SE_VACIAN = Map.of(
+            "productos", List.of("codigo_inventario", "codigo_barras"), "presentaciones", List.of("codigo_barras"));
+    private static final Map<String, String> SE_NUMERAN = Map.of("productos", "clave", "usuarios", "usuario",
+            "proveedores", "nombre", "sucursales", "codigo");
+
     private final Database database;
     private final Bajada bajada;
     private final SyncOutboxRepository outbox = new SyncOutboxRepository();
@@ -70,12 +92,21 @@ class Repetidos {
             }
             JsonNode igual = buscar(nube, tabla, regla, local);
             if (igual == null && tabla.equals("productos")) {
-                if (claveNueva(nube, id, local.get("clave"))) {
+                if (claveOcupada(nube, id, local.get("clave")) && claveNueva(nube, id, local.get("clave"))) {
                     unidos++;
                 }
                 continue;
             }
-            if (igual == null || igual.path("id").asText().equals(id)) {
+            if (igual == null) {
+                continue;
+            }
+            if (igual.path("id").asText().equals(id)) {
+                // El de aquí es el que se queda y ya está en la nube: no hay nada que corregir.
+                database.enTransaccion(c -> {
+                    ejecutar(c, "UPDATE sync_outbox SET ultimo_error = NULL, intentos = 0 WHERE tabla = ?"
+                            + " AND registro_id = ? AND enviado_en IS NULL", tabla, id);
+                    return null;
+                });
                 continue;
             }
             List<Par> pares = new ArrayList<>();
@@ -135,6 +166,113 @@ class Repetidos {
         return false;
     }
 
+    private static boolean claveOcupada(Nube nube, String id, String clave) throws IOException, ErrorNube {
+        for (JsonNode fila : nube.consultar("productos?select=id,clave&clave=ilike." + codificar(clave))) {
+            if (!fila.path("id").asText().equals(id) && clave.equalsIgnoreCase(fila.path("clave").asText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Lo mismo capturado en dos cajas, cada una con su identificador: se queda el de la nube con los datos más nuevos.
+     *
+     * @param volverASubir recibe el registro si los datos que ganaron son los de aquí
+     * @return falso si la tabla no es de estas o no hay con quién unir
+     */
+    static boolean unirPorLlaveNatural(Connection c, Bajada bajada, String tabla, JsonNode fila,
+                                       List<String> volverASubir) throws SQLException {
+        Natural natural = NATURALES.get(tabla);
+        if (natural == null) {
+            return false;
+        }
+        String id = fila.path("id").asText();
+        String local = null;
+        try (PreparedStatement ps = c.prepareStatement("SELECT id FROM " + tabla + " WHERE id <> ? AND "
+                + String.join(" AND ", natural.llave().stream().map(col -> col + " = ?").toList())
+                + (natural.solo() == null ? "" : " AND " + natural.solo()))) {
+            ps.setString(1, id);
+            for (int i = 0; i < natural.llave().size(); i++) {
+                ps.setObject(i + 2, Bajada.aLocal(tabla, fila.path(natural.llave().get(i))));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    local = rs.getString(1);
+                }
+            }
+        }
+        if (local == null) {
+            return false;
+        }
+        String fechaAqui = leer(c, tabla, local).get(natural.fecha());
+        Object fechaNube = Bajada.aLocal(tabla, fila.path(natural.fecha()));
+        boolean ganaElDeAqui = natural.solo() == null && fechaAqui != null
+                && (fechaNube == null || fechaAqui.compareTo(fechaNube.toString()) > 0);
+        java.sql.Savepoint punto = c.setSavepoint();
+        try {
+            if (leer(c, tabla, id) != null) {
+                ejecutar(c, "DELETE FROM " + tabla + " WHERE id = ?", local);
+                ganaElDeAqui = false;
+            } else {
+                ejecutar(c, "UPDATE " + tabla + " SET id = ? WHERE id = ?", id, local);
+            }
+            if (ganaElDeAqui) {
+                volverASubir.add(id);
+            } else {
+                bajada.guardarFila(c, tabla, "id", fila);
+            }
+            ejecutar(c, "DELETE FROM sync_outbox WHERE tabla = ? AND registro_id = ?", tabla, local);
+            c.releaseSavepoint(punto);
+            return true;
+        } catch (SQLException e) {
+            c.rollback(punto);
+            volverASubir.remove(id);
+            log.warn("No se pudo unir {} {} con el de la nube: {}", tabla, local, e.getMessage());
+            return false;
+        }
+    }
+
+    /** La fila sin los datos que aquí ya usa otro registro, o nulo si no hay qué ajustar. */
+    static com.fasterxml.jackson.databind.node.ObjectNode sinRepetir(Connection c, String tabla, JsonNode fila)
+            throws SQLException {
+        com.fasterxml.jackson.databind.node.ObjectNode ajustada = fila.deepCopy();
+        String id = fila.path("id").asText();
+        boolean cambio = false;
+        for (String col : SE_VACIAN.getOrDefault(tabla, List.of())) {
+            if (loUsaOtro(c, tabla, col, fila.path(col).asText(null), id)) {
+                ajustada.putNull(col);
+                cambio = true;
+            }
+        }
+        String col = SE_NUMERAN.get(tabla);
+        String valor = col == null ? null : fila.path(col).asText(null);
+        if (col != null && loUsaOtro(c, tabla, col, valor, id)) {
+            int n = 2;
+            while (loUsaOtro(c, tabla, col, valor + "-" + n, id)) {
+                n++;
+            }
+            ajustada.put(col, valor + "-" + n);
+            cambio = true;
+        }
+        return cambio ? ajustada : null;
+    }
+
+    private static boolean loUsaOtro(Connection c, String tabla, String col, String valor, String id)
+            throws SQLException {
+        if (valor == null) {
+            return false;
+        }
+        try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM " + tabla + " WHERE " + col
+                + " = ? COLLATE NOCASE AND id <> ?")) {
+            ps.setString(1, valor);
+            ps.setString(2, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     private static String codificar(String valor) {
         return URLEncoder.encode(valor, StandardCharsets.UTF_8).replace("+", "%20");
     }
@@ -157,14 +295,17 @@ class Repetidos {
             throws IOException, ErrorNube {
         String valor = local.get(regla.unico());
         // «ilike» no distingue mayúsculas pero trata _ y % como comodines: aquí se compara otra vez, exacto.
+        // Si en la nube hay dos iguales (los proveedores se pueden repetir), todas las cajas eligen el mismo: el primero.
+        JsonNode elegido = null;
         for (JsonNode fila : nube.consultar(tabla + "?select=*&eliminado_en=is.null&" + regla.unico() + "=ilike."
                 + codificar(valor))) {
             if (igual(fila.path(regla.unico()).asText(null), valor)
-                    && igual(fila.path(regla.confirma()).asText(null), local.get(regla.confirma()))) {
-                return fila;
+                    && igual(fila.path(regla.confirma()).asText(null), local.get(regla.confirma()))
+                    && (elegido == null || orden(fila).compareTo(orden(elegido)) < 0)) {
+                elegido = fila;
             }
         }
-        return null;
+        return elegido;
     }
 
     /** La «Pieza» y la «Caja» del producto también están dos veces; si no traen lo mismo, se quedan separadas. */
@@ -253,6 +394,10 @@ class Repetidos {
             }
         }
         return lista;
+    }
+
+    private static String orden(JsonNode fila) {
+        return fila.path("creado_en").asText() + fila.path("id").asText();
     }
 
     private static Map<String, String> leer(Connection c, String tabla, String id) throws SQLException {

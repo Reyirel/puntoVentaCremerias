@@ -21,6 +21,13 @@ public class CortesPagina extends Pagina {
     }
 
     @Override
+    public void abrir(String seccion) {
+        if ("hoy".equals(seccion)) {
+            vista.controlador().verHoy();
+        }
+    }
+
+    @Override
     public void alMostrar() {
         vista.controlador().actualizar();
     }

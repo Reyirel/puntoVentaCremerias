@@ -139,6 +139,9 @@ public class UsuarioService {
             throw new IllegalStateException("No puedes deshabilitar tu propio usuario.");
         }
         return database.enTransaccion(c -> {
+            if (!activo) {
+                exigirQueSePuedaQuitar(c, usuario, quien);
+            }
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE usuarios SET activo = ?, actualizado_en = ? WHERE id = ?")) {
                 ps.setBoolean(1, activo);
@@ -157,9 +160,7 @@ public class UsuarioService {
             throw new IllegalStateException("No puedes eliminar tu propio usuario.");
         }
         return database.enTransaccion(c -> {
-            if (conCajaAbierta(c, usuario.id())) {
-                throw new IllegalStateException("El usuario tiene una caja abierta. Haz su corte primero.");
-            }
+            exigirQueSePuedaQuitar(c, usuario, quien);
             String ahora = Tiempo.ahora();
             // Se libera el nombre de usuario para que pueda volver a usarse; el id conserva el historial.
             try (PreparedStatement ps = c.prepareStatement("""
@@ -174,6 +175,22 @@ public class UsuarioService {
             return bitacora.registrar(c, AccionBitacora.USUARIO_ELIMINADO, quien, dispositivoId, "usuarios",
                     usuario.id(), usuario.nombreCompleto() + " (" + usuario.usuario() + ")");
         });
+    }
+
+    /** Con caja abierta seguiría vendiendo, y a quien ya se le quitó el acceso no puede quitárselo a otro. */
+    private static void exigirQueSePuedaQuitar(Connection c, Usuario usuario, Usuario quien) throws SQLException {
+        if (conCajaAbierta(c, usuario.id())) {
+            throw new IllegalStateException("El usuario tiene una caja abierta. Haz su corte primero.");
+        }
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT 1 FROM usuarios WHERE id = ? AND activo = 1 AND rol = 'ADMINISTRADOR' AND eliminado_en IS NULL")) {
+            ps.setString(1, quien.id());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new IllegalStateException("Tu usuario ya no es administrador activo: cierra tu sesión.");
+                }
+            }
+        }
     }
 
     private static boolean conCajaAbierta(Connection c, String usuarioId) throws SQLException {

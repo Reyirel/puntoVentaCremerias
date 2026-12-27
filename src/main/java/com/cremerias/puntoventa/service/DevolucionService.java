@@ -403,7 +403,10 @@ public class DevolucionService {
             ps.setString(2, productoId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    salidas.add(new Object[]{rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)), rs.getLong(3)});
+                    // Dos renglones del mismo producto pueden salir del mismo lote: se cuentan juntos.
+                    Object[] otra = new Object[]{rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)), rs.getLong(3)};
+                    salidas.stream().filter(s -> s[0].equals(otra[0])).findFirst().ifPresentOrElse(
+                            s -> s[1] = ((BigDecimal) s[1]).add((BigDecimal) otra[1]), () -> salidas.add(otra));
                 }
             }
         }
