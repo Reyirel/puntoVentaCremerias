@@ -1227,11 +1227,6 @@ public class RutasPagina extends Pagina {
         a.dialogos().mostrar(d);
     }
 
-    /** Para pruebas: cambia de vista. */
-    void verVista(Vista v) {
-        vista.setValor(v);
-    }
-
     /** «Ruta Norte» → RNORTE; si ya lo usa otra ruta, RNORTE2. */
     static String prefijoPara(String nombre, List<String> usados) {
         String limpio = java.text.Normalizer.normalize(nombre == null ? "" : nombre, java.text.Normalizer.Form.NFD)

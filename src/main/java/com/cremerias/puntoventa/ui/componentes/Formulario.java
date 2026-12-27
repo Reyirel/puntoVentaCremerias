@@ -96,10 +96,6 @@ public final class Formulario {
             marcar(control, hay);
         }
 
-        public boolean tieneError() {
-            return error.isVisible();
-        }
-
         private static void marcar(Node n, boolean error) {
             if (n instanceof Control c) {
                 c.pseudoClassStateChanged(Styles.STATE_DANGER, error);

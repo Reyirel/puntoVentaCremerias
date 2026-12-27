@@ -366,10 +366,6 @@ public class TablaDatos<T> {
         }
     }
 
-    public void limpiarSeleccion() {
-        tabla.getSelectionModel().clearSelection();
-    }
-
     /** Clic en una fila o Enter: abre su detalle (los botones de la fila no lo disparan). */
     public void setAlActivar(Consumer<T> accion) {
         this.alActivar = accion;
@@ -627,11 +623,6 @@ public class TablaDatos<T> {
 
         public Columna<V> clase(String clase) {
             columna.getStyleClass().add(clase);
-            return this;
-        }
-
-        public Columna<V> sinOrden() {
-            columna.setSortable(false);
             return this;
         }
 

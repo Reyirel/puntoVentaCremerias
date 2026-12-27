@@ -74,10 +74,6 @@ public class LineaVenta {
                 .divide(c, 0, java.math.RoundingMode.HALF_UP).longValue();
     }
 
-    void setImporte(long valor) {
-        importe.set(valor);
-    }
-
     /** Detalle del precio de caja automático, o null si se cobra a precio de pieza. */
     public String getPrecioCaja() {
         return precioCaja.get();

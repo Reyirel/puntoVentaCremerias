@@ -18,19 +18,13 @@ import javafx.util.Duration;
  */
 public final class Diseno {
 
-    /** Escala de espacio: 4 · 8 · 12 · 16 · 24 · 32. */
-    public static final double ESPACIO_XS = 4;
     public static final double ESPACIO_S = 8;
     public static final double ESPACIO_M = 12;
     public static final double ESPACIO_L = 16;
     public static final double ESPACIO_XL = 24;
-    public static final double ESPACIO_XXL = 32;
 
-    public static final double RADIO_CONTROL = 6;
     public static final double RADIO_PANEL = 14;
-    public static final double RADIO_DIALOGO = 12;
 
-    public static final double ALTO_CONTROL = 36;
 
     /** Ancho del panel de detalle acoplado a la derecha de una tabla. */
     public static final double ANCHO_DETALLE = 352;

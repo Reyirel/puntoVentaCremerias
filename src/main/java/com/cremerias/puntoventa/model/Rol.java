@@ -28,9 +28,4 @@ public enum Rol {
     public String descripcion() {
         return descripcion;
     }
-
-    /** Clase CSS para dar a cada rol su propio color. */
-    public String claseCss() {
-        return "rol-" + name().toLowerCase();
-    }
 }

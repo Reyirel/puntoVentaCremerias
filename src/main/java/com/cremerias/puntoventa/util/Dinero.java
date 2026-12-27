@@ -21,11 +21,6 @@ public final class Dinero {
         return centavos < 0 ? "-" + texto : texto;
     }
 
-    /** Sin signo de pesos, para columnas del ticket. */
-    public static String formatearSinSigno(long centavos) {
-        return new DecimalFormat("#,##0.00", SIMBOLOS).format(BigDecimal.valueOf(centavos, 2));
-    }
-
     public static BigDecimal aPesos(long centavos) {
         return BigDecimal.valueOf(centavos, 2);
     }

@@ -93,10 +93,6 @@ public class EncabezadoPagina extends HBox {
         return this;
     }
 
-    public HBox zonaAcciones() {
-        return acciones;
-    }
-
     public final void setTitulo(String texto) {
         titulo.setText(texto);
     }

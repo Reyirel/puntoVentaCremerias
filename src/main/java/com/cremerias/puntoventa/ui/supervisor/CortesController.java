@@ -11,7 +11,6 @@ import com.cremerias.puntoventa.ui.Navegador;
 import com.cremerias.puntoventa.ui.caja.DialogoCorte;
 import com.cremerias.puntoventa.ui.componentes.Avisos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
-import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.DialogoTicket;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
 import com.cremerias.puntoventa.ui.componentes.Diseno;

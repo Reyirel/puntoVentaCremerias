@@ -325,10 +325,6 @@ public class Dialogo extends VBox {
         }
     }
 
-    public boolean estaOcupado() {
-        return ocupado;
-    }
-
     /**
      * Guarda en segundo plano. Al terminar bien se llama a {@code alTerminar} (normalmente cierra el
      * diálogo y avisa); si falla, se muestra el error en el diálogo y se puede corregir y reintentar.

@@ -238,15 +238,6 @@ public final class RecorridoGuiado {
         return actual != null;
     }
 
-    /** Para pruebas: en qué paso va el recorrido abierto (-1 si no hay). */
-    static int pasoActual() {
-        return actual == null ? -1 : actual.indice;
-    }
-
-    static boolean objetivoEncontrado() {
-        return actual != null && actual.objetivo != null;
-    }
-
     // ------------------------------------------------------------------ pasos
 
     /** Flechas para ir y venir, Enter para seguir y Esc para salir, sin soltar el teclado. */

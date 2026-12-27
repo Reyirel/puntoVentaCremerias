@@ -549,9 +549,7 @@
    TIPOGRAFÍA Y TEXTOS COMUNES
    ===================================================================== */
 
-.t-medium { -fx-font-family: "Inter Medium"; }
-.t-semibold { -fx-font-family: "Inter SemiBold"; }
-.t-negrita, .texto-negrita { -fx-font-family: "Inter"; -fx-font-weight: bold; }
+ .texto-negrita { -fx-font-family: "Inter"; -fx-font-weight: bold; }
 
 .texto-secundario,
 .texto-ayuda {
@@ -1183,10 +1181,6 @@
     -fx-border-width: 0 0 1 0;
 }
 
-.barra-herramientas.sin-borde {
-    -fx-border-width: 0;
-}
-
 .filtros-adicionales {
     -fx-padding: 0 12 10 12;
     -fx-hgap: 8;
@@ -1392,10 +1386,6 @@
     -fx-alignment: center-right;
 }
 
-.tabla-datos .table-row-cell > .table-cell.columna-centro {
-    -fx-alignment: center;
-}
-
 .tabla-datos .table-row-cell > .table-cell.columna-acciones {
     -fx-padding: 0 6 0 6;
     -fx-alignment: center-right;
@@ -1581,12 +1571,6 @@
 .etiqueta.acento { -fx-background-color: -acento-suave; -fx-text-fill: -acento-texto; }
 .etiqueta.acento .punto-etiqueta { -fx-fill: -acento-texto; }
 .etiqueta.acento .ikonli-font-icon { -fx-icon-color: -acento-texto; }
-
-.etiqueta.contorno {
-    -fx-background-color: -borde, -superficie;
-    -fx-background-insets: 0, 1;
-    -fx-text-fill: -texto-secundario;
-}
 
 .etiqueta.tachado {
     -fx-strikethrough: true;
@@ -2074,12 +2058,6 @@
     -fx-padding: 0 0 0 10;
 }
 
-.campo-dinero.campo-grande-dinero {
-    -fx-pref-height: 44px;
-    -fx-font-size: 18px;
-    -fx-font-family: "Inter SemiBold";
-}
-
 .campo-grande {
     -fx-pref-height: 40px;
     -fx-min-height: 40px;
@@ -2124,12 +2102,6 @@
     -fx-font-size: 13.5px;
     -fx-text-fill: -texto;
     -fx-wrap-text: true;
-}
-
-.notificacion-titulo {
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 13.5px;
-    -fx-text-fill: -texto;
 }
 
 .notificacion .button.small {
@@ -3702,33 +3674,12 @@ HBox:con-pendientes .accion-texto {
    con los colores del tema para que se vean bien en claro y oscuro.
    ===================================================================== */
 
-.tut-escenario {
-    -fx-alignment: center;
-}
 
 .tut-lienzo {
     -fx-background-color: -superficie-sutil;
     -fx-background-radius: 10;
     -fx-border-color: -borde-sutil;
     -fx-border-radius: 10;
-}
-
-.tut-paso {
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 12.5px;
-    -fx-text-fill: -acento-texto;
-}
-
-.tut-titulo {
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 19px;
-    -fx-text-fill: -texto;
-}
-
-.tut-texto {
-    -fx-font-size: 14px;
-    -fx-text-fill: -texto-secundario;
-    -fx-line-spacing: 2;
 }
 
 .tut-punto {
@@ -3750,7 +3701,6 @@ HBox:con-pendientes .accion-texto {
 
 .tut-icono-acento { -fx-icon-color: -acento-texto; }
 .tut-icono-suave { -fx-icon-color: -texto-secundario; }
-.tut-icono-camion { -fx-icon-color: -texto-inverso; }
 .tut-icono { -fx-icon-color: -texto-secundario; }
 .tut-icono-exito { -fx-icon-color: -exito; }
 .tut-icono-peligro { -fx-icon-color: -peligro; }

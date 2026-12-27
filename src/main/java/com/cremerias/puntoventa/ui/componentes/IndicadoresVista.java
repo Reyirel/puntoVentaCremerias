@@ -286,13 +286,6 @@ public class IndicadoresVista {
         campoDesde.getParent().setVisible(m == Modo.RANGO);
     }
 
-    private void fijarMes(int anio, int mes) {
-        comboAnio.setValue(anio);
-        comboMes.getSelectionModel().select(mes - 1);
-        modo.setValor(Modo.MES);
-        cargar();
-    }
-
     private void fijarRango(LocalDate desde, LocalDate hasta) {
         campoDesde.setValue(desde);
         campoHasta.setValue(hasta);

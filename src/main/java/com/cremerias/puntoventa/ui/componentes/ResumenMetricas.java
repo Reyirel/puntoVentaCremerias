@@ -163,11 +163,6 @@ public class ResumenMetricas extends HBox {
             return this;
         }
 
-        public Metrica setEtiqueta(String texto) {
-            etiqueta.setText(texto);
-            return this;
-        }
-
         /** Tono de alerta con un ícono que lo acompaña (no solo color). {@code null} = normal. */
         public Metrica setTono(Etiqueta.Tono tono) {
             getStyleClass().removeAll(TONOS);

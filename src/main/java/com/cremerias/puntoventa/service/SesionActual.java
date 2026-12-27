@@ -1,7 +1,6 @@
 package com.cremerias.puntoventa.service;
 
 import com.cremerias.puntoventa.model.Sesion;
-import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 
 import java.util.Optional;
@@ -10,10 +9,6 @@ import java.util.Optional;
 public class SesionActual {
 
     private final ReadOnlyObjectWrapper<Sesion> sesion = new ReadOnlyObjectWrapper<>();
-
-    public ReadOnlyObjectProperty<Sesion> sesionProperty() {
-        return sesion.getReadOnlyProperty();
-    }
 
     public Optional<Sesion> obtener() {
         return Optional.ofNullable(sesion.get());

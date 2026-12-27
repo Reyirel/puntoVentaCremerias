@@ -4,7 +4,6 @@ import com.cremerias.puntoventa.util.VersionApp;
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.repository.SyncOutboxRepository;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyIntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
@@ -103,10 +102,6 @@ public class Sincronizador implements AutoCloseable {
      */
     public void siAlguienTrabaja(java.util.function.BooleanSupplier alguien) {
         this.alguienTrabajando = alguien;
-    }
-
-    public ReadOnlyBooleanProperty enLineaProperty() {
-        return enLinea.getReadOnlyProperty();
     }
 
     /**

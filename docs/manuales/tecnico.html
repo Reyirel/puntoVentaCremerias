@@ -1,0 +1,88 @@
+<h2>1. Qué es y cómo está hecho</h2>
+<p>Es un programa de escritorio para Windows que se instala en cada computadora. Cada una guarda todo en su propia base de datos y trabaja <b>sin internet</b>. Cuando hay conexión, comparte sus datos con las demás por medio de la nube.</p>
+<table><tr><th>Parte</th><th>Tecnología</th><th>Dónde está</th></tr>
+<tr><td>Caja y administración</td><td>Java 21, JavaFX 21, SQLite</td><td>Este repositorio, <code>src/</code></td></tr>
+<tr><td>Nube</td><td>Supabase (PostgreSQL 17)</td><td><code>supabase/migrations</code> y <code>supabase/functions</code></td></tr>
+<tr><td>App móvil y panel web</td><td>React, Vite, Tailwind</td><td>Repositorio aparte (<code>CC</code>)</td></tr>
+<tr><td>App de choferes</td><td>—</td><td>Repositorio aparte (<code>cremeria-ruta</code>). Este manual no la cubre.</td></tr></table>
+<h3>Carpetas del código</h3>
+<table><tr><th>Carpeta</th><th>Qué contiene</th></tr>
+<tr><td><code>ui/</code></td><td>Pantallas: <code>admin</code>, <code>supervisor</code>, <code>caja</code>, <code>tutorial</code> y <code>componentes</code></td></tr>
+<tr><td><code>service/</code></td><td>Reglas del negocio. Los permisos se validan aquí, no solo en la pantalla</td></tr>
+<tr><td><code>repository/</code></td><td>Consultas a la base local</td></tr>
+<tr><td><code>sync/</code></td><td>Subida y bajada de cambios con la nube</td></tr>
+<tr><td><code>db/</code></td><td>Conexión, actualizaciones de la base y respaldos</td></tr></table>
+
+<h2>2. Módulos</h2>
+<table><tr><th>Módulo</th><th>Qué hace</th></tr>
+<tr><td>Caja</td><td>Ventas, pagos, ventas en espera, devoluciones, efectivo y corte</td></tr>
+<tr><td>Almacén</td><td>Compras, existencias por entrada, caducidades, paquetes, surtidos, pedidos, crédito de las tiendas, ajustes y conteos</td></tr>
+<tr><td>Productos</td><td>Catálogo, presentaciones, ganancia por cliente, mayoreo, promociones, mínimos y máximos</td></tr>
+<tr><td>Dinero</td><td>Ventas, cortes, gastos, nómina, comisiones, indicadores y fin de mes</td></tr>
+<tr><td>Rutas</td><td>Camiones, jornadas, chequeo y gasolina</td></tr>
+<tr><td>Configuración</td><td>Sucursales, usuarios, horarios, asistencia, estado de las cajas e historial</td></tr></table>
+<h3>Reglas que conviene conocer</h3>
+<ul><li>El dinero se guarda en <b>centavos</b> y las cantidades en piezas o kilos con tres decimales.</li>
+<li>Se vende primero lo que entró primero, al precio de esa entrada.</li>
+<li>No se puede vender más de lo que hay, lo que no se ha recibido ni lo caducado.</li>
+<li>Caja completa, mayoreo y promoción <b>no se juntan</b>: se cobra lo más barato.</li>
+<li>Una promoción se guarda en <code>escalas_precio</code> como un mayoreo que empieza en 0.001. Así no cambia la nube.</li>
+<li>Casi nada se borra: se marca como eliminado y conserva su historial.</li></ul>
+
+<h2>3. Puestos y permisos</h2>
+<table><tr><th>Puesto</th><th>Qué puede hacer</th></tr>
+<tr><td>Administrador</td><td>Todo. Trabaja en el almacén central y ve todas las sucursales</td></tr>
+<tr><td>Supervisor</td><td>Vende, hace cortes, recibe surtidos, y autoriza cancelaciones y devoluciones de su sucursal. No ve costos, ganancia ni lo esperado en el corte</td></tr>
+<tr><td>Cajero</td><td>Vende y hace su propio corte. Cancelar una venta cobrada pide autorización</td></tr></table>
+
+<h2>4. Instalar una computadora</h2>
+<ol><li>Con el código en una computadora con JDK 21, genera el programa:<pre>powershell -ExecutionPolicy Bypass -File packaging\empaquetar.ps1</pre>Agrega <code>-Instalador</code> para obtener el instalador <code>.exe</code> (necesita WiX Toolset).</li>
+<li>El resultado queda en <code>target\dist\</code>. La computadora de la tienda no necesita tener Java.</li>
+<li>Ábrelo e ingresa con un administrador. La primera vez se conecta sola a la nube.</li>
+<li>Prueba el lector, la impresora y la báscula con una venta pequeña. Después cancélala.</li></ol>
+<p class="nota">Para practicar sin tocar datos reales usa <code>-Prueba</code>: nunca se conecta a la nube y guarda sus datos aparte. Entra con <code>admin</code> / <code>admin123</code>.</p>
+
+<h2>5. Actualizar el sistema</h2>
+<ol><li>Aplica primero en la nube los archivos nuevos de <code>supabase/migrations</code>, en orden. Una caja vieja sigue funcionando con la nube nueva.</li>
+<li>Pide a las tiendas que reciban los surtidos que tengan pendientes: lo que no se ha recibido no se puede vender.</li>
+<li>Instala la versión nueva, una tienda a la vez. La base local se actualiza sola al abrir, y antes se guarda una copia.</li>
+<li>Revisa en «Estado de las cajas» que todas digan la versión nueva y no tengan cambios sin subir.</li></ol>
+<p class="nota">Nunca cambies un archivo de <code>src/main/resources/db/migration</code> que ya se haya instalado: agrega uno nuevo con el número siguiente.</p>
+
+<h2>6. Dónde están los datos y los respaldos</h2>
+<table><tr><th>Carpeta o archivo</th><th>Qué es</th></tr>
+<tr><td><code>%USERPROFILE%\.cremerias-pos\cremerias.db</code></td><td>Base de datos de esa computadora</td></tr>
+<tr><td><code>…\respaldos</code></td><td>Una copia al día y otra antes de actualizar. Se conservan las 15 más recientes</td></tr>
+<tr><td><code>…\reserva</code></td><td>Copias de antes de un cambio grande. No se borran solas</td></tr>
+<tr><td><code>…\logs</code></td><td>Registro de errores</td></tr>
+<tr><td><code>…\supabase.properties</code></td><td>Conexión con la nube. <b>Contiene claves: no se comparte</b></td></tr></table>
+<h3>Recuperar un respaldo</h3>
+<ol><li>Cierra el sistema.</li>
+<li>Copia toda la carpeta <code>.cremerias-pos</code> a otro lugar, por si hay que regresar.</li>
+<li>Quita <code>cremerias.db</code> y, si existen, <code>cremerias.db-wal</code> y <code>cremerias.db-shm</code>.</li>
+<li>Copia el respaldo elegido y ponle el nombre <code>cremerias.db</code>.</li>
+<li>Abre el sistema y revisa las últimas ventas. Lo hecho después de ese respaldo y que no se subió a la nube no estará.</li></ol>
+
+<h2>7. Cómo se comparten los datos</h2>
+<ul><li>Cada cambio se anota en la tabla <code>sync_outbox</code> en el mismo momento en que se guarda.</li>
+<li>Con internet, se sube con la función <code>subir_cambios</code> y se baja lo de las demás con <code>bajar_cambios</code>.</li>
+<li>Si la nube rechaza un cambio, se queda en la computadora y sale en «Cambios sin subir», con la explicación. No se pierde.</li>
+<li>Todas las tablas de la nube tienen reglas de acceso. La clave de servicio nunca va dentro de la caja ni de la app.</li></ul>
+
+<h2>8. Problemas comunes</h2>
+<table><tr><th>Qué pasa</th><th>Qué hacer</th></tr>
+<tr><td>Dice «Sin internet»</td><td>Se puede seguir vendiendo. Revisa la red; los cambios se suben solos al volver</td></tr>
+<tr><td>Hay cambios sin subir por mucho tiempo</td><td>Abre la nubecita con el número y lee qué falta. Si es una tabla que no existe, falta aplicar una actualización en la nube</td></tr>
+<tr><td>Alguien no puede entrar</td><td>Si es por horario, el administrador le da acceso en «Inicio». Si olvidó su contraseña, se cambia en «Usuarios y horarios»; eso también quita el bloqueo</td></tr>
+<tr><td>Un producto no sale en la caja</td><td>Revisa que la tienda lo venda, que tenga precio y que el surtido esté recibido</td></tr>
+<tr><td>El sistema no abre</td><td>Revisa el archivo más reciente de <code>logs</code>. Si la base está dañada, recupera un respaldo</td></tr></table>
+
+<h2>9. Desarrollo y pruebas</h2>
+<pre>mvnw.cmd clean javafx:run     abrir en desarrollo
+mvnw.cmd test                 correr todas las pruebas
+python docs/manuales/generar.py   volver a hacer estos manuales</pre>
+<p>Los manuales toman sus textos de <code>GuiasPantallas.java</code>, los mismos de «¿Cómo se usa?». Al cambiar una pantalla se corrige ahí y se vuelven a generar.</p>
+
+<h2>10. Lo que no incluye</h2>
+<ul><li><b>Factura electrónica:</b> guarda la clave del SAT de cada producto, pero no factura. Hay que contratar un proveedor autorizado por el SAT.</li>
+<li><b>Huella digital:</b> se entra con usuario y contraseña.</li></ul>

@@ -41,7 +41,6 @@ import com.cremerias.puntoventa.ui.componentes.Dialogo;
  */
 public class AvisosPagina extends Pagina {
 
-    private static final int MAXIMO_ORDENES = 5;
     /** Con esto de anticipación todavía da tiempo de que llegue el pedido. */
     private static final int DIAS_POR_ACABARSE = 3;
 

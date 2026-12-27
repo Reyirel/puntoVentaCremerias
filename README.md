@@ -46,12 +46,13 @@ src/main/java/com/cremerias/puntoventa/
 
 supabase/          esquema, políticas y Edge Functions del backend en la nube
 packaging/         scripts para generar el ejecutable/instalador
-docs/              guía del administrador (PDF), auditoría, plan y bitácora de cambios del proyecto
+docs/              manuales (PDF), auditoría, plan y bitácora de cambios del proyecto
 ```
 
 ## Documentación
 
-- [`docs/Guia_Administrador_Cremeria.pdf`](docs/Guia_Administrador_Cremeria.pdf): guía para el personal administrador, con capturas. La sección «Novedades de diciembre 2026» (justo después de la portada) explica lo nuevo: pedidos automáticos y verificación de la carga, QR del pedido, recepción con motivo, precio de caja automático, Estado de las cajas y atajos.
+- [`docs/manuales/`](docs/manuales/): manuales del cajero, del supervisor (con hoja de datos por sucursal), del administrador y técnico. Se hacen con `python docs/manuales/generar.py`, a partir de los mismos textos de «¿Cómo se usa?».
+- [`docs/Guia_Administrador_Cremeria.pdf`](docs/Guia_Administrador_Cremeria.pdf): guía anterior del administrador; la reemplaza el manual nuevo.
 - [`docs/QR-PEDIDO-CAJA.md`](docs/QR-PEDIDO-CAJA.md): formato del QR del pedido que lee la app del chofer.
 - [`supabase/README.md`](supabase/README.md) y [`supabase/RUTA.md`](supabase/RUTA.md): backend en la nube y lo que necesita la app del camión.
 

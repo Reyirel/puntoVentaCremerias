@@ -67,20 +67,8 @@ public class MaestroDetalle extends StackPane {
         this.alCerrar = accion;
     }
 
-    public ReadOnlyBooleanProperty abiertoProperty() {
-        return abierto.getReadOnlyProperty();
-    }
-
     public boolean estaAbierto() {
         return abierto.get();
-    }
-
-    /**
-     * El detalle está abierto junto a la tabla. Las páginas ocultan entonces las columnas que el
-     * panel ya muestra (acciones, estado) para que lo importante de la tabla siga a la vista.
-     */
-    public ReadOnlyBooleanProperty acopladoAbiertoProperty() {
-        return acopladoAbierto.getReadOnlyProperty();
     }
 
     /**

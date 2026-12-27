@@ -328,10 +328,6 @@ public class BarraHerramientas extends VBox {
         cambio();
     }
 
-    public boolean hayFiltros() {
-        return filtros.stream().anyMatch(f -> f.activo().getAsBoolean());
-    }
-
     private void cambio() {
         if (limpiando) {
             return;
