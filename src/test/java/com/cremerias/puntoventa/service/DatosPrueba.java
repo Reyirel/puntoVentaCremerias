@@ -1055,7 +1055,17 @@ final class DatosPrueba {
         }
         if (!lineas.isEmpty()) {
             adm.surtidos().registrar(s.sucursal, forma, lineas, notas, admin, null);
+            recibir(s);
             avanzar(3);
+        }
+    }
+
+    /** La tienda confirma lo que le llegó: hasta entonces no lo puede vender. */
+    private void recibir(Suc s) {
+        for (var p : adm.recepciones().pendientes(s.sucursal.id(), admin)) {
+            adm.recepciones().recibir(com.cremerias.puntoventa.util.Ids.nuevo(), p.surtidoId(), p.lineas().stream()
+                    .map(l -> new com.cremerias.puntoventa.service.admin.RecepcionSurtidoService.LineaRecibida(
+                            l.surtidoDetalleId(), l.enviada())).toList(), null, admin);
         }
     }
 
@@ -1122,6 +1132,7 @@ final class DatosPrueba {
             adm.surtidos().registrar(s.sucursal, forma(s, dia),
                     List.of(new SurtidoService.Linea(pc(p), q, precios(p, s, dia))),
                     "Surtido por orden de reabastecimiento " + o.folio(), admin, o.id());
+            recibir(s);
         }
     }
 
@@ -1468,7 +1479,7 @@ final class DatosPrueba {
         return s.supervisor == null || s.supervisor.id().equals(u.id()) ? admin : s.supervisor;
     }
 
-    /** Permisos pendientes de días anteriores (p. ej. salió antes): se los da su supervisor antes de entrar. */
+    /** Permisos pendientes de días anteriores (p. ej. salió antes): se los da la sede antes de entrar. */
     private void autorizarPendientes(Suc s, Usuario u, Instant cuando) {
         for (AccesoService.Bloqueo b : cajaLocal.auth().accesos().pendientes()) {
             if (b.usuarioId().equals(u.id()) && ir(max(cuando, b.fecha().plus(Duration.ofMinutes(1))))) {
@@ -1478,8 +1489,7 @@ final class DatosPrueba {
     }
 
     private void autorizar(Suc s, Usuario u, String bloqueoId, Caja donde) {
-        Usuario quien = autorizadorDe(s, u);
-        (quien == admin ? cajaLocal : donde).auth().accesos().autorizar(bloqueoId, quien);
+        cajaLocal.auth().accesos().autorizar(bloqueoId, admin); // solo la sede da acceso
     }
 
     // ---------------------------------------------------------------------

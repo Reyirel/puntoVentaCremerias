@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.service.admin;
 
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
+import com.cremerias.puntoventa.model.PagoAlmacen;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
@@ -32,7 +33,7 @@ public class CreditoService {
 
     /** Concepto de un movimiento de crédito. */
     public enum Concepto {
-        SURTIDO("Surtido a crédito"), PAGO("Abono"), DEVOLUCION("Nota de crédito por devolución"),
+        SURTIDO("Surtido"), PAGO("Abono"), DEVOLUCION("Nota de crédito por devolución"),
         DIFERENCIA_ENTREGA("Nota de crédito por diferencia de entrega"),
         CANCELACION("Nota de crédito por cancelación"), AJUSTE("Ajuste de saldo");
 
@@ -83,6 +84,11 @@ public class CreditoService {
         public long total() {
             return de0a30 + de31a60 + de61a90 + masDe90;
         }
+    }
+
+    /** Dinero que una tienda sacó de su caja para pagarle al almacén y que nadie ha confirmado. */
+    public record PagoPorConfirmar(String movimientoId, Sucursal sucursal, long montoCentavos, Instant fecha,
+                                   String usuario) {
     }
 
     private final Database database;
@@ -137,20 +143,91 @@ public class CreditoService {
         if (monto <= 0) {
             throw new IllegalArgumentException("El abono debe ser mayor a cero.");
         }
-        return database.enTransaccion(c -> {
-            long saldo = saldo(c, sucursal.id());
-            if (monto > saldo) {
-                throw new IllegalArgumentException("El abono no puede ser mayor al saldo (" + Dinero.formatear(saldo) + ").");
+        return database.enTransaccion(c -> abonar(c, sucursal, monto, null, nota, quien));
+    }
+
+    private Abono abonar(Connection c, Sucursal sucursal, long monto, String referenciaId, String nota, Usuario quien)
+            throws SQLException {
+        long saldo = saldo(c, sucursal.id());
+        if (monto > saldo) {
+            throw new IllegalArgumentException("El abono no puede ser mayor al saldo (" + Dinero.formatear(saldo) + ").");
+        }
+        String folio = bitacora.siguienteFolio(c, AccionBitacora.ABONO_CREDITO.prefijo(), dispositivoId);
+        String id = Ids.nuevo();
+        String ahora = insertarMovimiento(c, id, folio, sucursal.id(), "ABONO", Concepto.PAGO.name(), monto, null, referenciaId,
+                nota == null || nota.isBlank() ? null : nota.strip(), quien.id());
+        bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_credito", id,
+                sucursal.nombre() + ": abono de " + Dinero.formatear(monto) + ", saldo " + Dinero.formatear(saldo)
+                        + " → " + Dinero.formatear(saldo - monto), folio);
+        return new Abono(folio, sucursal, monto, saldo, saldo - monto, nota, Tiempo.leer(ahora), quien.nombreCompleto());
+    }
+
+    /** Los retiros «Pago al almacén» de las tiendas que la sede aún no confirma, del más antiguo al más nuevo. */
+    public List<PagoPorConfirmar> porConfirmar(List<Sucursal> tiendas, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
+        Map<String, Sucursal> porId = new LinkedHashMap<>();
+        tiendas.forEach(s -> porId.put(s.id(), s));
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT m.id, t.sucursal_id, m.monto_centavos, m.fecha, u.nombre_completo
+                    FROM movimientos_caja m JOIN turnos_caja t ON t.id = m.turno_id JOIN usuarios u ON u.id = m.usuario_id
+                    WHERE m.tipo = 'RETIRO' AND m.concepto = ?
+                      AND NOT EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.referencia_id = m.id)
+                      AND NOT EXISTS (SELECT 1 FROM bitacora b WHERE b.entidad_id = m.id AND b.entidad = 'movimientos_caja')
+                    ORDER BY m.fecha""")) {
+                ps.setString(1, PagoAlmacen.CONCEPTO);
+                try (ResultSet rs = ps.executeQuery()) {
+                    List<PagoPorConfirmar> lista = new ArrayList<>();
+                    while (rs.next()) {
+                        Sucursal s = porId.get(rs.getString(2));
+                        if (s != null) {
+                            lista.add(new PagoPorConfirmar(rs.getString(1), s, rs.getLong(3), Tiempo.leer(rs.getString(4)),
+                                    rs.getString(5)));
+                        }
+                    }
+                    return lista;
+                }
             }
-            String folio = bitacora.siguienteFolio(c, AccionBitacora.ABONO_CREDITO.prefijo(), dispositivoId);
-            String id = Ids.nuevo();
-            String ahora = insertarMovimiento(c, id, folio, sucursal.id(), "ABONO", Concepto.PAGO.name(), monto, null, null,
-                    nota == null || nota.isBlank() ? null : nota.strip(), quien.id());
-            bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_credito", id,
-                    sucursal.nombre() + ": abono de " + Dinero.formatear(monto) + ", saldo " + Dinero.formatear(saldo)
-                            + " → " + Dinero.formatear(saldo - monto), folio);
-            return new Abono(folio, sucursal, monto, saldo, saldo - monto, nota, Tiempo.leer(ahora), quien.nombreCompleto());
         });
+    }
+
+    /** La sede recibió el dinero: baja lo que debe la tienda. Si mandó de más, solo se abona lo que debía. */
+    public Abono confirmar(PagoPorConfirmar pago, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
+        return database.enTransaccion(c -> {
+            exigirSinConfirmar(c, pago);
+            long saldo = saldo(c, pago.sucursal().id());
+            if (saldo <= 0) {
+                throw new IllegalStateException(pago.sucursal().nombre() + " ya no debe nada. Si este pago ya lo habías "
+                        + "abonado, pulsa «Ya estaba anotado».");
+            }
+            return abonar(c, pago.sucursal(), Math.min(saldo, pago.montoCentavos()), pago.movimientoId(),
+                    "Efectivo de su caja", quien);
+        });
+    }
+
+    /** El pago ya se había abonado a mano: sale de la lista sin mover el saldo. */
+    public String descartar(PagoPorConfirmar pago, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
+        return database.enTransaccion(c -> {
+            exigirSinConfirmar(c, pago);
+            return bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_caja",
+                    pago.movimientoId(), pago.sucursal().nombre() + ": el pago de " + Dinero.formatear(pago.montoCentavos())
+                            + " ya estaba anotado");
+        });
+    }
+
+    private static void exigirSinConfirmar(Connection c, PagoPorConfirmar pago) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT 1 FROM movimientos_credito WHERE referencia_id = ?1
+                UNION ALL SELECT 1 FROM bitacora WHERE entidad_id = ?1 AND entidad = 'movimientos_caja'""")) {
+            ps.setString(1, pago.movimientoId());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    throw new IllegalStateException("Ese pago ya se había confirmado.");
+                }
+            }
+        }
     }
 
     /**

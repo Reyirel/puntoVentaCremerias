@@ -60,7 +60,7 @@ public class SurtidosPagina extends Pagina {
     }
 
     private enum Pago {
-        TODOS("Todas las formas de pago"), EFECTIVO("Efectivo"), CREDITO("Crédito");
+        TODOS("Todas las formas de pago"), EFECTIVO("De contado"), CREDITO("Crédito");
 
         final String texto;
 
@@ -165,7 +165,7 @@ public class SurtidosPagina extends Pagina {
                 + Texto.plural(s.productos(), "producto", "productos")).flexible(160)
                 .exportar(s -> s.sucursal() + (codigo(s.sucursalId()) == null ? "" : " · " + codigo(s.sucursalId())));
         var columnaPago = tabla.etiqueta("Pago", SurtidoService.Resumen::formaPago, f -> f.nombre(),
-                f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(100);
+                f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(112);
         var columnaEstado = tabla.etiqueta("Recepción", this::estado, e -> switch (e) {
                     case CON_DIFERENCIA -> "Con diferencia";
                     case ACLARADO -> "Aclarado";
@@ -417,9 +417,7 @@ public class SurtidosPagina extends Pagina {
             if (d.notas() != null && !d.notas().isBlank()) {
                 contenido.add(Ui.texto("Notas: " + d.notas(), "campo-ayuda"));
             }
-            if (s.formaPago() == SurtidoService.FormaPago.CREDITO) {
-                contenido.add(PanelDetalle.dato("Saldo de crédito de la sucursal hoy", Dinero.formatear(d.saldoCredito())));
-            }
+            contenido.add(PanelDetalle.dato("Lo que debe la sucursal hoy", Dinero.formatear(d.saldoCredito())));
             lineas.getChildren().setAll(contenido);
         }, e -> lineas.getChildren().set(1, Ui.texto("No se pudo cargar el detalle: " + AdminContexto.mensaje(e),
                 "texto-error")));
@@ -441,8 +439,7 @@ public class SurtidosPagina extends Pagina {
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
         d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa al "
-                        + "almacén, a lo que costó. " + (s.formaPago() == SurtidoService.FormaPago.CREDITO
-                        ? "El cargo a crédito se cancela con una nota de crédito." : "")
+                        + "almacén, a lo que costó. " + "Lo que se le cobró a la sucursal también se cancela."
                         + " Solo se puede si la sucursal no lo ha recibido ni vendido.", "peligro"), campoMotivo);
         String cancelacionId = Ids.nuevo();
         Runnable confirmar = () -> {

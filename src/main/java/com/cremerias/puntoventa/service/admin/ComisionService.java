@@ -130,7 +130,7 @@ public class ComisionService {
         /** "$50.00 al vender 5 kg de Queso Oaxaca": primero cuánto se paga, que es lo que no debe cortarse. */
         public String descripcion() {
             return switch (tipo) {
-                case META_CANTIDAD -> Dinero.formatear(comisionCentavos) + " al vender " + meta() + " de " + producto;
+                case META_CANTIDAD -> Dinero.formatear(comisionCentavos) + " al vender " + meta() + " de " + (producto == null ? "todos los productos" : producto);
                 case META_TOTAL -> Dinero.formatear(comisionCentavos) + " al vender "
                         + Dinero.formatear(importeMetaCentavos);
                 case POR_CANTIDAD -> Dinero.formatear(comisionCentavos) + " por cada " + meta() + " de " + producto;
@@ -436,7 +436,11 @@ public class ComisionService {
                             BigDecimal cantidad = lista.stream()
                                     .map(v -> v.cantidades().getOrDefault(regla.productoId(), BigDecimal.ZERO))
                                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-                            if (regla.medida() == Medida.GRAMOS) {
+                            if (regla.productoId() == null) {
+                                cantidad = lista.stream().flatMap(v -> v.cantidades().entrySet().stream())
+                                        .map(x -> x.getValue().multiply(gramajeNeto.getOrDefault(x.getKey(), BigDecimal.ZERO)))
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                            } else if (regla.medida() == Medida.GRAMOS) {
                                 // Unidades base vendidas × gramaje neto (gramaje − merma).
                                 cantidad = cantidad.multiply(gramajeNeto.getOrDefault(regla.productoId(), BigDecimal.ZERO));
                             }
@@ -461,7 +465,7 @@ public class ComisionService {
         return database.con(c -> {
             Map<String, BigDecimal> mapa = new java.util.HashMap<>();
             try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT id, COALESCE(gramaje_gramos, 0) - merma_gramos FROM productos");
+                    "SELECT id, COALESCE(gramaje_gramos, CASE unidad WHEN 'KG' THEN 1000 ELSE 0 END) - merma_gramos FROM productos");
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     mapa.put(rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)).max(BigDecimal.ZERO));
@@ -616,7 +620,8 @@ public class ComisionService {
                 throw new IllegalArgumentException("Escribe el importe de la meta.");
             }
         } else {
-            if (r.productoId() == null) {
+            // Una meta de peso puede sumar todo lo vendido; piezas de cosas distintas no se suman.
+            if (r.productoId() == null && (r.tipo() != Tipo.META_CANTIDAD || r.medida() != Medida.GRAMOS)) {
                 throw new IllegalArgumentException("Elige el producto.");
             }
             if (r.cantidadMeta() == null || r.cantidadMeta().signum() <= 0) {

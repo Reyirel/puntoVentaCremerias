@@ -154,6 +154,28 @@ class PreciosYMayoreoTest extends EscenarioBase {
                 + detalle.resumen().folio() + "'"));
     }
 
+    /** El ejemplo del documento del cliente: 10 kg a $100 y 20 kg a $130 dan $120; con 20 % la tienda paga $144. */
+    @Test
+    void laTiendaPagaSobreElPromedioDeLoQueQuedaEnElAlmacen() {
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        admin.almacen().registrarMerma(queso, admin.sucursales().almacen().orElseThrow(),
+                admin.almacen().existencia(queso.id(), admin.almacen().almacenId()), "Vaciar", administrador);
+        admin.almacen().reabastecer(queso, new BigDecimal("10"), 10000, "A", administrador);
+        admin.almacen().reabastecer(queso, new BigDecimal("20"), 13000, "B", administrador);
+        regla(ReglaPrecio.Canal.BODEGA_SUCURSAL, ReglaPrecio.Tipo.RECARGO_COSTO, "20", null, queso.id(), null);
+
+        var primero = surtirQueso(queso, "12");
+        assertEquals(126000, primero.costoCentavos()); // 10 × 100 + 2 × 130
+        assertEquals(172800, primero.internoCentavos()); // 12 × 144
+        // Quedan 18 kg de $130: el siguiente ya va a $156.
+        assertEquals(15600, surtirQueso(queso, "1").internoCentavos());
+    }
+
+    private SurtidoService.Resumen surtirQueso(ProductoCatalogo queso, String kilos) {
+        return admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO, List.of(new SurtidoService.Linea(queso,
+                new BigDecimal(kilos), Map.of(queso.principal().id(), 21000L))), null, administrador, null).resumen();
+    }
+
     @Test
     void sinReglaElCargoSigueSiendoElCostoComoAntes() {
         ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
@@ -288,6 +310,57 @@ class PreciosYMayoreoTest extends EscenarioBase {
         Carrito carrito = carritoCon("Refresco de cola 600 ml", "6");
         assertEquals(12000, carrito.total());
         assertEquals(Escala.Nivel.MENUDEO, carrito.lineas().getFirst().getNivel());
+    }
+
+    private void promocion(String producto, String pct, Long precio, LocalDate desde, LocalDate hasta) {
+        ProductoCatalogo p = catalogoAdmin(producto);
+        precios().guardarEscala(PreciosService.DatosEscala.promocion(p.id(), precio == null ? null
+                        : p.presentaciones().getFirst().id(), null,
+                precio == null ? Escala.Tipo.DESCUENTO_PCT : Escala.Tipo.PRECIO_FIJO,
+                pct == null ? null : new BigDecimal(pct), precio, desde, hasta), administrador);
+    }
+
+    @Test
+    void laPromocionBajaElPrecioDesdeLaPrimeraPiezaYGanaLoMasBarato() {
+        escala("Refresco de cola 600 ml", "Pieza", Escala.Nivel.MAYOREO, "6", Escala.Tipo.DESCUENTO_PCT, "15", null);
+        promocion("Refresco de cola 600 ml", "10", null, HOY, HOY);
+        Carrito una = carritoCon("Refresco de cola 600 ml", "1");
+        assertEquals(1800, una.total());
+        assertEquals(Escala.Nivel.PROMOCION, una.lineas().getFirst().getNivel());
+        // No se juntan: con 6 piezas conviene más el mayoreo.
+        Carrito seis = carritoCon("Refresco de cola 600 ml", "6");
+        assertEquals(10200, seis.total());
+        assertEquals(Escala.Nivel.MAYOREO, seis.lineas().getFirst().getNivel());
+        Turno turno = caja.abrir(cajero, 0);
+        Ticket ticket = vender(turno, articulo("Refresco de cola 600 ml"), "2");
+        assertEquals(3600, ticket.totalCentavos());
+        assertEquals(Escala.Nivel.PROMOCION, ticket.renglones().getFirst().nivel());
+        assertEquals(3600L, precios().vendidoEnPromocion().get(precios().promociones().getFirst().id()));
+        assertEquals(0, admin.reportes().mayoreo(administrador, null, java.time.YearMonth.now()).productos().size());
+        // Las dos listas van separadas y no se puede encimar otra promoción.
+        assertEquals(1, precios().escalas().size());
+        assertEquals(1, precios().promociones().size());
+        assertThrows(IllegalArgumentException.class, () -> promocion("Refresco de cola 600 ml", "20", null, HOY, HOY.plusDays(3)));
+        assertThrows(IllegalArgumentException.class, () -> promocion("Queso Oaxaca", "20", null, HOY, null));
+    }
+
+    @Test
+    void laPromocionQueYaTerminoOAunNoEmpiezaNoSeCobra() {
+        promocion("Refresco de cola 600 ml", "10", null, HOY.plusDays(1), HOY.plusDays(2));
+        assertEquals(2000, carritoCon("Refresco de cola 600 ml", "1").total());
+        Escala e = precios().promociones().getFirst();
+        assertEquals(Escala.DESDE_LA_PRIMERA, e.cantidadMinima());
+        assertNull(com.cremerias.puntoventa.model.Escalas.promocion(List.of(e), HOY.plusDays(3)));
+        assertEquals(e, com.cremerias.puntoventa.model.Escalas.promocion(List.of(e), HOY.plusDays(2)));
+    }
+
+    @Test
+    void avisaCuandoLaPromocionVendePorDebajoDelCosto() {
+        ProductoCatalogo p = catalogoAdmin("Refresco de cola 600 ml");
+        assertTrue(precios().pierdeCon(PreciosService.DatosEscala.promocion(p.id(), null, null,
+                Escala.Tipo.DESCUENTO_PCT, new BigDecimal("99"), null, HOY, HOY)).isPresent());
+        assertTrue(precios().pierdeCon(PreciosService.DatosEscala.promocion(p.id(), null, null,
+                Escala.Tipo.DESCUENTO_PCT, new BigDecimal("1"), null, HOY, HOY)).isEmpty());
     }
 
     @Test

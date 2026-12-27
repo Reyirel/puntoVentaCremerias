@@ -58,7 +58,8 @@ public class Migraciones {
             "V24__cambiar_precio_en_tienda.sql",
             "V25__comisiones_por_ganancia.sql",
             "V26__llegada_de_surtidos.sql",
-            "V27__caducidad_sat_y_paquetes.sql"
+            "V27__caducidad_sat_y_paquetes.sql",
+            "V28__combustible_por_camion.sql"
     );
 
     /**

@@ -128,6 +128,8 @@ public class PreciosPagina extends Pagina {
     private final Cargador cargaLista = new Cargador();
     private ToggleButton pestanaReglas;
     private ToggleButton pestanaMayoreo;
+    private ToggleButton pestanaPromociones;
+    private PromocionesVista promociones;
     private ToggleButton pestanaLista;
     private Button nuevo;
     private final Map<ReglaPrecio.Canal, ResumenMetricas.Metrica> metricas = new EnumMap<>(ReglaPrecio.Canal.class);
@@ -163,7 +165,8 @@ public class PreciosPagina extends Pagina {
     @Override
     public TextField busqueda() {
         BarraHerramientas barra = pestanaReglas.isSelected() ? barraReglas
-                : pestanaMayoreo.isSelected() ? barraEscalas : barraLista;
+                : pestanaMayoreo.isSelected() ? barraEscalas
+                : pestanaPromociones.isSelected() ? promociones.barra() : barraLista;
         return barra.campoBusqueda();
     }
 
@@ -173,6 +176,8 @@ public class PreciosPagina extends Pagina {
         nuevo.setOnAction(e -> {
             if (pestanaMayoreo.isSelected()) {
                 formularioEscala();
+            } else if (pestanaPromociones.isSelected()) {
+                promociones.nueva();
             } else {
                 formularioRegla(null);
             }
@@ -183,7 +188,9 @@ public class PreciosPagina extends Pagina {
         Pestanas pestanas = new Pestanas();
         pestanaReglas = pestanas.agregar("Ganancia por cliente");
         pestanaMayoreo = pestanas.agregar("Mayoreo");
+        pestanaPromociones = pestanas.agregar("Promociones");
         pestanaLista = pestanas.agregar("Lista de precios");
+        promociones = new PromocionesVista(a);
 
         VBox vistaReglas = construirReglas();
         VBox vistaEscalas = construirEscalas();
@@ -191,9 +198,14 @@ public class PreciosPagina extends Pagina {
         StackPane zona = new StackPane(vistaReglas);
         pestanas.seleccionProperty().addListener((o, x, y) -> {
             zona.getChildren().setAll(pestanaReglas.isSelected() ? vistaReglas
-                    : pestanaMayoreo.isSelected() ? vistaEscalas : vistaLista);
+                    : pestanaMayoreo.isSelected() ? vistaEscalas
+                    : pestanaPromociones.isSelected() ? promociones.nodo() : vistaLista);
             nuevo.setVisible(!pestanaLista.isSelected());
-            nuevo.setText(pestanaMayoreo.isSelected() ? "Nuevo precio de mayoreo" : "Poner ganancia");
+            nuevo.setText(pestanaMayoreo.isSelected() ? "Nuevo precio de mayoreo"
+                    : pestanaPromociones.isSelected() ? "Nueva promoción" : "Poner ganancia");
+            if (pestanaPromociones.isSelected()) {
+                promociones.cargar();
+            }
             if (pestanaLista.isSelected()) {
                 cargarLista();
             }
@@ -596,8 +608,6 @@ public class PreciosPagina extends Pagina {
         escalas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         escalas.setClave(Escala::id);
         escalas.dosLineas("Producto", e -> nombreProducto(e.productoId()), this::presentacionEscala).flexible(190);
-        escalas.etiqueta("Nivel", Escala::nivel, Escala.Nivel::nombre,
-                n -> n == Escala.Nivel.SUPER_MAYOREO ? Etiqueta.Tono.ACENTO : Etiqueta.Tono.INFO).ancho(134);
         escalas.cantidad("Desde", Escala::cantidadMinima, e -> unidad(e.productoId())).ancho(92)
                 .ayuda("Cantidad mínima de la venta, en unidades del producto (una caja de 12 cuenta 12 piezas).");
         escalas.texto("Precio", PreciosService::valor).ancho(160);
@@ -674,8 +684,6 @@ public class PreciosPagina extends Pagina {
         presentacion.setValue(todas);
         presentacion.setMaxWidth(Double.MAX_VALUE);
         Formulario.Campo campoPresentacion = Formulario.campo("Presentación", presentacion);
-        Segmentado<Escala.Nivel> nivel = new Segmentado<Escala.Nivel>()
-                .opcion(Escala.Nivel.MAYOREO, "Mayoreo").opcion(Escala.Nivel.SUPER_MAYOREO, "Súper mayoreo");
         TextField minima = new TextField();
         Campos.soloNumeros(minima, 0);
         minima.setAlignment(Pos.CENTER_RIGHT);
@@ -749,8 +757,7 @@ public class PreciosPagina extends Pagina {
         presentacion.valueProperty().addListener((o, x, y) -> campoPresentacion.setError(null));
 
         d.setContenido(
-                Formulario.seccion(null, null, campoProducto, existentes, campoPresentacion,
-                        Formulario.campo("Nivel", nivel), campoMinima),
+                Formulario.seccion(null, null, campoProducto, existentes, campoPresentacion, campoMinima),
                 Formulario.seccionSeparada("Precio", "Si el precio con mayoreo saliera mayor que el de menudeo, se "
                         + "cobra el de menudeo.", tipo, campoDescuento, campoPrecio),
                 Formulario.seccionSeparada("Dónde y cuándo", null, Formulario.campo("Sucursal", sucursal),
@@ -794,11 +801,11 @@ public class PreciosPagina extends Pagina {
             }
             Presentacion pr = presentacion.getValue();
             PreciosService.DatosEscala datos = new PreciosService.DatosEscala(p.id(), pr == null ? null : pr.id(),
-                    sucursal.getValue() == null ? null : sucursal.getValue().id(), nivel.getValor(), cantidad.get(),
+                    sucursal.getValue() == null ? null : sucursal.getValue().id(), Escala.Nivel.MAYOREO, cantidad.get(),
                     tipo.getValor(), tipo.getValor() == Escala.Tipo.DESCUENTO_PCT ? pct.get() : null,
                     tipo.getValor() == Escala.Tipo.PRECIO_FIJO ? precio.centavosOCero() : null, desde.getValue(),
                     conFin.isSelected() ? hasta.getValue() : null);
-            a.guardar(d, nivel.getValor().nombre() + " guardado para " + p.nombre(),
+            a.guardar(d, "Mayoreo guardado para " + p.nombre(),
                     () -> a.admin().precios().guardarEscala(datos, a.usuario()), this::cargar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
@@ -806,7 +813,7 @@ public class PreciosPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(producto);
-        d.vigilarCambios(producto, presentacion, nivel, minima, tipo, descuento, precio, sucursal, desde, hasta, conFin);
+        d.vigilarCambios(producto, presentacion, minima, tipo, descuento, precio, sucursal, desde, hasta, conFin);
         a.dialogos().mostrar(d);
     }
 

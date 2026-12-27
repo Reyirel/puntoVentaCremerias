@@ -51,7 +51,7 @@ public final class ArchivoListo {
     }
 
     /** @param que qué trae («128 ventas») */
-    static void mostrar(Dialogos dialogos, Path archivo, String que) {
+    public static void mostrar(Dialogos dialogos, Path archivo, String que) {
         Dialogo d = new Dialogo("Listo, ya está guardado", que, "mdi2c-check-circle-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(520);
         Label nombre = new Label(archivo.getFileName().toString(), new FontIcon("mdi2f-file-excel-outline"));

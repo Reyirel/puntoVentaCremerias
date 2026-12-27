@@ -152,6 +152,9 @@ public final class GuiasPantallas {
                             p("mdi2t-tag-text-outline", "Etiquetas de precio",
                                     "En el menú ⋯ del producto, «Imprimir etiqueta de precio». Para varias a "
                                             + "la vez, usa «Marcar varios» y luego «Etiquetas»."),
+                            p("mdi2m-microsoft-excel", "Muchos de una vez: «Subir desde Excel»",
+                                    "Baja la plantilla, escribe un producto por renglón y súbela. Antes de crear algo te dice "
+                                            + "cuántos son nuevos y qué falta corregir."),
                             p("mdi2c-content-copy", "Muchos parecidos: «Duplicar»",
                                     "Para otro sabor o tamaño, abre el menú ⋯ de uno parecido y elige "
                                             + "«Duplicar»: solo cambias el nombre y los códigos. «Crear y agregar "
@@ -195,6 +198,9 @@ public final class GuiasPantallas {
                             p("mdi2p-package-variant-closed", "«Mayoreo»",
                                     "Para cobrar más barato cuando compran mucho: en esa pestaña, «Nuevo precio de "
                                             + "mayoreo» pide desde qué cantidad aplica, el precio y hasta qué fecha."),
+                            p("mdi2t-tag-heart-outline", "«Promociones»",
+                                    "Baja el precio de un producto por unos días. La caja lo cobra sola y al terminar vuelve "
+                                            + "a su precio normal."),
                             p("mdi2f-format-list-bulleted", "«Lista de precios»",
                                     "Los precios de hoy, producto por producto. «Ganancia de este producto» "
                                             + "le da otro porcentaje solo a ese.")))),
@@ -452,6 +458,9 @@ public final class GuiasPantallas {
                                             + "le pones correo y contraseña a la app, o das de baja un teléfono perdido."),
                             p("mdi2t-truck-outline", "«Vehículos»",
                                     "Cada camión con sus placas y kilometraje, y cuándo fue su último chequeo."),
+                            p("mdi2g-gas-station-outline", "«Gasolina»",
+                                    "Anota cada carga: kilometraje, litros y cuánto se pagó. Te dice cuántos kilómetros da "
+                                            + "cada camión por litro."),
                             p("mdi2c-clipboard-check-outline", "«Chequeo»",
                                     "Lo que el chofer revisa cada mañana (frenos, llantas…). Puedes impedir que salga si un "
                                             + "punto crítico está mal."),
@@ -505,17 +514,20 @@ public final class GuiasPantallas {
                                     "Tiene una versión vieja del sistema. Conviene instalarle la nueva.")))),
 
             Map.entry("credito", new Guia("Crédito de sucursales",
-                    "Cuando surtes a una tienda a crédito, la tienda le queda debiendo al almacén. Aquí ves "
+                    "Cuando surtes a una tienda, la tienda le queda debiendo al almacén. Aquí ves "
                             + "cuánto debe cada una y registras lo que paga.",
-                    List.of(e("mdi2t-truck-delivery-outline", "Surtes a crédito"),
+                    List.of(e("mdi2t-truck-delivery-outline", "Surtes a la tienda"),
                             e("mdi2c-credit-card-clock-outline", "Sube su saldo"),
                             e("mdi2c-cash-plus", "La tienda paga"),
                             e("mdi2c-check-circle-outline", "Registras el abono")),
                     List.of(
                             p("mdi2c-credit-card-clock-outline", "El saldo",
-                                    "Es lo que cada sucursal debe por la mercancía que se le mandó a crédito."),
+                                    "Es lo que cada sucursal debe por la mercancía que se le mandó, a crédito o de contado."),
+                            p("mdi2c-cash-clock", "«Ya lo recibí»",
+                                    "Si la tienda pagó con dinero de su caja, aparece arriba. Cuando lo tengas en la mano, "
+                                            + "púlsalo y su saldo baja solo."),
                             p("mdi2c-cash-plus", "«Registrar abono»",
-                                    "Cuando paga, elige la sucursal y escribe cuánto. Con «La mitad» o «Liquidar todo» se "
+                                    "Si pagó de otra forma, como transferencia, elige la sucursal y escribe cuánto. Con «La mitad» o «Liquidar todo» se "
                                             + "llena solo."),
                             p("mdi2h-history", "Sus movimientos",
                                     "Toca una sucursal para ver cada surtido, abono y nota de crédito.")))),
@@ -588,7 +600,7 @@ public final class GuiasPantallas {
                     List.of(
                             p("mdi2a-account-plus-outline", "Dar de alta a alguien",
                                     "Pulsa «Nuevo usuario» y elige qué va a hacer: «En una caja» (usuario, contraseña, "
-                                            + "puesto y sucursal) o «En un camión» (si es chofer, su ruta y su PIN)."),
+                                            + "puesto y su sucursal con un toque) o «En un camión» (si es chofer, su ruta y su PIN)."),
                             p("mdi2c-clock-outline", "«Horario»",
                                     "Si le pones horario, solo puede entrar en esas horas. Si intenta fuera, te llega un "
                                             + "aviso para que decidas."),
@@ -844,7 +856,7 @@ public final class GuiasPantallas {
                     List.of(
                             p("mdi2t-truck-outline", "Elige el surtido",
                                     "La lista tiene los surtidos que te mandaron. Pulsa «Recibir» en el "
-                                            + "que llegó: sale con lo enviado ya escrito."),
+                                            + "que llegó: sale con lo enviado ya escrito. Hasta que lo confirmes no se puede vender."),
                             p("mdi2b-barcode-scan", "«Verificar con escáner»",
                                     "Escanea cada producto que bajas del camión (o los códigos que te "
                                             + "enseña el teléfono del chofer). El sistema va contando y te dice si "
@@ -905,21 +917,5 @@ public final class GuiasPantallas {
                                     "Cuánto vendió tu tienda, en cuántos tickets y cómo va contra su meta del mes."),
                             p("mdi2c-chart-bar", "Las gráficas",
                                     "La venta por día, para ver qué días se vende más. Más abajo salen los kilos por marca "
-                                            + "y las horas de mayor venta.")))),
-
-            Map.entry("sup.accesos", new Guia("Accesos",
-                    "Aquí aparecen los empleados de tu tienda que quisieron entrar fuera de su horario. Tú "
-                            + "decides si los dejas entrar.",
-                    List.of(e("mdi2a-account-clock-outline", "Alguien llega fuera de horario"),
-                            e("mdi2l-lock-outline", "El sistema no lo deja entrar"),
-                            e("mdi2l-lock-open-outline", "Tú pulsas «Dar acceso»"),
-                            e("mdi2l-login", "Vuelve a intentar y entra")),
-                    List.of(
-                            p("mdi2a-account-lock-outline", "Quién quiso entrar",
-                                    "Ves su nombre, a qué hora lo intentó y cuál es su horario."),
-                            p("mdi2l-lock-open-outline", "«Dar acceso»",
-                                    "Si está bien que trabaje, púlsalo y dile que vuelva a intentar. El permiso sirve una "
-                                            + "sola vez."),
-                            p("mdi2c-clock-outline", "Si pasa seguido",
-                                    "Pide al administrador que le cambie el horario en Usuarios.")))));
+                                            + "y las horas de mayor venta.")))));
 }

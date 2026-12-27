@@ -60,6 +60,8 @@ public enum AccionBitacora {
     GASTO_EDITADO("GAS", "Gasto editado"),
     GASTO_ELIMINADO("GAS", "Gasto eliminado"),
 
+    COMBUSTIBLE("GSL", "Carga de gasolina"),
+
     NOMINA_CAPTURADA("NOM", "Nómina semanal capturada"),
     NOMINA_EDITADA("NOM", "Nómina semanal editada"),
 

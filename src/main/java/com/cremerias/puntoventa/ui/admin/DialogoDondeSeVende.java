@@ -106,7 +106,8 @@ final class DialogoDondeSeVende {
     private static void abrir(AdminContexto a, Datos datos, boolean recien, Runnable alTerminar) {
         ProductoCatalogo p = datos.producto();
         Dialogo d = new Dialogo(recien ? "¿Dónde se va a vender?" : "¿Dónde se vende?", p.nombre()
-                + " · marca las sucursales que lo venden y pon cuánto debe tener cada una.",
+                + (recien ? " · ya están marcadas todas: quita las que no lo vendan y guarda."
+                : " · marca las sucursales que lo venden."),
                 "mdi2s-storefront-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(720);
         String unidad = p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kilos" : "piezas";
@@ -114,6 +115,9 @@ final class DialogoDondeSeVende {
         boolean unicaSinMarcar = filas.size() == 1 && !filas.getFirst().dato.asignado();
         if (unicaSinMarcar) {
             filas.getFirst().casilla.setSelected(true); // no hay otra que elegir
+        }
+        if (recien) {
+            filas.forEach(f -> f.casilla.setSelected(true)); // lo normal es venderlo en todas
         }
 
         GridPane grid = new GridPane(14, 10);
@@ -153,6 +157,7 @@ final class DialogoDondeSeVende {
             });
             libres.forEach(f -> f.casilla.selectedProperty().addListener((o, x, y) ->
                     todas.setSelected(libres.stream().allMatch(l -> l.casilla.isSelected()))));
+            todas.setSelected(recien);
             contenido.add(todas);
         }
         contenido.add(grid);
@@ -172,7 +177,7 @@ final class DialogoDondeSeVende {
             });
             contenido.add(mismo);
         }
-        contenido.add(Ui.texto("Al llegar al mínimo, la sucursal pide sola lo que le falta para el máximo. Con el máximo "
+        contenido.add(Ui.texto("Mínimo y máximo no son obligatorios: los puedes poner después. Al llegar al mínimo, la sucursal pide sola lo que le falta para el máximo. Con el máximo "
                 + "en 0 lo vende, pero no lo pide sola." + (libres.size() < filas.size()
                 ? " Las que ya lo venden aparecen marcadas." : ""), "campo-ayuda"));
         d.setContenido(contenido.toArray(Node[]::new));
@@ -223,7 +228,7 @@ final class DialogoDondeSeVende {
             a.avisos().exito((nuevas.isEmpty() ? p.nombre() + ": mínimos y máximos actualizados en "
                     + Texto.plural(cambios.size(), "sucursal", "sucursales")
                     : p.nombre() + " ya se puede surtir a " + (nuevas.size() == 1 ? nuevas.getFirst().nombre()
-                    : nuevas.size() + " sucursales más")));
+                    : nuevas.size() + (nuevas.size() == filas.size() ? " sucursales" : " sucursales más"))));
             a.refrescarContadores().run();
             alTerminar.run();
             SiguientePaso.trasDecirDondeSeVende(a, p, nuevas, enAlmacen, g.ordenesGeneradas(), alTerminar);

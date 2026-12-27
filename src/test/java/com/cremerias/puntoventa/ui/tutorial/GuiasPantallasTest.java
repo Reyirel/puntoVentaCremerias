@@ -56,7 +56,7 @@ class GuiasPantallasTest {
         List<String> supervisor = clavesDelMenu("supervisor/SupervisorController.java",
                 "menu\\.opcion\\(\"([a-z-]+)\"", "sup.");
         assertTrue(admin.size() >= 20, "se leyeron las opciones del administrador: " + admin);
-        assertEquals(7, supervisor.size(), "se leyeron las opciones del supervisor: " + supervisor);
+        assertEquals(6, supervisor.size(), "se leyeron las opciones del supervisor: " + supervisor);
         List<String> todas = new ArrayList<>(admin);
         todas.addAll(supervisor);
         todas.add("caja");

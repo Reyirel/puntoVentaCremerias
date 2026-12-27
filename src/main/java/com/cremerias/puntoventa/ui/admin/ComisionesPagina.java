@@ -288,8 +288,13 @@ public class ComisionesPagina extends Pagina {
         Formulario.Campo campoCantidad = Formulario.campo("Cantidad", new VBox());
         VBox contenedorCantidad = (VBox) campoCantidad.getChildren().get(1);
         Formulario.Campo campoProducto = Formulario.campo("Producto", producto);
-        VBox bloqueProducto = new VBox(12, campoProducto,
-                Formulario.fila(Formulario.campo("Medir en", medida), campoCantidad));
+        ToggleSwitch todoJunto = new ToggleSwitch("Sumar los kilos de todo lo que venda");
+        todoJunto.setSelected(!nueva && r.tipo() == ComisionService.Tipo.META_CANTIDAD && r.productoId() == null);
+        todoJunto.managedProperty().bind(todoJunto.visibleProperty());
+        campoProducto.managedProperty().bind(campoProducto.visibleProperty());
+        Formulario.Campo campoMedida = Formulario.campo("Medir en", medida);
+        campoMedida.managedProperty().bind(campoMedida.visibleProperty());
+        VBox bloqueProducto = new VBox(12, todoJunto, campoProducto, Formulario.fila(campoMedida, campoCantidad));
         Formulario.Campo campoImporte = Formulario.campo("Importe vendido para ganar la comisión", importeMeta);
         VBox bloqueImporte = new VBox(12, campoImporte);
         Formulario.Campo campoComision = Formulario.campo("Comisión", comision);
@@ -308,12 +313,20 @@ public class ComisionesPagina extends Pagina {
             if (u == Unidad.KG && medida.getValue() == ComisionService.Medida.UNIDADES) {
                 medida.setValue(ComisionService.Medida.GRAMOS);
             }
+            boolean puedeTodo = tipo.getValue() == ComisionService.Tipo.META_CANTIDAD;
+            boolean todo = puedeTodo && todoJunto.isSelected();
+            todoJunto.setVisible(puedeTodo);
+            campoProducto.setVisible(!todo);
+            campoMedida.setVisible(!todo);
+            if (todo && medida.getValue() != ComisionService.Medida.GRAMOS) {
+                medida.setValue(ComisionService.Medida.GRAMOS);
+            }
             boolean enGramos = medida.getValue() == ComisionService.Medida.GRAMOS;
             contenedorCantidad.getChildren().setAll(enGramos ? gramos : piezas);
             // «1 kg por kilo» no dice nada: en lo que se pesa solo se explica si la merma le quita peso.
             boolean kiloCompleto = u == Unidad.KG && p != null && p.gramajeNeto() != null
                     && p.gramajeNeto().compareTo(Masa.KG.aGramos(BigDecimal.ONE)) == 0;
-            campoCantidad.ayuda(!enGramos || p == null || kiloCompleto ? null
+            campoCantidad.ayuda(todo ? "Lo que se vende por pieza suma su gramaje; si no lo tiene, no cuenta." : !enGramos || p == null || kiloCompleto ? null
                     : p.gramajeGramos() == null ? "Este producto aún no tiene gramaje: captúralo en Productos."
                     : "Cuenta el gramaje neto vendido: " + Masa.formatear(p.gramajeNeto())
                     + (u == Unidad.KG ? " por kilo" : " por pieza") + ".");
@@ -341,6 +354,13 @@ public class ComisionesPagina extends Pagina {
                             + "•  Vende 7 leches → $0 (no llegó)\n"
                             + "•  Vende 10 leches → $50\n"
                             + "•  Vende 30 leches → $50 (el premio no crece)");
+                    if (todo) {
+                        explicacionTexto.setText("Se paga una sola vez cuando el empleado junta los kilos que pongas, "
+                                + "sumando todo lo que vendió.");
+                        explicacionEjemplo.setText("Ejemplo: «Si vendes 100 kg " + enElPeriodo + ", ganas $200».\n"
+                                + "•  Vende 60 kg de queso y 30 kg de jamón → $0 (lleva 90)\n"
+                                + "•  Vende 60 kg de queso y 45 kg de jamón → $200");
+                    }
                 }
                 case POR_CANTIDAD -> {
                     explicacionTitulo.setText("Se paga cada vez que junta la cantidad");
@@ -376,6 +396,12 @@ public class ComisionesPagina extends Pagina {
             actualizar.run();
         });
         periodo.valueProperty().addListener((o, x, y) -> actualizar.run());
+        todoJunto.selectedProperty().addListener((o, x, si) -> {
+            if (si && gramos.gramos().isEmpty()) {
+                gramos.selectorUnidad().setValue(Masa.KG);
+            }
+            actualizar.run();
+        });
         medida.valueProperty().addListener((o, x, y) -> actualizar.run());
         Unidad[] unidadElegida = {nueva ? null : r.unidad()};
         producto.valueProperty().addListener((o, x, y) -> {
@@ -431,8 +457,9 @@ public class ComisionesPagina extends Pagina {
                 return;
             }
             boolean valido = true;
-            ProductoCatalogo p = SelectorProducto.valor(producto);
-            if (tipo.getValue() != ComisionService.Tipo.META_TOTAL && p == null) {
+            boolean todo = tipo.getValue() == ComisionService.Tipo.META_CANTIDAD && todoJunto.isSelected();
+            ProductoCatalogo p = todo ? null : SelectorProducto.valor(producto);
+            if (tipo.getValue() != ComisionService.Tipo.META_TOTAL && !todo && p == null) {
                 campoProducto.setError(SelectorProducto.falta(producto));
                 valido = false;
             }
@@ -447,7 +474,7 @@ public class ComisionesPagina extends Pagina {
                     : p == null ? null : Cantidades.desdeCaptura(p.unidad(), cantidad.getText()).orElse(null);
             // Sin nombre se le pone solo: «Meta de producto: Queso Oaxaca».
             String llamada = nombre.getText() != null && !nombre.getText().isBlank() ? nombre.getText().strip()
-                    : tipo.getValue().nombre() + (p == null || tipo.getValue() == ComisionService.Tipo.META_TOTAL ? ""
+                    : todo ? "Kilos vendidos" : tipo.getValue().nombre() + (p == null || tipo.getValue() == ComisionService.Tipo.META_TOTAL ? ""
                     : ": " + p.nombre());
             var regla = new ComisionService.Regla(nueva ? null : r.id(), nueva ? null : r.folio(), llamada,
                     tipo.getValue(), medida.getValue(), p == null ? null : p.id(), p == null ? null : p.nombre(),
@@ -463,7 +490,7 @@ public class ComisionesPagina extends Pagina {
         d.setFocoInicial(nueva ? porcentaje : nombre);
         activa.setVisible(!nueva);
         activa.setManaged(!nueva);
-        d.vigilarCambios(nombre, tipo, producto, medida, gramos, cantidad, importeMeta, comision, porcentaje, categoria, periodo, empleado,
+        d.vigilarCambios(nombre, tipo, todoJunto, producto, medida, gramos, cantidad, importeMeta, comision, porcentaje, categoria, periodo, empleado,
                 sucursal, activa);
         a.dialogos().mostrar(d);
     }

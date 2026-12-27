@@ -68,6 +68,7 @@ public class HistorialPagina extends Pagina {
         TIPOS.put("DEV", "Devoluciones de clientes");
         TIPOS.put("MOV", "Entradas/retiros de caja");
         TIPOS.put("GAS", "Gastos");
+        TIPOS.put("GSL", "Gasolina de camiones");
         TIPOS.put("ABN", "Abonos a crédito");
         TIPOS.put("NCR", "Notas de crédito");
         TIPOS.put("NOM", "Nómina");

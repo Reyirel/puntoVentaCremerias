@@ -50,6 +50,7 @@ public class CatalogoService {
     private volatile Map<String, Producto> porClave = Map.of();
     private volatile Map<String, Producto> porCodigoInventario = Map.of();
     private volatile Map<String, Producto> porId = Map.of();
+    private volatile Map<String, LoteRepository.Detenido> detenidos = Map.of();
 
     public CatalogoService(Database database, String sucursalId) {
         this.database = database;
@@ -64,6 +65,16 @@ public class CatalogoService {
     public void cargarSucursal(String sucursalId) {
         this.sucursalId = sucursalId;
         recargar();
+    }
+
+    /** Por qué no alcanza un producto que sí está en la tienda o viene en camino; vacío si de verdad se acabó. */
+    public String porQueNoSeVende(String productoId) {
+        LoteRepository.Detenido d = detenidos.get(productoId);
+        if (d == null) {
+            return "";
+        }
+        return d.enCamino() ? " Hay un surtido por recibir: confírmalo en «Recepción» y ya se puede vender."
+                : " Lo que queda ya caducó: no se puede vender.";
     }
 
     public void recargar() {
@@ -99,20 +110,16 @@ public class CatalogoService {
 
     private List<Producto> cargar(Connection c, String sucursalId) throws SQLException {
         Map<String, List<LoteRepository.Lote>> lotesPorProducto = new HashMap<>();
-        for (LoteRepository.Lote lote : lotes.deSucursal(c, sucursalId)) {
+        for (LoteRepository.Lote lote : lotes.paraVenderEnSucursal(c, sucursalId)) {
             lotesPorProducto.computeIfAbsent(lote.productoId(), k -> new ArrayList<>()).add(lote);
         }
+        detenidos = Map.copyOf(lotes.detenidos(c, sucursalId));
         Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
         Map<String, BigDecimal> existencias = new HashMap<>();
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT producto_id, existencia FROM v_existencias WHERE sucursal_id = ?")) {
-            ps.setString(1, sucursalId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    existencias.put(rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)).setScale(3, RoundingMode.HALF_UP));
-                }
-            }
-        }
+        // La misma cuenta que hace la venta: sin lo que viene en camino ni lo caducado.
+        lotesPorProducto.forEach((productoId, suyos) -> existencias.put(productoId, suyos.stream()
+                .map(LoteRepository.Lote::existencia).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(3, RoundingMode.HALF_UP)));
         // Escalas de mayoreo que pueden aplicar en la sucursal, por producto.
         Map<String, List<Escala>> escalasPorProducto = new HashMap<>();
         for (Escala e : preciosRepo.escalasDeSucursal(c, sucursalId)) {

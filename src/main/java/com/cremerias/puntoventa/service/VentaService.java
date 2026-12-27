@@ -242,9 +242,11 @@ public class VentaService {
                 Tarifa.Cotizacion cot = Tarifa.cotizar(tramos.tramos(), tramos.extra(), p.factor(), consumido, cantidad);
                 // Precio de caja automático con los precios de la base, igual que en el carrito.
                 PrecioCaja.Resultado caja = precioCaja(c, p, tramos, lotesProducto, precios, cot);
-                Escala escala = Escalas.aplicable(Escalas.deArticulo(escalas.getOrDefault(p.productoId(), List.of()),
-                        p.id(), sucursalId), hoy, totalesBase.get(p.productoId()));
-                Escalas.Aplicacion aplicacion = Escalas.conCajas(cot.totalCentavos(), caja, cantidad, escala);
+                List<Escala> suyas = Escalas.deArticulo(escalas.getOrDefault(p.productoId(), List.of()), p.id(),
+                        sucursalId);
+                Escala escala = Escalas.aplicable(suyas, hoy, totalesBase.get(p.productoId()));
+                Escalas.Aplicacion aplicacion = Escalas.conCajas(cot.totalCentavos(), caja, cantidad, escala,
+                        Escalas.promocion(suyas, hoy));
                 cotizaciones.add(cot);
                 aplicaciones.add(aplicacion);
                 suma += aplicacion.importe();
@@ -269,7 +271,7 @@ public class VentaService {
                         .divide(cantidad, 0, RoundingMode.HALF_UP).longValue();
                 ventas.insertarDetalle(c, ventaId, i + 1, p.productoId(), p.id(), p.nombre(), p.unidad(), cantidad,
                         cantidad.multiply(p.factor()).setScale(3, RoundingMode.HALF_UP), precioUnitario,
-                        aplicacion.importe(), precioLista, aplicacion.nivel().name(),
+                        aplicacion.importe(), precioLista, PreciosRepository.nivelGuardado(aplicacion.nivel()),
                         aplicacion.escala() == null ? null : aplicacion.escala().id());
                 for (Tarifa.Parte parte : cot.partes()) {
                     inventario.registrar(c, p.productoId(), sucursalId, parte.loteId(), "VENTA",
@@ -410,7 +412,7 @@ public class VentaService {
 
     private List<LoteRepository.Lote> consultarLotes(Connection c, String productoId, String sucursalId) {
         try {
-            return lotes.deProducto(c, productoId, sucursalId);
+            return lotes.paraVender(c, productoId, sucursalId);
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }

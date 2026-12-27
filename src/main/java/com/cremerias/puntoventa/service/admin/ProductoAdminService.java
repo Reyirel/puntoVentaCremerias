@@ -411,7 +411,7 @@ public class ProductoAdminService {
         }
     }
 
-    private static void validar(Datos d) {
+    static void validar(Datos d) {
         if (d.nombre() == null || d.nombre().isBlank()) {
             throw new IllegalArgumentException("Escribe el nombre del producto.");
         }

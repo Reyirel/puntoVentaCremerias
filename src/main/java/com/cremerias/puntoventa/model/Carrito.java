@@ -102,7 +102,8 @@ public class Carrito {
             // Piezas sueltas que juntan una caja se cobran a precio de caja (si conviene).
             PrecioCaja.Resultado caja = PrecioCaja.aplicar(p, cot.partes(), lista);
             Escala escala = Escalas.aplicable(p.escalas(), hoy, totalesBase.get(p.productoId()));
-            linea.aplicar(Escalas.conCajas(lista, caja, linea.getCantidad(), escala), caja.detalle());
+            linea.aplicar(Escalas.conCajas(lista, caja, linea.getCantidad(), escala, Escalas.promocion(p.escalas(), hoy)),
+                    caja.detalle());
             suma += linea.getImporte();
             piezas = piezas.add(p.unidad().esGranel() ? BigDecimal.ONE : linea.getCantidad());
         }

@@ -41,7 +41,6 @@ public class SupervisorController implements ConMenuLateral {
     private Navegador.Vista<CortesController> vistaCortes;
     private ProductosVista vistaProductos;
     private IndicadoresVista vistaIndicadores;
-    private AccesosVista vistaAccesos;
     private RecepcionVista vistaRecepcion;
     private Pagina paginaDevoluciones;
     private int bloqueosAnteriores = -1;
@@ -85,9 +84,6 @@ public class SupervisorController implements ConMenuLateral {
         menu.opcion("indicadores", "Indicadores", "mdi2c-chart-line", this::onIndicadores);
         menu.setDetalle("indicadores", "De tu sucursal", false);
         menu.setPalabras("indicadores", "metas, ventas, gráficas, KPI");
-        menu.opcion("accesos", "Accesos", "mdi2a-account-lock-outline", this::onAccesos);
-        menu.setDetalle("accesos", "Bloqueados por horario", false);
-        menu.setPalabras("accesos", "horarios, bloqueados, dar acceso");
 
         // En la caja los avisos quedan arriba del botón de cobrar; en las demás vistas, en la esquina.
         contenido.getChildren().addListener((ListChangeListener<Node>) c ->
@@ -208,16 +204,6 @@ public class SupervisorController implements ConMenuLateral {
         contenido.getChildren().setAll(vistaIndicadores.nodo());
     }
 
-    private void onAccesos() {
-        menu.seleccionar("accesos");
-        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.entrar("sup.accesos");
-        if (vistaAccesos == null) {
-            vistaAccesos = new AccesosVista(navegador);
-        }
-        vistaAccesos.actualizar();
-        contenido.getChildren().setAll(vistaAccesos.nodo());
-    }
-
     private record Conteos(int abiertas, int ofertar, int bloqueos, int porRecibir, List<Bajo> bajos) {
     }
 
@@ -242,14 +228,13 @@ public class SupervisorController implements ConMenuLateral {
             terminoDeContar();
             menu.setContador("cortes", c.abiertas());
             menu.setContador("productos", c.ofertar());
-            menu.setContador("accesos", c.bloqueos());
             menu.setContador("recepcion", c.porRecibir());
             menu.setDetalle("recepcion", c.porRecibir() == 0 ? "Surtidos que llegan"
                     : c.porRecibir() == 1 ? "1 surtido por recibir" : c.porRecibir() + " por recibir",
                     c.porRecibir() > 0);
             if (bloqueosAnteriores >= 0 && c.bloqueos() > bloqueosAnteriores) {
-                navegador.avisos().conAccion("Un empleado de tu sucursal tiene el acceso bloqueado.", "Ver",
-                        this::onAccesos);
+                navegador.avisos().info("Un empleado de tu sucursal quiso entrar fuera de su horario. "
+                        + "El administrador ya tiene el aviso: solo él puede darle acceso.");
             }
             bloqueosAnteriores = c.bloqueos();
             revisarMinimos(c.bajos());

@@ -200,6 +200,8 @@ public final class TicketTexto {
             // Se le cobra el precio interno, que no siempre es el costo: sin esto el saldo no se entiende.
             out.ambos("Se carga a su crédito", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
             out.ambos("Saldo de crédito", Dinero.formatear(d.saldoCredito()));
+        } else {
+            out.ambos("La tienda debe pagar", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
         }
         if (d.notas() != null) {
             out.separador();

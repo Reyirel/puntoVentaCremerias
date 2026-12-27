@@ -113,10 +113,6 @@ public final class RecorridosGuiados {
                     "Cada quien con su usuario", Destino.ver(null))),
             Map.entry("descargas", Map.of(
                     "El código QR", Destino.ver(primero(boton("Copiar enlace"), texto("Cómo se instala"))))),
-            Map.entry("sup.accesos", Map.of(
-                    "Quién quiso entrar", Destino.ver(tabla()),
-                    "«Dar acceso»", Destino.ver(primero(boton("Dar acceso"), tabla())),
-                    "Si pasa seguido", Destino.ver(null))),
             Map.entry("avisos", Map.of(
                     "«Primeros pasos»", Destino.ver(id("primeros-pasos")),
                     "Cajas sin su corte", Destino.ver(id("por-hacer")))),

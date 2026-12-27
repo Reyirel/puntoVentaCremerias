@@ -6,6 +6,7 @@ import atlantafx.base.util.Animations;
 import com.cremerias.puntoventa.AppContext;
 import com.cremerias.puntoventa.model.Carrito;
 import com.cremerias.puntoventa.model.Escala;
+import com.cremerias.puntoventa.model.Escalas;
 import com.cremerias.puntoventa.model.LineaVenta;
 import com.cremerias.puntoventa.model.Pago;
 import com.cremerias.puntoventa.model.Producto;
@@ -575,9 +576,11 @@ public class CajaController {
             VBox textos = new VBox(2, nombre, detalle);
             textos.setAlignment(Pos.CENTER_LEFT);
 
-            Label precio = new Label(Dinero.formatear(p.precioCentavos()));
+            var oferta = Escalas.aplicar(p.precioCentavos(), BigDecimal.ONE, Escalas.promocion(p.escalas(), java.time.LocalDate.now()));
+            Label precio = new Label(Dinero.formatear(oferta.importe()));
             precio.getStyleClass().add("resultado-precio");
-            Label unidad = new Label("por " + p.seCobraPor());
+            Label unidad = new Label(oferta.escala() == null ? "por " + p.seCobraPor()
+                    : "Promoción · antes " + Dinero.formatear(p.precioCentavos()));
             unidad.getStyleClass().add("resultado-unidad");
             VBox precios = new VBox(0, precio, unidad);
             precios.setAlignment(Pos.CENTER_RIGHT);
@@ -949,7 +952,7 @@ public class CajaController {
             ctx.catalogo().recargar(); // pudo llegar un surtido desde la última venta
         }
         if (existenciaActual(producto).signum() <= 0) {
-            rechazarPorExistencia(producto.nombre() + " ya no tiene existencia");
+            rechazarPorExistencia(producto.nombre() + " ya no tiene existencia", producto);
             return;
         }
         BigDecimal cantidadFinal = cantidad != null ? cantidad : multiplicadorPendiente;
@@ -975,7 +978,8 @@ public class CajaController {
         LineaVenta linea = carrito.agregar(producto, normalizada);
         limpiarCaptura();
         resaltar(linea);
-        mostrarUltimo(producto, normalizada, carrito.total() - totalAntes, linea.getPrecioCaja());
+        mostrarUltimo(producto, normalizada, linea.precioAplicado(), carrito.total() - totalAntes,
+                linea.getPrecioCaja());
     }
 
     /** Existencia del producto en la sucursal según el catálogo (se recarga después de cada venta). */
@@ -1003,7 +1007,7 @@ public class CajaController {
             ctx.catalogo().recargar();
             falta = faltaDe(producto, renglones);
         }
-        falta.ifPresent(f -> rechazarPorExistencia(f.mensaje()));
+        falta.ifPresent(f -> rechazarPorExistencia(f.mensaje(), producto));
         return falta.isEmpty();
     }
 
@@ -1013,8 +1017,9 @@ public class CajaController {
                 .findFirst();
     }
 
-    private void rechazarPorExistencia(String mensaje) {
-        avisos.error(mensaje + ". No se puede vender más de lo que hay.");
+    private void rechazarPorExistencia(String mensaje, Producto producto) {
+        String motivo = ctx.catalogo().porQueNoSeVende(producto.productoId());
+        avisos.error(mensaje + "." + (motivo.isEmpty() ? " No se puede vender más de lo que hay." : motivo));
         Animations.shakeX(campoBusqueda, 6).playFromStart();
         limpiarCaptura();
     }
@@ -1044,12 +1049,13 @@ public class CajaController {
         quitar.play();
     }
 
-    private void mostrarUltimo(Producto producto, BigDecimal cantidad, long importe, String precioCaja) {
+    private void mostrarUltimo(Producto producto, BigDecimal cantidad, long precio, long importe, String precioCaja) {
         ultimoNombre.setText(producto.nombre());
         String piezas = producto.cuantos(cantidad);
         // Con precio de caja el importe no es cantidad × precio de pieza: se dice por qué.
         ultimoDetalle.setText(precioCaja != null ? piezas + "  ·  con precio de caja"
-                : piezas + "  ×  " + Dinero.formatear(producto.precioCentavos())
+                // El precio que se cobró: con promoción o mayoreo no es el de lista.
+                : piezas + "  ×  " + Dinero.formatear(precio)
                         + (producto.unidad() == Unidad.KG ? " /kg" : ""));
         ultimoImporte.setText("+" + Dinero.formatear(importe));
         hayUltimo = true;
@@ -1210,7 +1216,8 @@ public class CajaController {
         List<VentaService.Faltante> faltan = VentaService.faltantes(renglonesCarrito(), this::existenciaActual);
         if (!faltan.isEmpty()) {
             DialogoConfirmacion.mostrar(dialogos, "No hay existencia suficiente",
-                    String.join("\n", faltan.stream().map(f -> "• " + f.mensaje() + ".").toList())
+                    String.join("\n", faltan.stream().map(f -> "• " + f.mensaje() + "."
+                            + ctx.catalogo().porQueNoSeVende(f.productoId())).toList())
                             + "\n\n«Ajustar a lo que hay» baja esas cantidades a lo disponible (y quita lo que "
                             + "ya no hay) para que puedas cobrar.",
                     "Ajustar a lo que hay", false, this::ajustarCarritoAExistencia);
@@ -1390,7 +1397,8 @@ public class CajaController {
         carrito.reemplazar(lineas);
         if (!lineas.isEmpty()) {
             LineaVenta ultima = lineas.getLast();
-            mostrarUltimo(ultima.producto(), ultima.getCantidad(), ultima.getImporte(), ultima.getPrecioCaja());
+            mostrarUltimo(ultima.producto(), ultima.getCantidad(), ultima.precioAplicado(), ultima.getImporte(),
+                    ultima.getPrecioCaja());
         }
         if (faltantes > 0) {
             avisos.advertencia(faltantes == 1 ? "1 producto ya no está disponible y no se agregó."

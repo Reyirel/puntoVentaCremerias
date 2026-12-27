@@ -381,7 +381,7 @@ final class DialogoSurtido {
         }
         Formulario.Campo campoSucursal = Formulario.campo("Sucursal que recibe", sucursal);
         Segmentado<Pago> pago = new Segmentado<Pago>()
-                .opcion(Pago.EFECTIVO, "Efectivo", "mdi2c-cash")
+                .opcion(Pago.EFECTIVO, "De contado", "mdi2c-cash")
                 .opcion(Pago.CREDITO, "Crédito", "mdi2c-credit-card-clock-outline");
         Formulario.Campo campoPago = Formulario.campo("Forma de pago", pago);
         campoPago.setMaxWidth(Region.USE_PREF_SIZE);
@@ -474,9 +474,12 @@ final class DialogoSurtido {
         Label numProductos = Ui.texto("Sin productos", "surtido-detalle");
         Label saldoActual = Ui.texto("", "surtido-detalle");
         Label saldoNuevo = Ui.texto("", "surtido-saldo");
-        VBox bloqueCredito = new VBox(2, Ui.texto("Saldo de crédito de la sucursal", "surtido-etiqueta"), saldoActual, saldoNuevo);
-        bloqueCredito.visibleProperty().bind(pago.valorProperty().isEqualTo(Pago.CREDITO));
-        bloqueCredito.managedProperty().bind(bloqueCredito.visibleProperty());
+        VBox bloqueCredito = new VBox(2, Ui.texto("Lo que debe la sucursal", "surtido-etiqueta"), saldoActual, saldoNuevo);
+        Label deContado = Ui.texto("Queda por cobrar hasta que confirmes su pago en «Lo que deben».", "surtido-detalle");
+        deContado.setWrapText(true);
+        deContado.visibleProperty().bind(pago.valorProperty().isEqualTo(Pago.EFECTIVO));
+        deContado.managedProperty().bind(deContado.visibleProperty());
+        bloqueCredito.getChildren().add(deContado);
         VBox resumen = new VBox(8,
                 Ui.texto("Lo que costó lo que se envía", "surtido-etiqueta"), totalCosto, totalInterno,
                 new Separator(),
@@ -584,7 +587,7 @@ final class DialogoSurtido {
                     SurtidoService.Costeo costeo = a.admin().surtidos().costear(l.producto, cantidades.get(l));
                     costeos.put(l, costeo);
                     if (s != null) {
-                        internos.put(l, a.admin().surtidos().precioInterno(s, l.producto, costeo.costoCentavos())
+                        internos.put(l, a.admin().surtidos().precioInterno(s, l.producto, cantidades.get(l), costeo.costoCentavos())
                                 .importeCentavos());
                         a.admin().surtidos().subioElCosto(s.id(), l.producto, costeo).ifPresent(x -> subidas.put(l, x));
                         if (porCalcular.contains(l)) {

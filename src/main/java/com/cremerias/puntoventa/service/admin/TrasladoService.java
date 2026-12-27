@@ -104,7 +104,8 @@ public class TrasladoService {
                 }
             }
             surtidos.registrar(c, id, destino, pasarDeuda ? SurtidoService.FormaPago.CREDITO : SurtidoService.FormaPago.EFECTIVO,
-                    entran, "Lo manda " + origen.nombre(), quien, ordenes.pendientesDe(c, destino.id(), juntas.keySet()), lotes);
+                    entran, "Lo manda " + origen.nombre(), quien, ordenes.pendientesDe(c, destino.id(), juntas.keySet()), lotes,
+                    pasarDeuda);
             return CompraService.folioDe(c, "surtidos", id).orElseThrow();
         });
     }

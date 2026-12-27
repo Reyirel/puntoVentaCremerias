@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -29,6 +30,12 @@ public final class HojaExcel {
 
     /** @param filas la primera son los títulos */
     public static void escribir(Path archivo, String nombreHoja, List<List<String>> filas) throws IOException {
+        escribir(archivo, nombreHoja, filas, Set.of());
+    }
+
+    /** @param deTexto columnas (desde 0) que Excel guarda tal cual se escriben, con sus ceros de adelante */
+    public static void escribir(Path archivo, String nombreHoja, List<List<String>> filas, Set<Integer> deTexto)
+            throws IOException {
         try (OutputStream salida = Files.newOutputStream(archivo); ZipOutputStream zip = new ZipOutputStream(salida)) {
             poner(zip, "[Content_Types].xml", XML
                     + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
@@ -48,14 +55,14 @@ public final class HojaExcel {
                     + "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill>"
                     + "<fill><patternFill patternType=\"gray125\"/></fill></fills>"
                     + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"
-                    + "<cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"3\"><xf/>"
-                    + "<xf fontId=\"1\" applyFont=\"1\"/><xf numFmtId=\"4\" applyNumberFormat=\"1\"/></cellXfs>"
+                    + "<cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"4\"><xf/>"
+                    + "<xf fontId=\"1\" applyFont=\"1\"/><xf numFmtId=\"4\" applyNumberFormat=\"1\"/><xf numFmtId=\"49\" applyNumberFormat=\"1\"/></cellXfs>"
                     + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>");
-            poner(zip, "xl/worksheets/sheet1.xml", hoja(filas));
+            poner(zip, "xl/worksheets/sheet1.xml", hoja(filas, deTexto));
         }
     }
 
-    private static String hoja(List<List<String>> filas) {
+    private static String hoja(List<List<String>> filas, Set<Integer> deTexto) {
         int columnas = filas.isEmpty() ? 0 : filas.getFirst().size();
         StringBuilder s = new StringBuilder(XML).append("<worksheet xmlns=\"").append(HOJA).append("\"><sheetViews>")
                 .append("<sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" state=\"frozen\"/>")
@@ -66,7 +73,8 @@ public final class HojaExcel {
                 int col = c;
                 int largo = filas.stream().mapToInt(f -> f.get(col) == null ? 0 : f.get(col).length()).max().orElse(0);
                 s.append("<col min=\"").append(c + 1).append("\" max=\"").append(c + 1).append("\" width=\"")
-                        .append(Math.max(9, Math.min(50, largo + 3))).append("\" customWidth=\"1\"/>");
+                        .append(Math.max(9, Math.min(50, largo + 3)))
+                        .append(deTexto.contains(c) ? "\" style=\"3" : "").append("\" customWidth=\"1\"/>");
             }
             s.append("</cols>");
         }
@@ -74,7 +82,7 @@ public final class HojaExcel {
         for (int f = 0; f < filas.size(); f++) {
             s.append("<row r=\"").append(f + 1).append("\">");
             for (int c = 0; c < filas.get(f).size(); c++) {
-                celda(s, columna(c) + (f + 1), filas.get(f).get(c), f == 0);
+                celda(s, columna(c) + (f + 1), filas.get(f).get(c), f == 0, deTexto.contains(c));
             }
             s.append("</row>");
         }
@@ -88,19 +96,19 @@ public final class HojaExcel {
     /** «$1,234.50», «-$20.00»: en Excel va como número para poder sumarlo. */
     private static final Pattern PESOS = Pattern.compile("-?\\$\\d{1,3}(,\\d{3})*\\.\\d{2}");
 
-    private static void celda(StringBuilder s, String donde, String valor, boolean titulo) {
-        if (!titulo && valor != null && PESOS.matcher(valor).matches()) {
+    private static void celda(StringBuilder s, String donde, String valor, boolean titulo, boolean deTexto) {
+        if (!titulo && !deTexto && valor != null && PESOS.matcher(valor).matches()) {
             valor = valor.replace("$", "").replace(",", "");
         }
         if (valor == null || valor.isBlank() || valor.equals("—")) {
             return; // el guion de «sin dato» de la pantalla queda como celda vacía
         }
-        if (!titulo && NUMERO.matcher(valor).matches()) {
+        if (!titulo && !deTexto && NUMERO.matcher(valor).matches()) {
             boolean dosDecimales = valor.matches(".*\\.\\d{2}");
             s.append("<c r=\"").append(donde).append(dosDecimales ? "\" s=\"2\"><v>" : "\"><v>").append(valor).append("</v></c>");
         } else {
             // Como texto nunca es una fórmula, aunque empiece con «=».
-            s.append("<c r=\"").append(donde).append(titulo ? "\" s=\"1\"" : "\"")
+            s.append("<c r=\"").append(donde).append(titulo ? "\" s=\"1\"" : deTexto ? "\" s=\"3\"" : "\"")
                     .append(" t=\"inlineStr\"><is><t xml:space=\"preserve\">").append(escapar(valor)).append("</t></is></c>");
         }
     }

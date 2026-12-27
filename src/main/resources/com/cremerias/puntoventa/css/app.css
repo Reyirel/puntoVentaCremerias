@@ -4676,3 +4676,24 @@ HBox:con-pendientes .accion-texto {
     -fx-background-radius: 8;
     -fx-padding: 8 14 8 8;
 }
+
+/* Elegir una opción viéndolas todas (ElegirUno): sucursal y puesto al dar de alta. */
+.elegir-uno > .elegir-opcion {
+    -fx-min-height: 40;
+    -fx-padding: 8 14 8 14;
+    -fx-graphic-text-gap: 8;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+}
+
+.elegir-uno > .elegir-opcion:selected {
+    -fx-background-color: -acento-suave;
+    -fx-border-color: -acento;
+    -fx-text-fill: -texto;
+    -fx-font-family: "Inter SemiBold";
+}
+
+.elegir-uno > .elegir-opcion:selected > .ikonli-font-icon {
+    -fx-icon-color: -acento-texto;
+    -fx-fill: -acento-texto;
+}

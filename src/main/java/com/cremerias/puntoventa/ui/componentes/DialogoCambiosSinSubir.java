@@ -75,6 +75,7 @@ public final class DialogoCambiosSinSubir {
             Map.entry("compra_detalle", new String[] {"producto de una compra", "productos de compras"}),
             Map.entry("surtidos", new String[] {"surtido", "surtidos"}),
             Map.entry("surtido_detalle", new String[] {"producto de un surtido", "productos de surtidos"}),
+            Map.entry("cargas_combustible", new String[] {"carga de gasolina", "cargas de gasolina"}),
             Map.entry("gastos", new String[] {"gasto", "gastos"}),
             Map.entry("usuarios", new String[] {"usuario", "usuarios"}),
             Map.entry("sucursales", new String[] {"sucursal", "sucursales"}),

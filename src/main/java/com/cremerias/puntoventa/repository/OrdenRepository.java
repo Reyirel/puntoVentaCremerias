@@ -25,6 +25,17 @@ public class OrdenRepository {
                         Instant resueltoEn, String motivoRechazo, String surtidoId) {
     }
 
+    /**
+     * Lo que la tienda tiene y necesita ahora: desde que se pidió pudo seguir vendiendo. Se calcula al verlo y no se
+     * guarda: si la caja reescribiera su pedido sin internet, al subirlo reviviría uno que ya se atendió.
+     */
+    private static final String AL_DIA = """
+             (SELECT COALESCE(SUM(m.cantidad), 0) FROM movimientos_inventario m
+                 WHERE m.producto_id = o.producto_id AND m.sucursal_id = o.sucursal_id) AS existencia_hoy,
+                       (SELECT l.maximo FROM limites_sucursal l
+                 WHERE l.producto_id = o.producto_id AND l.sucursal_id = o.sucursal_id) AS maximo_hoy,
+            """;
+
     public Optional<Limite> limite(Connection c, String sucursalId, String productoId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                 "SELECT minimo, maximo FROM limites_sucursal WHERE sucursal_id = ? AND producto_id = ?")) {
@@ -91,7 +102,8 @@ public class OrdenRepository {
 
     public List<Orden> listar(Connection c, String estado, int limite) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT o.*, s.nombre AS sucursal, p.nombre AS producto, p.unidad, COALESCE(u.nombre_completo, '') AS resuelto_por_nombre
+                SELECT o.*, """ + AL_DIA + """
+                       s.nombre AS sucursal, p.nombre AS producto, p.unidad, COALESCE(u.nombre_completo, '') AS resuelto_por_nombre
                 FROM ordenes_reabastecimiento o
                 JOIN sucursales s ON s.id = o.sucursal_id
                 JOIN productos p ON p.id = o.producto_id
@@ -113,7 +125,8 @@ public class OrdenRepository {
 
     public Optional<Orden> porId(Connection c, String id) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT o.*, s.nombre AS sucursal, p.nombre AS producto, p.unidad, COALESCE(u.nombre_completo, '') AS resuelto_por_nombre
+                SELECT o.*, """ + AL_DIA + """
+                       s.nombre AS sucursal, p.nombre AS producto, p.unidad, COALESCE(u.nombre_completo, '') AS resuelto_por_nombre
                 FROM ordenes_reabastecimiento o
                 JOIN sucursales s ON s.id = o.sucursal_id
                 JOIN productos p ON p.id = o.producto_id
@@ -176,10 +189,22 @@ public class OrdenRepository {
     }
 
     private static Orden mapear(ResultSet rs) throws SQLException {
+        BigDecimal existencia = ProductoRepository.decimal(rs, "existencia");
+        BigDecimal maximo = ProductoRepository.decimal(rs, "maximo");
+        BigDecimal sugerida = ProductoRepository.decimal(rs, "cantidad_sugerida");
+        if ("PENDIENTE".equals(rs.getString("estado")) && rs.getObject("maximo_hoy") != null) {
+            BigDecimal hoy = ProductoRepository.decimal(rs, "existencia_hoy");
+            BigDecimal tope = ProductoRepository.decimal(rs, "maximo_hoy");
+            BigDecimal falta = tope.subtract(hoy.max(BigDecimal.ZERO));
+            if (falta.signum() > 0) {
+                existencia = hoy;
+                maximo = tope;
+                sugerida = falta;
+            }
+        }
         return new Orden(rs.getString("id"), rs.getString("folio"), rs.getString("sucursal_id"), rs.getString("sucursal"),
                 rs.getString("producto_id"), rs.getString("producto"), rs.getString("unidad"),
-                ProductoRepository.decimal(rs, "existencia"), ProductoRepository.decimal(rs, "minimo"),
-                ProductoRepository.decimal(rs, "maximo"), ProductoRepository.decimal(rs, "cantidad_sugerida"),
+                existencia, ProductoRepository.decimal(rs, "minimo"), maximo, sugerida,
                 rs.getString("estado"), Tiempo.leer(rs.getString("creado_en")), rs.getString("resuelto_por_nombre"),
                 Tiempo.leer(rs.getString("resuelto_en")), rs.getString("motivo_rechazo"), rs.getString("surtido_id"));
     }

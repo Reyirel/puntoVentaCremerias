@@ -64,7 +64,7 @@ import java.util.Set;
 public class RutasPagina extends Pagina {
 
     enum Vista {
-        JORNADAS, PEDIDOS, RUTAS, VEHICULOS, CHEQUEO
+        JORNADAS, PEDIDOS, RUTAS, VEHICULOS, GASOLINA, CHEQUEO
     }
 
     private Segmentado<Vista> vista;
@@ -74,6 +74,7 @@ public class RutasPagina extends Pagina {
     private final Pedidos pedidos = new Pedidos();
     private final Rutas rutas = new Rutas();
     private final Vehiculos vehiculos = new Vehiculos();
+    private GasolinaVista gasolina;
     private final Plantilla plantilla = new Plantilla();
     /** Lo último que respondió la nube (para combos de los formularios). */
     private List<Ruta> listaRutas = List.of();
@@ -95,6 +96,7 @@ public class RutasPagina extends Pagina {
             case PEDIDOS -> pedidos.barra.campoBusqueda();
             case RUTAS -> rutas.barra.campoBusqueda();
             case VEHICULOS -> vehiculos.barra.campoBusqueda();
+            case GASOLINA -> gasolina.barra().campoBusqueda();
             case CHEQUEO -> null;
         };
     }
@@ -106,11 +108,14 @@ public class RutasPagina extends Pagina {
         VBox pagina = Ui.pagina("Rutas",
                 "Los camiones que venden en la calle: qué vendió cada uno, su chequeo, sus pedidos y sus teléfonos.",
                 actualizar);
+        gasolina = new GasolinaVista(a, () -> RutasDatos.vehiculos(nube()).stream().filter(Vehiculo::activo)
+                .map(v -> new GasolinaVista.Camion(v.id(), v.nombre(), v.km())).toList());
         vista = new Segmentado<>();
         vista.opcion(Vista.JORNADAS, "Jornadas", "mdi2r-receipt-text-outline")
                 .opcion(Vista.PEDIDOS, "Entregas", "mdi2s-storefront-outline")
                 .opcion(Vista.RUTAS, "Rutas", "mdi2m-map-marker-path")
                 .opcion(Vista.VEHICULOS, "Vehículos", "mdi2t-truck-outline")
+                .opcion(Vista.GASOLINA, "Gasolina", "mdi2g-gas-station-outline")
                 .opcion(Vista.CHEQUEO, "Chequeo", "mdi2c-clipboard-check-outline");
         vista.getStyleClass().add("rutas-vistas");
         vista.setValor(Vista.JORNADAS);
@@ -136,6 +141,7 @@ public class RutasPagina extends Pagina {
             case PEDIDOS -> pedidos.nodo();
             case RUTAS -> rutas.nodo();
             case VEHICULOS -> vehiculos.nodo();
+            case GASOLINA -> gasolina.nodo();
             case CHEQUEO -> plantilla.nodo();
         };
         if (nodo instanceof VBox caja) {
@@ -174,6 +180,7 @@ public class RutasPagina extends Pagina {
             case PEDIDOS -> pedidos.cargar();
             case RUTAS -> rutas.cargar();
             case VEHICULOS -> vehiculos.cargar();
+            case GASOLINA -> gasolina.cargar();
             case CHEQUEO -> plantilla.cargar();
         }
     }
@@ -206,6 +213,9 @@ public class RutasPagina extends Pagina {
     /** Sin conexión con la nube no hay nada que ver en ninguna pestaña: solo queda el aviso con su botón. */
     private void fallo(TablaDatos<?> tabla, String titulo, Throwable e, Runnable reintentar) {
         Node conectar = ConexionNube.porConectar(a, e);
+        if (conectar != null && vista.getValor() == Vista.GASOLINA) {
+            return; // La gasolina se anota sin conexión: el aviso de otra vista que tardó no la tapa.
+        }
         if (conectar != null) {
             contenido.getChildren().setAll(conectar);
             return;

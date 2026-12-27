@@ -217,9 +217,11 @@ public class VentaRepository {
 
         List<Ticket.Renglon> renglones = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT descripcion, unidad, cantidad, precio_unitario_centavos, importe_centavos, nivel_precio,
+                SELECT descripcion, unidad, cantidad, precio_unitario_centavos, importe_centavos,
+                       CASE WHEN EXISTS (SELECT 1 FROM escalas_precio e WHERE e.id = d.escala_id
+                                         AND e.cantidad_minima <= 0.001) THEN 'PROMOCION' ELSE nivel_precio END,
                        precio_lista_centavos
-                FROM venta_detalle WHERE venta_id = ? ORDER BY renglon""")) {
+                FROM venta_detalle d WHERE venta_id = ? ORDER BY renglon""")) {
             ps.setString(1, ventaId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {

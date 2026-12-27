@@ -56,7 +56,7 @@ import java.util.Set;
 public class SurtidoService {
 
     public enum FormaPago {
-        EFECTIVO("Efectivo"), CREDITO("Crédito");
+        EFECTIVO("De contado"), CREDITO("Crédito");
 
         private final String nombre;
 
@@ -147,15 +147,39 @@ public class SurtidoService {
     }
 
     /** Precio interno que tendría una línea con este costo (para mostrarlo antes de registrar). */
-    public PrecioInterno precioInterno(Sucursal sucursal, ProductoCatalogo producto, long costoCentavos) {
-        return database.con(c -> precioInterno(c, sucursal.id(), producto, costoCentavos));
+    public PrecioInterno precioInterno(Sucursal sucursal, ProductoCatalogo producto, BigDecimal cantidad,
+                                       long costoCentavos) {
+        return database.con(c -> precioInterno(c, sucursal.id(), producto, costoCentavos,
+                costoPromedio(lotes.deProducto(c, producto.id(), almacen.almacenId()), cantidad)));
     }
 
+    /**
+     * Lo que cuesta la cantidad con el promedio de lo que queda en el almacén (pesa más el lote que tiene más). Así la
+     * tienda paga parejo aunque unos lotes hayan salido más caros que otros. 0 si no hay de dónde sacarlo.
+     */
+    static long costoPromedio(List<LoteRepository.Lote> enAlmacen, BigDecimal cantidad) {
+        BigDecimal hay = BigDecimal.ZERO;
+        BigDecimal valor = BigDecimal.ZERO;
+        for (LoteRepository.Lote l : enAlmacen) {
+            // Lo que entró sin costo (regalado o sin capturar) bajaría el precio de todo lo demás.
+            if (l.existencia().signum() > 0 && l.costoUnitarioCentavos() > 0) {
+                hay = hay.add(l.existencia());
+                valor = valor.add(l.existencia().multiply(BigDecimal.valueOf(l.costoUnitarioCentavos())));
+            }
+        }
+        return hay.signum() == 0 ? 0 : valor.multiply(cantidad).divide(hay, 0, RoundingMode.HALF_UP).longValue();
+    }
+
+    /**
+     * Con ganancia configurada se calcula sobre el promedio, y nunca se cobra menos de lo que de verdad costó. Sin
+     * ganancia, la tienda paga exactamente lo que costó.
+     */
     private PrecioInterno precioInterno(Connection c, String sucursalId, ProductoCatalogo producto,
-                                        long costoCentavos) throws SQLException {
+                                        long costoCentavos, long costoPromedio) throws SQLException {
         Optional<ReglaPrecio> regla = precios.reglaAplicable(c, canal(c, sucursalId), producto.id(),
                 producto.categoriaId(), null, sucursalId, LocalDate.now());
-        return new PrecioInterno(PreciosService.precio(regla, costoCentavos), regla.orElse(null));
+        long importe = PreciosService.precio(regla, regla.isPresent() && costoPromedio > 0 ? costoPromedio : costoCentavos);
+        return new PrecioInterno(regla.isPresent() ? Math.max(importe, costoCentavos) : importe, regla.orElse(null));
     }
 
     /** Costo de la cantidad según los lotes del almacén (primero el más antiguo). */
@@ -385,7 +409,7 @@ public class SurtidoService {
         Permisos.exigirAdministrador(quien, "surtir sucursales");
         String surtidoId = Ids.nuevo();
         database.enTransaccion(c -> {
-            registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of(), envioCentavos);
+            registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of(), envioCentavos, true);
             LlegadaSurtidoService.guardarEncargados(c, surtidoId, encargados, quien);
             return null;
         });
@@ -415,16 +439,17 @@ public class SurtidoService {
     /**
      * Registra el surtido dentro de una transacción ya abierta.
      *
+     * @param seCobra    si la tienda queda debiendo esta mercancía (también la de contado, hasta que se confirme su pago)
      * @param lotesFijos producto → entrada del almacén de la que debe salir; los demás salen de la más antigua
      */
     void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
-                   Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos) throws SQLException {
-        registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, lotesFijos, 0);
+                   Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos, boolean seCobra) throws SQLException {
+        registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, lotesFijos, 0, seCobra);
     }
 
     private void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas,
                            String notas, Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos,
-                           long envioCentavos) throws SQLException {
+                           long envioCentavos, boolean seCobra) throws SQLException {
         String folio = bitacora.siguienteFolio(c, AccionBitacora.SURTIDO.prefijo(), dispositivoId);
         ReglaPrecio.Canal canal = canal(c, sucursal.id());
         List<long[]> totales = new ArrayList<>();
@@ -438,7 +463,10 @@ public class SurtidoService {
                     l.cantidad(), lotesFijos.get(l.producto().id()));
             long costo = salidas.stream().mapToLong(AlmacenService.SalidaLote::costoCentavos).sum();
             long venta = valorVenta(l.producto(), l.cantidad(), l.precios());
-            PrecioInterno interno = precioInterno(c, sucursal.id(), l.producto(), costo);
+            PrecioInterno interno = precioInterno(c, sucursal.id(), l.producto(), costo,
+                    // De tienda a tienda sale una entrada en particular: se cobra con su costo, no con el promedio.
+                    lotesFijos.containsKey(l.producto().id()) ? 0
+                            : costoPromedio(lotes.deProducto(c, l.producto().id(), almacen.almacenId()), l.cantidad()));
             salidasPorLinea.add(salidas);
             totales.add(new long[]{costo, venta});
             internos.add(interno);
@@ -509,7 +537,8 @@ public class SurtidoService {
             }
         }
         // Lo que la sucursal debe es el precio interno (costo + margen de bodega), no el valor al público.
-        if (formaPago == FormaPago.CREDITO && internoTotal > 0) {
+        // De contado también queda por cobrar: nadie la da por pagada hasta que la sede confirma que recibió el dinero.
+        if (seCobra && internoTotal > 0) {
             CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, sucursal.id(), "CARGO", "SURTIDO", internoTotal,
                     surtidoId, surtidoId, null, quien.id());
         }

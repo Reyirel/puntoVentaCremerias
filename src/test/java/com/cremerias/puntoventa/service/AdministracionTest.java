@@ -109,6 +109,15 @@ class AdministracionTest {
                 List.of(new Pago(MetodoPago.EFECTIVO, total, null)), sesion, turno);
     }
 
+    /** La sucursal confirma todo lo que le mandaron: hasta entonces no se puede vender. */
+    private void recibirTodo() {
+        for (var p : admin.recepciones().pendientes(matriz.id(), administrador)) {
+            admin.recepciones().recibir(com.cremerias.puntoventa.util.Ids.nuevo(), p.surtidoId(), p.lineas().stream()
+                    .map(l -> new com.cremerias.puntoventa.service.admin.RecepcionSurtidoService.LineaRecibida(
+                            l.surtidoDetalleId(), l.enviada())).toList(), null, administrador);
+        }
+    }
+
     @Test
     void elSurtidoSaleDelLoteMasAntiguoYSeCargaAlCredito() {
         ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
@@ -155,6 +164,7 @@ class AdministracionTest {
                     List.of(new SurtidoService.Linea(queso, new BigDecimal("5"), Map.of(kilo, precio))),
                     null, administrador, null);
         }
+        recibirTodo();
         var promedio = admin.surtidos().preciosPromedio(matriz.id(), queso.id());
         assertEquals(3, promedio.lotes());
         assertTrue(promedio.conExistencia());
@@ -212,6 +222,12 @@ class AdministracionTest {
         admin.surtidos().registrar(matriz, SurtidoService.FormaPago.EFECTIVO,
                 List.of(new SurtidoService.Linea(queso, new BigDecimal("10"), Map.of(queso.principal().id(), 21000L))),
                 null, administrador, null);
+        // Mientras va en camino no se vende, y se dice por qué.
+        assertEquals(0, new BigDecimal("25").compareTo(articulo("queso oaxaca").existencia()));
+        assertTrue(catalogo.porQueNoSeVende(queso.id()).contains("Recepción"));
+        recibirTodo();
+        assertEquals(0, new BigDecimal("35").compareTo(articulo("queso oaxaca").existencia()));
+        assertEquals("", catalogo.porQueNoSeVende(queso.id()));
         assertEquals(19000, articulo("queso oaxaca").precioCentavos()); // lote anterior (25 kg a $190)
 
         Sesion cajero = entrar("cajero", "cajero123");
@@ -220,6 +236,86 @@ class AdministracionTest {
                 List.of(new Pago(MetodoPago.EFECTIVO, 600000, null)), cajero, turno);
         assertEquals(25 * 19000 + 21000, ticket.totalCentavos());
         assertEquals(21000, articulo("queso oaxaca").precioCentavos()); // ya se agotó el lote viejo
+    }
+
+    @Test
+    void loCaducadoNoSeVende() {
+        ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
+        String lote = db.con(c -> new com.cremerias.puntoventa.repository.LoteRepository()
+                .deProducto(c, leche.id(), matriz.id()).getFirst().id());
+        var fechas = new com.cremerias.puntoventa.repository.CaducidadRepository();
+        db.enTransaccion(c -> {
+            fechas.poner(c, lote, LocalDate.now(), administrador.id());
+            return null;
+        });
+        assertEquals(0, new BigDecimal("48").compareTo(articulo("leche entera 1 l").existencia())); // hoy todavía sirve
+        db.enTransaccion(c -> {
+            fechas.poner(c, lote, LocalDate.now().minusDays(1), administrador.id());
+            return null;
+        });
+        assertEquals(0, articulo("leche entera 1 l").existencia().signum());
+        assertTrue(catalogo.porQueNoSeVende(leche.id()).contains("caducó"));
+        Sesion cajero = entrar("cajero", "cajero123");
+        Turno turno = caja.abrir(cajero, 0);
+        assertThrows(RuntimeException.class, () -> vender(cajero, turno, "leche entera 1 l", "1"));
+    }
+
+    @Test
+    void loDeContadoSeDebeHastaQueLaSedeConfirmaElPagoDeLaCaja() {
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        admin.surtidos().registrar(matriz, SurtidoService.FormaPago.EFECTIVO,
+                List.of(new SurtidoService.Linea(queso, new BigDecimal("10"), Map.of(queso.principal().id(), 21000L))),
+                null, administrador, null);
+        assertEquals(133000, admin.credito().saldo(matriz.id()));
+
+        Sesion supervisor = entrar("supervisor", "super123");
+        Turno turno = caja.abrir(supervisor, 200000);
+        for (long monto : new long[]{100000, 50000}) {
+            caja.registrarMovimiento(turno, CajaService.TipoMovimiento.RETIRO, monto,
+                    com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO, supervisor.usuario(), null);
+        }
+        assertEquals(133000, admin.credito().saldo(matriz.id())); // aún no lo recibe nadie
+        assertEquals(50000, caja.resumen(turno).efectivoEsperado());
+        var pagos = admin.credito().porConfirmar(List.of(matriz), administrador);
+        assertEquals(2, pagos.size());
+        assertThrows(RuntimeException.class, () -> admin.credito().confirmar(pagos.getFirst(), supervisor.usuario()));
+
+        assertEquals(33000, admin.credito().confirmar(pagos.getFirst(), administrador).saldoNuevo());
+        assertThrows(IllegalStateException.class, () -> admin.credito().confirmar(pagos.getFirst(), administrador));
+        // Mandó de más: solo se abona lo que debía.
+        var ultimo = admin.credito().confirmar(pagos.getLast(), administrador);
+        assertEquals(33000, ultimo.montoCentavos());
+        assertEquals(0, ultimo.saldoNuevo());
+        assertTrue(admin.credito().porConfirmar(List.of(matriz), administrador).isEmpty());
+
+        // Uno que ya se había abonado a mano se quita sin mover el saldo.
+        caja.registrarMovimiento(turno, CajaService.TipoMovimiento.RETIRO, 1000,
+                com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO, supervisor.usuario(), null);
+        var otro = admin.credito().porConfirmar(List.of(matriz), administrador).getFirst();
+        assertThrows(IllegalStateException.class, () -> admin.credito().confirmar(otro, administrador));
+        admin.credito().descartar(otro, administrador);
+        assertTrue(admin.credito().porConfirmar(List.of(matriz), administrador).isEmpty());
+        assertEquals(0, admin.credito().saldo(matriz.id()));
+    }
+
+    @Test
+    void elBonoPorKilosPuedeSumarTodoLoVendido() {
+        Sesion cajero = entrar("cajero", "cajero123");
+        Turno turno = caja.abrir(cajero, 0);
+        var comisiones = admin.comisiones();
+        comisiones.guardar(new com.cremerias.puntoventa.service.admin.ComisionService.Regla(null, null, "Kilos",
+                com.cremerias.puntoventa.service.admin.ComisionService.Tipo.META_CANTIDAD,
+                com.cremerias.puntoventa.service.admin.ComisionService.Medida.GRAMOS, null, null, null,
+                new BigDecimal("2500"), 0, 5000, com.cremerias.puntoventa.service.admin.ComisionService.Periodo.DIARIO,
+                null, null, null, null, true), administrador);
+        vender(cajero, turno, "queso oaxaca", "2");
+        LocalDate hoy = LocalDate.now();
+        assertTrue(comisiones.calcular(hoy, hoy).isEmpty());
+        vender(cajero, turno, "queso panela", "1");
+        var ganadas = comisiones.calcular(hoy, hoy);
+        assertEquals(1, ganadas.size());
+        assertEquals(5000, ganadas.getFirst().comisionCentavos());
+        assertTrue(ganadas.getFirst().regla().descripcion().contains("todos los productos"));
     }
 
     @Test
@@ -261,7 +357,7 @@ class AdministracionTest {
         assertEquals(1, pendientes.size()); // no se duplica
         OrdenRepository.Orden orden = pendientes.getFirst();
         assertTrue(orden.folio().startsWith("ORD-"));
-        assertEquals(0, new BigDecimal("15").compareTo(orden.cantidadSugerida()));
+        assertEquals(0, new BigDecimal("16").compareTo(orden.cantidadSugerida())); // lo que falta hoy, no al pedirse
 
         Map<String, Long> precios = admin.surtidos().preciosSugeridos(matriz.id(), leche.id());
         assertEquals(2800L, precios.get(leche.principal().id()));
@@ -358,7 +454,7 @@ class AdministracionTest {
     }
 
     @Test
-    void elHorarioBloqueaYSoloAdminOSupervisorDanAcceso() {
+    void elHorarioBloqueaYSoloElAdministradorDaAcceso() {
         Usuario cajero = admin.usuarios().listar().stream().map(f -> f.usuario())
                 .filter(u -> u.usuario().equals("cajero")).findFirst().orElseThrow();
         List<HorarioDia> semana = new ArrayList<>();
@@ -396,9 +492,10 @@ class AdministracionTest {
                 auth.iniciarSesion("cajero", "cajero123".toCharArray(), ModoConexion.OFFLINE));
         assertTrue(otro.mensaje().contains("salió antes de su hora de descanso"));
 
-        // El supervisor de la misma sucursal también puede dar acceso.
+        // Ni el supervisor de la misma sucursal: solo el administrador.
         Usuario supervisor = entrar("supervisor", "super123").usuario();
-        auth.accesos().autorizar(otro.bloqueoId(), supervisor);
+        assertThrows(IllegalStateException.class, () -> auth.accesos().autorizar(otro.bloqueoId(), supervisor));
+        auth.accesos().autorizar(otro.bloqueoId(), administrador);
         assertInstanceOf(ResultadoLogin.Exitoso.class,
                 auth.iniciarSesion("cajero", "cajero123".toCharArray(), ModoConexion.OFFLINE));
     }

@@ -16,7 +16,7 @@ import java.util.Optional;
  *   <li>Al salir: se bloquea (para su siguiente entrada) si sale antes de su descanso o, después
  *       del descanso, antes de su hora de salida.</li>
  * </ul>
- * El bloqueo se levanta solo cuando un administrador (o un supervisor) da el permiso.
+ * El bloqueo se levanta solo cuando un administrador da el permiso.
  */
 public final class ReglasHorario {
 

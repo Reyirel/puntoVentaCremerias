@@ -28,6 +28,20 @@ public class LoteRepository {
             FROM lotes l
             LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
             """;
+    /** Un surtido que la sucursal todavía no recibe: la mercancía va en camino. */
+    static final String EN_CAMINO = """
+            EXISTS (SELECT 1 FROM surtidos t WHERE l.origen = 'SURTIDO' AND t.id = l.referencia_id
+                      AND t.requiere_recepcion = 1
+                      AND NOT EXISTS (SELECT 1 FROM recepciones_surtido r WHERE r.surtido_id = t.id)
+                      AND NOT EXISTS (SELECT 1 FROM cancelaciones_surtido x WHERE x.surtido_id = t.id))""";
+    private static final String PARA_VENDER = """
+            SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
+                   CASE WHEN EXISTS (SELECT 1 FROM caducidades_lote k WHERE k.id = l.id AND k.caduca_el < ?) THEN 0
+                        WHEN %s THEN 0 ELSE COALESCE(e.existencia, 0) END AS existencia,
+                   l.costo_unitario_centavos, l.fecha_ingreso
+            FROM lotes l
+            LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
+            """.formatted(EN_CAMINO);
     /** Primero en entrar, primero en salir. */
     private static final String ORDEN_PEPS = " ORDER BY l.fecha_ingreso, l.creado_en, l.id";
 
@@ -38,6 +52,23 @@ public class LoteRepository {
     public List<Lote> deProducto(Connection c, String productoId, String sucursalId) throws SQLException {
         return consultar(c, SELECT + " WHERE l.producto_id = ? AND l.sucursal_id = ?" + ORDEN_PEPS,
                 productoId, sucursalId);
+    }
+
+    /**
+     * Los lotes de una sucursal como los ve la caja: lo que viene en camino (nadie lo ha recibido) y lo caducado
+     * cuentan como cero. Siguen en la lista para que el producto conserve su precio y se diga por qué no se vende.
+     */
+    public List<Lote> paraVender(Connection c, String productoId, String sucursalId) throws SQLException {
+        return consultar(c, PARA_VENDER + " WHERE l.producto_id = ? AND l.sucursal_id = ?" + ORDEN_PEPS,
+                hoy(), productoId, sucursalId);
+    }
+
+    public List<Lote> paraVenderEnSucursal(Connection c, String sucursalId) throws SQLException {
+        return consultar(c, PARA_VENDER + " WHERE l.sucursal_id = ?" + ORDEN_PEPS, hoy(), sucursalId);
+    }
+
+    private static String hoy() {
+        return java.time.LocalDate.now().toString();
     }
 
     /** Precios por presentación de todos los lotes de una sucursal: lote → (presentación → precio). */
@@ -101,6 +132,30 @@ public class LoteRepository {
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return ProductoRepository.decimal(rs, 1);
+            }
+        }
+    }
+
+    /** De un producto que «no hay» en la caja: lo que sí está, pero no se puede vender todavía o ya no. */
+    public record Detenido(boolean enCamino, boolean caducado) {
+    }
+
+    public Map<String, Detenido> detenidos(Connection c, String sucursalId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT l.producto_id, MAX(%s), MAX(COALESCE(k.caduca_el < ?, 0))
+                FROM lotes l JOIN v_existencias_lote e ON e.lote_id = l.id
+                LEFT JOIN caducidades_lote k ON k.id = l.id
+                WHERE l.sucursal_id = ? AND e.existencia > 0 GROUP BY l.producto_id""".formatted(EN_CAMINO))) {
+            ps.setString(1, hoy());
+            ps.setString(2, sucursalId);
+            try (ResultSet rs = ps.executeQuery()) {
+                Map<String, Detenido> detenidos = new HashMap<>();
+                while (rs.next()) {
+                    if (rs.getBoolean(2) || rs.getBoolean(3)) {
+                        detenidos.put(rs.getString(1), new Detenido(rs.getBoolean(2), rs.getBoolean(3)));
+                    }
+                }
+                return detenidos;
             }
         }
     }

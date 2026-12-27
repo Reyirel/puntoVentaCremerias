@@ -51,7 +51,8 @@ public class AvisosPagina extends Pagina {
                               int diferencias, int sinCodigo, int sinCategoria, int sinCosto,
                               int porAcabarse, int porCaducar,
                               List<com.cremerias.puntoventa.service.admin.ReportesService.PagoPendiente> pagos,
-                              List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas) {
+                              List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas,
+                              int pagosTienda) {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
@@ -215,7 +216,8 @@ public class AvisosPagina extends Pagina {
                 a.admin().caducidades().porCaducar(a.usuario(), java.time.LocalDate.now(),
                         com.cremerias.puntoventa.service.admin.CaducidadService.DIAS_DE_AVISO),
                 a.admin().reportes().pagosPendientes(a.usuario(), java.time.LocalDate.now()),
-                com.cremerias.puntoventa.service.admin.EscritosDosFormas.buscar(a.admin().productos().listar())), p -> {
+                com.cremerias.puntoventa.service.admin.EscritosDosFormas.buscar(a.admin().productos().listar()),
+                a.admin().credito().porConfirmar(a.admin().sucursales().tiendas(), a.usuario()).size()), p -> {
                     ultimos = p;
                     pintar(p);
                 },
@@ -289,6 +291,11 @@ public class AvisosPagina extends Pagina {
         if (!p.ordenes().isEmpty()) {
             t.add(new Tarea(Grupo.URGENTE, p.ordenes().size(), palabra(p.ordenes().size(), "sucursal pide mercancía",
                     "pedidos de mercancía de las sucursales"), "Surtir", () -> a.irA().accept("ordenes")));
+        }
+        if (p.pagosTienda() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, p.pagosTienda(), palabra(p.pagosTienda(),
+                    "tienda mandó dinero: confirma si lo recibiste", "pagos de las tiendas: confirma si los recibiste"),
+                    "Confirmar", () -> a.irA().accept("credito")));
         }
         if (p.diferencias() > 0) {
             t.add(new Tarea(Grupo.URGENTE, p.diferencias(), palabra(p.diferencias(), "cosa no llegó bien en un surtido",
@@ -528,7 +535,7 @@ public class AvisosPagina extends Pagina {
         VBox panel = Ui.panel("Accesos bloqueados por horario · " + bloqueos.size(),
                 "El sistema no los dejó entrar porque intentaron fuera de su horario. Si está bien que trabajen, "
                         + "pulsa «Dar acceso»: podrán entrar una vez. Si no, no hagas nada. "
-                        + "También puede dárselo un supervisor de su sucursal.", null, lista);
+                        + "Solo tú puedes darlo.", null, lista);
         quitarRelleno(panel);
         return panel;
     }

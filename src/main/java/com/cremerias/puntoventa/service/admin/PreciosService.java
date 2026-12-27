@@ -57,6 +57,18 @@ public class PreciosService {
     public record DatosEscala(String productoId, String presentacionId, String sucursalId, Escala.Nivel nivel,
                               BigDecimal cantidadMinima, Escala.Tipo tipo, BigDecimal descuentoPct, Long precioCentavos,
                               LocalDate desde, LocalDate hasta) {
+
+        /** Precio especial desde la primera pieza, del primer al último día. */
+        public static DatosEscala promocion(String productoId, String presentacionId, String sucursalId,
+                                            Escala.Tipo tipo, BigDecimal descuentoPct, Long precioCentavos,
+                                            LocalDate desde, LocalDate hasta) {
+            return new DatosEscala(productoId, presentacionId, sucursalId, Escala.Nivel.PROMOCION,
+                    Escala.DESDE_LA_PRIMERA, tipo, descuentoPct, precioCentavos, desde, hasta);
+        }
+    }
+
+    /** Lo que se vendería por debajo de su costo con una promoción (de una pieza o un kilo). */
+    public record Perdida(String producto, String sucursal, long costoCentavos, long precioCentavos) {
     }
 
     /** Precio de un canal para un producto: costo base actual del almacén, regla aplicada y precio por presentación. */
@@ -207,7 +219,8 @@ public class PreciosService {
                     continue;
                 }
                 List<LoteRepository.Lote> suyos = porProducto.getOrDefault(p.id(), List.of());
-                long costo = suyos.stream().filter(l -> l.existencia().signum() > 0).findFirst()
+                long promedio = canal == ReglaPrecio.Canal.PUBLICO ? 0 : SurtidoService.costoPromedio(suyos, BigDecimal.ONE);
+                long costo = promedio > 0 ? promedio : suyos.stream().filter(l -> l.existencia().signum() > 0).findFirst()
                         .or(() -> suyos.isEmpty() ? Optional.empty() : Optional.of(suyos.getLast()))
                         .map(LoteRepository.Lote::costoUnitarioCentavos).orElse(0L);
                 Optional<ReglaPrecio> general = elegir(reglas, p.id(), p.categoriaId(), null, sucursalId, dia);
@@ -233,8 +246,65 @@ public class PreciosService {
 
     // ================================================================== escalas
 
+    /** Precios de mayoreo, sin las promociones. */
     public List<Escala> escalas() {
-        return database.con(precios::escalas);
+        return database.con(precios::escalas).stream().filter(e -> !e.esPromocion()).toList();
+    }
+
+    /** Promociones, primero las que terminan más tarde. */
+    public List<Escala> promociones() {
+        return database.con(precios::escalas).stream().filter(Escala::esPromocion)
+                .sorted(Comparator.comparing(Escala::activo).thenComparing(Escala::vigenteHasta).reversed()).toList();
+    }
+
+    /** Cuánto se ha vendido con cada promoción (por su id), ya sin cancelaciones ni devoluciones. */
+    public Map<String, Long> vendidoEnPromocion() {
+        return database.con(c -> {
+            Map<String, Long> vendido = new HashMap<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT e.id, SUM(d.importe_centavos - COALESCE((SELECT SUM(y.importe_centavos)
+                           FROM devolucion_venta_detalle y WHERE y.venta_detalle_id = d.id), 0))
+                    FROM escalas_precio e JOIN venta_detalle d ON d.escala_id = e.id JOIN ventas v ON v.id = d.venta_id
+                    WHERE e.cantidad_minima <= 0.001 AND v.estado = 'COMPLETADA' GROUP BY e.id""");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    vendido.put(rs.getString(1), rs.getLong(2));
+                }
+            }
+            return vendido;
+        });
+    }
+
+    /** El peor caso de lo que hoy hay en las tiendas que se vendería por debajo de su costo; vacío si no se pierde. */
+    public Optional<Perdida> pierdeCon(DatosEscala d) {
+        return database.con(c -> {
+            Perdida peor = null;
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT p.nombre || CASE WHEN pr.es_principal THEN '' ELSE ' · ' || pr.nombre END, s.nombre,
+                           l.costo_unitario_centavos * pr.factor, lp.precio_centavos
+                    FROM lotes l JOIN v_existencias_lote x ON x.lote_id = l.id JOIN lote_precios lp ON lp.lote_id = l.id
+                    JOIN presentaciones pr ON pr.id = lp.presentacion_id JOIN productos p ON p.id = l.producto_id
+                    JOIN sucursales s ON s.id = l.sucursal_id
+                    WHERE l.producto_id = ?1 AND x.existencia > 0 AND pr.activo = 1 AND l.costo_unitario_centavos > 0
+                      AND (?2 IS NULL OR pr.id = ?2) AND (?3 IS NULL OR s.id = ?3)""")) {
+                ps.setString(1, d.productoId());
+                ps.setString(2, vacio(d.presentacionId()));
+                ps.setString(3, vacio(d.sucursalId()));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        long costo = Math.round(rs.getDouble(3));
+                        long normal = rs.getLong(4);
+                        long precio = d.tipo() == Escala.Tipo.PRECIO_FIJO ? Math.min(normal, d.precioCentavos())
+                                : Math.round(normal * (100 - d.descuentoPct().doubleValue()) / 100);
+                        if (precio < costo && (peor == null
+                                || costo - precio > peor.costoCentavos() - peor.precioCentavos())) {
+                            peor = new Perdida(rs.getString(1), rs.getString(2), costo, precio);
+                        }
+                    }
+                }
+            }
+            return Optional.ofNullable(peor);
+        });
     }
 
     public List<Escala> escalasDeProducto(String productoId) {
@@ -255,7 +325,8 @@ public class PreciosService {
                     d.tipo() == Escala.Tipo.DESCUENTO_PCT ? d.descuentoPct() : null,
                     d.tipo() == Escala.Tipo.PRECIO_FIJO ? d.precioCentavos() : null, d.desde(), d.hasta(), true);
             List<Escala> mismoAlcance = precios.escalasDeProducto(c, d.productoId()).stream()
-                    .filter(e -> e.activo() && Objects.equals(e.presentacionId(), nueva.presentacionId())
+                    .filter(e -> e.activo() && e.esPromocion() == nueva.esPromocion()
+                            && Objects.equals(e.presentacionId(), nueva.presentacionId())
                             && Objects.equals(e.sucursalId(), nueva.sucursalId())
                             && seCruzan(e.vigenteDesde(), e.vigenteHasta(), nueva.vigenteDesde(), nueva.vigenteHasta()))
                     .toList();
@@ -263,8 +334,9 @@ public class PreciosService {
             precios.insertarEscala(c, nueva, quien.id());
             ProductoCatalogo producto = productos.porId(c, d.productoId()).orElseThrow();
             bitacora.registrar(c, AccionBitacora.ESCALA_PRECIO_GUARDADA, quien, dispositivoId, "escalas_precio",
-                    nueva.id(), producto.nombre() + ": " + d.nivel().nombre() + " desde "
-                            + Cantidades.formatear(producto.unidad(), d.cantidadMinima()) + " · " + valor(nueva),
+                    nueva.id(), producto.nombre() + ": " + (nueva.esPromocion() ? "promoción del " + EnPalabras.fecha(d.desde())
+                            + " al " + EnPalabras.fecha(d.hasta()) : d.nivel().nombre() + " desde "
+                            + Cantidades.formatear(producto.unidad(), d.cantidadMinima())) + " · " + valor(nueva),
                     folio);
             return folio;
         });
@@ -275,8 +347,8 @@ public class PreciosService {
         return database.enTransaccion(c -> {
             precios.desactivarEscala(c, escala.id());
             return bitacora.registrar(c, AccionBitacora.ESCALA_PRECIO_DESACTIVADA, quien, dispositivoId,
-                    "escalas_precio", escala.id(), "Escala " + escala.folio() + " desactivada: "
-                            + escala.nivel().nombre() + " · " + valor(escala));
+                    "escalas_precio", escala.id(), (escala.esPromocion() ? "" : "Escala " + escala.folio()
+                            + " desactivada: ") + escala.nivel().nombre() + (escala.esPromocion() ? " terminada" : "") + " · " + valor(escala));
         });
     }
 
@@ -286,6 +358,10 @@ public class PreciosService {
      */
     static void validarContraOtras(Escala nueva, List<Escala> mismoAlcance) {
         for (Escala otra : mismoAlcance) {
+            if (nueva.esPromocion()) {
+                throw new IllegalArgumentException("Ese producto ya tiene una promoción en esos días (hasta el "
+                        + EnPalabras.fecha(otra.vigenteHasta()) + "). Termínala primero.");
+            }
             if (otra.nivel() == nueva.nivel()) {
                 throw new IllegalArgumentException("Ya hay una escala de " + nueva.nivel().nombre().toLowerCase()
                         + " para ese alcance y fechas (folio " + otra.folio() + "). Desactívala primero.");
@@ -340,6 +416,13 @@ public class PreciosService {
         }
         if (d.cantidadMinima() == null || d.cantidadMinima().signum() <= 0) {
             throw new IllegalArgumentException("La cantidad mínima debe ser mayor a cero.");
+        }
+        if (d.nivel() == Escala.Nivel.PROMOCION) {
+            if (d.hasta() == null || d.hasta().isBefore(LocalDate.now())) {
+                throw new IllegalArgumentException("Una promoción necesita su último día, de hoy en adelante.");
+            }
+        } else if (d.cantidadMinima().compareTo(Escala.DESDE_LA_PRIMERA) <= 0) {
+            throw new IllegalArgumentException("Para bajar el precio desde la primera pieza usa una promoción.");
         }
         if (d.tipo() == null) {
             throw new IllegalArgumentException("Elige descuento o precio fijo.");

@@ -108,7 +108,7 @@ public class AdminController implements ConMenuLateral {
         opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
                 "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
         opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new,
-                "cargas, celular del chofer, vehículos, chequeo");
+                "cargas, celular del chofer, vehículos, chequeo, gasolina, combustible");
         junto("rutas", "rutas", "Rutas y camiones", null, "");
         junto("rutas", "distribuidores", "Choferes", DistribuidoresPagina::new,
                 "distribuidores, encargados, almacenistas, PIN");
@@ -118,7 +118,7 @@ public class AdminController implements ConMenuLateral {
         opcion("productos", "Productos", "mdi2p-package-variant-closed", ProductosPagina::new,
                 "catálogo, categorías, presentaciones, códigos de barras, temporada, dónde se vende");
         opcion("precios", "Cambiar precios", "mdi2p-percent-outline", PreciosPagina::new,
-                "ganancia, utilidad, canales, mayoreo, descuentos");
+                "ganancia, utilidad, canales, mayoreo, descuentos, promociones, ofertas");
         opcion("productos-sucursal", "Productos por sucursal", "mdi2v-view-list-outline", ProductosSucursalPagina::new,
                 "existencias de una sucursal, límites, mínimos, máximos, rotación");
         menu.grupo("Ventas y dinero");
@@ -146,7 +146,7 @@ public class AdminController implements ConMenuLateral {
         junto("indicadores", "cierre", "Fin de mes", CierreMesPagina::new,
                 "proyección, pronóstico, va a alcanzar, faltará dinero, cierre del mes");
         junto("indicadores", "mayoreo", "Mayoreo", MayoreoPagina::new,
-                "ventas por volumen, descuentos por cantidad, súper mayoreo");
+                "ventas por volumen, descuentos por cantidad");
         // Lo que se hace de vez en cuando: plegado para que el menú no abrume.
         menu.grupo("Configuración", true);
         opcion("sucursales", "Sucursales", "mdi2s-storefront-outline", SucursalesPagina::new,

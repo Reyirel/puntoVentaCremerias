@@ -233,8 +233,8 @@ public class Navegador {
             return true;
         }
         com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(dialogos, "¿Salir antes de tu hora?",
-                "Según tu horario puedes salir a las " + hora.get() + ". Si sales ahora, para volver a entrar un "
-                        + "supervisor o el administrador tendrá que darte acceso.", accion, true, seguir);
+                "Según tu horario puedes salir a las " + hora.get() + ". Si sales ahora, para volver a entrar "
+                        + "el administrador tendrá que darte acceso.", accion, true, seguir);
         return false;
     }
 

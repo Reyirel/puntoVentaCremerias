@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-t";
+    static final String EDICION = "2026-12-26-v";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -38,20 +38,26 @@ final class Novedades {
         Novedad fondo = new Novedad("mdi2c-cash-multiple", "Di con cuánto empiezas",
                 "Al abrir tu turno escribes el dinero que hay para dar cambio. La siguiente vez ya sale escrito.");
         if (rol == Rol.SUPERVISOR) {
-            return List.of(new Novedad("mdi2t-truck-check-outline", "Recibir: también lo que llegó de más",
+            return List.of(new Novedad("mdi2t-truck-check-outline", "Primero recibe, luego vende",
+                    "Lo que manda el almacén se puede vender cuando lo confirmas en «Recepción»."),
+                    new Novedad("mdi2c-cash-clock", "Pagarle al almacén desde la caja",
+                    "En «Efectivo» (F6) elige «Pago al almacén». La sede confirma cuando lo recibe."),
+                    new Novedad("mdi2t-truck-check-outline", "Recibir: también lo que llegó de más",
                     "Anota lo que sobró o lo que no venía, y agrega fotos si algo llegó mal. La sede principal decide."), fondo, corte, new Novedad("mdi2s-storefront-outline", "Las existencias las corrige la sede",
                     "Si algo no cuadra o se echó a perder, avisa a la sede principal. Tú vendes, recibes, devuelves y "
-                            + "haces cortes."), entrar, coma, buscar, deshacer);
+                            + "haces cortes."), entrar, buscar);
         }
         if (rol != Rol.ADMINISTRADOR) {
             return List.of(fondo, corte, entrar, coma, buscar, deshacer);
         }
         // Pocas y que cambian el día: una lista larga nadie la lee. Lo demás está en «¿Cómo se usa?» de cada pantalla.
         return List.of(
+                new Novedad("mdi2c-cash-clock", "Confirma lo que te pagan las tiendas",
+                        "Lo de contado también queda por cobrar. En «Lo que deben» pulsa «Ya lo recibí» y baja solo."),
                 new Novedad("mdi2t-trending-up", "Si subió el costo, te avisa al surtir",
                         "Te dice qué precio sería con tu ganancia y lo pones con un botón. Tú decides."),
-                new Novedad("mdi2e-eye-off-outline", "Deshabilita en vez de eliminar",
-                        "Cualquier producto se puede deshabilitar: deja de venderse y surtirse, y conserva su historia."),
+                new Novedad("mdi2t-tag-heart-outline", "Promociones por unos días",
+                        "En «Cambiar precios», pestaña «Promociones». Al terminar, el precio normal vuelve solo."),
                 new Novedad("mdi2t-truck-check-outline", "Lo que no llegó bien",
                         "La tienda anota lo que faltó o sobró y manda fotos. Tú decides en «Surtir sucursales»."),
                 new Novedad("mdi2c-calendar-clock", "Que nada se eche a perder",

@@ -385,7 +385,8 @@ public class RecepcionSurtidoService {
                     SELECT d.id, t.id, t.folio, t.sucursal_id, s.nombre, p.nombre, p.unidad, d.diferencia,
                            l.costo_unitario_centavos,
                            COALESCE(sd.importe_interno_centavos, sd.costo_total_centavos) AS interno, sd.cantidad,
-                           t.forma_pago, a.decision, a.folio, d.motivo
+                           EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = t.id AND k.tipo = 'CARGO'),
+                           a.decision, a.folio, d.motivo
                     FROM recepcion_surtido_detalle d
                     JOIN recepciones_surtido r ON r.id = d.recepcion_id
                     JOIN surtidos t ON t.id = r.surtido_id
@@ -407,7 +408,7 @@ public class RecepcionSurtidoService {
                         String decision = rs.getString(13);
                         lista.add(new Diferencia(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                                 rs.getString(5), rs.getString(6), unidad, cantidad, costo, interno,
-                                "CREDITO".equals(rs.getString(12)), decision == null ? null : Decision.valueOf(decision),
+                                rs.getBoolean(12), decision == null ? null : Decision.valueOf(decision),
                                 rs.getString(14), "DANADO".equals(rs.getString(15)) ? Motivo.DANADO : Motivo.NO_LLEGO));
                     }
                     return lista;
@@ -537,21 +538,19 @@ public class RecepcionSurtidoService {
                 }
             }
             long acreditado = 0;
-            if ("CREDITO".equals(surtido.formaPago())) {
-                long cargo = 0;
-                try (PreparedStatement ps = c.prepareStatement("""
-                        SELECT COALESCE(SUM(monto_centavos), 0) FROM movimientos_credito
-                        WHERE surtido_id = ? AND tipo = 'CARGO'""")) {
-                    ps.setString(1, surtidoId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        rs.next();
-                        cargo = rs.getLong(1);
-                    }
+            long cargo = 0;
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT COALESCE(SUM(monto_centavos), 0) FROM movimientos_credito
+                    WHERE surtido_id = ? AND tipo = 'CARGO'""")) {
+                ps.setString(1, surtidoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    cargo = rs.getLong(1);
                 }
-                acreditado = CreditoService.notaDeCredito(c, bitacora, dispositivoId, surtido.sucursalId(),
-                        surtido.sucursal(), CreditoService.Concepto.CANCELACION, cargo, surtidoId, cancelacionId,
-                        "Cancelación del surtido " + surtido.folio(), quien);
             }
+            acreditado = CreditoService.notaDeCredito(c, bitacora, dispositivoId, surtido.sucursalId(),
+                    surtido.sucursal(), CreditoService.Concepto.CANCELACION, cargo, surtidoId, cancelacionId,
+                    "Cancelación del surtido " + surtido.folio(), quien);
             try (PreparedStatement ps = c.prepareStatement("""
                     INSERT INTO cancelaciones_surtido (id, folio, surtido_id, motivo, usuario_id, fecha)
                     VALUES (?, ?, ?, ?, ?, ?)""")) {

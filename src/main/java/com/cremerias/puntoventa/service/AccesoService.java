@@ -285,8 +285,7 @@ public class AccesoService {
     }
 
     /**
-     * Da el permiso para que el empleado entre. Lo puede dar un administrador o un supervisor
-     * de la misma sucursal. Devuelve el folio de la autorización.
+     * Da el permiso para que el empleado entre. Solo lo da un administrador. Devuelve el folio de la autorización.
      */
     public String autorizar(String bloqueoId, Usuario autorizador) {
         return database.enTransaccion(c -> autorizar(c, bloqueoId, autorizador));
@@ -295,10 +294,8 @@ public class AccesoService {
     public String autorizar(Connection c, String bloqueoId, Usuario autorizador) throws SQLException {
         Bloqueo bloqueo = consultar(c, "WHERE b.id = ?", bloqueoId).stream().findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("No existe el bloqueo."));
-        boolean supervisorDeLaSucursal = autorizador.rol() == Rol.SUPERVISOR && autorizador.sucursalId() != null
-                && autorizador.sucursalId().equals(bloqueo.sucursalId());
-        if (autorizador.rol() != Rol.ADMINISTRADOR && !supervisorDeLaSucursal) {
-            throw new IllegalStateException("Solo un administrador o un supervisor de su sucursal puede dar acceso.");
+        if (autorizador.rol() != Rol.ADMINISTRADOR) {
+            throw new IllegalStateException("Solo un administrador puede dar acceso fuera de horario.");
         }
         if (autorizador.id().equals(bloqueo.usuarioId())) {
             throw new IllegalStateException("No puedes autorizar tu propio acceso.");

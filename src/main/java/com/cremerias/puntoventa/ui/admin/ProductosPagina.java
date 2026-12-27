@@ -101,9 +101,11 @@ public class ProductosPagina extends Pagina {
     protected Node construir() {
         Button nuevo = Ui.principal("Nuevo producto", "mdi2p-plus");
         nuevo.setOnAction(e -> DialogoProducto.mostrar(a, null, this::cargar));
+        Button subir = Ui.boton("Subir desde Excel", "mdi2m-microsoft-excel");
+        subir.setOnAction(e -> DialogoSubirProductos.abrir(a, this::cargar));
         VBox pagina = Ui.pagina("Productos",
                 "Cada producto se da de alta una sola vez; aquí mismo dices en qué sucursales se vende.",
-                nuevo);
+                subir, nuevo);
 
         barra = new BarraHerramientas();
         barra.buscador("Buscar por nombre o código");

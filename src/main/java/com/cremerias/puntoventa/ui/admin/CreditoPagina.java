@@ -65,6 +65,9 @@ public class CreditoPagina extends Pagina {
     private Label detalleSaldo;
     private Label sinAdeudo;
     private Button abonar;
+    private VBox porConfirmar;
+    private List<CreditoService.PagoPorConfirmar> pagos = List.of();
+    private final Cargador cargaPagos = new Cargador();
 
     public CreditoPagina(AdminContexto a) {
         super(a);
@@ -78,7 +81,7 @@ public class CreditoPagina extends Pagina {
     @Override
     protected Node construir() {
         VBox pagina = Ui.pagina("Crédito de sucursales",
-                "Lo que cada sucursal le debe al almacén: sube con sus surtidos a crédito y baja con sus abonos.");
+                "Lo que cada sucursal le debe al almacén: sube con sus surtidos y baja cuando paga.");
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total por cobrar").principal();
         metricaConAdeudo = resumen.agregar("Sucursales con adeudo");
@@ -174,12 +177,18 @@ public class CreditoPagina extends Pagina {
         panelDetalle.setMinWidth(0);
 
         HBox cuerpo = new HBox(Diseno.ESPACIO_L, panelSaldos, panelDetalle);
-        pagina.getChildren().addAll(resumen, cuerpo);
+        porConfirmar = new VBox(10);
+        porConfirmar.setId("pagos-por-confirmar");
+        porConfirmar.setVisible(false);
+        porConfirmar.managedProperty().bind(porConfirmar.visibleProperty());
+        pagina.getChildren().addAll(resumen, porConfirmar, cuerpo);
         return Ui.ajustable(pagina, cuerpo, 340);
     }
 
     @Override
     public void alMostrar() {
+        cargaPagos.cargar(() -> a.admin().credito().porConfirmar(a.admin().sucursales().listar(), a.usuario()),
+                this::pintarPagos, e -> pintarPagos(List.of()));
         saldos.cargando("Cargando saldos…");
         carga.cargar(() -> a.admin().credito().saldos(a.admin().sucursales().listar()), lista -> {
             saldos.setDatos(lista);
@@ -197,6 +206,44 @@ public class CreditoPagina extends Pagina {
                 mostrar(saldos.seleccionado());
             }
         }, e -> saldos.error("No se pudieron cargar los saldos.", AdminContexto.mensaje(e), this::alMostrar));
+    }
+
+    /** Lo que las tiendas ya sacaron de su caja para pagar: la sede solo dice si le llegó. */
+    private void pintarPagos(List<CreditoService.PagoPorConfirmar> lista) {
+        pagos = lista;
+        porConfirmar.getChildren().clear();
+        porConfirmar.setVisible(!lista.isEmpty());
+        for (CreditoService.PagoPorConfirmar p : lista) {
+            Label que = new Label(p.sucursal().nombre() + " mandó " + Dinero.formatear(p.montoCentavos()));
+            que.getStyleClass().add("celda-principal");
+            Label cuando = Ui.texto("Lo sacó de su caja " + p.usuario() + " el "
+                    + Formatos.FECHA_CORTA.format(p.fecha().atZone(java.time.ZoneId.systemDefault())), "campo-ayuda");
+            VBox texto = new VBox(2, que, cuando);
+            HBox.setHgrow(texto, Priority.ALWAYS);
+            Button anotado = Ui.boton("Ya estaba anotado", null, "flat");
+            anotado.setOnAction(e -> a.enFondo("Listo: ese pago ya no se vuelve a abonar.",
+                    () -> a.admin().credito().descartar(p, a.usuario()), this::alMostrar));
+            Button recibido = Ui.principal("Ya lo recibí", "mdi2c-check");
+            recibido.setOnAction(e -> confirmar(p, recibido));
+            HBox fila = new HBox(12, new org.kordamp.ikonli.javafx.FontIcon("mdi2c-cash-clock"), texto, anotado, recibido);
+            fila.setAlignment(Pos.CENTER_LEFT);
+            fila.getStyleClass().add("panel-tabla");
+            fila.setStyle("-fx-padding: 12 16 12 16;");
+            porConfirmar.getChildren().add(fila);
+        }
+    }
+
+    private void confirmar(CreditoService.PagoPorConfirmar p, Button boton) {
+        boton.setDisable(true);
+        try {
+            CreditoService.Abono abono = a.admin().credito().confirmar(p, a.usuario());
+            long sobra = p.montoCentavos() - abono.montoCentavos();
+            a.avisos().exito(p.sucursal().nombre() + " queda debiendo " + Dinero.formatear(abono.saldoNuevo()) + "."
+                    + (sobra > 0 ? " Mandó " + Dinero.formatear(sobra) + " de más: regrésaselos." : ""));
+        } catch (RuntimeException e) {
+            a.avisos().error(AdminContexto.mensaje(e));
+        }
+        alMostrar();
     }
 
     private void mostrar(CreditoService.Saldo s) {
@@ -300,7 +347,13 @@ public class CreditoPagina extends Pagina {
             });
             formas.getChildren().add(chip);
         }
-        d.setContenido(campoMonto, rapidos, Formulario.opcional("Nota", nota), formas, resumen);
+        long enCamino = pagos.stream().filter(p -> p.sucursal().id().equals(s.sucursal().id()))
+                .mapToLong(CreditoService.PagoPorConfirmar::montoCentavos).sum();
+        Node yaMandado = Formulario.nota("mdi2c-cash-clock", "Ya mandó " + Dinero.formatear(enCamino)
+                + " de su caja. Si es ese dinero, no lo anotes aquí: confírmalo con «Ya lo recibí».", "aviso");
+        yaMandado.setVisible(enCamino > 0);
+        yaMandado.setManaged(enCamino > 0);
+        d.setContenido(yaMandado, campoMonto, rapidos, Formulario.opcional("Nota", nota), formas, resumen);
         Runnable guardar = () -> {
             long centavos = monto.centavosOCero();
             if (centavos <= 0) {

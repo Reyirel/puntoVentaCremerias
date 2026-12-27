@@ -149,7 +149,7 @@ public class PreciosRepository {
             ps.setString(3, e.productoId());
             ps.setString(4, e.presentacionId());
             ps.setString(5, e.sucursalId());
-            ps.setString(6, e.nivel().name());
+            ps.setString(6, nivelGuardado(e.nivel()));
             ps.setBigDecimal(7, e.cantidadMinima());
             ps.setString(8, e.tipo().name());
             if (e.descuentoPct() == null) {
@@ -169,6 +169,16 @@ public class PreciosRepository {
             ps.setString(15, ahora);
             ps.executeUpdate();
         }
+    }
+
+    /** Las tablas solo conocen el mayoreo: una promoción es uno que aplica desde la primera pieza. */
+    public static String nivelGuardado(Escala.Nivel nivel) {
+        return nivel == Escala.Nivel.PROMOCION ? Escala.Nivel.MAYOREO.name() : nivel.name();
+    }
+
+    private static Escala.Nivel nivel(String guardado, BigDecimal minima) {
+        return Escala.Nivel.MAYOREO.name().equals(guardado) && minima != null
+                && minima.compareTo(Escala.DESDE_LA_PRIMERA) <= 0 ? Escala.Nivel.PROMOCION : Escala.Nivel.valueOf(guardado);
     }
 
     public void desactivarEscala(Connection c, String id) throws SQLException {
@@ -192,7 +202,7 @@ public class PreciosRepository {
                     Long precioCentavos = rs.wasNull() ? null : precio;
                     lista.add(new Escala(rs.getString("id"), rs.getString("folio"), rs.getString("producto_id"),
                             rs.getString("presentacion_id"), rs.getString("sucursal_id"),
-                            Escala.Nivel.valueOf(rs.getString("nivel")), decimal(rs, "cantidad_minima"),
+                            nivel(rs.getString("nivel"), decimal(rs, "cantidad_minima")), decimal(rs, "cantidad_minima"),
                             Escala.Tipo.valueOf(rs.getString("tipo")), decimal(rs, "descuento_pct"), precioCentavos,
                             LocalDate.parse(rs.getString("vigente_desde")), fecha(rs.getString("vigente_hasta")),
                             rs.getInt("activo") == 1));

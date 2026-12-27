@@ -177,6 +177,9 @@ public class ReportesService {
                         FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
                         WHERE v.estado = 'COMPLETADA' AND v.fecha >= ?1 AND v.fecha < ?2
                           AND (?3 IS NULL OR v.sucursal_id = ?3)
+                          -- Las promociones no son mayoreo aunque se guarden igual.
+                          AND NOT EXISTS (SELECT 1 FROM escalas_precio e WHERE e.id = d.escala_id
+                                          AND e.cantidad_minima <= 0.001)
                     ), costos AS (
                         SELECT m.referencia_id AS venta_id, m.producto_id,
                                SUM(-m.cantidad * COALESCE(l.costo_unitario_centavos, 0)) / SUM(-m.cantidad) AS costo,

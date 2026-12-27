@@ -34,7 +34,7 @@ public final class Escalas {
 
     /** Escala que corresponde a la cantidad base total del producto, o {@code null} (menudeo). */
     public static Escala aplicable(List<Escala> delArticulo, LocalDate dia, BigDecimal totalBase) {
-        List<Escala> vigentes = delArticulo.stream().filter(e -> e.vigenteEn(dia)).toList();
+        List<Escala> vigentes = delArticulo.stream().filter(e -> !e.esPromocion() && e.vigenteEn(dia)).toList();
         if (vigentes.isEmpty() || totalBase == null) {
             return null;
         }
@@ -44,6 +44,22 @@ public final class Escalas {
                 .filter(e -> totalBase.compareTo(e.cantidadMinima()) >= 0)
                 .max(Comparator.comparing(Escala::cantidadMinima))
                 .orElse(null);
+    }
+
+    /** Promoción de hoy para el artículo, o {@code null}: la más específica y, si empatan, la más reciente. */
+    public static Escala promocion(List<Escala> delArticulo, LocalDate dia) {
+        return delArticulo.stream().filter(e -> e.esPromocion() && e.vigenteEn(dia))
+                .max(Comparator.comparingInt(Escala::especificidad).thenComparing(Escala::vigenteDesde)
+                        .thenComparing(Escala::folio))
+                .orElse(null);
+    }
+
+    /** Como {@link #conCajas(long, PrecioCaja.Resultado, BigDecimal, Escala)}, contando la promoción: gana lo más barato. */
+    public static Aplicacion conCajas(long importeLista, PrecioCaja.Resultado caja, BigDecimal cantidad, Escala escala,
+                                      Escala promocion) {
+        Aplicacion normal = conCajas(importeLista, caja, cantidad, escala);
+        Aplicacion enPromocion = aplicar(importeLista, cantidad, promocion);
+        return enPromocion.escala() != null && enPromocion.importe() <= normal.importe() ? enPromocion : normal;
     }
 
     /**

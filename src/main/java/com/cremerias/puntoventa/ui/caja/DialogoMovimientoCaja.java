@@ -60,7 +60,8 @@ final class DialogoMovimientoCaja {
         concepto.setEditable(true);
         concepto.setMaxWidth(Double.MAX_VALUE);
         // Cada quien con lo suyo: al meter dinero no se ofrece «Pago a proveedor».
-        java.util.List<String> deRetiro = java.util.List.of("Retiro parcial de efectivo", PagoProveedor.CONCEPTO,
+        java.util.List<String> deRetiro = java.util.List.of("Retiro parcial de efectivo",
+                com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO, PagoProveedor.CONCEPTO,
                 "Compra de insumos", "Cambio / morralla", "Gastos del local");
         java.util.List<String> deEntrada = java.util.List.of("Cambio / morralla");
         concepto.getItems().setAll(deRetiro);
@@ -91,6 +92,13 @@ final class DialogoMovimientoCaja {
                 .isEqualTo(PagoProveedor.CONCEPTO)));
         pago.managedProperty().bind(pago.visibleProperty());
 
+        Label alAlmacen = new Label("La sede confirma cuando lo reciba y entonces baja lo que debe la tienda.");
+        alAlmacen.getStyleClass().add("texto-ayuda");
+        alAlmacen.setWrapText(true);
+        alAlmacen.visibleProperty().bind(retiro.selectedProperty().and(concepto.getEditor().textProperty()
+                .isEqualTo(com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO)));
+        alAlmacen.managedProperty().bind(alAlmacen.visibleProperty());
+
         Label nota = new Label("Los retiros requieren autorización de un supervisor.");
         nota.getStyleClass().add("texto-ayuda");
         nota.visibleProperty().bind(retiro.selectedProperty().and(new javafx.beans.property.SimpleBooleanProperty(pideAutorizacion)));
@@ -102,7 +110,7 @@ final class DialogoMovimientoCaja {
 
         d.setContenido(new HBox(entrada, retiro),
                 new VBox(8, etiqueta("Monto"), monto),
-                new VBox(8, etiqueta("Concepto"), concepto), pago,
+                new VBox(8, etiqueta("Concepto"), concepto), pago, alAlmacen,
                 nota, error);
 
         Runnable aceptar = () -> {

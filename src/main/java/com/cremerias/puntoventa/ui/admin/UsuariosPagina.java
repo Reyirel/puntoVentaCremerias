@@ -12,6 +12,7 @@ import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
+import com.cremerias.puntoventa.ui.componentes.ElegirUno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
@@ -329,41 +330,46 @@ public class UsuariosPagina extends Pagina {
             });
         }
         PasswordTextField password = new PasswordTextField();
-        PasswordTextField confirmar = new PasswordTextField();
-        ComboBox<Rol> rolCombo = new ComboBox<>(FXCollections.observableArrayList(Rol.values()));
-        rolCombo.setConverter(Combos.de(Rol::nombre));
+        // Se escribe una sola vez: para no equivocarse, se puede ver.
+        javafx.scene.control.CheckBox verPassword = new javafx.scene.control.CheckBox("Ver la contraseña");
+        password.revealPasswordProperty().bind(verPassword.selectedProperty());
+        ElegirUno<Rol> puesto = new ElegirUno<>(Rol::nombre, r -> switch (r) {
+            case ADMINISTRADOR -> "mdi2w-warehouse";
+            case SUPERVISOR -> "mdi2a-account-check-outline";
+            case CAJERO -> "mdi2c-cash-register";
+        });
+        puesto.setOpciones(List.of(Rol.CAJERO, Rol.SUPERVISOR, Rol.ADMINISTRADOR));
         Sucursal almacen = a.admin().sucursales().almacen().orElse(null);
         java.util.function.Supplier<List<Sucursal>> tiendas = () -> a.admin().sucursales().activas().stream()
                 .filter(x -> !a.admin().sucursales().esRuta(x.id()) || (!nuevo && x.id().equals(u.sucursalId())))
                 .toList();
-        ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(tiendas.get()));
-        sucursal.setConverter(Combos.sucursal());
-        sucursal.setPromptText("Elige la sucursal");
-        Formulario.Campo campoRol = Formulario.campo("Rol", rolCombo);
-        Formulario.Campo campoSucursal = Formulario.campo("Sucursal", sucursal);
-        rolCombo.valueProperty().addListener((o, x, r) -> {
+        List<Sucursal> lugares = tiendas.get();
+        ElegirUno<Sucursal> sucursal = new ElegirUno<>(Sucursal::nombre, x -> a.admin().sucursales().esRuta(x.id())
+                ? "mdi2t-truck-outline" : "mdi2s-storefront-outline");
+        sucursal.setOpciones(lugares);
+        Formulario.Campo campoRol = Formulario.campo("Puesto", puesto);
+        Formulario.Campo campoSucursal = Formulario.campo("¿En qué sucursal trabaja?", sucursal);
+        // Sin sucursales no hay nada que tocar: se dice y se lleva a crear la primera.
+        Button crearSucursal = new Button("Crear la primera sucursal", new org.kordamp.ikonli.javafx.FontIcon("mdi2p-plus"));
+        crearSucursal.setOnAction(e -> {
+            d.cerrar();
+            a.irA().accept("sucursales#nueva");
+        });
+        puesto.valorProperty().addListener((o, x, r) -> {
             boolean admin = r == Rol.ADMINISTRADOR;
-            sucursal.setDisable(admin);
-            if (admin) {
-                sucursal.getItems().setAll(almacen);
-                sucursal.setValue(almacen);
-            } else {
-                Sucursal actual = sucursal.getValue();
-                sucursal.getItems().setAll(tiendas.get());
-                sucursal.setValue(actual != null && !actual.esAlmacen() ? actual
-                        : sucursal.getItems().size() == 1 ? sucursal.getItems().getFirst() : null);
-            }
+            mostrar(!admin && !lugares.isEmpty(), campoSucursal);
+            mostrar(!admin && lugares.isEmpty(), crearSucursal);
             campoRol.ayuda(r == null ? null : switch (r) {
-                case ADMINISTRADOR -> "Trabaja en el almacén y administra todo el sistema.";
+                case ADMINISTRADOR -> "Trabaja en el almacén central y ve todas las sucursales: no hay que elegirle una.";
                 case SUPERVISOR -> "Vende, autoriza en la caja, hace los cortes y recibe lo que manda el almacén.";
                 case CAJERO -> "Vende y cobra en la caja de su sucursal.";
             });
         });
-        rolCombo.setValue(nuevo ? Rol.CAJERO : u.rol());
-        if (nuevo && sucursalId == null && sucursal.getItems().size() == 1) {
-            sucursal.setValue(sucursal.getItems().getFirst());
-        } else if (nuevo || u.rol() != Rol.ADMINISTRADOR) {
-            sucursal.getItems().stream().filter(s -> s.id().equals(sucursalId)).findFirst().ifPresent(sucursal::setValue);
+        puesto.setValor(nuevo ? Rol.CAJERO : u.rol());
+        if (lugares.size() == 1) {
+            sucursal.setValor(lugares.getFirst());
+        } else {
+            lugares.stream().filter(s -> s.id().equals(sucursalId)).findFirst().ifPresent(sucursal::setValor);
         }
         Formulario.Campo campoNombre = Formulario.campo("Nombre completo", nombre);
         com.cremerias.puntoventa.ui.componentes.NombreParecido.vigilar(nombre, campoNombre,
@@ -374,22 +380,19 @@ public class UsuariosPagina extends Pagina {
         if (nuevo) {
             campoPassword.ayuda("Al menos 6 letras o números.");
         }
-        Formulario.Campo campoConfirmar = Formulario.campo("Confirmar contraseña", confirmar);
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
         usuario.textProperty().addListener((o, x, y) -> campoUsuario.setError(null));
-        confirmar.passwordProperty().addListener((o, x, y) -> campoConfirmar.setError(null));
-        sucursal.valueProperty().addListener((o, x, y) -> {
+        password.passwordProperty().addListener((o, x, y) -> campoPassword.setError(null));
+        sucursal.valorProperty().addListener((o, x, y) -> {
             campoSucursal.setError(null);
             campoSucursal.ayuda(y != null && a.admin().sucursales().esRuta(y.id())
                     ? "Es la cuenta del celular de ese camión." : null);
         });
         // Quién es, qué hace y dónde; al final, con qué entra.
-        Node filaRol = Formulario.fila(campoRol, campoSucursal);
-        VBox contenido = new VBox(14, campoNombre, filaRol, campoUsuario);
-        Node filaClaves = Formulario.fila(campoPassword, campoConfirmar);
-        if (nuevo) {
-            contenido.getChildren().add(filaClaves);
-        }
+        VBox filaRol = new VBox(14, campoRol, campoSucursal, crearSucursal);
+        VBox contenido = new VBox(14, campoNombre, filaRol);
+        Node filaClaves = nuevo ? Formulario.fila(campoUsuario, new VBox(6, campoPassword, verPassword)) : campoUsuario;
+        contenido.getChildren().add(filaClaves);
 
         // Lo primero al dar de alta: qué va a hacer la persona. Así cada quien llena solo lo suyo.
         Segmentado<String> tipo = new Segmentado<String>()
@@ -425,7 +428,7 @@ public class UsuariosPagina extends Pagina {
             contenido.getChildren().addAll(filaCamion, campoPin);
             Runnable mostrarTipo = () -> {
                 String t = tipo.getValor();
-                mostrar(CAJA.equals(t), campoUsuario, filaClaves, filaRol);
+                mostrar(CAJA.equals(t), filaClaves, filaRol);
                 mostrar(CAMION.equals(t), filaCamion, campoPin);
             };
             tipo.valorProperty().addListener((o, x, y) -> mostrarTipo.run());
@@ -447,31 +450,36 @@ public class UsuariosPagina extends Pagina {
                 campoUsuario.setError("Escribe el usuario con el que entrará.");
                 valido = false;
             }
-            if (nuevo && !password.getPassword().equals(confirmar.getPassword())) {
-                campoConfirmar.setError("Las contraseñas no coinciden.");
+            if (nuevo && password.getPassword().isBlank()) {
+                campoPassword.setError("Escribe su contraseña.");
                 valido = false;
             }
-            if (rolCombo.getValue() != Rol.ADMINISTRADOR && sucursal.getValue() == null) {
-                campoSucursal.setError("Elige la sucursal donde trabajará.");
+            if (puesto.getValor() != Rol.ADMINISTRADOR && sucursal.getValor() == null) {
+                if (lugares.isEmpty()) {
+                    d.mostrarError("Primero crea la sucursal donde va a trabajar.");
+                } else {
+                    campoSucursal.setError("Toca la sucursal donde va a trabajar.");
+                }
                 valido = false;
             }
             if (!valido) {
                 return;
             }
-            String elegida = sucursal.getValue() == null ? null : sucursal.getValue().id();
+            Sucursal lugar = puesto.getValor() == Rol.ADMINISTRADOR ? almacen : sucursal.getValor();
+            String elegida = lugar == null ? null : lugar.id();
             char[] clave = password.getPassword().toCharArray();
-            Rol rolElegido = rolCombo.getValue();
+            Rol rolElegido = puesto.getValor();
             String nombreTexto = nombre.getText();
             String usuarioTexto = usuario.getText();
             a.guardar(d, (nuevo ? "Usuario creado: " : "Usuario actualizado: ") + nombreTexto.strip()
-                            + " · " + rolElegido.nombre(),
+                            + " · " + rolElegido.nombre() + (lugar == null ? "" : " en " + lugar.nombre()),
                     () -> nuevo
                             ? a.admin().usuarios().crear(nombreTexto, usuarioTexto, clave, rolElegido, elegida, a.usuario())
                             : a.admin().usuarios().editar(u, nombreTexto, usuarioTexto, rolElegido, elegida, a.usuario()),
                     () -> {
                         cargar();
                         if (otro) {
-                            nuevo(elegida); // casi siempre son varios de la misma sucursal
+                            nuevo(rolElegido == Rol.ADMINISTRADOR ? null : elegida); // casi siempre son varios de la misma sucursal
                         } else if (nuevo && rolElegido != Rol.ADMINISTRADOR) {
                             SiguientePaso.trasUsuario(a, () -> ofrecerHorario(usuarioTexto.strip()));
                         } else if (nuevo) {
@@ -491,7 +499,7 @@ public class UsuariosPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(nombre);
-        d.vigilarCambios(nombre, usuario, password, confirmar, rolCombo, sucursal);
+        d.vigilarCambios(nombre, usuario, password, puesto, sucursal);
         a.dialogos().mostrar(d);
     }
 

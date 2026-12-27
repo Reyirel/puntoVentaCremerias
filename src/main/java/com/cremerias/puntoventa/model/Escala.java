@@ -17,8 +17,16 @@ public record Escala(String id, String folio, String productoId, String presenta
                      Nivel nivel, BigDecimal cantidadMinima, Tipo tipo, BigDecimal descuentoPct, Long precioCentavos,
                      LocalDate vigenteDesde, LocalDate vigenteHasta, boolean activo) {
 
+    /**
+     * Una promoción se guarda como un mayoreo que aplica desde esta cantidad (un gramo): así las tablas de la nube y
+     * las cajas sin actualizar la aceptan y la cobran sin cambiar nada.
+     */
+    public static final BigDecimal DESDE_LA_PRIMERA = new BigDecimal("0.001");
+
     public enum Nivel {
-        MENUDEO("Menudeo"), MAYOREO("Mayoreo"), SUPER_MAYOREO("Súper mayoreo");
+        MENUDEO("Menudeo"), MAYOREO("Mayoreo"), SUPER_MAYOREO("Súper mayoreo"),
+        /** Precio especial por unos días, desde la primera pieza. */
+        PROMOCION("Promoción");
 
         private final String nombre;
 
@@ -53,6 +61,10 @@ public record Escala(String id, String folio, String productoId, String presenta
         public String toString() {
             return nombre;
         }
+    }
+
+    public boolean esPromocion() {
+        return nivel == Nivel.PROMOCION;
     }
 
     public boolean vigenteEn(LocalDate dia) {

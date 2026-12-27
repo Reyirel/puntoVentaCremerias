@@ -91,7 +91,7 @@ public final class PasosTutorial {
     private static void pasosSupervisor(List<Paso> pasos) {
         pasos.add(new Paso("Tu menú de la sucursal",
                 "A la izquierda tienes todo lo de tu sucursal: Caja para vender, Cortes de caja, Recepción de lo que manda "
-                        + "el almacén, Devoluciones, Productos, Indicadores y Accesos. Ctrl+K te lleva a cualquiera.",
+                        + "el almacén, Devoluciones, Productos e Indicadores. Ctrl+K te lleva a cualquiera.",
                 Ilustraciones::menuSupervisor, fija("nav-lateral")));
         pasos.add(new Paso("La caja",
                 "Vendes igual que tus cajeros: escaneas, cobras con F12 y listo. La primera vez que la abras te enseña "
@@ -114,8 +114,8 @@ public final class PasosTutorial {
                         + "existencia no cuadra o algo se echó a perder, avisa a la sede principal: ahí se corrige.",
                 Ilustraciones::peps, menu("devoluciones", null)));
         pasos.add(new Paso("Mira cómo va tu sucursal",
-                "En Indicadores ves las ventas del día y de la semana contra la meta. En Accesos desbloqueas a quien "
-                        + "quiso entrar fuera de su horario.",
+                "En Indicadores ves las ventas del día y de la semana contra la meta. Si alguien quiere "
+                        + "entrar fuera de su horario, solo el administrador le da acceso.",
                 Ilustraciones::indicadores, menu("indicadores", null)));
     }
 

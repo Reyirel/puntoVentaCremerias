@@ -35,6 +35,7 @@ public class Administracion {
     private final AsistenciaService asistencia;
     private final ReportesService reportes;
     private final CaducidadService caducidades;
+    private final CombustibleService combustible;
     private final ClaveSatService clavesSat;
     private final PaqueteService paquetes;
     private final ControlService control;
@@ -68,6 +69,7 @@ public class Administracion {
         this.asistencia = new AsistenciaService(database, reloj);
         this.control = new ControlService(database);
         this.caducidades = new CaducidadService(database);
+        this.combustible = new CombustibleService(database, dispositivoId);
         this.clavesSat = new ClaveSatService(database);
         this.paquetes = new PaqueteService(database, dispositivoId, almacenId);
         this.reportes = new ReportesService(database, sucursales, gastos, nomina);
@@ -129,6 +131,15 @@ public class Administracion {
 
     public OrdenService ordenes() {
         return ordenes;
+    }
+
+    public SubirProductosService subirProductos() {
+        return new SubirProductosService(productos, limites);
+    }
+
+    /** Cargas de gasolina de los camiones. */
+    public CombustibleService combustible() {
+        return combustible;
     }
 
     public LimitesService limites() {

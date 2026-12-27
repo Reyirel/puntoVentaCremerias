@@ -242,7 +242,8 @@ public class LlegadaSurtidoService {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT x.id, t.id, t.folio, t.sucursal_id, s.nombre, p.id, p.nombre, p.unidad, x.cantidad, x.no_venia,
-                           t.forma_pago, x.fecha, x.decision
+                           EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = t.id AND k.tipo = 'CARGO'),
+                           x.fecha, x.decision
                     FROM sobrantes_surtido x
                     JOIN surtidos t ON t.id = x.surtido_id
                     JOIN sucursales s ON s.id = t.sucursal_id
@@ -257,7 +258,7 @@ public class LlegadaSurtidoService {
                         lista.add(new Sobrante(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                                 rs.getString(5), rs.getString(6), rs.getString(7), unidad,
                                 unidad.normalizar(BigDecimal.valueOf(rs.getDouble(9))), rs.getInt(10) == 1,
-                                "CREDITO".equals(rs.getString(11)), Tiempo.leer(rs.getString(12)),
+                                rs.getBoolean(11), Tiempo.leer(rs.getString(12)),
                                 rs.getString(13) == null ? null : Decision.valueOf(rs.getString(13))));
                     }
                     return lista;
@@ -294,7 +295,7 @@ public class LlegadaSurtidoService {
                 nuevo = Ids.nuevo();
                 surtidos.registrar(c, nuevo, sucursal, x.credito() ? SurtidoService.FormaPago.CREDITO
                                 : SurtidoService.FormaPago.EFECTIVO, lineas, "Llegó de más en el surtido " + x.surtidoFolio(),
-                        quien, List.of(), Map.of());
+                        quien, List.of(), Map.of(), x.credito());
                 List<RecepcionSurtidoService.LineaRecibida> todo = recepciones.porRecibir(c, nuevo).lineas().stream()
                         .map(l -> new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), l.enviada())).toList();
                 recepciones.recibir(c, Ids.nuevo(), nuevo, todo, null, List.of(), List.of(), quien);
