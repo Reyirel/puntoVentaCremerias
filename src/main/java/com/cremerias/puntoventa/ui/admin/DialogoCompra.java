@@ -72,6 +72,10 @@ final class DialogoCompra {
         final DatePicker caduca = new DatePicker();
         /** La del renglón de la factura, si se leyó de ahí. */
         String claveSat;
+        /** Lo que puso la factura en este renglón; null si no vino de una. */
+        Long importeFactura;
+        BigDecimal pagadaFactura;
+        long costoFactura;
         /** Se puso al repetir la última compra: si se deja en blanco es que esta vez no llegó. */
         boolean propuesta;
         /** Con qué se recuerda que este renglón de la factura es este producto; null si no hubo que decirlo. */
@@ -114,13 +118,24 @@ final class DialogoCompra {
         }
 
         long importeCentavos() {
-            return Dinero.importe(costo.centavosOCero(), pagada());
+            return aRegistrar().importe();
+        }
+
+        CompraService.Linea aRegistrar() {
+            // El total de la factura vale mientras no se corrija la cantidad ni el costo que ella puso.
+            boolean igual = importeFactura != null && pagada().compareTo(pagadaFactura) == 0
+                    && costo.centavosOCero() == costoFactura;
+            return new CompraService.Linea(producto, presentacion, pagada(), bonificada(), costo.centavosOCero(),
+                    caduca.getValue(), claveSat, igual ? importeFactura : null);
         }
 
         BigDecimal base(BigDecimal cantidad) {
             return producto.unidad().normalizar(cantidad.multiply(factor()));
         }
     }
+
+    /** Más que esto en un renglón se pregunta: casi siempre es un cero de más. */
+    private static final BigDecimal MUCHO = new BigDecimal("5000");
 
     private DialogoCompra() {
     }
@@ -477,6 +492,11 @@ final class DialogoCompra {
                 if (r.costoCentavos() != null) {
                     l.costo.setCentavos(r.costoCentavos());
                     l.costo.setTooltip(new Tooltip("Lo que dice la factura, con impuestos y descuentos."));
+                    if (r.cantidad() != null) {
+                        l.importeFactura = r.importeCentavos();
+                        l.pagadaFactura = r.cantidad();
+                        l.costoFactura = r.costoCentavos();
+                    }
                 }
                 return l;
             };
@@ -557,7 +577,7 @@ final class DialogoCompra {
         VBox izquierda = new VBox(12, cabecera, bloqueCaptura, porDecir, repetir, vacio, scroll, notas);
         HBox.setHgrow(izquierda, Priority.ALWAYS);
         izquierda.setMinWidth(0);
-        d.setContenido(new HBox(20, izquierda, resumen));
+        d.setContenido(Dialogo.conResumen(izquierda, resumen, 1200));
         for (ProductoCatalogo p : iniciales) {
             // La misma presentación que propone el selector: la principal, si se vende en varias.
             List<Presentacion> activas = p.presentaciones().stream().filter(Presentacion::activo).toList();
@@ -570,6 +590,7 @@ final class DialogoCompra {
         // Un costo con un cero de más (o de menos) se guarda sin que nadie lo note y descuadra los precios:
         // si cambió mucho contra la última compra, se pregunta una vez.
         String[] costosRevisados = {null};
+        String[] cantidadesRevisadas = {null};
         String[] documentoRevisado = {null};
         Runnable registrar = () -> {
             if (proveedor.getValue() == null) {
@@ -618,6 +639,20 @@ final class DialogoCompra {
                     return;
                 }
             }
+            String cantidades = llegaron.stream().map(l -> l.pagada.getText() + "+" + l.bonificada.getText())
+                    .collect(java.util.stream.Collectors.joining(","));
+            if (!cantidades.equals(cantidadesRevisadas[0])) {
+                for (Linea l : llegaron) {
+                    BigDecimal base = l.base(l.pagada().add(l.bonificada()));
+                    if (base.compareTo(MUCHO) > 0) {
+                        cantidadesRevisadas[0] = cantidades;
+                        d.mostrarError("¿De verdad llegaron " + Cantidades.formatear(l.producto.unidad(), base) + " de "
+                                + l.producto.nombre() + "? Si es correcto, pulsa «Registrar compra» otra vez.");
+                        l.pagada.requestFocus();
+                        return;
+                    }
+                }
+            }
             String firma = lineas.stream().map(l -> l.producto.id() + ":" + l.costo.centavosOCero())
                     .collect(java.util.stream.Collectors.joining(","));
             if (!firma.equals(costosRevisados[0])) {
@@ -653,8 +688,7 @@ final class DialogoCompra {
             }
             LocalDate fecha = fechaDocumento.getValue();
             String textoNotas = notas.getText();
-            List<CompraService.Linea> datos = llegaron.stream().map(l -> new CompraService.Linea(l.producto, l.presentacion,
-                    l.pagada(), l.bonificada(), l.costo.centavosOCero(), l.caduca.getValue(), l.claveSat)).toList();
+            List<CompraService.Linea> datos = llegaron.stream().map(Linea::aRegistrar).toList();
             CompraService.PoliticaBonificacion comoSeCuenta = bloqueRegalo.isVisible() ? regalo.getValor() : null;
             d.enviar(() -> {
                         if (comoSeCuenta != null && comoSeCuenta != a.admin().compras().politica()) {

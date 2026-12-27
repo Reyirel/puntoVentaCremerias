@@ -102,8 +102,7 @@ public class DevolucionSucursalService {
         List<String> textos = new ArrayList<>();
         for (Linea l : lineas) {
             BigDecimal cantidad = l.producto().unidad().normalizar(l.cantidad());
-            List<Peps.Salida> salidas = Peps.salida(c, l.producto().id(), l.producto().nombre(), l.producto().unidad(),
-                    sucursal.id(), cantidad, null);
+            List<Peps.Salida> salidas = salidas(c, sucursal, l, cantidad);
             long costo = 0;
             for (Peps.Salida s : salidas) {
                 inventario.registrar(c, l.producto().id(), sucursal.id(), s.lote().id(), "DEVOLUCION_SUCURSAL_SALIDA",
@@ -120,7 +119,7 @@ public class DevolucionSucursalService {
                 long costoUnitario = BigDecimal.valueOf(costo).divide(cantidad, 0, RoundingMode.HALF_UP).longValueExact();
                 loteDestino = lotes.insertar(c, folio, l.producto().id(), almacenId, "ENTRADA", id, cantidad,
                         costoUnitario, quien.id());
-                caducidades.heredar(c, loteDestino, id, l.producto().id(), quien.id());
+                caducidades.copiarMasProxima(c, loteDestino, salidas.stream().map(s -> s.lote().id()).toList(), quien.id());
                 inventario.registrar(c, l.producto().id(), almacenId, loteDestino, "DEVOLUCION_SUCURSAL_ENTRADA",
                         cantidad, id, quien.id(), "Devolución de " + sucursal.nombre());
             }
@@ -173,14 +172,39 @@ public class DevolucionSucursalService {
                         + Dinero.formatear(acreditado) : "") + ") · " + motivoLimpio, folio);
     }
 
+    /** Lo que regresa en buen estado sale de lo que no ha caducado; lo caducado, de lo que ya caducó. */
+    private static List<Peps.Salida> salidas(Connection c, Sucursal sucursal, Linea l, BigDecimal cantidad)
+            throws SQLException {
+        ProductoCatalogo p = l.producto();
+        return switch (l.estado()) {
+            case VENDIBLE -> {
+                BigDecimal vigente = LoteRepository.sumar(new LoteRepository().paraVender(c, p.id(), sucursal.id()));
+                BigDecimal caducado = LoteRepository.sumar(new LoteRepository().enPiso(c, p.id(), sucursal.id()))
+                        .subtract(vigente);
+                if (vigente.compareTo(cantidad) < 0 && caducado.signum() > 0) {
+                    throw new IllegalStateException("No alcanza " + p.nombre() + " en buen estado: hay "
+                            + Cantidades.formatear(p.unidad(), vigente.setScale(3, RoundingMode.HALF_UP)) + " y otros "
+                            + Cantidades.formatear(p.unidad(), caducado.setScale(3, RoundingMode.HALF_UP))
+                            + " ya caducaron.");
+                }
+                yield Peps.salidaVigente(c, p.id(), p.nombre(), p.unidad(), sucursal.id(), cantidad);
+            }
+            case CADUCADO -> Peps.salidaCaducadoPrimero(c, p.id(), p.nombre(), p.unidad(), sucursal.id(), cantidad);
+            case DANADO -> Peps.salida(c, p.id(), p.nombre(), p.unidad(), sucursal.id(), cantidad, null);
+        };
+    }
+
     /**
      * Precio interno de lo que sale de un lote de la sucursal: la parte proporcional de lo que se le
-     * cobró en el surtido que creó ese lote; si el lote no vino de un surtido, su costo.
+     * cobró en el surtido que creó ese lote; si el lote no vino de un surtido, su costo. Lo que otra tienda le mandó
+     * sin pasarle la deuda nunca se le cobró: no hay nada que descontarle.
      */
     private static long interno(Connection c, Peps.Salida s) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(importe_interno_centavos, costo_total_centavos), cantidad
-                FROM surtido_detalle WHERE lote_destino_id = ?""")) {
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM movimientos_credito m
+                                         WHERE m.surtido_id = d.surtido_id AND m.tipo = 'CARGO')
+                            THEN COALESCE(d.importe_interno_centavos, d.costo_total_centavos) ELSE 0 END, d.cantidad
+                FROM surtido_detalle d WHERE d.lote_destino_id = ?""")) {
             ps.setString(1, s.lote().id());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {

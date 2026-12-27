@@ -171,10 +171,12 @@ final class GasolinaVista {
         litros.setValor(total.stripTrailingZeros().toPlainString()).setContexto(total.signum() == 0 ? "—"
                 : "A " + Dinero.formatear(BigDecimal.valueOf(importe).divide(total, 0, RoundingMode.HALF_UP).longValue())
                         + " el litro");
-        List<Carga> medibles = suyas.stream().filter(g -> g.rendimiento() != null).toList();
+        List<Carga> medibles = suyas.stream()
+                // Dos cargas con el mismo kilometraje también gastaron esos litros.
+                .filter(g -> g.recorridos() != null && g.recorridos() >= 0).toList();
         BigDecimal conRecorrido = medibles.stream().map(Carga::litros).reduce(BigDecimal.ZERO, BigDecimal::add);
         long km = medibles.stream().mapToLong(Carga::recorridos).sum();
-        rinde.setValor(conRecorrido.signum() == 0 ? "—" : BigDecimal.valueOf(km).divide(conRecorrido, 1,
+        rinde.setValor(conRecorrido.signum() == 0 || km == 0 ? "—" : BigDecimal.valueOf(km).divide(conRecorrido, 1,
                 RoundingMode.HALF_UP).toPlainString()).setContexto(conRecorrido.signum() == 0
                 ? "Sale desde la segunda carga" : "En " + Texto.numero(km) + " km recorridos");
     }

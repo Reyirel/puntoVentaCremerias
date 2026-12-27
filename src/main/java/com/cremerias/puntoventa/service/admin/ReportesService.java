@@ -86,7 +86,7 @@ public class ReportesService {
      *
      * @param dias           días de venta en que se basa el cálculo (hasta 28)
      * @param gastosPorPagar gastos fijos del mes pasado que todavía no se registran en este
-     * @param nominaPorPagar semanas del mes sin capturar, al monto de la última semana capturada
+     * @param nominaPorPagar lo que falta capturar de las semanas del mes, a lo último que cobró cada quien
      * @param margen         parte de cada peso vendido que es ganancia (0.25 = 25 %)
      */
     public record Cierre(Sucursal sucursal, int dias, long vendido, long venta, long ganancia, long gastos,
@@ -137,6 +137,7 @@ public class ReportesService {
         LocalDateTime fin = vaCorriendo ? hoy : mes.plusMonths(1).atDay(1).atStartOfDay();
         LocalDateTime finOtro = otro.plusMonths(1).atDay(1).atStartOfDay();
         LocalDateTime corte = !vaCorriendo ? finOtro
+                : hoy.getDayOfMonth() > otro.lengthOfMonth() ? finOtro // aquel mes ya había terminado
                 : contra == Contra.ANIO_PASADO ? hoy.minusYears(1) : hoy.minusMonths(1);
         List<Sucursal> tiendas = sucursales.tiendasDeSiempre();
         return database.con(c -> {
@@ -173,8 +174,13 @@ public class ReportesService {
                                COALESCE(d.cantidad_base, d.cantidad) AS base,
                                COALESCE(d.cantidad_base, d.cantidad) - COALESCE((SELECT SUM(y.cantidad_base)
                                    FROM devolucion_venta_detalle y WHERE y.venta_detalle_id = d.id), 0) AS queda,
+                               -- Lo dañado no volvió al inventario: su costo se perdió.
+                               COALESCE(d.cantidad_base, d.cantidad) - COALESCE((SELECT SUM(y.cantidad_base)
+                                   FROM devolucion_venta_detalle y WHERE y.venta_detalle_id = d.id
+                                     AND y.estado_producto = 'VENDIBLE'), 0) AS salio,
                                d.importe_centavos AS cobrado,
-                               d.importe_centavos - COALESCE((SELECT SUM(y.importe_centavos)
+                               d.importe_centavos - COALESCE((SELECT SUM(CASE (SELECT q.metodo_reembolso FROM devoluciones_venta q WHERE q.id = y.devolucion_id)
+                                              WHEN 'SIN_REEMBOLSO' THEN 0 ELSE y.importe_centavos END)
                                    FROM devolucion_venta_detalle y WHERE y.venta_detalle_id = d.id), 0) AS importe,
                                COALESCE(d.precio_lista_centavos, d.precio_unitario_centavos) * d.cantidad AS normal
                         FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
@@ -194,7 +200,7 @@ public class ReportesService {
                         GROUP BY m.referencia_id, m.producto_id
                     )
                     SELECT p.id, p.nombre, p.unidad, COUNT(DISTINCT x.venta_id), SUM(x.queda), SUM(x.importe),
-                           SUM(MAX(0, x.normal - x.cobrado) * x.queda / x.base), SUM(x.importe - x.queda * k.costo),
+                           SUM(MAX(0, x.normal - x.cobrado) * x.queda / x.base), SUM(x.importe - x.salio * k.costo),
                            MIN(COALESCE(k.completo, 0))
                     FROM lineas x JOIN productos p ON p.id = x.producto_id
                     LEFT JOIN costos k ON k.venta_id = x.venta_id AND k.producto_id = x.producto_id
@@ -282,29 +288,61 @@ public class ReportesService {
 
         long registrados = gastos.totalPeriodo(quien, s.id(), mes.atDay(1), mes.atEndOfMonth());
         long porPagar = gastos.fijosPorRepetir(quien, s.id(), mes).stream().mapToLong(Gasto::montoCentavos).sum();
-        long sueldos = 0;
-        int faltan = 0;
-        for (LocalDate semana : NominaService.semanasDelMes(mes)) {
-            long pagado = nomina.totalPeriodo(quien, s.id(), semana, semana);
-            sueldos += pagado;
-            faltan += pagado == 0 ? 1 : 0;
-        }
-        long porSemana = faltan == 0 ? 0 : ultimaNomina(quien, s.id(), mes.atEndOfMonth());
-        return new Cierre(s, r.dias(), r.vendido(), venta, ganancia, registrados, porPagar, sueldos,
-                porSemana * faltan, r.mermas(), r.margen(), siguientes + 1);
+        long[] sueldos = sueldos(quien, s.id(), mes);
+        return new Cierre(s, r.dias(), r.vendido(), venta, ganancia, registrados, porPagar, sueldos[0],
+                sueldos[1], r.mermas(), r.margen(), siguientes + 1);
     }
 
-    /** Lo que se pagó la última semana capturada, buscando hasta dos meses atrás. */
-    private long ultimaNomina(Usuario quien, String sucursalId, LocalDate hasta) {
-        LocalDate lunes = hasta.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
-        for (int i = 0; i < 9; i++) {
-            LocalDate semana = lunes.minusWeeks(i);
-            long total = nomina.totalPeriodo(quien, sucursalId, semana, semana);
-            if (total > 0) {
-                return total;
+    /**
+     * Lo ya capturado de nómina en el mes y lo que falta, persona por persona: capturar a uno solo no quiere decir que a
+     * los demás no se les va a pagar esa semana.
+     */
+    private long[] sueldos(Usuario quien, String sucursalId, YearMonth mes) {
+        // Semana → persona → lo que se le pagó, con dos meses atrás para saber cuánto gana cada quien.
+        java.util.TreeMap<LocalDate, java.util.Map<String, Long>> semanas = new java.util.TreeMap<>();
+        for (int i = 2; i >= 0; i--) {
+            for (var n : nomina.listar(quien, sucursalId, mes.minusMonths(i))) {
+                if (n.salarioCentavos() + n.comidaCentavos() > 0) {
+                    semanas.computeIfAbsent(n.semanaInicio(), x -> new java.util.HashMap<>())
+                            .put(n.usuarioId(), n.salarioCentavos() + n.comidaCentavos());
+                }
             }
         }
-        return 0;
+        // Quiénes cobran ahora: los de las últimas tres semanas capturadas, sin los que ya no trabajan aquí.
+        java.util.Set<String> activos = activos();
+        java.util.Map<String, Long> cobran = new java.util.HashMap<>();
+        semanas.descendingMap().values().stream().limit(3).forEach(x -> x.forEach((id, monto) -> {
+            if (activos.contains(id)) {
+                cobran.putIfAbsent(id, monto);
+            }
+        }));
+        LocalDate ultima = semanas.isEmpty() ? null : semanas.lastKey();
+        long pagado = 0;
+        long falta = 0;
+        for (LocalDate semana : NominaService.semanasDelMes(mes)) {
+            java.util.Map<String, Long> deEsta = semanas.getOrDefault(semana, java.util.Map.of());
+            pagado += deEsta.values().stream().mapToLong(Long::longValue).sum();
+            // En una semana ya pasada, quien no está es que no trabajó; en la última todavía se puede estar capturando.
+            if (deEsta.isEmpty() || !semana.isBefore(ultima)) {
+                falta += cobran.entrySet().stream().filter(e -> !deEsta.containsKey(e.getKey()))
+                        .mapToLong(java.util.Map.Entry::getValue).sum();
+            }
+        }
+        return new long[]{pagado, falta};
+    }
+
+    private java.util.Set<String> activos() {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT id FROM usuarios WHERE activo = 1 AND eliminado_en IS NULL");
+                 ResultSet rs = ps.executeQuery()) {
+                java.util.Set<String> ids = new java.util.HashSet<>();
+                while (rs.next()) {
+                    ids.add(rs.getString(1));
+                }
+                return ids;
+            }
+        });
     }
 
     private static LocalDate primeraVenta(Connection c, String sucursalId, LocalDate desde, LocalDate antesDe)

@@ -80,7 +80,9 @@ public class TurnoRepository {
                        t.notas_cierre, COALESCE(cp.nombre_completo, '—') AS cerrado_por_nombre,
                        (SELECT COUNT(*) FROM ventas v WHERE v.turno_id = t.id AND v.estado = 'COMPLETADA') AS num_ventas,
                        (SELECT COALESCE(SUM(v.total_centavos), 0) FROM ventas v
-                         WHERE v.turno_id = t.id AND v.estado = 'COMPLETADA') AS total_vendido
+                         WHERE v.turno_id = t.id AND v.estado = 'COMPLETADA')
+                       - (SELECT COALESCE(SUM(d.reembolso_centavos), 0) FROM devoluciones_venta d
+                          WHERE d.turno_id = t.id) AS total_vendido
                 FROM turnos_caja t
                 LEFT JOIN usuarios cp ON cp.id = t.cerrado_por""")
                 + " WHERE (? IS NULL OR t.sucursal_id = ?) AND t.estado = 'CERRADO' AND t.cerrado_en >= ? AND t.cerrado_en < ?"

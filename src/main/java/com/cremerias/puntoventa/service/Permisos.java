@@ -2,6 +2,11 @@ package com.cremerias.puntoventa.service;
 
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Usuario;
+import com.cremerias.puntoventa.repository.UsuarioRepository;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Objects;
 
 /**
  * Permisos que se revisan en los servicios, no solo en la pantalla: si una vista llama mal a una
@@ -47,6 +52,25 @@ public final class Permisos {
         }
         if (autorizador.rol() == Rol.SUPERVISOR && sucursalId != null && !sucursalId.equals(autorizador.sucursalId())) {
             throw new IllegalStateException("Solo un supervisor de esta sucursal puede autorizar " + accion + ".");
+        }
+    }
+
+    /**
+     * Si quien entró sigue siendo quien era: lo pudieron deshabilitar, cambiar de puesto o de tienda desde otra
+     * computadora mientras tenía la sesión abierta. Al administrador no le importa la tienda: trabaja en todas.
+     */
+    public static boolean vigente(Connection c, Usuario quien) throws SQLException {
+        return quien != null && new UsuarioRepository().porId(c, quien.id())
+                .filter(u -> u.activo() && u.rol() == quien.rol()
+                        && (u.rol() == Rol.ADMINISTRADOR || Objects.equals(u.sucursalId(), quien.sucursalId())))
+                .isPresent();
+    }
+
+    /** Se revisa en la base, no en la sesión: la sesión se quedó con lo que era cierto al entrar. */
+    public static void exigirVigente(Connection c, Usuario quien) throws SQLException {
+        if (!vigente(c, quien)) {
+            throw new IllegalStateException(
+                    "Tu usuario cambió o ya no está activo. Cierra sesión y vuelve a entrar.");
         }
     }
 

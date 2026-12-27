@@ -92,7 +92,9 @@ final class DialogoCobro {
         resultado.getStyleClass().add("cobro-resultado");
         resultado.setAlignment(Pos.CENTER_LEFT);
 
-        dialogo.setContenido(cajaTotal, selector, panelForma, resultado);
+        dialogo.setContenido(cajaTotal, selector, panelForma);
+        // El cambio, o lo que falta, siempre a la vista: en pantallas bajas lo de arriba se desplaza.
+        dialogo.setAntesDelPie(resultado);
 
         for (CampoDinero campo : List.of(recibido, mixtoEfectivo, mixtoTarjeta, mixtoTransferencia)) {
             campo.textProperty().addListener((o, a, b) -> actualizar());

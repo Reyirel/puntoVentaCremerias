@@ -172,7 +172,10 @@ final class DialogoDevolucion {
                     javafx.application.Platform.runLater(x.cantidad::selectAll);
                 }
             });
-            x.cantidad.textProperty().addListener((o, a, b) -> recalcular.run());
+            x.cantidad.textProperty().addListener((o, a, b) -> {
+                recalcular.run();
+                d.limpiarError();
+            });
             HBox cantidad = new HBox(6, x.cantidad, new UnidadCaptura(x.cantidad, r.unidad()));
             cantidad.setAlignment(Pos.CENTER_LEFT);
             x.estado.setDisable(r.disponible().signum() <= 0);
@@ -278,6 +281,7 @@ final class DialogoDevolucion {
             }
             if (motivo.getText() == null || motivo.getText().isBlank()) {
                 campoMotivo.setError("Escribe por qué devuelve.");
+                motivo.requestFocus();
                 return;
             }
             String textoMotivo = motivo.getText();

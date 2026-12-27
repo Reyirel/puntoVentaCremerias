@@ -179,12 +179,7 @@ public final class PanelNube implements NubeAdmin {
     }
 
     private static HttpResponse<String> enviar(HttpRequest p) throws IOException {
-        try {
-            return HTTP.send(p, HttpResponse.BodyHandlers.ofString());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Conexión con la nube interrumpida", e);
-        }
+        return Peticiones.enviar(HTTP, p);
     }
 
     /** La sesión ya no se puede renovar: hay que confirmar la contraseña otra vez. */

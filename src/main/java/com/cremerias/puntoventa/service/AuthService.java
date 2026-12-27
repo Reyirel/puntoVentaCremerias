@@ -215,6 +215,11 @@ public class AuthService {
         }
     }
 
+    /** Si quien está dentro sigue activo y con el mismo puesto y tienda (lo pudieron cambiar desde otra computadora). */
+    public boolean sigueVigente(Sesion sesion) {
+        return database.con(c -> Permisos.vigente(c, sesion.usuario()));
+    }
+
     public void cerrarSesion(Sesion sesion, String motivo) {
         database.enTransaccion(c -> {
             sesiones.cerrar(c, sesion.id(), motivo);

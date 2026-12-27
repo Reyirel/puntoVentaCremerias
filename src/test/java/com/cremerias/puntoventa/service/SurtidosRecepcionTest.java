@@ -66,6 +66,30 @@ class SurtidosRecepcionTest extends EscenarioBase {
     }
 
     @Test
+    void avisaDelCanceladoQueLaTiendaSiRecibioHastaQueSeVuelveASurtir() {
+        var surtido = surtir(matriz, "10", SurtidoService.FormaPago.EFECTIVO);
+        String id = surtido.resumen().id();
+        recepciones.revisarCancelacion(id, administrador);
+        assertTrue(recepciones.canceladosQueLlegaron().isEmpty());
+        recibir(surtido, "10", supervisor);
+        assertThrows(IllegalStateException.class, () -> recepciones.revisarCancelacion(id, administrador));
+        // Así queda cuando la tienda lo recibió sin internet y el almacén ya lo había cancelado.
+        db.con(c -> {
+            try (var ps = c.prepareStatement("INSERT INTO cancelaciones_surtido (id, folio, surtido_id, motivo, usuario_id, fecha)"
+                    + " VALUES (?, 'CSU-1', ?, 'Prueba', ?, ?)")) {
+                ps.setString(1, Ids.nuevo());
+                ps.setString(2, id);
+                ps.setString(3, administrador.id());
+                ps.setString(4, com.cremerias.puntoventa.util.Tiempo.formatear(java.time.Instant.now().minusSeconds(5)));
+                return ps.executeUpdate();
+            }
+        });
+        assertEquals(java.util.Set.of(id), recepciones.canceladosQueLlegaron());
+        surtir(matriz, "10", SurtidoService.FormaPago.EFECTIVO);
+        assertTrue(recepciones.canceladosQueLlegaron().isEmpty());
+    }
+
+    @Test
     void loQueNoLlegoSaleDeLaSucursalYElAdministradorLoAclara() {
         BigDecimal enSucursal = existencia(queso.id(), matriz.id());
         BigDecimal enAlmacen = existencia(queso.id(), almacen.id());

@@ -75,6 +75,8 @@ public class SurtidosPagina extends Pagina {
     private final Cargador cargaDetalle = new Cargador();
     private final Map<String, Sucursal> sucursales = new HashMap<>();
     private Map<String, RecepcionSurtidoService.Estado> estados = Map.of();
+    /** Cancelados que la tienda recibió sin internet, sin saber de la cancelación. */
+    private java.util.Set<String> canceladosQueLlegaron = java.util.Set.of();
     private Button diferencias;
     private BarraHerramientas barra;
     private DatePicker desde;
@@ -172,6 +174,7 @@ public class SurtidosPagina extends Pagina {
                     default -> e.nombre();
                 },
                 SurtidosPagina::tono).ancho(150);
+        tabla.marcar("con-perdida", s -> canceladosQueLlegaron.contains(s.id()));
         var columnaProductos = tabla.numero("Productos", SurtidoService.Resumen::productos, String::valueOf).ancho(92).oculta().siempreEnExcel()
                 .ayuda("Cuántos productos distintos lleva el surtido.");
         tabla.dinero("Costo", SurtidoService.Resumen::costoCentavos).ancho(116).minimo(104)
@@ -197,7 +200,7 @@ public class SurtidosPagina extends Pagina {
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2c-cancel", s -> "Cancelar surtido", this::cancelar)
                         .si(s -> estado(s) == RecepcionSurtidoService.Estado.ENVIADO).peligrosa());
-        tabla.marcar("atenuada", s -> estado(s) == RecepcionSurtidoService.Estado.CANCELADO);
+        tabla.marcar("atenuada", s -> estado(s) == RecepcionSurtidoService.Estado.CANCELADO && !canceladosQueLlegaron.contains(s.id()));
         tabla.setVacio(new EstadoVacio("mdi2t-truck-delivery-outline", "No hay surtidos en estas fechas.",
                 "Cambia las fechas, o manda mercancía a una tienda:")
                 .pasos("Elige la tienda", "Escanea lo que subes al camión", "La tienda confirma que llegó")
@@ -303,8 +306,9 @@ public class SurtidosPagina extends Pagina {
         carga.cargar(() -> {
             List<SurtidoService.Resumen> lista = a.admin().surtidos().listar(d, h, s.id());
             return new Carga(lista, a.admin().recepciones().estados(lista.stream().map(SurtidoService.Resumen::id).toList()),
-                    a.admin().llegadas().porAclarar(a.usuario()));
+                    a.admin().llegadas().porAclarar(a.usuario()), a.admin().recepciones().canceladosQueLlegaron());
         }, carga -> {
+            canceladosQueLlegaron = carga.canceladosQueLlegaron();
             List<SurtidoService.Resumen> lista = carga.lista();
             estados = carga.estados();
             diferencias.setText("Lo que no llegó bien (" + carga.diferenciasPendientes() + ")");
@@ -334,7 +338,9 @@ public class SurtidosPagina extends Pagina {
         tabla.setFiltro(s -> Texto.contiene(t, s.folio(), s.sucursal(), s.usuario(), s.ordenFolio())
                 && (p == Pago.TODOS || (p == Pago.CREDITO) == (s.formaPago() == SurtidoService.FormaPago.CREDITO))
                 && (llegada.getValue() != Llegada.POR_RECIBIR || estado(s) == RecepcionSurtidoService.Estado.ENVIADO));
-        List<SurtidoService.Resumen> visibles = tabla.visibles();
+        // Lo cancelado se ve en la lista, pero ni se envió ni se cobra.
+        List<SurtidoService.Resumen> visibles = tabla.visibles().stream()
+                .filter(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO).toList();
         long costo = visibles.stream().mapToLong(SurtidoService.Resumen::costoCentavos).sum();
         List<SurtidoService.Resumen> credito = visibles.stream()
                 .filter(s -> s.formaPago() == SurtidoService.FormaPago.CREDITO).toList();
@@ -370,7 +376,14 @@ public class SurtidosPagina extends Pagina {
                 PanelDetalle.dato("Productos", String.valueOf(s.productos())),
                 PanelDetalle.dato("Surtió", s.usuario()));
         VBox lineas = PanelDetalle.seccion("Productos enviados", Ui.texto("Cargando…", "texto-secundario"));
-        detalle.setContenido(cifras, lineas);
+        boolean llegoCancelado = canceladosQueLlegaron.contains(s.id());
+        if (llegoCancelado) {
+            detalle.setContenido(Formulario.nota("mdi2a-alert-outline", "Se canceló, pero la tienda lo recibió: estaba sin "
+                    + "internet y no se enteró. Tiene la mercancía y el sistema no se la cuenta. Si se la queda, surte lo mismo "
+                    + "otra vez para que le cuente; si la regresa, no hagas nada.", "peligro"), cifras, lineas);
+        } else {
+            detalle.setContenido(cifras, lineas);
+        }
         // Mientras va en camino lo que más se necesita es el QR para el chofer; ya recibido, el ticket.
         RecepcionSurtidoService.Estado estado = estado(s);
         boolean enCamino = estado == RecepcionSurtidoService.Estado.ENVIADO;
@@ -386,6 +399,11 @@ public class SurtidosPagina extends Pagina {
             acciones.add(qr);
         }
         acciones.add(enCamino ? 1 : 0, ticket);
+        if (llegoCancelado) {
+            Button otraVez = Ui.principal("Surtir lo mismo otra vez", "mdi2r-repeat");
+            otraVez.setOnAction(e -> DialogoSurtido.repetir(a, s, this::cargar));
+            acciones.add(0, otraVez);
+        }
         if (enCamino) {
             Button cancelar = Ui.boton("Cancelar", "mdi2c-cancel", "flat", "danger");
             cancelar.setOnAction(e -> cancelar(s));
@@ -417,14 +435,14 @@ public class SurtidosPagina extends Pagina {
             if (d.notas() != null && !d.notas().isBlank()) {
                 contenido.add(Ui.texto("Notas: " + d.notas(), "campo-ayuda"));
             }
-            contenido.add(PanelDetalle.dato("Lo que debe la sucursal hoy", Dinero.formatear(d.saldoCredito())));
+            contenido.add(PanelDetalle.dato("Lo que debe la sucursal hoy", Dinero.saldo(d.saldoCredito())));
             lineas.getChildren().setAll(contenido);
         }, e -> lineas.getChildren().set(1, Ui.texto("No se pudo cargar el detalle: " + AdminContexto.mensaje(e),
                 "texto-error")));
     }
 
     private record Carga(List<SurtidoService.Resumen> lista, Map<String, RecepcionSurtidoService.Estado> estados,
-                         int diferenciasPendientes) {
+                         int diferenciasPendientes, java.util.Set<String> canceladosQueLlegaron) {
     }
 
     // ------------------------------------------------------------------ cancelar, diferencias y devoluciones
@@ -438,8 +456,8 @@ public class SurtidosPagina extends Pagina {
         motivo.setPromptText("Ej. Se capturó a la sucursal equivocada");
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
-        d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa al "
-                        + "almacén, a lo que costó. " + "Lo que se le cobró a la sucursal también se cancela."
+        d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa a "
+                        + "donde salió: al almacén o a la tienda que la mandó. Lo que se le cobró a la sucursal también se cancela."
                         + " Solo se puede si la sucursal no lo ha recibido ni vendido.", "peligro"), campoMotivo);
         String cancelacionId = Ids.nuevo();
         Runnable confirmar = () -> {
@@ -448,8 +466,25 @@ public class SurtidosPagina extends Pagina {
                 return;
             }
             String texto = motivo.getText();
-            a.guardar(d, "Surtido " + s.folio() + " cancelado",
-                    () -> a.admin().recepciones().cancelar(cancelacionId, s.id(), texto, a.usuario()), this::cargar);
+            // La tienda lo puede estar recibiendo en este momento: el primero que lo aparta en la nube se queda con él.
+            d.enviar(() -> {
+                a.admin().recepciones().revisarCancelacion(s.id(), a.usuario());
+                var apartado = a.ctx().sincronizador().apartar(com.cremerias.puntoventa.sync.Apartados.RECEPCION_SURTIDO, s.id());
+                return apartado.puedeRegistrar() || apartado.estado() == com.cremerias.puntoventa.sync.Apartados.Apartado.Estado.SIN_COMPROBAR
+                        && a.admin().recepciones().sinSubir(s.id()) ? null : apartado;
+            }, apartado -> {
+                if (apartado == null) {
+                    a.guardar(d, "Surtido " + s.folio() + " cancelado",
+                            () -> a.admin().recepciones().cancelar(cancelacionId, s.id(), texto, a.usuario()), this::cargar);
+                } else if (apartado.estado() == com.cremerias.puntoventa.sync.Apartados.Apartado.Estado.DE_OTRA_CAJA) {
+                    d.mostrarError("La tienda ya lo recibió o lo está recibiendo (" + apartado.otraCaja()
+                            + "). En unos segundos se actualiza la lista; para regresar mercancía registra una devolución.");
+                    a.ctx().sincronizador().revisarAhora();
+                } else {
+                    d.mostrarError("Para cancelarlo se necesita internet: la tienda ya lo pudo haber recibido. "
+                            + "Inténtalo cuando vuelva la conexión.");
+                }
+            });
         };
         d.agregarBoton("Regresar", null, d::cancelar, "flat");
         d.agregarBoton("Cancelar surtido", "mdi2c-cancel", confirmar, "danger");

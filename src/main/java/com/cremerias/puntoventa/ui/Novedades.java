@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-26-v";
+    static final String EDICION = "2026-12-27-v";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -54,6 +54,8 @@ final class Novedades {
         return List.of(
                 new Novedad("mdi2c-cash-clock", "Confirma lo que te pagan las tiendas",
                         "Lo de contado también queda por cobrar. En «Lo que deben» pulsa «Ya lo recibí» y baja solo."),
+                new Novedad("mdi2t-truck-fast-outline", "Si mandas menos de lo que piden",
+                        "Te pregunta por el resto: lo dejas pedido o ya no hace falta."),
                 new Novedad("mdi2t-trending-up", "Si subió el costo, te avisa al surtir",
                         "Te dice qué precio sería con tu ganancia y lo pones con un botón. Tú decides."),
                 new Novedad("mdi2t-tag-heart-outline", "Promociones por unos días",

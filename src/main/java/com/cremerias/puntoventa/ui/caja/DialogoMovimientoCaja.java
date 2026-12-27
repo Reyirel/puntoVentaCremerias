@@ -107,6 +107,8 @@ final class DialogoMovimientoCaja {
         error.getStyleClass().add("texto-error");
         error.managedProperty().bind(error.visibleProperty());
         error.setVisible(false);
+        concepto.getEditor().textProperty().addListener((o, x, y) -> error.setVisible(false));
+        monto.textProperty().addListener((o, x, y) -> error.setVisible(false));
 
         d.setContenido(new HBox(entrada, retiro),
                 new VBox(8, etiqueta("Monto"), monto),
@@ -128,10 +130,10 @@ final class DialogoMovimientoCaja {
                 monto.requestFocus();
                 return;
             }
-            // Antes de pedir la autorización: no se puede retirar más de lo que hay en el cajón.
-            if (retiro.isSelected() && valor > efectivoDisponible) {
-                error.setText(ciego ? "No hay tanto efectivo en la caja."
-                        : "Solo hay " + Dinero.formatear(efectivoDisponible) + " en efectivo en la caja.");
+            // Quien cuenta la caja a ciegas no debe averiguar aquí cuánto hay probando montos: si no alcanza, se le dice
+            // al registrarlo, ya con autorización y con su nombre.
+            if (!ciego && retiro.isSelected() && valor > efectivoDisponible) {
+                error.setText("Solo hay " + Dinero.formatear(efectivoDisponible) + " en efectivo en la caja.");
                 error.setVisible(true);
                 monto.requestFocus();
                 return;

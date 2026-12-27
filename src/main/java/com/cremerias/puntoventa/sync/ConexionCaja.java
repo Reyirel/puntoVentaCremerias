@@ -13,7 +13,7 @@ import java.time.Duration;
 
 /**
  * Conecta esta computadora con la nube la primera vez, con el usuario y la contraseña de un
- * usuario activo (administrador, supervisor o cajero): la función {@code vincular-caja} de Supabase crea la cuenta de la caja, la registra
+ * administrador activo: la función {@code vincular-caja} de Supabase crea la cuenta de la caja, la registra
  * con su id local y devuelve con qué datos sincronizarse. Así no hay que crear cuentas ni copiar
  * {@code supabase.properties} a mano.
  */
@@ -31,7 +31,7 @@ public final class ConexionCaja {
 
     /**
      * @return la conexión de esta caja, lista para guardarse en {@code supabase.properties}
-     * @throws ErrorNube 401 usuario o contraseña incorrectos, 403 cuenta de una ruta, 429
+     * @throws ErrorNube 401 usuario o contraseña incorrectos, 403 no es administrador, 429
      *                   demasiados intentos; el mensaje se puede mostrar tal cual
      * @throws IOException sin internet o sin respuesta de Supabase
      */
@@ -60,13 +60,7 @@ public final class ConexionCaja {
                 .header("Content-Type", "application/json")
                 .timeout(ESPERA)
                 .build();
-        HttpResponse<String> respuesta;
-        try {
-            respuesta = HTTP.send(peticion, HttpResponse.BodyHandlers.ofString());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Conexión con la nube interrumpida", e);
-        }
+        HttpResponse<String> respuesta = Peticiones.enviar(HTTP, peticion);
         if (respuesta.statusCode() >= 300) {
             throw new ErrorNube(respuesta.statusCode(), ClienteSupabase.mensaje(respuesta.body()));
         }

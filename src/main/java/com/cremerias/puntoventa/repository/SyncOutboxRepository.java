@@ -19,7 +19,7 @@ import java.util.Set;
 public class SyncOutboxRepository {
 
     public static final String ENVIANDO = "ENVIANDO";
-    /** Después de tantos intentos fallidos el cambio deja de reintentarse solo. */
+    /** Después de tantos intentos fallidos el cambio ya no va en cada vuelta: solo se intenta de vez en cuando. */
     public static final int MAX_INTENTOS = 20;
 
     public record Pendiente(long id, String tabla, String registroId) {
@@ -34,7 +34,7 @@ public class SyncOutboxRepository {
         }
     }
 
-    /** Cambios que la nube rechazó tantas veces que ya no se reintentan. */
+    /** Cambios que la nube rechazó tantas veces que solo se reintentan de vez en cuando. */
     public int contarRechazados(Connection c) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                 "SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL AND intentos >= ?")) {
@@ -91,12 +91,17 @@ public class SyncOutboxRepository {
 
     /** Toma hasta {@code limite} cambios pendientes posteriores a {@code despuesDe} y los marca como enviándose. */
     public List<Pendiente> reclamar(Connection c, long despuesDe, int limite) throws SQLException {
+        return reclamar(c, despuesDe, limite, false);
+    }
+
+    /** @param insistir también los que ya se rechazaron muchas veces: la causa pudo corregirse */
+    public List<Pendiente> reclamar(Connection c, long despuesDe, int limite, boolean insistir) throws SQLException {
         List<Pendiente> pendientes = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT id, tabla, registro_id FROM sync_outbox
                 WHERE enviado_en IS NULL AND intentos < ? AND id > ?
                 ORDER BY id LIMIT ?""")) {
-            ps.setInt(1, MAX_INTENTOS);
+            ps.setInt(1, insistir ? Integer.MAX_VALUE : MAX_INTENTOS);
             ps.setLong(2, despuesDe);
             ps.setInt(3, limite);
             try (ResultSet rs = ps.executeQuery()) {

@@ -102,6 +102,11 @@ public record Producto(
         return Tarifa.cotizar(tramos, tramoExtra, factor, consumidoPorLote, cantidad);
     }
 
+    /** Precio con que se vende lo de ese lote. */
+    long precioDe(String loteId) {
+        return tramos.stream().filter(t -> t.loteId().equals(loteId)).findFirst().orElse(tramoExtra).precioCentavos();
+    }
+
     /** Importe de esta cantidad por sí sola. */
     public long importe(BigDecimal cantidad) {
         return cotizar(new HashMap<>(), cantidad).totalCentavos();

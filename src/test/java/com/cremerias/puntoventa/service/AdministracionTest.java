@@ -282,10 +282,10 @@ class AdministracionTest {
 
         assertEquals(33000, admin.credito().confirmar(pagos.getFirst(), administrador).saldoNuevo());
         assertThrows(IllegalStateException.class, () -> admin.credito().confirmar(pagos.getFirst(), administrador));
-        // Mandó de más: solo se abona lo que debía.
+        // Mandó de más: lo que sobra le queda a favor para su próximo surtido.
         var ultimo = admin.credito().confirmar(pagos.getLast(), administrador);
-        assertEquals(33000, ultimo.montoCentavos());
-        assertEquals(0, ultimo.saldoNuevo());
+        assertEquals(50000, ultimo.montoCentavos());
+        assertEquals(-17000, ultimo.saldoNuevo());
         assertTrue(admin.credito().porConfirmar(List.of(matriz), administrador).isEmpty());
 
         // Uno que ya se había abonado a mano se quita sin mover el saldo.
@@ -295,7 +295,7 @@ class AdministracionTest {
         assertThrows(IllegalStateException.class, () -> admin.credito().confirmar(otro, administrador));
         admin.credito().descartar(otro, administrador);
         assertTrue(admin.credito().porConfirmar(List.of(matriz), administrador).isEmpty());
-        assertEquals(0, admin.credito().saldo(matriz.id()));
+        assertEquals(-17000, admin.credito().saldo(matriz.id()));
     }
 
     @Test

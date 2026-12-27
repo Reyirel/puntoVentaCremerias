@@ -55,6 +55,8 @@ public class Sincronizador implements AutoCloseable {
     private final ReadOnlyBooleanWrapper enLinea = new ReadOnlyBooleanWrapper(false);
     private final ReadOnlyIntegerWrapper pendientes = new ReadOnlyIntegerWrapper(0);
     private final ReadOnlyIntegerWrapper conProblema = new ReadOnlyIntegerWrapper(0);
+    /** Cuánto va mal la hora de esta computadora (cero si va bien). */
+    private final ReadOnlyObjectWrapper<Duration> desfaseReloj = new ReadOnlyObjectWrapper<>(Duration.ZERO);
     private final ReadOnlyObjectWrapper<EstadoNube> estado;
     private final ReadOnlyStringWrapper detalle = new ReadOnlyStringWrapper("");
     /** La nube rechazó la cuenta de esta caja: hay que volver a conectarla. */
@@ -147,6 +149,11 @@ public class Sincronizador implements AutoCloseable {
     public void reintentarConProblema() {
         database.con(outbox::reintentarConProblema);
         revisarAhora();
+    }
+
+    /** Positivo si la hora de esta computadora va adelantada, negativo si va atrasada, cero si va bien. */
+    public ReadOnlyObjectProperty<Duration> desfaseRelojProperty() {
+        return desfaseReloj.getReadOnlyProperty();
     }
 
     public ReadOnlyIntegerProperty pendientesProperty() {
@@ -267,9 +274,19 @@ public class Sincronizador implements AutoCloseable {
             if (libre) {
                 repetidos.unir(nube);
             }
-            int subidos = subida.subir(nube);
+            int subidos = 0;
+            ErrorNube falla = null;
+            try {
+                subidos = subida.subir(nube);
+            } catch (ErrorNube e) {
+                if (e instanceof CuentaDeCajaInvalida || e.estado() == 401) {
+                    throw e;
+                }
+                // Que algo no suba no debe dejar a la caja sin precios ni surtidos nuevos.
+                falla = e;
+            }
             // Al unir uno puede aparecer otro que dependía de él (la categoría y luego su producto).
-            for (int i = 0; i < 3 && libre && !alguienTrabajando.getAsBoolean() && repetidos.unir(nube) > 0; i++) {
+            for (int i = 0; i < 3 && falla == null && libre && !alguienTrabajando.getAsBoolean() && repetidos.unir(nube) > 0; i++) {
                 subidos += subida.subir(nube);
             }
             int bajados = bajada.bajar(nube);
@@ -278,6 +295,9 @@ public class Sincronizador implements AutoCloseable {
             }
             if (bajados > 0) {
                 Platform.runLater(() -> recibidos.set(recibidos.get() + 1));
+            }
+            if (falla != null) {
+                throw falla;
             }
             int rechazados = database.con(outbox::contarRechazados);
             String hecho = "Última sincronización: " + LocalTime.now().format(HORA)
@@ -370,6 +390,7 @@ public class Sincronizador implements AutoCloseable {
         int problemas = contarConProblema();
         Platform.runLater(() -> {
             conProblema.set(problemas);
+            desfaseReloj.set(nube == null ? Duration.ZERO : nube.desfaseReloj());
             enLinea.set(conectado);
             pendientes.set(porSubir);
             if (nuevoEstado != null) {

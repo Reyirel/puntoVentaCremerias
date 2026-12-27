@@ -50,6 +50,7 @@ public class CajaService {
             if (turnos.abierto(c, dispositivoId).isPresent()) {
                 throw new IllegalStateException("Ya hay un turno abierto en esta caja.");
             }
+            Permisos.exigirVigente(c, sesion.usuario());
             turnos.abrir(c, sesion.usuario().sucursalId(), dispositivoId, sesion.usuario().id(), fondoInicial);
             log.info("Caja abierta por {} con fondo {}", sesion.usuario().usuario(), Dinero.formatear(fondoInicial));
             return turnos.abierto(c, dispositivoId).orElseThrow();
@@ -64,12 +65,14 @@ public class CajaService {
         if (concepto == null || concepto.isBlank()) {
             throw new IllegalArgumentException("Escribe el concepto del movimiento.");
         }
+        Permisos.exigirAlcance(usuario, turno.sucursalId(), "mover el efectivo de la caja");
         // Un cajero no retira efectivo solo: lo autoriza un supervisor de la sucursal o el administrador.
         if (tipo == TipoMovimiento.RETIRO && usuario.rol() == Rol.CAJERO) {
             Permisos.exigirAutorizador(autorizador, turno.sucursalId(), "retirar efectivo");
         }
         database.enTransaccion(c -> {
             turnos.exigirAbierto(c, turno.id());
+            Permisos.exigirVigente(c, usuario);
             if (tipo == TipoMovimiento.RETIRO) {
                 long disponible = turnos.resumen(c, turno).efectivoEsperado();
                 if (monto > disponible) {
@@ -140,9 +143,9 @@ public class CajaService {
                             + Dinero.formatear(efectivoContado)
                             + (diferencia == 0 ? "" : diferencia < 0 ? ", faltante " + Dinero.formatear(-diferencia)
                             : ", sobrante " + Dinero.formatear(diferencia)));
-            log.info("Corte de caja de {} ({}) hecho por {}: esperado {}, contado {}", turno.dispositivoNombre(),
-                    turno.usuarioNombre(), quien.usuario(), Dinero.formatear(resumen.efectivoEsperado()),
-                    Dinero.formatear(efectivoContado));
+            // Sin importes: este archivo lo puede abrir cualquiera en la computadora de la caja.
+            log.info("Corte de caja de {} ({}) hecho por {}", turno.dispositivoNombre(), turno.usuarioNombre(),
+                    quien.usuario());
             return resumen;
         });
     }

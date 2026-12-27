@@ -67,6 +67,32 @@ final class DialogoSurtido {
 
     private enum Pago { EFECTIVO, CREDITO }
 
+    /** La tienda pidió más de lo que se le manda: ¿el resto se le queda pedido o ya no? */
+    private static void preguntarPorElResto(AdminContexto a, List<String> cortos,
+                                            java.util.function.Consumer<Boolean> alElegir) {
+        int mas = cortos.size() - 8;
+        Dialogo d = new Dialogo("¿Y lo que falta?", null, "mdi2h-help-circle-outline", Dialogo.Tono.ACENTO);
+        Label texto = new Label("Mandas menos de lo que pidió la tienda:\n\n• "
+                + String.join("\n• ", cortos.stream().limit(8).toList()) + (mas > 0 ? "\n• y " + mas + " más" : "")
+                + "\n\nSi lo dejas pedido, sigue en «Lo que piden» para mandarlo después.");
+        texto.setWrapText(true);
+        texto.getStyleClass().add("dialogo-texto");
+        d.setContenido(texto);
+        d.agregarBoton("Regresar", null, d::cerrar, "flat");
+        d.agregarBoton("Ya no hace falta", null, () -> {
+            d.cerrar();
+            alElegir.accept(false);
+        });
+        Button dejar = d.agregarBoton("Dejarlo pedido", null, () -> {
+            d.cerrar();
+            alElegir.accept(true);
+        }, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(dejar::fire);
+        d.setFocoInicial(dejar);
+        a.dialogos().mostrar(d);
+    }
+
     /** Renglón del surtido en pantalla. */
     private static final class Linea {
         final ProductoCatalogo producto;
@@ -629,9 +655,9 @@ final class DialogoSurtido {
                 totalInterno.setText(s == null ? "" : interno == costo ? "Se le carga a la sucursal lo que costó"
                         : "Se le carga a la sucursal " + Dinero.formatear(interno) + " (precio interno)");
                 if (c.saldo() != null) {
-                    saldoActual.setText("Hoy: " + Dinero.formatear(c.saldo()));
+                    saldoActual.setText("Hoy: " + Dinero.saldo(c.saldo()));
                     // El crédito se carga a precio interno (costo más el margen del canal), no al costo.
-                    saldoNuevo.setText("Después del surtido: " + Dinero.formatear(c.saldo() + interno));
+                    saldoNuevo.setText("Después del surtido: " + Dinero.saldo(c.saldo() + interno));
                 } else {
                     saldoActual.setText("Elige la sucursal");
                     saldoNuevo.setText("");
@@ -1043,7 +1069,7 @@ final class DialogoSurtido {
                     + "producto, su orden sigue pendiente. Con «Verificar la carga con escáner» compruebas que lo que sube "
                     + "al camión es lo pedido.", null));
         }
-        contenido.add(new HBox(20, izquierda, resumen));
+        contenido.add(Dialogo.conResumen(izquierda, resumen, 1200));
         d.setContenido(contenido.toArray(javafx.scene.Node[]::new));
 
         escaneando[0] = true;
@@ -1059,6 +1085,9 @@ final class DialogoSurtido {
 
         boolean[] revisadoConDiferencias = {false};
         String[] bajoCostoAceptado = {null};
+        long[] envioAceptado = {-1};
+        String[] parcialResuelto = {null};
+        boolean[] dejarElResto = {false};
         Runnable[] surtirAhora = new Runnable[1];
         Runnable surtir = () -> {
             if (sucursal.getValue() == null) {
@@ -1144,6 +1173,18 @@ final class DialogoSurtido {
                         });
                 return;
             }
+            // Un cero de más en el envío infla lo que cuesta cada producto en la tienda.
+            long mercancia = enviar.stream().filter(l -> l.costeo != null).mapToLong(l -> l.costeo.costoCentavos()).sum();
+            long flete = envio.centavosOCero();
+            if (flete > mercancia && flete != envioAceptado[0]) {
+                DialogoConfirmacion.mostrar(a.dialogos(), "¿Está bien el costo del envío?", "Pusiste "
+                        + Dinero.formatear(flete) + " de envío y la mercancía cuesta " + Dinero.formatear(mercancia)
+                        + ". El envío se suma a lo que cuesta cada producto en la tienda.", "Sí, está bien", false, () -> {
+                            envioAceptado[0] = flete;
+                            surtirAhora[0].run();
+                        });
+                return;
+            }
             Sucursal destino = sucursal.getValue();
             List<SurtidoService.Linea> datos = enviar.stream()
                     .map(l -> new SurtidoService.Linea(l.producto, l.base(), l.precios)).toList();
@@ -1160,12 +1201,36 @@ final class DialogoSurtido {
             // Si la sucursal ya tenía órdenes pendientes de estos productos, este surtido las atiende:
             // así no quedan abiertas y nadie vuelve a surtir lo mismo.
             int atendidasExtra = 0;
+            List<String> cortos = new ArrayList<>();
+            List<String> productosCortos = new ArrayList<>();
             for (var o : a.admin().ordenes().pendientes()) {
                 if (o.sucursalId().equals(destino.id()) && surtidos.contains(o.productoId()) && !ordenIds.contains(o.id())) {
                     ordenIds.add(o.id());
                     atendidasExtra++;
                 }
+                if (ordenIds.contains(o.id())) {
+                    BigDecimal va = enviar.stream().filter(l -> l.producto.id().equals(o.productoId())).map(Linea::base)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    // Si con lo que va sigue en su mínimo, lo que falta se vuelve a pedir solo: no hay nada que preguntar.
+                    if (va.compareTo(o.cantidadSugerida()) < 0
+                            && o.existencia().max(BigDecimal.ZERO).add(va).compareTo(o.minimo()) > 0) {
+                        var unidad = com.cremerias.puntoventa.model.Unidad.valueOf(o.unidad());
+                        cortos.add(o.producto() + ": pidió " + Cantidades.formatear(unidad, o.cantidadSugerida())
+                                + " y mandas " + Cantidades.formatear(unidad, va));
+                        productosCortos.add(o.productoId());
+                    }
+                }
             }
+            String firmaCortos = String.join("|", cortos);
+            if (!cortos.isEmpty() && !firmaCortos.equals(parcialResuelto[0])) {
+                preguntarPorElResto(a, cortos, dejar -> {
+                    parcialResuelto[0] = firmaCortos;
+                    dejarElResto[0] = dejar;
+                    surtirAhora[0].run();
+                });
+                return;
+            }
+            List<String> dejarPedidos = !cortos.isEmpty() && dejarElResto[0] ? productosCortos : List.of();
             int extra = atendidasExtra;
             boolean[] estrenando = {false};
             // Sin camiones nadie escanea el QR: se ahorra esa ventana (sigue en el menú ⋯ del surtido).
@@ -1175,7 +1240,7 @@ final class DialogoSurtido {
                 estrenando[0] = a.admin().puestaEnMarcha().revisar().sinSurtir().stream()
                         .anyMatch(s -> s.id().equals(destino.id()));
                 return a.admin().surtidos().registrarConOrdenes(destino, forma, datos, textoNotas, quienes, a.usuario(),
-                        ordenIds, costoEnvio);
+                        ordenIds, costoEnvio, dejarPedidos);
             }, detalle -> {
                 d.cerrar();
                 a.avisos().exito((!aprobando ? "Surtido registrado" : ordenIds.size() > 1 ? ordenIds.size()

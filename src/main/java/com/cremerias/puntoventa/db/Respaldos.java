@@ -67,6 +67,10 @@ public class Respaldos {
                 }
                 return null;
             });
+            // Que de verdad quede escrito en el disco antes de contarlo: si se va la luz, no debe quedar vacío.
+            try (var canal = java.nio.channels.FileChannel.open(parcial, java.nio.file.StandardOpenOption.WRITE)) {
+                canal.force(true);
+            }
             Files.move(parcial, destino);
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo guardar el respaldo", e);
@@ -82,6 +86,33 @@ public class Respaldos {
             depurar();
         } catch (Exception e) {
             log.warn("No se pudo crear el respaldo antes de actualizar la base", e);
+        }
+    }
+
+    /** La base abre, pero una parte está dañada: se puede seguir un rato, pero ya no se respalda. */
+    public static class DanoParcial extends RuntimeException {
+        DanoParcial(String detalle) {
+            super("SQLITE_CORRUPT: " + detalle);
+        }
+    }
+
+    /**
+     * Revisa el archivo al arrancar: con unas páginas dañadas la caja abría como si nada y los respaldos fallaban
+     * en silencio, hasta que un día ya no se podía leer.
+     */
+    public static void exigirSana(Path base) {
+        try (var c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + base.toAbsolutePath());
+             var st = c.createStatement(); var rs = st.executeQuery("PRAGMA quick_check(1)")) {
+            String r = rs.next() ? rs.getString(1) : "ok";
+            if (!"ok".equalsIgnoreCase(r)) {
+                throw new DanoParcial(r);
+            }
+        } catch (java.sql.SQLException e) {
+            if (estaDanada(e)) {
+                throw new DanoParcial(e.getMessage());
+            }
+            // Ocupada o sin permiso: no es un daño, y al abrirla se verá qué pasa.
+            log.warn("No se pudo revisar la base al arrancar", e);
         }
     }
 
@@ -129,7 +160,17 @@ public class Respaldos {
     private static boolean sana(Path archivo) {
         try (var c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + archivo.toAbsolutePath());
              var st = c.createStatement(); var rs = st.executeQuery("PRAGMA quick_check")) {
-            return rs.next() && "ok".equalsIgnoreCase(rs.getString(1));
+            if (!rs.next() || !"ok".equalsIgnoreCase(rs.getString(1))) {
+                return false;
+            }
+        } catch (java.sql.SQLException e) {
+            return false;
+        }
+        // Un archivo vacío también «está bien» para SQLite: tiene que traer las tablas de la caja.
+        try (var c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + archivo.toAbsolutePath());
+             var st = c.createStatement(); var rs = st.executeQuery(
+                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('contadores', 'usuarios')")) {
+            return rs.next() && rs.getInt(1) == 2;
         } catch (java.sql.SQLException e) {
             return false;
         }

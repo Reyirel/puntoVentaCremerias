@@ -81,6 +81,26 @@ public class Carrito {
         lineas.setAll(nuevas);
     }
 
+    /** Cuánto se cobra a cada precio, o null si todo va al mismo. */
+    private static String porPrecio(Producto p, Tarifa.Cotizacion cot) {
+        java.util.Map<Long, BigDecimal> partes = new java.util.LinkedHashMap<>();
+        for (Tarifa.Parte parte : cot.partes()) {
+            partes.merge(p.precioDe(parte.loteId()), parte.cantidadBase(), BigDecimal::add);
+        }
+        if (partes.size() < 2) {
+            return null;
+        }
+        java.util.List<String> textos = new java.util.ArrayList<>();
+        for (var e : partes.entrySet()) {
+            BigDecimal cuantos = e.getValue().divide(p.factor(), 3, java.math.RoundingMode.HALF_UP).stripTrailingZeros();
+            if (!p.unidad().esGranel() && cuantos.scale() > 0) {
+                return null; // una caja que se completa entre dos entradas no se parte en pedazos para explicarla
+            }
+            textos.add(p.cuantos(cuantos) + " a " + com.cremerias.puntoventa.util.Dinero.formatear(e.getKey()));
+        }
+        return String.join(textos.size() == 2 ? " y " : ", ", textos);
+    }
+
     /**
      * Recalcula importes: los renglones consumen los lotes en orden, como se guardará la venta, y
      * el nivel de mayoreo se decide con la cantidad total de cada producto en la venta (en unidades
@@ -103,7 +123,7 @@ public class Carrito {
             PrecioCaja.Resultado caja = PrecioCaja.aplicar(p, cot.partes(), lista);
             Escala escala = Escalas.aplicable(p.escalas(), hoy, totalesBase.get(p.productoId()));
             linea.aplicar(Escalas.conCajas(lista, caja, linea.getCantidad(), escala, Escalas.promocion(p.escalas(), hoy)),
-                    caja.detalle());
+                    caja.detalle(), porPrecio(p, cot));
             suma += linea.getImporte();
             piezas = piezas.add(p.unidad().esGranel() ? BigDecimal.ONE : linea.getCantidad());
         }

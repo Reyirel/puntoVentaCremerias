@@ -98,13 +98,7 @@ public final class CuentasApp {
                 .header("Content-Type", "application/json")
                 .timeout(Duration.ofSeconds(60))
                 .build();
-        HttpResponse<String> respuesta;
-        try {
-            respuesta = HTTP.send(peticion, HttpResponse.BodyHandlers.ofString());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Conexión con la nube interrumpida", e);
-        }
+        HttpResponse<String> respuesta = Peticiones.enviar(HTTP, peticion);
         if (respuesta.statusCode() == 404 && respuesta.body().contains("NOT_FOUND")) {
             throw new ErrorNube(404, "La nube todavía no tiene la función para crear cuentas de la app.");
         }

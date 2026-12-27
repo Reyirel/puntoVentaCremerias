@@ -69,6 +69,7 @@ public class UsuarioService {
             validarPassword(password);
             String hash = hasher.hash(password);
             return database.enTransaccion(c -> {
+                Permisos.exigirVigente(c, quien);
                 validarUsuarioLibre(c, usuario, null);
                 String id = Ids.nuevo();
                 usuarios.insertar(c, new Usuario(id, sucursalId, nombre.strip(), usuario.strip(), hash, rol, true,
@@ -88,6 +89,7 @@ public class UsuarioService {
             throw new IllegalStateException("No puedes quitarte a ti mismo el rol de administrador.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             validarUsuarioLibre(c, usuario, original.id());
             // Su turno sigue siendo de la sucursal anterior: vendería con la existencia de una y el corte de otra.
             if (!sucursalId.equals(original.sucursalId()) && conCajaAbierta(c, original.id())) {
@@ -116,6 +118,7 @@ public class UsuarioService {
             validarPassword(password);
             String hash = hasher.hash(password);
             return database.enTransaccion(c -> {
+                Permisos.exigirVigente(c, quien);
                 try (PreparedStatement ps = c.prepareStatement("""
                         UPDATE usuarios SET password_hash = ?, debe_cambiar_password = 0, intentos_fallidos = 0,
                                             bloqueado_hasta = NULL, actualizado_en = ?
@@ -139,6 +142,7 @@ public class UsuarioService {
             throw new IllegalStateException("No puedes deshabilitar tu propio usuario.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             if (!activo) {
                 exigirQueSePuedaQuitar(c, usuario, quien);
             }

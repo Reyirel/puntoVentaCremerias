@@ -61,6 +61,8 @@ public class Dialogo extends VBox {
     private Dialogos dialogos;
     private Node focoInicial;
     private boolean ocupado;
+    /** El error sale arriba: al poner el cursor en el campo que falta no se quita de la vista. */
+    private long errorMostrado;
     private boolean cambios;
     /** Ya se pidió cerrar: mientras se desvanece no acepta más clics (no hay doble envío). */
     private boolean cerrado;
@@ -117,6 +119,11 @@ public class Dialogo extends VBox {
         sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
                 desplazable.maxHeightProperty().bind(escena.heightProperty().subtract(ALTO_MARCO));
+                escena.focusOwnerProperty().addListener((x, y, foco) -> {
+                    if (getScene() == escena) {
+                        javafx.application.Platform.runLater(() -> mostrarCampo(foco));
+                    }
+                });
             }
         });
 
@@ -152,6 +159,82 @@ public class Dialogo extends VBox {
      */
     public static void codigoLeido() {
         codigoLeido = System.currentTimeMillis();
+    }
+
+    /** Un renglón que se queda fijo arriba de los botones aunque el contenido se desplace. */
+    public void setAntesDelPie(Region nodo) {
+        HBox marco = new HBox(nodo);
+        HBox.setHgrow(nodo, Priority.ALWAYS);
+        marco.getStyleClass().add("dialogo-antes-del-pie");
+        getChildren().add(getChildren().indexOf(pie), marco);
+        sceneProperty().addListener((o, a, escena) -> {
+            if (escena != null) {
+                desplazable.maxHeightProperty().bind(escena.heightProperty().subtract(ALTO_MARCO)
+                        .subtract(marco.heightProperty()));
+            }
+        });
+    }
+
+    /** Un campo al que se llega con el teclado (o por un error) se ve completo aunque la ventana no quepa. */
+    private void mostrarCampo(Node foco) {
+        if (foco == null || System.currentTimeMillis() - errorMostrado < 400 || !desciende(foco, cuerpo)) {
+            return;
+        }
+        javafx.geometry.Bounds b = cuerpo.sceneToLocal(foco.localToScene(foco.getBoundsInLocal()));
+        double visible = desplazable.getViewportBounds().getHeight();
+        double sobra = cuerpo.getHeight() - visible;
+        if (sobra <= 1 || b == null || visible <= 0) {
+            return;
+        }
+        double arriba = desplazable.getVvalue() * sobra;
+        double nuevo = b.getMinY() - 12 < arriba ? b.getMinY() - 12
+                : b.getMaxY() + 32 > arriba + visible ? b.getMaxY() + 32 - visible : arriba;
+        desplazable.setVvalue(Math.clamp(nuevo / sobra, 0, 1));
+    }
+
+    private static boolean desciende(Node n, Node de) {
+        for (Node x = n; x != null; x = x.getParent()) {
+            if (x == de) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * El formulario con su resumen al lado; en una ventana angosta el resumen baja, para que la tabla quepa completa
+     * (con el botón de quitar incluido).
+     */
+    public static Node conResumen(Region formulario, Region resumen, double anchoParaLosDos) {
+        javafx.scene.layout.StackPane caja = new javafx.scene.layout.StackPane();
+        double anchoResumen = resumen.getPrefWidth();
+        boolean[] junto = {true};
+        Runnable acomodar = () -> {
+            caja.getChildren().clear();
+            resumen.setMaxWidth(junto[0] ? anchoResumen : Double.MAX_VALUE);
+            if (junto[0]) {
+                HBox fila = new HBox(20, formulario, resumen);
+                HBox.setHgrow(formulario, Priority.ALWAYS);
+                caja.getChildren().setAll(fila);
+            } else {
+                caja.getChildren().setAll(new VBox(16, formulario, resumen));
+            }
+        };
+        acomodar.run();
+        caja.sceneProperty().addListener((o, a, escena) -> {
+            if (escena != null) {
+                javafx.beans.value.ChangeListener<Number> alCambiar = (x, y, ancho) -> {
+                    boolean caben = ancho.doubleValue() >= anchoParaLosDos;
+                    if (caben != junto[0] && caja.getScene() == escena) {
+                        junto[0] = caben;
+                        acomodar.run();
+                    }
+                };
+                escena.widthProperty().addListener(alCambiar);
+                alCambiar.changed(null, null, escena.getWidth());
+            }
+        });
+        return caja;
     }
 
     void teclas(KeyEvent e) {
@@ -294,6 +377,7 @@ public class Dialogo extends VBox {
 
     /** Error arriba del formulario; lo capturado se conserva para corregirlo. */
     public void mostrarError(String mensaje) {
+        errorMostrado = System.currentTimeMillis();
         textoError.setText(mensaje);
         error.setVisible(mensaje != null && !mensaje.isBlank());
         if (!cuerpo.getChildren().contains(error)) {

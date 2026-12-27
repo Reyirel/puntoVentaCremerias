@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
+import com.cremerias.puntoventa.repository.VentaRepository;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
@@ -162,7 +163,8 @@ public class ComisionService {
     }
 
     private record Venta(String usuarioId, String usuario, String sucursalId, LocalDate dia, long total,
-                         Map<String, BigDecimal> cantidades, Map<String, Long> ganancias) {
+                         Map<String, BigDecimal> cantidades, Map<String, BigDecimal> gramos,
+                         Map<String, Long> ganancias) {
     }
 
     private final Database database;
@@ -258,6 +260,7 @@ public class ComisionService {
     public String guardar(Regla r, Usuario quien) {
         Permisos.exigirAdministrador(quien, "guardar reglas de comisión");
         validar(r);
+        exigirSinRepetir(r);
         return database.enTransaccion(c -> {
             String ahora = Tiempo.ahora();
             boolean nueva = r.id() == null;
@@ -294,6 +297,32 @@ public class ComisionService {
                     quien, dispositivoId, tabla(r), id, r.nombre().strip() + ": " + r.descripcion()
                             + " (" + r.periodo().nombre().toLowerCase() + (r.activo() ? "" : ", inactiva") + ")", folio);
         });
+    }
+
+    /** Dos comisiones que piden lo mismo a las mismas personas pagarían dos veces por la misma venta. */
+    private void exigirSinRepetir(Regla r) {
+        if (!r.activo()) {
+            return;
+        }
+        for (Regla otra : reglas()) {
+            if (otra.activo() && !otra.id().equals(r.id()) && pideLoMismo(otra, r)) {
+                throw new IllegalArgumentException("Ya hay una comisión igual («" + otra.nombre()
+                        + "») y se pagarían las dos. Cambia esa en vez de crear otra.");
+            }
+        }
+    }
+
+    private static boolean pideLoMismo(Regla a, Regla b) {
+        if (a.tipo() != b.tipo() || a.periodo() != b.periodo() || !java.util.Objects.equals(a.usuarioId(), b.usuarioId())
+                || !java.util.Objects.equals(a.sucursalId(), b.sucursalId())) {
+            return false;
+        }
+        return switch (a.tipo()) {
+            case POR_GANANCIA -> java.util.Objects.equals(a.categoriaId(), b.categoriaId());
+            case META_TOTAL -> a.importeMetaCentavos() == b.importeMetaCentavos();
+            case META_CANTIDAD, POR_CANTIDAD -> java.util.Objects.equals(a.productoId(), b.productoId())
+                    && a.medida() == b.medida() && a.cantidadMeta().compareTo(b.cantidadMeta()) == 0;
+        };
     }
 
     private static void llenar(PreparedStatement ps, int i, Regla r) throws java.sql.SQLException {
@@ -391,7 +420,6 @@ public class ComisionService {
         LocalDate hoy = Tiempo.leer(Tiempo.ahora()).atZone(ZoneId.systemDefault()).toLocalDate();
         LocalDate inicio = reglas.stream().map(r -> inicio(r.periodo(), desde)).min(LocalDate::compareTo).orElse(desde);
         List<Venta> ventas = ventas(inicio, hasta, reglas.stream().anyMatch(r -> r.tipo() == Tipo.POR_GANANCIA));
-        Map<String, BigDecimal> gramajeNeto = gramajesNetos();
         List<Ganada> ganadas = new ArrayList<>();
         for (Regla regla : reglas) {
             // empleado → periodo → ventas. Una semana o un mes partidos se cuentan completos, donde terminan.
@@ -433,17 +461,13 @@ public class ComisionService {
                             }
                         }
                         case META_CANTIDAD, POR_CANTIDAD -> {
-                            BigDecimal cantidad = lista.stream()
-                                    .map(v -> v.cantidades().getOrDefault(regla.productoId(), BigDecimal.ZERO))
-                                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-                            if (regla.productoId() == null) {
-                                cantidad = lista.stream().flatMap(v -> v.cantidades().entrySet().stream())
-                                        .map(x -> x.getValue().multiply(gramajeNeto.getOrDefault(x.getKey(), BigDecimal.ZERO)))
-                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                            } else if (regla.medida() == Medida.GRAMOS) {
-                                // Unidades base vendidas × gramaje neto (gramaje − merma).
-                                cantidad = cantidad.multiply(gramajeNeto.getOrDefault(regla.productoId(), BigDecimal.ZERO));
-                            }
+                            // Los gramos son los que tenía el producto al venderse (gramaje − merma), no los de hoy.
+                            BigDecimal cantidad = regla.productoId() == null
+                                    ? lista.stream().flatMap(v -> v.gramos().values().stream())
+                                            .reduce(BigDecimal.ZERO, BigDecimal::add)
+                                    : lista.stream().map(v -> (regla.medida() == Medida.GRAMOS ? v.gramos() : v.cantidades())
+                                            .getOrDefault(regla.productoId(), BigDecimal.ZERO))
+                                            .reduce(BigDecimal.ZERO, BigDecimal::add);
                             long veces = regla.tipo() == Tipo.META_CANTIDAD
                                     ? (cantidad.compareTo(regla.cantidadMeta()) >= 0 ? 1 : 0)
                                     : cantidad.divide(regla.cantidadMeta(), 0, RoundingMode.DOWN).longValue();
@@ -458,21 +482,6 @@ public class ComisionService {
             }
         }
         return ganadas;
-    }
-
-    /** Gramos netos por unidad base de cada producto (gramaje − merma). */
-    private Map<String, BigDecimal> gramajesNetos() {
-        return database.con(c -> {
-            Map<String, BigDecimal> mapa = new java.util.HashMap<>();
-            try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT id, COALESCE(gramaje_gramos, CASE unidad WHEN 'KG' THEN 1000 ELSE 0 END) - merma_gramos FROM productos");
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    mapa.put(rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)).max(BigDecimal.ZERO));
-                }
-            }
-            return mapa;
-        });
     }
 
     /**
@@ -490,7 +499,9 @@ public class ComisionService {
                         FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
                         WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
                         UNION ALL
-                        SELECT v.id, e.producto_id, -e.importe_centavos, 0, NULL
+                        -- Sin reembolso, el dinero se quedó: solo regresó la mercancía.
+                        SELECT v.id, e.producto_id,
+                               CASE d.metodo_reembolso WHEN 'SIN_REEMBOLSO' THEN 0 ELSE -e.importe_centavos END, 0, NULL
                         FROM ventas v JOIN devoluciones_venta d ON d.venta_id = v.id
                         JOIN devolucion_venta_detalle e ON e.devolucion_id = d.id
                         WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
@@ -533,10 +544,12 @@ public class ComisionService {
                                                         WHERE x.venta_id = v.id), 0),
                            d.producto_id, COALESCE(d.cantidad_base, d.cantidad)
                            - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
-                                       WHERE y.venta_detalle_id = d.id), 0) AS cantidad
+                                       WHERE y.venta_detalle_id = d.id), 0) AS cantidad,
+                           """ + VentaRepository.GRAMOS_VENDIDOS + """
                     FROM ventas v
                     JOIN usuarios u ON u.id = v.usuario_id
                     JOIN venta_detalle d ON d.venta_id = v.id
+                    JOIN productos p ON p.id = d.producto_id
                     WHERE v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?""")) {
                 ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
                 ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
@@ -546,13 +559,15 @@ public class ComisionService {
                             try {
                                 return new Venta(rs.getString(2), rs.getString(3), rs.getString(4),
                                         Tiempo.leer(rs.getString(5)).atZone(zona).toLocalDate(), rs.getLong(6),
-                                        new LinkedHashMap<>(), new java.util.HashMap<>());
+                                        new LinkedHashMap<>(), new java.util.HashMap<>(), new java.util.HashMap<>());
                             } catch (java.sql.SQLException ex) {
                                 throw new IllegalStateException(ex);
                             }
                         });
-                        v.cantidades().merge(rs.getString(7),
-                                BigDecimal.valueOf(rs.getDouble(8)).setScale(3, RoundingMode.HALF_UP), BigDecimal::add);
+                        BigDecimal cantidad = BigDecimal.valueOf(rs.getDouble(8)).setScale(3, RoundingMode.HALF_UP);
+                        v.cantidades().merge(rs.getString(7), cantidad, BigDecimal::add);
+                        v.gramos().merge(rs.getString(7), cantidad.multiply(BigDecimal.valueOf(rs.getDouble(9))),
+                                BigDecimal::add);
                     }
                 }
             }

@@ -90,6 +90,11 @@ public class AlmacenService {
         return database.con(c -> LoteRepository.sumar(lotes.enPiso(c, productoId, ubicacionId)));
     }
 
+    /** Lo que una tienda puede mandarle a otra: sin lo que ya caducó. */
+    public BigDecimal paraMandar(String productoId, String sucursalId) {
+        return database.con(c -> LoteRepository.sumar(lotes.paraVender(c, productoId, sucursalId)));
+    }
+
     /** Lo que el almacén puede mandar: sin lo que ya caducó. */
     public BigDecimal paraSurtir(String productoId) {
         return database.con(c -> LoteRepository.sumar(lotes.paraVender(c, productoId, almacenId())));
@@ -173,7 +178,7 @@ public class AlmacenService {
     List<SalidaLote> salidaParaSurtir(Connection c, ProductoCatalogo producto, BigDecimal cantidad, String loteId)
             throws SQLException {
         if (loteId != null) {
-            return salidaPeps(producto, lotes.enPiso(c, producto.id(), almacenId()).stream()
+            return salidaPeps(producto, lotes.paraVender(c, producto.id(), almacenId()).stream()
                     .filter(l -> l.id().equals(loteId)).toList(), cantidad);
         }
         List<LoteRepository.Lote> vigentes = lotes.paraVender(c, producto.id(), almacenId());

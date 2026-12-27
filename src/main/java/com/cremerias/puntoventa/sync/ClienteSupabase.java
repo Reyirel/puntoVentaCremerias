@@ -27,6 +27,10 @@ public class ClienteSupabase implements Nube {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
+    /** Una hora más mal puesta que esto ya hace que se pierdan cambios (la nube cree que son viejos). */
+    private static final Duration RELOJ_TOLERADO = Duration.ofMinutes(5);
+    private volatile Duration desfaseReloj = Duration.ZERO;
+
     private String token;
     private Instant venceToken = Instant.EPOCH;
 
@@ -102,11 +106,24 @@ public class ClienteSupabase implements Nube {
     }
 
     private HttpResponse<String> enviar(HttpRequest peticion) throws IOException {
+        HttpResponse<String> respuesta = Peticiones.enviar(http, peticion);
+        respuesta.headers().firstValue("Date").flatMap(f -> desfase(f, Instant.now())).ifPresent(d -> desfaseReloj = d);
+        return respuesta;
+    }
+
+    /** Cuánto va adelantada (o atrasada, si es negativo) la hora de esta computadora; cero si va bien. */
+    public Duration desfaseReloj() {
+        return desfaseReloj;
+    }
+
+    static java.util.Optional<Duration> desfase(String fechaDeLaNube, Instant aqui) {
         try {
-            return http.send(peticion, HttpResponse.BodyHandlers.ofString());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Sincronización interrumpida", e);
+            Instant nube = java.time.ZonedDateTime.parse(fechaDeLaNube,
+                    java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+            Duration d = Duration.between(nube, aqui);
+            return java.util.Optional.of(d.abs().compareTo(RELOJ_TOLERADO) > 0 ? d : Duration.ZERO);
+        } catch (RuntimeException e) {
+            return java.util.Optional.empty();
         }
     }
 

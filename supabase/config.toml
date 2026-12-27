@@ -419,6 +419,12 @@ enabled = true
 enabled = true
 verify_jwt = false
 
+# Cuentas del panel web y de la app del camión (functions/cuentas-app). La caja la llama sin sesión:
+# la función revisa el usuario y la contraseña del administrador, o su sesión del panel.
+[functions.cuentas-app]
+enabled = true
+verify_jwt = false
+
 # Manda los avisos urgentes como notificación push a los administradores (functions/avisos-push).
 # La llaman la base (con un secreto) y el panel (con la sesión); la función revisa quién es.
 [functions.avisos-push]

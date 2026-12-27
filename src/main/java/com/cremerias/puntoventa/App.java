@@ -83,23 +83,36 @@ public class App extends Application {
 
     private void fallo(Stage stage, Throwable e) {
         if (com.cremerias.puntoventa.db.Respaldos.estaDanada(e)) {
-            ofrecerRespaldo(stage);
+            ofrecerRespaldo(stage, e instanceof com.cremerias.puntoventa.db.Respaldos.DanoParcial);
             return;
         }
         fallo(e);
     }
 
     /** El archivo de la caja se dañó: con un botón se pone el último respaldo y se sigue trabajando. */
-    private void ofrecerRespaldo(Stage stage) {
+    private void ofrecerRespaldo(Stage stage, boolean todaviaAbre) {
         ButtonType poner = new ButtonType("Usar el último respaldo", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
         ButtonType salir = new ButtonType("Cerrar", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert alerta = new Alert(Alert.AlertType.WARNING, "Puede pasar si se fue la luz o falló el disco.\n\n"
                 + "El sistema guarda un respaldo cada día. Al usarlo, lo que se hizo después de ese respaldo y no alcanzó a "
                 + "subir a la nube no va a aparecer. El archivo dañado se guarda aparte, por si se puede rescatar.",
                 poner, salir);
+        ButtonType seguir = new ButtonType("Seguir por ahora", javafx.scene.control.ButtonBar.ButtonData.OTHER);
+        if (todaviaAbre) {
+            alerta.setContentText(alerta.getContentText() + "\n\nLa caja todavía abre. Si hay ventas sin subir, elige «Seguir por ahora», "
+                    + "conéctala a internet hasta que diga «En línea» y al volver a abrirla usa el respaldo. No la dejes así "
+                    + "varios días: mientras esté dañada no se hacen respaldos.");
+            alerta.getButtonTypes().add(1, seguir);
+        }
         alerta.setHeaderText("Se dañó el archivo donde la caja guarda sus datos");
         alerta.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
-        if (alerta.showAndWait().orElse(salir) != poner) {
+        ButtonType elegido = alerta.showAndWait().orElse(salir);
+        if (elegido == seguir) {
+            AppContext.seguirConDano();
+            iniciar(stage);
+            return;
+        }
+        if (elegido != poner) {
             Platform.exit();
             return;
         }

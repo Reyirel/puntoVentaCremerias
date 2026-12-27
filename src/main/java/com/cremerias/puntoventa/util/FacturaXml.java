@@ -50,6 +50,11 @@ public final class FacturaXml {
             return cantidad == null || cantidad.signum() <= 0 || importe == null ? null
                     : importe.movePointRight(2).divide(cantidad, 0, RoundingMode.HALF_UP).longValue();
         }
+
+        /** Lo que se paga por todo el renglón, en centavos. */
+        public Long importeCentavos() {
+            return importe == null ? null : importe.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValue();
+        }
     }
 
     public record Factura(String numero, LocalDate fecha, String emisor, String rfc, String moneda,
@@ -98,9 +103,16 @@ public final class FacturaXml {
         String fecha = atributo(raiz, "Fecha");
         NodeList emisores = raiz.getElementsByTagNameNS("*", "Emisor");
         Element emisor = emisores.getLength() == 0 ? null : (Element) emisores.item(0);
-        return new Factura(numero.isEmpty() ? null : numero, fecha(fecha),
+        return new Factura(numero.isEmpty() ? sinFolio(raiz) : numero, fecha(fecha),
                 emisor == null ? null : atributo(emisor, "Nombre"), emisor == null ? null : atributo(emisor, "Rfc"),
                 atributo(raiz, "Moneda"), List.copyOf(conceptos));
+    }
+
+    /** Una factura sin serie ni folio se distingue por el principio de su folio fiscal. */
+    private static String sinFolio(Element raiz) {
+        NodeList timbres = raiz.getElementsByTagNameNS("*", "TimbreFiscalDigital");
+        String uuid = timbres.getLength() == 0 ? null : atributo((Element) timbres.item(0), "UUID");
+        return uuid == null || uuid.length() < 8 ? null : uuid.substring(0, 8).toUpperCase(java.util.Locale.ROOT);
     }
 
     private static Concepto concepto(Element c) {

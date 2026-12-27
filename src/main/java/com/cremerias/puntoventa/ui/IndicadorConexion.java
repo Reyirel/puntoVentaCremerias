@@ -103,7 +103,27 @@ public class IndicadorConexion extends HBox {
         porConectar.setAccessibleText("Conectar esta computadora con la nube");
         porConectar.setOnAction(e -> conectar.run());
 
-        getChildren().addAll(estado, porConectar, pendientes, problemas);
+        Button reloj = new Button(null, new FontIcon("mdi2c-clock-alert-outline"));
+        reloj.getStyleClass().addAll("problemas-subir", "flat");
+        reloj.textProperty().bind(Bindings.createStringBinding(
+                () -> "Corrige la hora: " + desfase(sincronizador.desfaseRelojProperty().get()),
+                sincronizador.desfaseRelojProperty()));
+        reloj.visibleProperty().bind(Bindings.createBooleanBinding(
+                () -> !sincronizador.desfaseRelojProperty().get().isZero(), sincronizador.desfaseRelojProperty()));
+        reloj.managedProperty().bind(reloj.visibleProperty());
+        reloj.setFocusTraversable(false);
+        Tooltip porQue = new Tooltip("La fecha u hora de esta computadora está mal y algunos cambios se pueden perder.\n"
+                + "Da clic derecho en el reloj de Windows, elige «Ajustar fecha y hora» y pon la hora automática\n"
+                + "(revisa también la zona horaria). El aviso se quita solo.");
+        reloj.setTooltip(porQue);
+        // Tocarlo muestra lo mismo que dejar el mouse encima: en pantalla táctil no hay otra forma de leerlo.
+        reloj.setOnAction(e -> {
+            var lugar = reloj.localToScreen(0, reloj.getHeight() + 4);
+            porQue.setAutoHide(true);
+            porQue.show(reloj, lugar.getX(), lugar.getY());
+        });
+
+        getChildren().addAll(estado, porConectar, reloj, pendientes, problemas);
 
         sincronizador.estadoProperty().addListener((obs, antes, ahora) -> {
             actualizar(ahora);
@@ -132,6 +152,12 @@ public class IndicadorConexion extends HBox {
                         a.exito("Volvió la conexión. Lo que se guardó en esta caja ya se está compartiendo."));
             }
         }
+    }
+
+    static String desfase(java.time.Duration d) {
+        long minutos = d.abs().toMinutes();
+        String cuanto = minutos < 60 ? minutos + " min" : minutos < 48 * 60 ? minutos / 60 + " h" : minutos / (24 * 60) + " días";
+        return "va " + cuanto + (d.isNegative() ? " atrasada" : " adelantada");
     }
 
     /** Los que solo esperan su turno; los que la nube no aceptó se cuentan aparte, no dos veces. */

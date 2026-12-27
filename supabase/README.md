@@ -171,15 +171,15 @@ La app de escritorio sigue trabajando siempre sobre su base local (SQLite) y se 
 - **Baja** con `bajar_cambios` lo que cambió en la nube (otras cajas, web, móvil) y lo guarda sin volver a encolarlo. Un registro con cambios locales que aún no suben no se toca.
 - Sin internet la caja trabaja igual; el indicador de la barra de estado dice si está en línea, sincronizando, sin conexión o con error (el detalle aparece al pasar el mouse).
 
-**Conectar una caja (automático):** en cualquier computadora, descargar el proyecto, abrir la app y **entrar con cualquier usuario que ya exista en la nube** (administrador, supervisor o cajero; el mismo usuario y contraseña de siempre), con internet. No hay que crear cuentas ni copiar archivos.
+**Conectar una caja (automático):** en cualquier computadora, descargar el proyecto, abrir la app y **entrar la primera vez con un administrador que ya exista en la nube** (el mismo usuario y contraseña de siempre), con internet. Ya conectada, cada quien entra con el suyo. Un cajero o supervisor no puede conectarla: la cuenta de una caja ve y cambia todo. No hay que crear cuentas ni copiar archivos.
 
 1. La app trae el proyecto de Supabase (`src/main/resources/com/cremerias/puntoventa/nube.properties`: URL y clave pública). Una computadora sin `supabase.properties` no crea los usuarios de ejemplo: espera a que entre alguien. Una caja conectada a la nube tampoco los crea nunca (se subirían a la nube con contraseñas conocidas).
-2. Si el usuario no está en la caja, la app llama a la función [`vincular-caja`](functions/vincular-caja/index.ts) con el usuario, la contraseña y el id local de la caja. La función revisa la contraseña contra `usuarios_credenciales`, exige que el usuario esté activo y no sea de una ruta, crea la cuenta de la caja (`caja-<id>@cremerias.local`, contraseña aleatoria) y registra la caja en `dispositivo`. Una caja nueva queda en la sucursal de quien la conectó (si es administrador, en la primera tienda); una caja ya registrada conserva su sucursal.
+2. Si el usuario no está en la caja, la app llama a la función [`vincular-caja`](functions/vincular-caja/index.ts) con el usuario, la contraseña y el id local de la caja. La función revisa la contraseña contra `usuarios_credenciales`, exige que sea un administrador activo, crea la cuenta de la caja (`caja-<id>@cremerias.local`, contraseña aleatoria) y registra la caja en `dispositivo`. Una caja nueva queda en la primera tienda (se cambia en la app); una caja ya registrada conserva su sucursal.
 3. La app guarda esa cuenta en `~/.cremerias-pos/supabase.properties` (en Windows `C:\Users\<usuario>\.cremerias-pos`), baja todo de la nube y entra.
    - Si esa computadora ya tenía datos propios (se usó sin la nube), primero se guarda una copia en `~/.cremerias-pos/reserva/cremerias_antes_de_conectar_<fecha>.db` y luego se cambian por los de la nube. La caja conserva su id.
    - Después de eso cualquier usuario (cajero, supervisor) entra normal, también sin internet.
 
-Cada intento queda en `bitacora_accesos`; tras 5 contraseñas incorrectas de un usuario en 15 minutos, la función lo rechaza hasta que pase ese tiempo. Si una caja pierde su `supabase.properties`, se vuelve a conectar igual: su misma cuenta recibe una contraseña nueva.
+Cada intento queda en `bitacora_accesos`; tras 5 contraseñas incorrectas de un usuario en 15 minutos, la función lo rechaza hasta que pase ese tiempo. Si una caja pierde su `supabase.properties`, se vuelve a conectar igual, con un administrador: su misma cuenta recibe una contraseña nueva.
 
 La función se despliega sin verificar JWT (la caja todavía no tiene sesión): `supabase functions deploy vincular-caja --use-api --no-verify-jwt`.
 

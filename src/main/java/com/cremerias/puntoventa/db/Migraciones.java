@@ -60,7 +60,8 @@ public class Migraciones {
             "V26__llegada_de_surtidos.sql",
             "V27__caducidad_sat_y_paquetes.sql",
             "V28__combustible_por_camion.sql",
-            "V29__bajada_en_espera.sql"
+            "V29__bajada_en_espera.sql",
+            "V30__gramos_vendidos.sql"
     );
 
     /**

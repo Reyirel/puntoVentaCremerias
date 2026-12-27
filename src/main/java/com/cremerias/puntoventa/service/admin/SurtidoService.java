@@ -402,6 +402,14 @@ public class SurtidoService {
     public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
                                        LlegadaSurtidoService.Encargados encargados, Usuario quien, List<String> ordenIds,
                                        long envioCentavos) {
+        return registrarConOrdenes(sucursal, formaPago, lineas, notas, encargados, quien, ordenIds, envioCentavos,
+                List.of());
+    }
+
+    /** @param dejarPedidos productos de los que se manda solo una parte y el resto se le queda pedido a la tienda. */
+    public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
+                                       LlegadaSurtidoService.Encargados encargados, Usuario quien, List<String> ordenIds,
+                                       long envioCentavos, List<String> dejarPedidos) {
         validar(sucursal, lineas);
         if (envioCentavos < 0) {
             throw new IllegalArgumentException("El costo del envío no puede ser negativo.");
@@ -412,6 +420,9 @@ public class SurtidoService {
             registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of(), Map.of(), envioCentavos,
                     true);
             LlegadaSurtidoService.guardarEncargados(c, surtidoId, encargados, quien);
+            for (String productoId : dejarPedidos) {
+                reabastecimiento.dejarPedido(c, sucursal.id(), productoId, quien, dispositivoId);
+            }
             return null;
         });
         return detalle(surtidoId);

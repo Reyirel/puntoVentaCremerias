@@ -504,34 +504,23 @@ public class RecepcionSurtidoService {
             if (ya.isPresent()) {
                 return ya.get();
             }
-            PorRecibir surtido = porRecibir(c, surtidoId);
-            Estado estado = estado(c, surtidoId);
-            if (estado == Estado.CANCELADO) {
-                throw new IllegalStateException("El surtido " + surtido.folio() + " ya estaba cancelado.");
-            }
-            if (estado != Estado.ENVIADO) {
-                throw new IllegalStateException("La sucursal ya recibió el surtido " + surtido.folio()
-                        + ": para regresar mercancía registra una devolución de sucursal.");
-            }
-            for (LineaEnviada e : surtido.lineas()) {
-                if (e.existenciaLote().compareTo(e.enviada()) < 0) {
-                    throw new IllegalStateException("La sucursal ya vendió o movió " + e.producto() + " de este surtido:"
-                            + " registra una devolución de sucursal por lo que quede.");
-                }
-            }
+            PorRecibir surtido = cancelable(c, surtidoId);
             String folio = bitacora.siguienteFolio(c, AccionBitacora.CANCELACION_SURTIDO.prefijo(), dispositivoId);
             for (LineaEnviada e : surtido.lineas()) {
                 inventario.registrar(c, e.productoId(), surtido.sucursalId(), e.loteId(), "CANCELACION_SURTIDO",
                         e.enviada().negate(), cancelacionId, quien.id(), "Cancelación del surtido " + surtido.folio());
             }
-            // Regresa a los mismos lotes del almacén de donde salió.
+            Optional<Traslado> traslado = traslado(c, surtidoId);
+            // Regresa a los mismos lotes de donde salió: los de la tienda que lo mandó o los del almacén.
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT producto_id, lote_id, -cantidad FROM movimientos_inventario
-                    WHERE referencia_id = ? AND tipo = 'SURTIDO_SALIDA'""")) {
-                ps.setString(1, surtidoId);
+                    WHERE referencia_id = ? AND tipo = ?""")) {
+                ps.setString(1, traslado.isPresent() ? traslado.get().devolucionId() : surtidoId);
+                ps.setString(2, traslado.isPresent() ? "DEVOLUCION_SUCURSAL_SALIDA" : "SURTIDO_SALIDA");
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        inventario.registrar(c, rs.getString(1), almacenId, rs.getString(2), "CANCELACION_SURTIDO",
+                        inventario.registrar(c, rs.getString(1), traslado.isPresent() ? traslado.get().origenId() : almacenId,
+                                rs.getString(2), "CANCELACION_SURTIDO",
                                 BigDecimal.valueOf(rs.getDouble(3)).setScale(3, RoundingMode.HALF_UP), cancelacionId,
                                 quien.id(), "Cancelación del surtido " + surtido.folio());
                     }
@@ -551,6 +540,12 @@ public class RecepcionSurtidoService {
             acreditado = CreditoService.notaDeCredito(c, bitacora, dispositivoId, surtido.sucursalId(),
                     surtido.sucursal(), CreditoService.Concepto.CANCELACION, cargo, surtidoId, cancelacionId,
                     "Cancelación del surtido " + surtido.folio(), quien);
+            // A la que mandaba se le había descontado de su deuda: como se queda con la mercancía, la vuelve a deber.
+            if (traslado.isPresent() && traslado.get().descontadoCentavos() > 0) {
+                CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, traslado.get().origenId(), "CARGO",
+                        CreditoService.Concepto.CANCELACION.name(), traslado.get().descontadoCentavos(), null, cancelacionId,
+                        "Se canceló lo que mandaba a " + surtido.sucursal(), quien.id());
+            }
             try (PreparedStatement ps = c.prepareStatement("""
                     INSERT INTO cancelaciones_surtido (id, folio, surtido_id, motivo, usuario_id, fecha)
                     VALUES (?, ?, ?, ?, ?, ?)""")) {
@@ -568,9 +563,90 @@ public class RecepcionSurtidoService {
             }
             return bitacora.registrar(c, AccionBitacora.CANCELACION_SURTIDO, quien, dispositivoId, "cancelaciones_surtido",
                     cancelacionId, "Surtido " + surtido.folio() + " a " + surtido.sucursal() + " cancelado: la mercancía"
-                            + " regresó al almacén" + (acreditado > 0 ? " y se acreditaron " + Dinero.formatear(acreditado)
+                            + " regresó a" + traslado.map(t -> " " + t.origen()).orElse("l almacén") + (acreditado > 0 ? " y se acreditaron " + Dinero.formatear(acreditado)
                             : "") + " · " + motivoLimpio, folio);
         });
+    }
+
+    private PorRecibir cancelable(Connection c, String surtidoId) throws SQLException {
+        PorRecibir surtido = porRecibir(c, surtidoId);
+        Estado estado = estado(c, surtidoId);
+        if (estado == Estado.CANCELADO) {
+            throw new IllegalStateException("El surtido " + surtido.folio() + " ya estaba cancelado.");
+        }
+        if (estado != Estado.ENVIADO) {
+            throw new IllegalStateException("La sucursal ya recibió el surtido " + surtido.folio()
+                    + ": para regresar mercancía registra una devolución de sucursal.");
+        }
+        for (LineaEnviada e : surtido.lineas()) {
+            if (e.existenciaLote().compareTo(e.enviada()) < 0) {
+                throw new IllegalStateException("La sucursal ya vendió o movió " + e.producto() + " de este surtido:"
+                        + " registra una devolución de sucursal por lo que quede.");
+            }
+        }
+        return surtido;
+    }
+
+    /** Falla con el motivo si no se puede cancelar; no cambia nada (se revisa antes de apartarlo en la nube). */
+    public void revisarCancelacion(String surtidoId, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "cancelar surtidos");
+        database.con(c -> cancelable(c, surtidoId));
+    }
+
+    /** El surtido todavía no sale de esta computadora: ninguna tienda lo pudo recibir. */
+    public boolean sinSubir(String surtidoId) {
+        return database.con(c -> existe(c, "SELECT 1 FROM sync_outbox WHERE tabla = 'surtidos' AND registro_id = ?"
+                + " AND enviado_en IS NULL", surtidoId));
+    }
+
+    /**
+     * Surtidos cancelados que la tienda sí recibió (estaba sin internet y no supo): tiene la mercancía, pero ya no
+     * le cuenta. Se arregla surtiéndolo otra vez; por eso deja de salir cuando hay otro surtido con lo mismo.
+     */
+    public java.util.Set<String> canceladosQueLlegaron() {
+        return database.con(c -> {
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT t.id FROM cancelaciones_surtido x
+                    JOIN surtidos t ON t.id = x.surtido_id
+                    JOIN recepciones_surtido r ON r.surtido_id = t.id
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM surtidos t2 WHERE t2.sucursal_id = t.sucursal_id AND t2.id <> t.id AND t2.fecha > x.fecha
+                          AND NOT EXISTS (SELECT 1 FROM cancelaciones_surtido x2 WHERE x2.surtido_id = t2.id)
+                          AND NOT EXISTS (SELECT 1 FROM surtido_detalle d WHERE d.surtido_id = t.id AND NOT EXISTS (
+                              SELECT 1 FROM surtido_detalle d2 WHERE d2.surtido_id = t2.id AND d2.producto_id = d.producto_id)))
+                    """); ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(rs.getString(1));
+                }
+            }
+            return ids;
+        });
+    }
+
+    /** De qué tienda venía un envío de tienda a tienda, y cuánto se le descontó de su deuda por mandarlo. */
+    private record Traslado(String devolucionId, String origenId, String origen, long descontadoCentavos) {
+    }
+
+    /** Vacío si el surtido salió del almacén. */
+    private static Optional<Traslado> traslado(Connection c, String surtidoId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT d.id, d.sucursal_id, s.nombre, d.nota_credito_centavos
+                FROM surtidos t
+                JOIN movimientos_inventario m ON m.referencia_id = t.id AND m.tipo = 'SURTIDO_SALIDA'
+                JOIN devolucion_sucursal_detalle x ON x.lote_destino_id = m.lote_id
+                JOIN devoluciones_sucursal d ON d.id = x.devolucion_id
+                JOIN sucursales s ON s.id = d.sucursal_id
+                WHERE t.id = ? AND t.notas = ? || s.nombre AND d.motivo LIKE ? || '%'
+                LIMIT 1""")) {
+            ps.setString(1, surtidoId);
+            ps.setString(2, TrasladoService.LO_MANDA);
+            ps.setString(3, TrasladoService.SE_MANDO);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(new Traslado(rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4)))
+                        : Optional.empty();
+            }
+        }
     }
 
     // ================================================================== utilidades

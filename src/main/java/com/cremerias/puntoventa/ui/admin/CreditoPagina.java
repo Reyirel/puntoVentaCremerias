@@ -90,10 +90,10 @@ public class CreditoPagina extends Pagina {
         saldos.setClave(s -> s.sucursal().id());
         saldos.dosLineas("Sucursal", s -> s.sucursal().nombre(), s -> s.sucursal().codigo()).flexible(150);
         saldos.nodo("Saldo", s -> {
-            Label monto = new Label(Dinero.formatear(s.saldo()));
+            Label monto = new Label(Dinero.formatear(Math.abs(s.saldo())));
             monto.getStyleClass().add("celda-principal");
             VBox v = new VBox(3, monto, s.saldo() > 0 ? Etiqueta.de("Con adeudo", Etiqueta.Tono.AVISO)
-                    : Etiqueta.de("Al corriente", Etiqueta.Tono.EXITO));
+                    : Etiqueta.de(s.saldo() < 0 ? "A su favor" : "Al corriente", Etiqueta.Tono.EXITO));
             v.setAlignment(Pos.CENTER_RIGHT);
             return v;
         }).ancho(130).numero().orden(Comparator.comparingLong(CreditoService.Saldo::saldo))
@@ -192,7 +192,7 @@ public class CreditoPagina extends Pagina {
         saldos.cargando("Cargando saldos…");
         carga.cargar(() -> a.admin().credito().saldos(a.admin().sucursales().listar()), lista -> {
             saldos.setDatos(lista);
-            long total = lista.stream().mapToLong(CreditoService.Saldo::saldo).sum();
+            long total = lista.stream().mapToLong(s -> Math.max(0, s.saldo())).sum();
             long conAdeudo = lista.stream().filter(s -> s.saldo() > 0).count();
             metricaTotal.setValor(Dinero.formatear(total))
                     .setContexto(total > 0 ? "Suma de los saldos pendientes" : "Ninguna sucursal debe al almacén");
@@ -237,9 +237,10 @@ public class CreditoPagina extends Pagina {
         boton.setDisable(true);
         try {
             CreditoService.Abono abono = a.admin().credito().confirmar(p, a.usuario());
-            long sobra = p.montoCentavos() - abono.montoCentavos();
-            a.avisos().exito(p.sucursal().nombre() + " queda debiendo " + Dinero.formatear(abono.saldoNuevo()) + "."
-                    + (sobra > 0 ? " Mandó " + Dinero.formatear(sobra) + " de más: regrésaselos." : ""));
+            a.avisos().exito(p.sucursal().nombre() + (abono.saldoNuevo() < 0
+                    ? " ya no debe nada y le quedan " + Dinero.formatear(-abono.saldoNuevo())
+                    + " a favor: se descuentan de su próximo surtido."
+                    : " queda debiendo " + Dinero.formatear(abono.saldoNuevo()) + "."));
         } catch (RuntimeException e) {
             a.avisos().error(AdminContexto.mensaje(e));
         }
@@ -261,10 +262,12 @@ public class CreditoPagina extends Pagina {
         }
         titulo.setText(s.sucursal().nombre());
         subtitulo.setText("Código " + s.sucursal().codigo());
-        saldo.setText(Dinero.formatear(s.saldo()));
+        saldo.setText(Dinero.saldo(s.saldo()));
         detalleSaldo.setText("Cargos " + Dinero.formatear(s.cargos()) + " · Abonos y notas de crédito "
                 + Dinero.formatear(s.abonos()));
         abonar.setDisable(s.saldo() <= 0);
+        sinAdeudo.setText(s.saldo() < 0 ? "Lo que tiene a favor se descuenta de su próximo surtido."
+                : "Sin adeudo: no hay nada que abonar.");
         sinAdeudo.setVisible(s.saldo() <= 0);
         movimientos.cargando("Cargando movimientos…");
         pendientes.cargando("Cargando notas…");

@@ -61,6 +61,14 @@ class ProductoDeFacturaTest {
     }
 
     @Test
+    void unaCajaConElCodigoDeLaPiezaNoEntraComoPiezas() {
+        var r = ProductoDeFactura.encontrar(concepto("750100000001", "x", "XBX", "5", "1200"), CATALOGO).orElseThrow();
+        assertEquals(CAJA, r.presentacion());
+        assertEquals(PIEZA, ProductoDeFactura.encontrar(concepto("750100000001", "x", "H87", "5", "100"), CATALOGO)
+                .orElseThrow().presentacion());
+    }
+
+    @Test
     void laHuellaDependeDelProveedor() {
         Concepto c = concepto("A1", "Crema", "H87", "1", "1");
         assertNotEquals(ProductoDeFactura.huella("AAA", c), ProductoDeFactura.huella("BBB", c));

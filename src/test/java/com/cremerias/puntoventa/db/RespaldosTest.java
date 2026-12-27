@@ -83,6 +83,38 @@ class RespaldosTest {
     }
 
     @Test
+    void unRespaldoVacioNoSeUsa() throws IOException {
+        db.con(c -> c.createStatement().executeUpdate("INSERT INTO contadores (clave, valor) VALUES ('PRUEBA', 7)"));
+        Files.move(respaldos.respaldar(), carpeta.resolve("respaldos/cremerias_20261201_080000.db"));
+        Files.write(carpeta.resolve("respaldos/cremerias_20261203_080000.db"), new byte[0]);
+        Path base = carpeta.resolve("otra.db");
+        Files.writeString(base, "dañada".repeat(500));
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 1, 8, 0),
+                Respaldos.restaurar(base, carpeta.resolve("respaldos")).orElseThrow());
+    }
+
+    @Test
+    void alArrancarSeNotaUnaPaginaDanada() throws Exception {
+        Path base = db.archivo();
+        Respaldos.exigirSana(base);
+        int[] lugar = db.con(c -> {
+            c.createStatement().execute("INSERT INTO contadores (clave, valor) VALUES ('PRUEBA', 7)");
+            c.createStatement().execute("PRAGMA wal_checkpoint(TRUNCATE)");
+            try (var rs = c.createStatement().executeQuery("SELECT rootpage, (SELECT page_size FROM pragma_page_size)"
+                    + " FROM sqlite_master WHERE name = 'contadores'")) {
+                rs.next();
+                return new int[] {rs.getInt(1), rs.getInt(2)};
+            }
+        });
+        try (var f = new java.io.RandomAccessFile(base.toFile(), "rw")) {
+            f.seek((long) (lugar[0] - 1) * lugar[1]);
+            f.write(new byte[lugar[1]]);
+        }
+        var falla = org.junit.jupiter.api.Assertions.assertThrows(Respaldos.DanoParcial.class, () -> Respaldos.exigirSana(base));
+        assertTrue(Respaldos.estaDanada(falla), "Se ofrece el respaldo");
+    }
+
+    @Test
     void siLaBaseSeDanaSePoneElUltimoRespaldoYLaDanadaSeGuarda() throws IOException {
         db.con(c -> c.createStatement().executeUpdate("INSERT INTO contadores (clave, valor) VALUES ('PRUEBA', 7)"));
         respaldos.respaldar();

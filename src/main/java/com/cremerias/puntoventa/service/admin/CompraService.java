@@ -100,9 +100,17 @@ public class CompraService {
      *
      * @param presentacion        presentación comprada; {@code null} = la unidad base (pieza o kilo)
      * @param costoUnitarioCentavos lo que cobra el proveedor por cada unidad comprada
+     * @param importeExacto       lo que dice la factura por todo el renglón, o null si se calcula: 37.450 kg por
+     *                            $4,321.77 no salen exactos multiplicando el costo de un kilo
      */
     public record Linea(ProductoCatalogo producto, Presentacion presentacion, BigDecimal cantidadPagada,
-                        BigDecimal cantidadBonificada, long costoUnitarioCentavos, LocalDate caduca, String claveSat) {
+                        BigDecimal cantidadBonificada, long costoUnitarioCentavos, LocalDate caduca, String claveSat,
+                        Long importeExacto) {
+
+        public Linea(ProductoCatalogo producto, Presentacion presentacion, BigDecimal cantidadPagada,
+                     BigDecimal cantidadBonificada, long costoUnitarioCentavos, LocalDate caduca, String claveSat) {
+            this(producto, presentacion, cantidadPagada, cantidadBonificada, costoUnitarioCentavos, caduca, claveSat, null);
+        }
 
         public Linea(ProductoCatalogo producto, Presentacion presentacion, BigDecimal cantidadPagada,
                      BigDecimal cantidadBonificada, long costoUnitarioCentavos) {
@@ -121,8 +129,11 @@ public class CompraService {
                     ? new Linea(producto, presentacion, cantidadBonificada, BigDecimal.ZERO, 0, caduca, claveSat) : this;
         }
 
-        long importe() {
-            return Dinero.importe(costoUnitarioCentavos, cantidadPagada);
+        public long importe() {
+            long calculado = Dinero.importe(costoUnitarioCentavos, cantidadPagada);
+            // Solo puede corregir los centavos que se comió el redondeo, no poner otro precio.
+            return importeExacto != null && importeExacto >= 0 && BigDecimal.valueOf(Math.abs(importeExacto - calculado))
+                    .compareTo(cantidadPagada.add(BigDecimal.ONE)) <= 0 ? importeExacto : calculado;
         }
     }
 
@@ -147,6 +158,10 @@ public class CompraService {
     public record DevolucionResumen(String id, String folio, Instant fecha, String proveedor, String compraFolio,
                                     String motivo, Tratamiento tratamiento, long costoCentavos, String usuario) {
     }
+
+    /** Más que esto en un renglón es un código de barras escrito como cantidad, no una compra. */
+    private static final BigDecimal CANTIDAD_MAXIMA = new BigDecimal("1000000");
+    private static final long COSTO_MAXIMO = 100_000_000;
 
     private final Database database;
     private final String dispositivoId;
@@ -420,6 +435,12 @@ public class CompraService {
         if (l.costoUnitarioCentavos() < 0) {
             throw new IllegalArgumentException("El costo de " + nombre + " no puede ser negativo.");
         }
+        if (l.cantidadPagada().add(l.cantidadBonificada()).multiply(l.factor()).compareTo(CANTIDAD_MAXIMA) > 0) {
+            throw new IllegalArgumentException("Revisa la cantidad de " + nombre + ": es demasiado grande.");
+        }
+        if (l.costoUnitarioCentavos() > COSTO_MAXIMO) {
+            throw new IllegalArgumentException("Revisa el costo de " + nombre + ": es demasiado grande.");
+        }
         if (l.producto().unidad() == Unidad.PZA) {
             BigDecimal base = l.cantidadPagada().add(l.cantidadBonificada()).multiply(l.factor());
             if (base.stripTrailingZeros().scale() > 0) {
@@ -487,7 +508,12 @@ public class CompraService {
             Map<String, Long> comprado = new java.util.HashMap<>();
             Map<String, String> folios = new java.util.HashMap<>();
             try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT v.nombre, k.documento, k.total_centavos, k.folio FROM compras k
+                    SELECT v.nombre, k.documento,
+                           -- Lo que se le regresó con nota de crédito ya no se le paga.
+                           k.total_centavos - COALESCE((SELECT SUM(x.total_costo_centavos) FROM devoluciones_proveedor x
+                                                        WHERE x.compra_id = k.id AND x.tratamiento = 'NOTA_CREDITO'), 0),
+                           k.folio
+                    FROM compras k
                     JOIN proveedores v ON v.id = k.proveedor_id WHERE k.documento IS NOT NULL ORDER BY k.fecha""");
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -545,9 +571,18 @@ public class CompraService {
         });
     }
 
-    /** «Lala» con la nota «A-12» es lo mismo que «LALA» con «a 12». */
+    /** «Lala» con la nota «A-12» es lo mismo que «LALA» con «Factura a 12». */
     private static String claveNota(String proveedor, String nota) {
-        return soloLetras(proveedor) + "|" + soloLetras(nota);
+        return soloLetras(proveedor) + "|" + numeroDeNota(nota);
+    }
+
+    /** El puro número, sin «Factura», «Nota», «Folio»… delante: cada quien lo escribe a su modo. */
+    static String numeroDeNota(String nota) {
+        String limpia = nota == null ? "" : java.text.Normalizer.normalize(nota, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("\\b(factura|fact|fac|nota|remision|rem|ticket|folio|numero|num|no|de|compra|venta)\\b", " ");
+        String numero = soloLetras(limpia);
+        return numero.isEmpty() ? soloLetras(nota) : numero;
     }
 
     private static String soloLetras(String t) {
@@ -584,6 +619,7 @@ public class CompraService {
                     FROM compra_detalle d
                     JOIN compras k ON k.id = d.compra_id
                     WHERE d.producto_id = ? AND d.presentacion_id IS ? AND d.cantidad_pagada > 0
+                      AND d.costo_unitario_centavos > 0 -- lo regalado no dice cuánto cuesta
                     ORDER BY k.fecha DESC, k.rowid DESC
                     LIMIT 1""")) {
                 ps.setString(1, productoId);
@@ -625,12 +661,18 @@ public class CompraService {
         }
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement(SELECT_RESUMEN + """
-                     WHERE k.proveedor_id = ? AND UPPER(TRIM(k.documento)) = UPPER(TRIM(?))
-                     ORDER BY k.fecha DESC LIMIT 1""")) {
+                     WHERE k.proveedor_id = ? AND k.documento IS NOT NULL
+                     ORDER BY k.fecha DESC""")) {
                 ps.setString(1, proveedorId);
-                ps.setString(2, documento);
+                String numero = numeroDeNota(documento);
                 try (ResultSet rs = ps.executeQuery()) {
-                    return rs.next() ? Optional.of(resumen(rs)) : Optional.<Resumen>empty();
+                    while (rs.next()) {
+                        Resumen r = resumen(rs);
+                        if (numero.equals(numeroDeNota(r.documento()))) {
+                            return Optional.of(r);
+                        }
+                    }
+                    return Optional.<Resumen>empty();
                 }
             }
         });

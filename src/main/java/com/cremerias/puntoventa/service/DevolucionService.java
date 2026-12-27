@@ -275,6 +275,7 @@ public class DevolucionService {
                 return ya.get();
             }
             VentaDevolvible venta = venta(c, ventaId);
+            Permisos.exigirVigente(c, usuario);
             Permisos.exigirAlcance(usuario, venta.sucursalId(), "registrar devoluciones");
             Permisos.exigirAutorizador(autorizador, venta.sucursalId(), "registrar una devolución");
             if (venta.cancelada()) {

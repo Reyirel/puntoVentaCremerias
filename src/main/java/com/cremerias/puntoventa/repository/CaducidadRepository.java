@@ -44,6 +44,24 @@ public class CaducidadRepository {
         }
     }
 
+    /** La fecha más próxima de esas entradas. */
+    public void copiarMasProxima(Connection c, String loteNuevo, java.util.List<String> lotesOrigen, String usuarioId)
+            throws SQLException {
+        String fecha = null;
+        for (String lote : lotesOrigen) {
+            try (PreparedStatement ps = c.prepareStatement("SELECT caduca_el FROM caducidades_lote WHERE id = ?")) {
+                ps.setString(1, lote);
+                try (ResultSet rs = ps.executeQuery()) {
+                    String suya = rs.next() ? rs.getString(1) : null;
+                    fecha = suya == null || fecha != null && fecha.compareTo(suya) <= 0 ? fecha : suya;
+                }
+            }
+        }
+        if (fecha != null) {
+            poner(c, loteNuevo, LocalDate.parse(fecha), usuarioId);
+        }
+    }
+
     /** La misma fecha que otra entrada (lo que regresa de un surtido). */
     public void copiar(Connection c, String loteNuevo, String loteOrigen, String usuarioId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("SELECT caduca_el FROM caducidades_lote WHERE id = ?")) {

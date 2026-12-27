@@ -206,10 +206,13 @@ public class VentaService {
         }
         Usuario usuario = sesion.usuario();
         String sucursalId = turno.sucursalId();
+        // Con el turno de otra tienda, la venta saldría de la mercancía y de la caja de esa tienda.
+        Permisos.exigirAlcance(usuario, sucursalId, "vender");
         String ventaId = Ids.nuevo();
 
         long total = database.enTransaccion(c -> {
             turnos.exigirAbierto(c, turno.id());
+            Permisos.exigirVigente(c, usuario);
             // Se vuelven a leer los lotes: el precio y la existencia salen de la base, no de la pantalla.
             Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
             Map<String, List<LoteRepository.Lote>> lotesPorProducto = new HashMap<>();
@@ -485,6 +488,46 @@ public class VentaService {
     }
 
     /**
+     * Lo ganado en esas fechas, con cada devolución restada el día en que se hizo: así la ganancia de un día ya pasado
+     * no cambia después y va con lo vendido. No cuenta las ventas con algún producto sin costo.
+     */
+    public long gananciaEn(String sucursalId, LocalDate desde, LocalDate hasta, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "ver la ganancia");
+        java.time.ZoneId zona = java.time.ZoneId.systemDefault();
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    WITH vendidas AS (
+                        SELECT id, total_centavos FROM ventas
+                        WHERE estado = 'COMPLETADA' AND fecha >= ?1 AND fecha < ?2 AND (?3 IS NULL OR sucursal_id = ?3)
+                    ), devueltas AS (
+                        SELECT d.id, d.venta_id, d.reembolso_centavos FROM devoluciones_venta d
+                        JOIN ventas v ON v.id = d.venta_id AND v.estado = 'COMPLETADA'
+                        WHERE d.fecha >= ?1 AND d.fecha < ?2 AND (?3 IS NULL OR d.sucursal_id = ?3)
+                    ), costos AS (
+                        SELECT t.id, SUM(ROUND(-m.cantidad * l.costo_unitario_centavos)) AS costo
+                        FROM (SELECT id FROM vendidas UNION SELECT venta_id FROM devueltas) t
+                        JOIN movimientos_inventario m ON m.referencia_id = t.id AND m.tipo = 'VENTA'
+                        JOIN lotes l ON l.id = m.lote_id
+                        GROUP BY t.id HAVING MIN(l.costo_unitario_centavos) > 0
+                    )
+                    SELECT COALESCE((SELECT SUM(v.total_centavos - k.costo) FROM vendidas v JOIN costos k ON k.id = v.id), 0)
+                         - COALESCE((SELECT SUM(d.reembolso_centavos - COALESCE((
+                                         SELECT SUM(ROUND(m.cantidad * l.costo_unitario_centavos))
+                                         FROM movimientos_inventario m JOIN lotes l ON l.id = m.lote_id
+                                         WHERE m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'), 0))
+                                     FROM devueltas d JOIN costos k ON k.id = d.venta_id), 0)""")) {
+                ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
+                ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
+                ps.setString(3, sucursalId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    return rs.getLong(1);
+                }
+            }
+        });
+    }
+
+    /**
      * Ventas de un periodo para consultarlas y ver su ticket. Sin sucursal, las de todas (solo el
      * administrador); con sucursal, las de esa (quien tiene alcance sobre ella).
      */
@@ -588,6 +631,7 @@ public class VentaService {
         String motivoLimpio = Permisos.exigirTexto(motivo, "Escribe el motivo de la cancelación.");
         Permisos.exigirAutorizador(autorizador, turno.sucursalId(), "cancelar una venta");
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, usuario);
             VentaRepository.DatosCancelacion datos = ventas.datosCancelacion(c, ventaId)
                     .orElseThrow(() -> new IllegalArgumentException("No existe la venta."));
             if (datos.cancelada()) {

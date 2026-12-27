@@ -430,6 +430,54 @@ class SincronizacionTest {
         });
     }
 
+    // ------------------------------------------------------------------
+    // La nube falla un rato o no puede con un registro
+    // ------------------------------------------------------------------
+
+    @Test
+    void loRechazadoMuchasVecesSeVuelveAIntentarDeVezEnCuando() throws Exception {
+        conDatosDeEjemplo();
+        nube.rechazar = f -> f.path("tabla").asText().equals("usuarios");
+        Subida subida = new Subida(database);
+        for (int i = 0; i < SyncOutboxRepository.MAX_INTENTOS + 2; i++) {
+            subida.subir(nube);
+        }
+        int atorados = contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL");
+        assertTrue(atorados > 0);
+        nube.rechazar = f -> false;
+        assertEquals(0, subida.subir(nube), "Todavía no le toca");
+        subida.insistirCada = java.time.Duration.ZERO;
+        assertEquals(atorados, subida.subir(nube));
+        assertEquals(0, contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL"));
+    }
+
+    @Test
+    void unRegistroQueRompeALaNubeNoDetieneALosDemas() throws Exception {
+        conDatosDeEjemplo();
+        String malo = consultar("SELECT id FROM usuarios WHERE usuario = 'supervisor'");
+        nube.romper = f -> f.path("fila").path("id").asText().equals(malo);
+        int encolados = contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL");
+        assertEquals(encolados - 1, new Subida(database).subir(nube));
+        assertEquals(malo, consultar("SELECT registro_id FROM sync_outbox WHERE enviado_en IS NULL AND intentos = 1"));
+    }
+
+    @Test
+    void siLaNubeEstaCaidaNoSeCulpaALosDatos() {
+        conDatosDeEjemplo();
+        nube.romper = f -> true;
+        nube.caida = true;
+        assertThrows(ErrorNube.class, () -> new Subida(database).subir(nube));
+        assertEquals(0, contar("SELECT COUNT(*) FROM sync_outbox WHERE intentos > 0 OR enviado_en IS NOT NULL"));
+    }
+
+    @Test
+    void sabeSiLaHoraDeLaComputadoraEstaMal() {
+        var aqui = java.time.Instant.parse("2026-12-27T18:00:00Z");
+        assertEquals(java.time.Duration.ofHours(-2), ClienteSupabase.desfase("Sun, 27 Dec 2026 20:00:00 GMT", aqui).orElseThrow());
+        assertEquals(java.time.Duration.ZERO, ClienteSupabase.desfase("Sun, 27 Dec 2026 18:03:00 GMT", aqui).orElseThrow());
+        assertTrue(ClienteSupabase.desfase("no es fecha", aqui).isEmpty());
+    }
+
     /** Supabase en memoria: guarda lo que se sube y sirve bajar_cambios con la misma paginación. */
     private static final class NubeFalsa implements Nube {
 
@@ -437,6 +485,10 @@ class SincronizacionTest {
         final Map<String, List<ObjectNode>> tablas = new HashMap<>();
         final List<ObjectNode> cajasRegistradas = new ArrayList<>();
         Predicate<JsonNode> rechazar = f -> false;
+        /** Cambios con los que la nube responde «error del servidor». */
+        Predicate<JsonNode> romper = f -> false;
+        /** No contesta ni las consultas. */
+        boolean caida;
         /** Error con el que la nube rechaza un lote completo (nulo = lo acepta). */
         Function<JsonNode, String> errorDelLote = cambios -> null;
         /** Registros que se borraron a mano en la nube. */
@@ -478,6 +530,9 @@ class SincronizacionTest {
                         alRecibir = null;
                     }
                     for (JsonNode cambio : parametros.get("p_cambios")) {
+                        if (romper.test(cambio)) {
+                            throw new ErrorNube(500, "tardó demasiado");
+                        }
                         if (rechazar.test(cambio)) {
                             throw new ErrorNube(409, "rechazado");
                         }
@@ -541,7 +596,13 @@ class SincronizacionTest {
 
         /** Solo {@code tabla?select=llave&llave=in.(a,b)}: todo existe salvo lo perdido. */
         @Override
-        public ArrayNode consultar(String consulta) {
+        public ArrayNode consultar(String consulta) throws ErrorNube {
+            if (caida) {
+                throw new ErrorNube(503, "La nube no responde");
+            }
+            if (consulta.contains("id=eq.")) {
+                return JSON.createArrayNode();
+            }
             String llave = consulta.substring(consulta.indexOf("select=") + 7, consulta.indexOf('&'));
             String ids = consulta.substring(consulta.indexOf("in.(") + 4, consulta.lastIndexOf(')'));
             ArrayNode filas = JSON.createArrayNode();

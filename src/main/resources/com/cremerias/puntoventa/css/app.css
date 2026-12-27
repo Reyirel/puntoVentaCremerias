@@ -3190,6 +3190,31 @@
     -fx-padding: 6 14 6 14;
 }
 
+/* Windows al 125 % en una pantalla chica: ni apretando los márgenes cabe. */
+.caja:muy-baja .caja-principal {
+    -fx-padding: 8 14 8 20;
+    -fx-spacing: 6;
+}
+
+.caja:muy-baja .caja-lateral {
+    -fx-padding: 8 20 8 6;
+    -fx-spacing: 6;
+}
+
+.caja:muy-baja .tarjeta-total,
+.caja:muy-baja .boton-cobrar {
+    -fx-min-height: 72;
+    -fx-pref-height: 72;
+}
+
+.caja:muy-baja .total-monto {
+    -fx-font-size: 46px;
+}
+
+.dialogo-antes-del-pie {
+    -fx-padding: 0 24 12 24;
+}
+
 .total-renglones {
     -fx-text-fill: rgba(255, 255, 255, 0.82);
     -fx-font-size: 13px;

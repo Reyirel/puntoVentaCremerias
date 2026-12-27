@@ -23,6 +23,9 @@ public class LineaVenta {
     /** Cómo se aplicó el precio de caja automático (p. ej. «12 pzas a precio de Caja 12»), o null. */
     private final ReadOnlyObjectWrapper<String> precioCaja = new ReadOnlyObjectWrapper<>();
 
+    /** «1.000 kg a $100.00 y 1.000 kg a $110.00» cuando sale de entradas con precios distintos, o null. */
+    private final ReadOnlyObjectWrapper<String> variosPrecios = new ReadOnlyObjectWrapper<>();
+
     public LineaVenta(Producto producto, BigDecimal cantidad) {
         this.producto = producto;
         this.cantidad.set(producto.unidad().normalizar(cantidad));
@@ -83,14 +86,30 @@ public class LineaVenta {
         return precioCaja.getReadOnlyProperty();
     }
 
+    /** Cuánto va a cada precio si lo pedido junta entradas con precios distintos; null si todo va al mismo. */
+    public String getVariosPrecios() {
+        return variosPrecios.get();
+    }
+
+    public ReadOnlyObjectProperty<String> variosPreciosProperty() {
+        return variosPrecios.getReadOnlyProperty();
+    }
+
     void aplicar(Escalas.Aplicacion aplicacion) {
         aplicar(aplicacion, null);
     }
 
     void aplicar(Escalas.Aplicacion aplicacion, String detalleCaja) {
+        aplicar(aplicacion, detalleCaja, null);
+    }
+
+    void aplicar(Escalas.Aplicacion aplicacion, String detalleCaja, String detallePrecios) {
         importeLista.set(aplicacion.importeLista());
         nivel.set(aplicacion.nivel());
         precioCaja.set(aplicacion.nivel() == Escala.Nivel.MENUDEO ? detalleCaja : null);
+        // Con mayoreo, promoción o precio de caja ya no se cobra el precio de cada entrada.
+        variosPrecios.set(aplicacion.nivel() == Escala.Nivel.MENUDEO && precioCaja.get() == null
+                && aplicacion.importe() == aplicacion.importeLista() ? detallePrecios : null);
         importe.set(aplicacion.importe());
     }
 }

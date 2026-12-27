@@ -55,16 +55,50 @@ public class GastoService {
      */
     public List<Gasto> fijosPorRepetir(Usuario quien, String sucursalId, YearMonth mes) {
         List<Gasto> esteMes = listar(quien, sucursalId, mes);
-        java.util.Set<String> yaEstan = new java.util.HashSet<>();
+        java.util.Map<String, List<Gasto>> yaEstan = new java.util.HashMap<>();
         for (Gasto g : esteMes) {
-            yaEstan.add(claveRepetido(g));
+            yaEstan.computeIfAbsent(claveRepetido(g), x -> new java.util.ArrayList<>()).add(g);
         }
-        return listar(quien, sucursalId, mes.minusMonths(1)).stream()
+        List<Gasto> antes = listar(quien, sucursalId, mes.minusMonths(1)).stream()
                 // La luz cambia de monto, pero también llega cada mes: al registrarla se corrige cuánto fue.
                 .filter(g -> g.tipo() == com.cremerias.puntoventa.model.TipoGasto.FIJO
                         || g.categoria() == com.cremerias.puntoventa.model.CategoriaGasto.ELECTRICIDAD)
-                .filter(g -> yaEstan.add(claveRepetido(g)))
                 .toList();
+        // Dos rentas con el mismo nombre son dos pagos: cada uno registrado este mes quita uno solo, primero el que
+        // costó lo mismo.
+        List<Gasto> faltan = new java.util.ArrayList<>();
+        for (Gasto g : antes) {
+            if (!yaEstan.getOrDefault(claveRepetido(g), new java.util.ArrayList<>()).removeIf(new UnaVez(g.montoCentavos()))) {
+                faltan.add(g);
+            }
+        }
+        return faltan.stream().filter(g -> {
+            List<Gasto> otros = yaEstan.getOrDefault(claveRepetido(g), List.of());
+            if (otros.isEmpty()) {
+                return true;
+            }
+            otros.removeFirst(); // la luz o una renta que subió: es el mismo pago con otro monto
+            return false;
+        }).toList();
+    }
+
+    /** Solo el primero que costó lo mismo. */
+    private static final class UnaVez implements java.util.function.Predicate<Gasto> {
+        private final long monto;
+        private boolean usado;
+
+        UnaVez(long monto) {
+            this.monto = monto;
+        }
+
+        @Override
+        public boolean test(Gasto g) {
+            if (usado || g.montoCentavos() != monto) {
+                return false;
+            }
+            usado = true;
+            return true;
+        }
     }
 
     /** Registra en {@code mes} una copia de cada gasto fijo, el mismo día del mes (o el último, si no existe). */

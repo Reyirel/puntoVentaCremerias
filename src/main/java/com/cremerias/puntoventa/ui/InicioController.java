@@ -229,6 +229,8 @@ public class InicioController {
         }
         d.setContenido(tabla);
         d.agregarBoton("Entendido", null, d::cerrar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(d::cerrar);
         navegador.dialogos().mostrar(d);
     }
 
@@ -329,6 +331,7 @@ public class InicioController {
             marcaLugar.setText("· " + sucursal);
         }
         contenido.getChildren().setAll(vista.nodo());
+        vigilarUsuario(sesion);
 
         // La primera vez que esta persona entra en esta caja: recorrido de bienvenida.
         if (rol == Rol.CAJERO) {
@@ -350,6 +353,27 @@ public class InicioController {
                         () -> Novedades.mostrar(navegador.dialogos(), rol)));
             }
         }
+    }
+
+    /** Lo que llega de la nube puede deshabilitar o cambiar de puesto a quien está dentro: se le saca al momento. */
+    private void vigilarUsuario(Sesion sesion) {
+        javafx.beans.value.ChangeListener<Number> alRecibir = (o, x, y) ->
+                com.cremerias.puntoventa.ui.componentes.Cargador.ejecutar(
+                        () -> navegador.contexto().auth().sigueVigente(sesion),
+                        vigente -> {
+                            boolean esLaMisma = navegador.contexto().sesionActual().obtener()
+                                    .filter(s -> s.id().equals(sesion.id())).isPresent();
+                            if (!vigente && esLaMisma) {
+                                navegador.salirPorCambioDeUsuario();
+                            }
+                        },
+                        e -> { });
+        navegador.contexto().sincronizador().recibidosProperty().addListener(alRecibir);
+        contenido.sceneProperty().addListener((o, a, escena) -> {
+            if (escena == null) {
+                navegador.contexto().sincronizador().recibidosProperty().removeListener(alRecibir);
+            }
+        });
     }
 
     private void mostrarTutorial(Sesion sesion, Rol rol) {

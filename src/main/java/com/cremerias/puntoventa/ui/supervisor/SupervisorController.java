@@ -50,12 +50,24 @@ public class SupervisorController implements ConMenuLateral {
     /** Productos en su mínimo de los que ya se avisó; nulo hasta la primera revisión. */
     private Set<String> minimosAvisados;
 
+    private static final double ANCHO_MENU_COMPACTO = 1180;
+    private boolean ventanaAngosta;
+
     @FXML private StackPane contenido;
 
     public SupervisorController(Navegador navegador) {
         this.navegador = navegador;
         this.sesion = navegador.contexto().sesionActual().obtener().orElseThrow();
         this.menu = new MenuLateral(navegador.contexto().nombreSucursal(sesion.usuario().sucursalId()));
+    }
+
+    /** Se compacta o se abre solo al cruzar el ancho; mientras tanto, como lo deje la persona. */
+    private void ajustarMenu(double ancho) {
+        boolean angosta = ancho > 0 && ancho < ANCHO_MENU_COMPACTO;
+        if (angosta != ventanaAngosta) {
+            ventanaAngosta = angosta;
+            menu.compactoProperty().set(angosta);
+        }
     }
 
     @Override
@@ -95,6 +107,14 @@ public class SupervisorController implements ConMenuLateral {
         Platform.runLater(this::actualizarContador);
         actualizarContador();
         onCaja();
+
+        // Con el menú completo, en una pantalla chica no se veían ni el importe ni el botón de quitar de la venta.
+        contenido.sceneProperty().addListener((o, a, escena) -> {
+            if (escena != null) {
+                escena.widthProperty().addListener((x, antes, ancho) -> ajustarMenu(ancho.doubleValue()));
+                ajustarMenu(escena.getWidth());
+            }
+        });
 
         // Los productos para ofertar cambian con el tiempo, no solo al navegar.
         Timeline revision = new Timeline(new KeyFrame(Duration.seconds(15), e -> actualizarContador()));

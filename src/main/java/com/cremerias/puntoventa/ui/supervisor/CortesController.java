@@ -179,7 +179,7 @@ public class CortesController {
         tablaCortes.numero("Tickets", CorteRealizado::numeroVentas, String::valueOf).ancho(80).oculta();
         // Lo vendido, lo esperado y la diferencia son de la sede: la sucursal cuenta sin saberlos.
         if (esAdministrador) {
-            tablaCortes.dinero("Vendido", CorteRealizado::totalVendido).ancho(98);
+            tablaCortes.dinero("Vendido", CorteRealizado::totalVendido).ancho(98).ayuda("Ya sin lo que se devolvió a clientes.");
             tablaCortes.dinero("Esperado", CorteRealizado::efectivoEsperado).ancho(98).ayuda("Efectivo que debía haber en el cajón.");
         }
         tablaCortes.dinero("Contado", CorteRealizado::efectivoContado).ancho(98);
@@ -287,7 +287,7 @@ public class CortesController {
         sinAbiertas.setVisible(d.abiertas().isEmpty());
         contadorAbiertas.setText(String.valueOf(d.abiertas().size()));
 
-        long vendidoAbiertas = d.abiertas().stream().mapToLong(ResumenTurno::totalVentas).sum();
+        long vendidoAbiertas = d.abiertas().stream().mapToLong(ResumenTurno::ventaNeta).sum();
         long efectivoPorRecoger = d.abiertas().stream().mapToLong(ResumenTurno::efectivoEsperado).sum();
         long vendidoCortes = d.cortesHoy().stream().mapToLong(CorteRealizado::totalVendido).sum();
         long diferencias = d.cortesHoy().stream().mapToLong(CorteRealizado::diferencia).sum();
@@ -412,10 +412,61 @@ public class CortesController {
             alCambiar.run();
             return;
         }
-        DialogoCorte.mostrar(dialogos, ctx.caja().resumen(vigente.get()), !esAdministrador, estaCaja
-                        ? "Cuenta el efectivo del cajón y registra el cierre del turno."
-                        : turno.dispositivoNombre() + ": asegúrate de que " + turno.usuarioNombre()
-                        + " ya terminó de vender y cuenta el efectivo de su cajón.",
+        if (estaCaja) {
+            contar(turno, "Cuenta el efectivo del cajón y registra el cierre del turno.");
+            return;
+        }
+        String base = turno.dispositivoNombre() + ": asegúrate de que " + turno.usuarioNombre()
+                + " ya terminó de vender y cuenta el efectivo de su cajón.";
+        // Si esa caja no ha subido sus ventas, el corte saldría con dinero de más y sin saber por qué.
+        Cargador.ejecutar(() -> ctx.sincronizador().estadoCajas().stream()
+                .filter(c -> c.id().equals(turno.dispositivoId())).findFirst(), caja -> {
+            String falta = caja.map(CortesController::loQueFaltaPorSubir).orElse(null);
+            if (falta == null) {
+                contar(turno, base);
+            } else {
+                avisarFaltaPorSubir(turno, falta, base);
+            }
+        }, e -> contar(turno, base + " Esa computadora debe tener internet: lo que no haya subido no entra al corte."));
+    }
+
+    /** Nulo si esa caja está en línea y ya subió todo. */
+    static String loQueFaltaPorSubir(com.cremerias.puntoventa.sync.EstadoCajas.Caja c) {
+        if (c.pendientes() > 0) {
+            return "Le " + (c.pendientes() == 1 ? "falta 1 cambio" : "faltan " + c.pendientes() + " cambios")
+                    + " por subir y pueden ser ventas.";
+        }
+        return c.conexion() == com.cremerias.puntoventa.sync.EstadoCajas.Conexion.EN_LINEA ? null
+                : "No tiene internet o está apagada: puede tener ventas que aquí no se ven.";
+    }
+
+    private void avisarFaltaPorSubir(Turno turno, String falta, String base) {
+        var d = new com.cremerias.puntoventa.ui.componentes.Dialogo("Todavía no hagas este corte", turno.dispositivoNombre(),
+                "mdi2w-wifi-off", com.cremerias.puntoventa.ui.componentes.Dialogo.Tono.ADVERTENCIA);
+        d.setPrefWidth(500);
+        Label texto = new Label(falta + "\n\nLo que no haya subido no entra al corte y el dinero no va a cuadrar. Conéctala a "
+                + "internet y espera un minuto, o haz el corte en esa misma computadora.");
+        texto.setWrapText(true);
+        d.setContenido(texto);
+        d.agregarBoton("Hacerlo de todos modos", null, () -> {
+            d.cerrar();
+            contar(turno, base);
+        }, "flat");
+        var esperar = d.agregarBoton("Mejor espero", "mdi2c-check", d::cancelar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setFocoInicial(esperar);
+        dialogos.mostrar(d);
+    }
+
+    private void contar(Turno turno, String indicacion) {
+        // Se vuelve a leer: mientras se revisaba la otra caja pudieron llegar más ventas.
+        Optional<Turno> vigente = ctx.caja().abiertoPorId(turno.id());
+        if (vigente.isEmpty()) {
+            avisos.info("A esta caja ya se le hizo el corte.");
+            actualizar();
+            return;
+        }
+        DialogoCorte.mostrar(dialogos, ctx.caja().resumen(vigente.get()), !esAdministrador, indicacion,
                 (contado, notas) -> cerrar(vigente.get(), contado, notas));
     }
 

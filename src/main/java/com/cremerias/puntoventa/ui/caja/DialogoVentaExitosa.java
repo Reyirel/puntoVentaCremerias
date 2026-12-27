@@ -14,10 +14,15 @@ import javafx.util.Duration;
 /** Confirmación de la venta con el cambio en grande. */
 final class DialogoVentaExitosa {
 
+    /** Entre las letras que manda un lector no pasa tanto tiempo: lo de antes no era del mismo código. */
+    private static final long PAUSA_MS = 700;
+    private static final long VER_CAMBIO_MS = 700;
+
     private DialogoVentaExitosa() {
     }
 
-    static void mostrar(Dialogos dialogos, Ticket ticket, Runnable alImprimir, Runnable alTerminar) {
+    static void mostrar(Dialogos dialogos, Ticket ticket, Runnable alImprimir, Runnable alTerminar,
+                        java.util.function.Consumer<String> alEscanear) {
         Dialogo d = new Dialogo("¡Venta registrada!", "Folio " + ticket.folio(), "mdi2c-check-circle",
                 Dialogo.Tono.EXITO);
         d.setPrefWidth(460);
@@ -44,10 +49,34 @@ final class DialogoVentaExitosa {
             d.cerrar();
             alTerminar.run();
         };
+        // Lo que se escanea con esta ventana abierta es del siguiente cliente: no se pierde.
+        StringBuilder escaneado = new StringBuilder();
+        long[] ultimaTecla = {0};
+        long abierta = System.currentTimeMillis();
+        d.addEventFilter(javafx.scene.input.KeyEvent.KEY_TYPED, e -> {
+            String c = e.getCharacter();
+            if (c.isEmpty() || Character.isISOControl(c.charAt(0)) || c.isBlank()) {
+                return;
+            }
+            long ahora = System.currentTimeMillis();
+            if (ahora - ultimaTecla[0] > PAUSA_MS) {
+                escaneado.setLength(0);
+            }
+            ultimaTecla[0] = ahora;
+            escaneado.append(c);
+        });
+        Runnable siguiente = () -> {
+            if (escaneado.length() >= 3) {
+                d.cerrar();
+                alEscanear.accept(escaneado.toString());
+            } else if (System.currentTimeMillis() - abierta > VER_CAMBIO_MS) {
+                terminar.run();
+            } // un Enter de más al cobrar: que alcance a leerse el cambio
+        };
         d.agregarBoton("Imprimir ticket", "mdi2p-printer-outline", alImprimir, "");
-        Button nueva = d.agregarBoton("Nueva venta", "mdi2c-cart-outline", terminar, "accent", "large");
+        Button nueva = d.agregarBoton("Nueva venta", "mdi2c-cart-outline", siguiente, "accent", "large");
         d.setAlCancelar(terminar);
-        d.setAlConfirmar(terminar);
+        d.setAlConfirmar(siguiente);
         d.setFocoInicial(nueva);
         dialogos.mostrar(d);
         Animations.pulse(monto, 1.08).playFromStart();

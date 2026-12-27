@@ -252,7 +252,8 @@ public class IndicadoresRepository {
                 SELECT COALESCE(SUM((COALESCE(d.cantidad_base, d.cantidad)
                                  - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
                                              WHERE y.venta_detalle_id = d.id), 0))
-                                 * MAX(0, COALESCE(p.gramaje_gramos, 0) - p.merma_gramos)), 0)
+                                 * """ + VentaRepository.GRAMOS_VENDIDOS + """
+                                 ), 0)
                 FROM venta_detalle d
                 JOIN ventas v ON v.id = d.venta_id
                 JOIN productos p ON p.id = d.producto_id
@@ -274,7 +275,8 @@ public class IndicadoresRepository {
                 SELECT COALESCE(p.marca, 'Sin marca') AS marca,
                        SUM((COALESCE(d.cantidad_base, d.cantidad)
                                  - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
-                                             WHERE y.venta_detalle_id = d.id), 0)) * MAX(0, COALESCE(p.gramaje_gramos, 0) - p.merma_gramos))
+                                             WHERE y.venta_detalle_id = d.id), 0)) * """ + VentaRepository.GRAMOS_VENDIDOS + """
+                           )
                            AS gramos
                 FROM venta_detalle d
                 JOIN ventas v ON v.id = d.venta_id

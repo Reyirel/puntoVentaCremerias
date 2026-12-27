@@ -46,6 +46,18 @@ public final class Peps {
         return salida(LOTES.paraVender(c, productoId, ubicacionId), nombre, unidad, cantidad, null);
     }
 
+    /** Lo mismo, empezando por lo que ya caducó (lo que se saca justo por eso). */
+    public static List<Salida> salidaCaducadoPrimero(Connection c, String productoId, String nombre, Unidad unidad,
+                                                     String ubicacionId, BigDecimal cantidad) throws SQLException {
+        List<LoteRepository.Lote> primero = new ArrayList<>();
+        List<LoteRepository.Lote> despues = new ArrayList<>();
+        for (LoteRepository.Lote lote : LOTES.enPiso(c, productoId, ubicacionId)) {
+            (caduco(c, lote.id()) ? primero : despues).add(lote);
+        }
+        primero.addAll(despues);
+        return salida(primero, nombre, unidad, cantidad, null);
+    }
+
     private static List<Salida> salida(List<LoteRepository.Lote> lotes, String nombre, Unidad unidad, BigDecimal cantidad,
                                        String loteId) {
         if (loteId != null) {
@@ -95,7 +107,7 @@ public final class Peps {
                     + LoteRepository.EN_CAMINO, lote.id())) {
                 continue;
             }
-            if (!hay(c, "SELECT 1 FROM caducidades_lote WHERE id = ? AND caduca_el < date('now', 'localtime')", lote.id())) {
+            if (!caduco(c, lote.id())) {
                 return Optional.of(lote);
             }
             if (caducado == null) {
@@ -103,6 +115,10 @@ public final class Peps {
             }
         }
         return Optional.ofNullable(caducado);
+    }
+
+    private static boolean caduco(Connection c, String loteId) throws SQLException {
+        return hay(c, "SELECT 1 FROM caducidades_lote WHERE id = ? AND caduca_el < date('now', 'localtime')", loteId);
     }
 
     private static boolean tienePrecio(Connection c, String loteId) throws SQLException {

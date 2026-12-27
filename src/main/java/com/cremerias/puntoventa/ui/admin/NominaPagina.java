@@ -139,6 +139,11 @@ public class NominaPagina extends Pagina {
         Sucursal s = sucursal.getValue();
         YearMonth m = mes.getValue();
         if (s == null || m == null) {
+            if (s == null) {
+                tabla.setVacio(new EstadoVacio("mdi2s-storefront-outline", "Primero crea una sucursal.",
+                        "Se da de alta en «Sucursales»; después se captura el sueldo de su gente."));
+                tabla.setDatos(List.of());
+            }
             return;
         }
         tabla.cargando("Cargando nómina…");

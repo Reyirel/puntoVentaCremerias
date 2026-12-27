@@ -249,7 +249,9 @@ async function guardarCuenta(admin: { id: string; usuario: string }, persona: Pe
         ]);
         if (caja) throw new Rechazo(409, 'Ese correo ya es la cuenta de una caja. Usa otro.');
         if (otro) throw new Rechazo(409, 'Ese correo ya es la cuenta de «' + otro.usuario + '». Usa otro.');
-        const { error } = await db.auth.admin.updateUserById(cuentaId, { password: contrasena, email_confirm: true });
+        const { error } = await db.auth.admin.updateUserById(cuentaId, {
+            password: contrasena, email_confirm: true, ban_duration: 'none',
+        });
         if (error) throw new Error(error.message);
     } else {
         const { data, error } = await db.auth.admin.createUser({ email: correo, password: contrasena, email_confirm: true });
@@ -260,6 +262,13 @@ async function guardarCuenta(admin: { id: string; usuario: string }, persona: Pe
     // con vincular_usuario (security definer): los disparadores de usuarios viven en el esquema privado.
     const { error: errorLiga } = await db.rpc('vincular_usuario', { p_usuario_id: persona.id, p_correo: correo });
     if (errorLiga) throw new Error(errorLiga.message);
+    // La cuenta anterior ya no es de nadie: se bloquea para que su contraseña no siga sirviendo.
+    if (persona.auth_user_id && persona.auth_user_id !== cuentaId) {
+        const { error } = await db.auth.admin.updateUserById(persona.auth_user_id, {
+            password: crypto.randomUUID() + crypto.randomUUID(), ban_duration: '876000h',
+        });
+        if (error) console.error('cuentas-app: no se pudo bloquear la cuenta anterior', error.message);
+    }
     const ruta = await esRuta(persona.sucursal_id);
     await registrarAcceso(admin.usuario, admin.id, true,
         `Cuentas de la app: cuenta ${ruta ? 'del teléfono' : 'web'} de ${persona.usuario} (${correo})`);

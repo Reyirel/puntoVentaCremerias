@@ -130,7 +130,7 @@ final class DialogoTraslado {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             unidad.setUnidad(p == null ? null : p.unidad());
             hay.setText(p == null || origen.getValue() == null ? "" : "Hay " + Cantidades.formatear(p.unidad(),
-                    a.admin().almacen().existencia(p.id(), origen.getValue().id())) + " en " + origen.getValue().nombre());
+                    a.admin().almacen().paraMandar(p.id(), origen.getValue().id())) + " en " + origen.getValue().nombre());
         };
         producto.valueProperty().addListener((o, x, y) -> verExistencia.run());
         origen.valueProperty().addListener((o, x, y) -> {
@@ -155,11 +155,11 @@ final class DialogoTraslado {
             String problema = p == null ? SelectorProducto.falta(producto) : c == null ? "Escribe la cantidad." : null;
             if (problema == null) {
                 BigDecimal total = lineas.containsKey(p.id()) ? lineas.get(p.id()).cantidad().add(c) : c;
-                BigDecimal existencia = a.admin().almacen().existencia(p.id(), origen.getValue().id());
+                BigDecimal existencia = a.admin().almacen().paraMandar(p.id(), origen.getValue().id());
                 Map<String, Long> precios = a.admin().traslados().precios(origen.getValue(), destino.getValue(), p);
                 if (total.compareTo(existencia) > 0) {
                     problema = "No alcanza: en " + origen.getValue().nombre() + " hay "
-                            + Cantidades.formatear(p.unidad(), existencia) + ".";
+                            + Cantidades.formatear(p.unidad(), existencia) + " sin caducar.";
                 } else if (p.presentaciones().stream().anyMatch(x -> x.activo() && !precios.containsKey(x.id()))) {
                     problema = p.nombre() + " no tiene precio en ninguna de las dos tiendas: mándalo con «Nuevo surtido».";
                 } else {

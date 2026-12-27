@@ -150,6 +150,22 @@ public class LoteRepository {
         }
     }
 
+    /** Lo que hay y lo que viene en camino, sin lo que ya caducó: con eso se decide si hace falta pedir. */
+    public BigDecimal existenciaVigente(Connection c, String productoId, String sucursalId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT COALESCE(SUM(m.cantidad), 0) FROM movimientos_inventario m
+                WHERE m.producto_id = ? AND m.sucursal_id = ?
+                  AND NOT EXISTS (SELECT 1 FROM caducidades_lote k WHERE k.id = m.lote_id AND k.caduca_el < ?)""")) {
+            ps.setString(1, productoId);
+            ps.setString(2, sucursalId);
+            ps.setString(3, hoy());
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return ProductoRepository.decimal(rs, 1);
+            }
+        }
+    }
+
     public BigDecimal existencia(Connection c, String productoId, String sucursalId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                 "SELECT COALESCE(SUM(cantidad), 0) FROM movimientos_inventario WHERE producto_id = ? AND sucursal_id = ?")) {

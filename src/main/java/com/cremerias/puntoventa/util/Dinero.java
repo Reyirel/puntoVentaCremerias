@@ -21,6 +21,11 @@ public final class Dinero {
         return centavos < 0 ? "-" + texto : texto;
     }
 
+    /** Lo que se debe; si se pagó o regresó de más, lo que hay a favor: «$50.00 a favor». */
+    public static String saldo(long centavos) {
+        return centavos < 0 ? formatear(-centavos) + " a favor" : formatear(centavos);
+    }
+
     public static BigDecimal aPesos(long centavos) {
         return BigDecimal.valueOf(centavos, 2);
     }

@@ -199,7 +199,7 @@ public final class TicketTexto {
         if (r.formaPago() == com.cremerias.puntoventa.service.admin.SurtidoService.FormaPago.CREDITO) {
             // Se le cobra el precio interno, que no siempre es el costo: sin esto el saldo no se entiende.
             out.ambos("Se carga a su crédito", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
-            out.ambos("Saldo de crédito", Dinero.formatear(d.saldoCredito()));
+            out.ambos("Saldo de crédito", Dinero.saldo(d.saldoCredito()));
         } else {
             out.ambos("La tienda debe pagar", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
         }
@@ -235,9 +235,9 @@ public final class TicketTexto {
         out.agregar("Sucursal: " + a.sucursal().nombre());
         out.agregar("Recibió:  " + a.usuario());
         out.separador();
-        out.ambos("Saldo anterior", Dinero.formatear(a.saldoAnterior()));
+        out.ambos("Saldo anterior", Dinero.saldo(a.saldoAnterior()));
         out.ambos("ABONO", Dinero.formatear(a.montoCentavos()), Enfasis.DESTACADO);
-        out.ambos("Saldo nuevo", Dinero.formatear(a.saldoNuevo()), Enfasis.DESTACADO);
+        out.ambos("Saldo nuevo", Dinero.saldo(a.saldoNuevo()), Enfasis.DESTACADO);
         if (a.nota() != null && !a.nota().isBlank()) {
             out.separador();
             for (String linea : ajustar("Nota: " + a.nota(), ANCHO)) {

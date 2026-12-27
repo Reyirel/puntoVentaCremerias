@@ -56,7 +56,7 @@ public final class DialogoCorte {
                     + "que empezaste.");
             cuenta.setWrapText(true);
             cuenta.getStyleClass().add("texto-ayuda");
-            resumen.getChildren().addAll(titulo("Tu turno"), cuenta, new Spacer(8),
+            resumen.getChildren().addAll(titulo("Turno de " + r.turno().usuarioNombre()), cuenta, new Spacer(8),
                     texto("Ventas realizadas", String.valueOf(r.numeroVentas())),
                     texto("Ventas canceladas", String.valueOf(r.numeroCanceladas())),
                     texto("Devoluciones", String.valueOf(r.numeroDevoluciones())));
@@ -201,6 +201,7 @@ public final class DialogoCorte {
     private static void llenarResumen(VBox resumen, ResumenTurno r) {
         resumen.getChildren().addAll(
                 titulo("Efectivo"),
+                fila("Con lo que empezó", r.turno().fondoInicialCentavos(), false),
                 fila("Ventas en efectivo", r.ventasEfectivo(), false),
                 fila("Entradas", r.entradas(), false),
                 fila("Retiros", -r.retiros(), false));

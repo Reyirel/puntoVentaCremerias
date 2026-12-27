@@ -40,12 +40,13 @@ public class VentasPagina extends Pagina {
 
     private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
 
-    private record Datos(List<VentaService.Registro> ventas, long devuelto, List<Sucursal> sucursales) {
+    private record Datos(List<VentaService.Registro> ventas, long devuelto, long ganancia, List<Sucursal> sucursales) {
     }
 
     private final Cargador carga = new Cargador();
     /** Lo devuelto en estas fechas, de cualquier venta. */
     private long devueltoPeriodo;
+    private long gananciaPeriodo;
     private DatePicker desde;
     private DatePicker hasta;
     private ComboBox<Sucursal> sucursal;
@@ -124,6 +125,9 @@ public class VentasPagina extends Pagina {
         tabla.formato("Ganancia", v -> v.gananciaCentavos() == null ? Long.MIN_VALUE : v.gananciaCentavos(),
                         (v, g) -> v.gananciaCentavos() == null ? (v.cancelada() ? "—" : "Sin costo") : Dinero.formatear(g))
                 .numero().ancho(112).minimo(92).ayuda("Lo que quedó de la venta menos lo que costó la mercancía.");
+        // En el Excel, sumar «Quedó» da lo mismo que la pantalla.
+        tabla.dinero("Devuelto", VentaService.Registro::devueltoCentavos).ancho(104).oculta().siempreEnExcel();
+        tabla.dinero("Quedó", VentaService.Registro::netoCentavos).ancho(104).oculta().siempreEnExcel();
         tabla.marcar("con-perdida", VentaService.Registro::conPerdida);
         tabla.etiqueta("Estado", VentaService.Registro::estado, c -> c,
                 c -> switch (c) {
@@ -169,7 +173,8 @@ public class VentasPagina extends Pagina {
         String sucursalId = s == null ? null : s.id();
         tabla.cargando("Cargando ventas…");
         carga.cargar(() -> new Datos(a.ctx().ventas().listar(sucursalId, d, h, a.usuario()),
-                a.ctx().ventas().devueltoEn(sucursalId, d, h, a.usuario()), a.admin().sucursales().activas()), datos -> {
+                a.ctx().ventas().devueltoEn(sucursalId, d, h, a.usuario()),
+                a.ctx().ventas().gananciaEn(sucursalId, d, h, a.usuario()), a.admin().sucursales().activas()), datos -> {
             List<Sucursal> opciones = new ArrayList<>();
             opciones.add(TODAS);
             datos.sucursales().stream().filter(x -> !x.esAlmacen()).forEach(opciones::add);
@@ -180,6 +185,7 @@ public class VentasPagina extends Pagina {
                         .filter(x -> Objects.equals(x.id(), elegida.id())).findFirst().orElse(TODAS));
             }
             devueltoPeriodo = datos.devuelto();
+            gananciaPeriodo = datos.ganancia();
             tabla.setDatos(datos.ventas());
             filtrar();
         }, e -> tabla.error("No se pudieron cargar las ventas.", AdminContexto.mensaje(e), this::cargar));
@@ -215,11 +221,12 @@ public class VentasPagina extends Pagina {
                 ? Formatos.periodo(desde.getValue(), hasta.getValue())
                 : "Ya sin " + Dinero.formatear(devuelto) + " de devoluciones");
         List<VentaService.Registro> conCosto = validas.stream().filter(v -> v.gananciaCentavos() != null).toList();
-        long ganancia = conCosto.stream().mapToLong(VentaService.Registro::gananciaCentavos).sum();
+        long ganancia = t != null && !t.isBlank()
+                ? conCosto.stream().mapToLong(VentaService.Registro::gananciaCentavos).sum() : gananciaPeriodo;
         long perdidasN = tabla.datos().stream().filter(VentaService.Registro::conPerdida).count();
         long sinCosto = validas.size() - conCosto.size();
         Pestanas.setContador(conPerdida, (int) perdidasN, true);
-        metricaGanancia.setValor(conCosto.isEmpty() ? "—" : Dinero.formatear(ganancia))
+        metricaGanancia.setValor(conCosto.isEmpty() && ganancia == 0 ? "—" : Dinero.formatear(ganancia))
                 .setContexto(perdidasN > 0 ? Texto.plural(perdidasN, "venta con pérdida", "ventas con pérdida")
                         : sinCosto > 0 ? "Sin contar " + sinCosto + " sin costo" : "Sin restar gastos")
                 .setTono(perdidasN > 0 ? Etiqueta.Tono.PELIGRO : null);

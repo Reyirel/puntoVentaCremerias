@@ -106,6 +106,9 @@ public class CajaController {
     private static final PseudoClass RESALTADA = PseudoClass.getPseudoClass("resaltada");
     private static final PseudoClass COMPACTA = PseudoClass.getPseudoClass("compacta");
     private static final PseudoClass BAJA = PseudoClass.getPseudoClass("baja");
+    private static final PseudoClass MUY_BAJA = PseudoClass.getPseudoClass("muy-baja");
+    /** Lo que se recupera apretando los márgenes (app.css, «.caja:baja»). */
+    private static final double LO_QUE_GANA_BAJA = 60;
     /** Medidas normales de la columna de acciones (app.css): margen, separación, «Cobrar» y «Último agregado». */
     private static final double MARGEN = 20;
     private static final double SEPARACION = 14;
@@ -354,7 +357,7 @@ public class CajaController {
         double[] anchos = {48, 120, 170, 130, 60};
         double sumaFijas = java.util.Arrays.stream(anchos).sum();
         tablaCarrito.widthProperty().addListener((o, a, b) -> {
-            double disponible = b.doubleValue() - 18;
+            double disponible = b.doubleValue() - 24;
             double factor = Math.max(0.6, Math.min(1, (disponible - 200) / sumaFijas));
             double usado = 0;
             for (int i = 0; i < fijas.size(); i++) {
@@ -409,6 +412,7 @@ public class CajaController {
                 actual.importeProperty().removeListener(repintar);
                 actual.nivelProperty().removeListener(repintar);
                 actual.precioCajaProperty().removeListener(repintar);
+                actual.variosPreciosProperty().removeListener(repintar);
             }
             actual = vacio ? null : item;
             if (actual == null) {
@@ -418,6 +422,7 @@ public class CajaController {
             actual.importeProperty().addListener(repintar);
             actual.nivelProperty().addListener(repintar);
             actual.precioCajaProperty().addListener(repintar);
+            actual.variosPreciosProperty().addListener(repintar);
             pintar();
             setGraphic(caja);
         }
@@ -428,9 +433,10 @@ public class CajaController {
             }
             boolean mayoreo = actual.getNivel() != null && actual.getNivel() != Escala.Nivel.MENUDEO;
             boolean precioCaja = actual.getPrecioCaja() != null;
-            long precio = mayoreo || precioCaja ? actual.precioAplicado() : actual.producto().precioCentavos();
+            boolean variosPrecios = actual.getVariosPrecios() != null;
+            long precio = mayoreo || precioCaja || variosPrecios ? actual.precioAplicado() : actual.producto().precioCentavos();
             valor.setText(Dinero.formatear(precio) + (actual.producto().unidad() == Unidad.KG ? " /kg" : ""));
-            nivel.setVisible(mayoreo || precioCaja);
+            nivel.setVisible(mayoreo || precioCaja || variosPrecios);
             if (mayoreo) {
                 Etiqueta.aplicar(nivel, actual.getNivel().nombre(), Etiqueta.Tono.ACENTO);
                 nivel.setTooltip(null);
@@ -439,6 +445,11 @@ public class CajaController {
                 Etiqueta.aplicar(nivel, "Precio de caja", Etiqueta.Tono.EXITO);
                 nivel.setTooltip(new javafx.scene.control.Tooltip(actual.getPrecioCaja()));
                 nivel.setAccessibleText("Precio de caja: " + actual.getPrecioCaja());
+            } else if (variosPrecios) {
+                // Se acabó lo de la entrada anterior y el resto es de la nueva, que tiene otro precio.
+                Etiqueta.aplicar(nivel, "2 precios", Etiqueta.Tono.INFO);
+                nivel.setTooltip(new javafx.scene.control.Tooltip(actual.getVariosPrecios()));
+                nivel.setAccessibleText("Dos precios: " + actual.getVariosPrecios());
             }
         }
     }
@@ -982,7 +993,7 @@ public class CajaController {
         limpiarCaptura();
         resaltar(linea);
         mostrarUltimo(producto, normalizada, linea.precioAplicado(), carrito.total() - totalAntes,
-                linea.getPrecioCaja());
+                linea.getPrecioCaja(), linea.getVariosPrecios());
     }
 
     /** Existencia del producto en la sucursal según el catálogo (se recarga después de cada venta). */
@@ -1052,11 +1063,13 @@ public class CajaController {
         quitar.play();
     }
 
-    private void mostrarUltimo(Producto producto, BigDecimal cantidad, long precio, long importe, String precioCaja) {
+    private void mostrarUltimo(Producto producto, BigDecimal cantidad, long precio, long importe, String precioCaja,
+                                String variosPrecios) {
         ultimoNombre.setText(producto.nombre());
         String piezas = producto.cuantos(cantidad);
         // Con precio de caja el importe no es cantidad × precio de pieza: se dice por qué.
         ultimoDetalle.setText(precioCaja != null ? piezas + "  ·  con precio de caja"
+                : variosPrecios != null ? variosPrecios
                 // El precio que se cobró: con promoción o mayoreo no es el de lista.
                 : piezas + "  ×  " + Dinero.formatear(precio)
                         + (producto.unidad() == Unidad.KG ? " /kg" : ""));
@@ -1089,6 +1102,7 @@ public class CajaController {
         }
         tarjetaUltimo.setVisible(hayUltimo && necesita + ALTO_ULTIMO + SEPARACION <= alto);
         raiz.pseudoClassStateChanged(BAJA, necesita > alto);
+        raiz.pseudoClassStateChanged(MUY_BAJA, necesita - LO_QUE_GANA_BAJA > alto);
     }
 
     // =====================================================================
@@ -1308,7 +1322,12 @@ public class CajaController {
         ctx.sincronizador().revisarAhora();
         actualizarInfoTurno();
         revisarSinVenta();
-        DialogoVentaExitosa.mostrar(dialogos, ticket, () -> imprimir(TicketTexto.lineasVenta(ticket)), this::enfocarBusqueda);
+        DialogoVentaExitosa.mostrar(dialogos, ticket, () -> imprimir(TicketTexto.lineasVenta(ticket)), this::enfocarBusqueda,
+                codigo -> {
+                    enfocarBusqueda();
+                    campoBusqueda.setText(codigo);
+                    procesarCaptura();
+                });
     }
 
     private void imprimir(List<TicketTexto.Linea> lineas) {
@@ -1402,7 +1421,7 @@ public class CajaController {
         if (!lineas.isEmpty()) {
             LineaVenta ultima = lineas.getLast();
             mostrarUltimo(ultima.producto(), ultima.getCantidad(), ultima.precioAplicado(), ultima.getImporte(),
-                    ultima.getPrecioCaja());
+                    ultima.getPrecioCaja(), ultima.getVariosPrecios());
         }
         if (faltantes > 0) {
             avisos.advertencia(faltantes == 1 ? "1 producto ya no está disponible y no se agregó."
@@ -1547,9 +1566,27 @@ public class CajaController {
                             actualizarInfoTurno();
                             revisarSinVenta();
                             ctx.sincronizador().revisarAhora();
-                            avisos.exito("Venta " + venta.folio() + " cancelada. Devuelve "
-                                    + Dinero.formatear(venta.totalCentavos()) + " al cliente.");
+                            avisos.exito("Venta " + venta.folio() + " cancelada. " + comoSeRegresa(venta));
                         }));
+    }
+
+    /** «Entrega $20.00 en efectivo y cancela $24.50 en la terminal»: se regresa como se pagó. */
+    private String comoSeRegresa(VentaResumen venta) {
+        Ticket t = ctx.ventas().ticket(venta.id());
+        List<String> partes = new java.util.ArrayList<>();
+        for (Ticket.PagoTicket p : t.pagos()) {
+            long monto = p.recibidoCentavos() - (p.metodo() == com.cremerias.puntoventa.model.MetodoPago.EFECTIVO
+                    ? t.cambioCentavos() : 0);
+            if (monto > 0) {
+                partes.add(switch (p.metodo()) {
+                    case EFECTIVO -> "entrega " + Dinero.formatear(monto) + " en efectivo";
+                    case TARJETA -> "cancela " + Dinero.formatear(monto) + " en la terminal";
+                    case TRANSFERENCIA -> "regresa " + Dinero.formatear(monto) + " por transferencia";
+                });
+            }
+        }
+        String texto = String.join(" y ", partes);
+        return texto.isEmpty() ? "" : Character.toUpperCase(texto.charAt(0)) + texto.substring(1) + ".";
     }
 
     private void movimientoCaja() {
@@ -1705,16 +1742,22 @@ public class CajaController {
                 "El turno de " + t.usuarioNombre() + (deOtroDia(t) ? " sigue abierto desde otro día."
                         : " sigue abierto desde las " + HORA.format(t.abiertoEn().atZone(ZoneId.systemDefault())) + "."),
                 "mdi2a-alert-outline", Dialogo.Tono.ADVERTENCIA);
-        Label texto = new Label((puedeCortar(t) ? "Para vender con tu propio turno, primero haz el corte del de " + t.usuarioNombre()
+        // El turno es de otra tienda: vender ahí sacaría la mercancía de esa tienda.
+        boolean deOtraTienda = sesion.usuario().rol() != Rol.ADMINISTRADOR
+                && !java.util.Objects.equals(sesion.usuario().sucursalId(), t.sucursalId());
+        Label texto = new Label(deOtraTienda
+                ? "Ese turno es de otra tienda. Para vender aquí, pídele al administrador que haga el corte del de "
+                + t.usuarioNombre() + "."
+                : (puedeCortar(t) ? "Para vender con tu propio turno, primero haz el corte del de " + t.usuarioNombre()
                 : "Para vender con tu propio turno, pídele a un supervisor que haga el corte del de " + t.usuarioNombre())
                 + ". Si solo lo vas a cubrir un rato, vende en su turno: lo que cobres se suma a su corte.");
         texto.setWrapText(true);
         texto.getStyleClass().add("dialogo-texto");
         d.setContenido(texto);
-        d.agregarBoton("Cerrar sesión", "mdi2l-logout", () -> {
+        Button salir = d.agregarBoton("Cerrar sesión", "mdi2l-logout", () -> {
             d.cerrar();
             navegador.cerrarSesion();
-        }, "flat");
+        }, deOtraTienda ? "accent" : "flat");
         d.separarBotones();
         if (puedeCortar(t)) {
             d.agregarBoton("Hacer su corte", "mdi2c-calculator-variant-outline", () -> {
@@ -1722,12 +1765,20 @@ public class CajaController {
                 hacerCorte(t);
             }, "");
         }
-        Button continuar = d.agregarBoton("Vender en su turno", null, () -> {
-            d.cerrar();
-            turno = t;
-            iniciarTurno();
-        }, "accent");
-        d.setFocoInicial(continuar);
+        if (deOtraTienda) {
+            d.setFocoInicial(salir);
+        } else {
+            Button continuar = d.agregarBoton("Vender en su turno", null, () -> {
+                d.cerrar();
+                turno = t;
+                iniciarTurno();
+                // Lo que se escaneó antes de elegir también es de esta venta.
+                if (campoBusqueda.getText() != null && !campoBusqueda.getText().isBlank()) {
+                    Platform.runLater(this::procesarCaptura);
+                }
+            }, "accent");
+            d.setFocoInicial(continuar);
+        }
         // Se puede cerrar (X o Esc) para ir a otra sección del menú; la caja vuelve a preguntar al vender.
         d.setAlCancelar(() -> {
             d.cerrar();
@@ -1755,6 +1806,7 @@ public class CajaController {
      */
     private void revalidarTurno() {
         if (turno == null) {
+            actualizarInfoTurno();
             return;
         }
         if (ctx.caja().abiertoPorId(turno.id()).isEmpty()) {

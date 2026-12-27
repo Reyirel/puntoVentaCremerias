@@ -352,7 +352,7 @@ public class ProductoAdminService {
                     t = t.siguienteVigente(hoy);
                     productos.guardarTemporada(c, p.id(), t);
                 }
-                if (!activo && t.vigente(hoy)) {
+                if (!activo && t.vigente(hoy) && !loApagoAlguien(c, p.id(), t.desde())) {
                     productos.cambiarActivo(c, p.id(), true);
                     bitacora.registrar(c, AccionBitacora.PRODUCTO_HABILITADO, null, dispositivoId, "productos",
                             p.id(), p.nombre() + " · empieza la temporada (" + EnPalabras.fecha(t.desde()) + ")");
@@ -361,6 +361,22 @@ public class ProductoAdminService {
             }
             return cambios;
         });
+    }
+
+    /** Lo deshabilitó una persona en plena temporada: se queda así hasta que alguien lo habilite o empiece otra. */
+    private static boolean loApagoAlguien(java.sql.Connection c, String productoId, LocalDate desde)
+            throws java.sql.SQLException {
+        try (java.sql.PreparedStatement ps = c.prepareStatement("""
+                SELECT accion = 'PRODUCTO_DESHABILITADO' AND usuario_id IS NOT NULL AND fecha >= ?
+                FROM bitacora WHERE entidad_id = ? AND accion IN ('PRODUCTO_DESHABILITADO', 'PRODUCTO_HABILITADO')
+                ORDER BY fecha DESC, rowid DESC LIMIT 1""")) {
+            ps.setString(1, com.cremerias.puntoventa.util.Tiempo.formatear(
+                    desde.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()));
+            ps.setString(2, productoId);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBoolean(1);
+            }
+        }
     }
 
     /** Si ya entró o salió mercancía suya, no se elimina: se deshabilita y conserva su historia. */

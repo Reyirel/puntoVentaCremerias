@@ -51,7 +51,7 @@ public class AvisosPagina extends Pagina {
                               int porAcabarse, int porCaducar,
                               List<com.cremerias.puntoventa.service.admin.ReportesService.PagoPendiente> pagos,
                               List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas,
-                              int pagosTienda) {
+                              int pagosTienda, int canceladosQueLlegaron) {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
@@ -216,7 +216,8 @@ public class AvisosPagina extends Pagina {
                         com.cremerias.puntoventa.service.admin.CaducidadService.DIAS_DE_AVISO),
                 a.admin().reportes().pagosPendientes(a.usuario(), java.time.LocalDate.now()),
                 com.cremerias.puntoventa.service.admin.EscritosDosFormas.buscar(a.admin().productos().listar()),
-                a.admin().credito().porConfirmar(a.admin().sucursales().tiendas(), a.usuario()).size()), p -> {
+                a.admin().credito().porConfirmar(a.admin().sucursales().tiendas(), a.usuario()).size(),
+                a.admin().recepciones().canceladosQueLlegaron().size()), p -> {
                     ultimos = p;
                     pintar(p);
                 },
@@ -299,6 +300,11 @@ public class AvisosPagina extends Pagina {
         if (p.diferencias() > 0) {
             t.add(new Tarea(Grupo.URGENTE, p.diferencias(), palabra(p.diferencias(), "cosa no llegó bien en un surtido",
                     "cosas no llegaron bien en los surtidos"), "Aclarar", () -> a.irA().accept("surtidos")));
+        }
+        if (p.canceladosQueLlegaron() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, p.canceladosQueLlegaron(), palabra(p.canceladosQueLlegaron(),
+                    "surtido cancelado que la tienda sí recibió", "surtidos cancelados que la tienda sí recibió"),
+                    "Ver qué hacer", () -> a.irA().accept("surtidos")));
         }
         if (p.negativos() > 0) {
             t.add(new Tarea(Grupo.URGENTE, p.negativos(), palabra(p.negativos(), "producto se vendió de más: hay que contarlo",

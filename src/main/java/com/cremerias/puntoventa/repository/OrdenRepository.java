@@ -61,6 +61,24 @@ public class OrdenRepository {
         }
     }
 
+    /** Lo último que pidió se rechazó y desde entonces ni ha salido nada ni se cambió su mínimo: no se vuelve a pedir. */
+    public boolean sigueRechazado(Connection c, String sucursalId, String productoId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT o.estado = 'RECHAZADA'
+                   AND NOT EXISTS (SELECT 1 FROM limites_sucursal l WHERE l.sucursal_id = o.sucursal_id
+                                   AND l.producto_id = o.producto_id AND l.actualizado_en >= o.resuelto_en)
+                   AND NOT EXISTS (SELECT 1 FROM movimientos_inventario m WHERE m.producto_id = o.producto_id
+                                   AND m.sucursal_id = o.sucursal_id AND m.cantidad < 0 AND m.fecha >= o.resuelto_en)
+                FROM ordenes_reabastecimiento o WHERE o.sucursal_id = ? AND o.producto_id = ?
+                ORDER BY o.creado_en DESC, o.rowid DESC LIMIT 1""")) {
+            ps.setString(1, sucursalId);
+            ps.setString(2, productoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBoolean(1);
+            }
+        }
+    }
+
     /** Lo que esa sucursal ya había pedido de estos productos. */
     public List<String> pendientesDe(Connection c, String sucursalId, java.util.Collection<String> productos)
             throws SQLException {

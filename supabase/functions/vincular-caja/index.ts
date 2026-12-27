@@ -7,11 +7,10 @@
 // devuelven su correo y contraseña para que se sincronice sola. Así nadie
 // tiene que crear cuentas ni copiar supabase.properties a mano.
 //
-//   * Cualquier usuario activo puede conectar una caja (administrador,
-//     supervisor o cajero), menos las cuentas de una ruta, que se usan en la
-//     app del camión. Una caja que el administrador desactivó solo la
-//     reactiva un administrador. Si la caja es nueva, queda en la sucursal de quien la
-//     conectó; si es administrador, en la primera tienda.
+//   * Solo un administrador conecta una computadora, sea nueva o ya
+//     registrada: la cuenta de una caja puede ver y cambiar todo en la nube.
+//     Una caja nueva queda en la primera tienda; una ya registrada conserva
+//     su sucursal. Después de conectada, cada quien entra normal.
 //   * La contraseña se revisa contra el mismo hash BCrypt con el que entran
 //     las cajas (usuarios_credenciales).
 //   * Cada intento queda en bitacora_accesos. Tras 5 contraseñas incorrectas
@@ -87,32 +86,19 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
         await registrarAcceso(usuario, persona?.id ?? null, null, false, FALLA);
         return responder(401, { message: 'Usuario o contraseña incorrectos.' });
     }
-    // La sucursal de quien conecta: las cuentas de una ruta no llevan caja de escritorio.
-    let sucursalPersona: string | null = null;
-    if (persona.sucursal_id) {
-        const { data: suya, error } = await db.from('sucursales')
-            .select('id, tipo, activo, eliminado_en').eq('id', persona.sucursal_id).maybeSingle();
-        if (error) throw new Error(error.message);
-        if (suya?.tipo === 'RUTA') {
-            await registrarAcceso(usuario, persona.id, null, false, 'Conectar caja: cuenta de una ruta');
-            return responder(403, { message: 'Esta cuenta es de una ruta: se usa en la app del camión, no en una caja.' });
-        }
-        if (suya && suya.activo && !suya.eliminado_en) sucursalPersona = suya.id;
+    // La cuenta de una caja ve y cambia todo: si la pudiera pedir cualquiera, con la contraseña
+    // de un cajero se llegaría a la nómina y a las contraseñas de los administradores.
+    if (persona.rol !== 'ADMINISTRADOR') {
+        await registrarAcceso(usuario, persona.id, null, false, 'Conectar caja: no es administrador');
+        return responder(403, { message: 'Para conectar esta computadora a la nube tiene que entrar un administrador '
+            + 'la primera vez. Después ya puede entrar cada quien con su usuario.' });
     }
 
     const { data: caja, error: errorCaja } = await db.from('dispositivo')
-        .select('id, sucursal_id, auth_user_id, activo').eq('id', cajaId).maybeSingle();
+        .select('id, sucursal_id, auth_user_id').eq('id', cajaId).maybeSingle();
     if (errorCaja) throw new Error(errorCaja.message);
-    // Una computadora que el administrador desactivó solo la vuelve a activar un administrador.
-    if (caja && caja.activo === false && persona.rol !== 'ADMINISTRADOR') {
-        await registrarAcceso(usuario, persona.id, cajaId, false, 'Conectar caja: computadora desactivada');
-        return responder(403, { message: 'El administrador desactivó esta computadora. Pídele que la vuelva a activar.' });
-    }
 
     let sucursalId: string | null = caja?.sucursal_id ?? null;
-    if (!sucursalId && persona.rol !== 'ADMINISTRADOR') {
-        sucursalId = sucursalPersona;
-    }
     if (!sucursalId) {
         // Como en la caja: la primera sucursal que no es el almacén; si no hay, el almacén.
         // Las rutas no llevan cajas de escritorio (la base lo impide).

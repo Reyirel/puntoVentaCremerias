@@ -29,6 +29,10 @@ public class TrasladoService {
     public record Linea(ProductoCatalogo producto, BigDecimal cantidad) {
     }
 
+    /** Con esto se reconoce después que un surtido vino de otra tienda y no del almacén. */
+    static final String LO_MANDA = "Lo manda ";
+    static final String SE_MANDO = "Se mandó a ";
+
     private final Database database;
     private final DevolucionSucursalService devoluciones;
     private final SurtidoService surtidos;
@@ -94,7 +98,7 @@ public class TrasladoService {
             String salida = Ids.nuevo();
             // A la que recibe se le carga lo mismo que se le había cobrado a la que manda: no se pierde ni un peso.
             Map<String, Long> importes = new HashMap<>();
-            devoluciones.registrar(c, salida, origen, salen, "Se mandó a " + destino.nombre(), pasarDeuda, quien, importes);
+            devoluciones.registrar(c, salida, origen, salen, SE_MANDO + destino.nombre(), pasarDeuda, quien, importes);
             Map<String, String> lotes = new HashMap<>();
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT producto_id, lote_destino_id FROM devolucion_sucursal_detalle WHERE devolucion_id = ?")) {
@@ -106,7 +110,7 @@ public class TrasladoService {
                 }
             }
             surtidos.registrar(c, id, destino, pasarDeuda ? SurtidoService.FormaPago.CREDITO : SurtidoService.FormaPago.EFECTIVO,
-                    entran, "Lo manda " + origen.nombre(), quien, ordenes.pendientesDe(c, destino.id(), juntas.keySet()), lotes,
+                    entran, LO_MANDA + origen.nombre(), quien, ordenes.pendientesDe(c, destino.id(), juntas.keySet()), lotes,
                     pasarDeuda ? importes : Map.of(), pasarDeuda);
             return CompraService.folioDe(c, "surtidos", id).orElseThrow();
         });

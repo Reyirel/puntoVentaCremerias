@@ -268,8 +268,21 @@ public class Navegador {
         return cierra;
     }
 
+    /**
+     * Le cambiaron el usuario desde otra computadora (deshabilitado, otro puesto u otra tienda): sale sin preguntar.
+     * Con otro motivo de cierre, para que no cuente como que se fue antes de su hora.
+     */
+    void salirPorCambioDeUsuario() {
+        salir("CAMBIO_USUARIO");
+        avisos.advertencia("El administrador cambió tu usuario. Vuelve a entrar; si no puedes, habla con el administrador.");
+    }
+
     private void salir() {
-        contexto.sesionActual().obtener().ifPresent(s -> contexto.auth().cerrarSesion(s, "CIERRE_USUARIO"));
+        salir("CIERRE_USUARIO");
+    }
+
+    private void salir(String motivo) {
+        contexto.sesionActual().obtener().ifPresent(s -> contexto.auth().cerrarSesion(s, motivo));
         contexto.sesionActual().limpiar();
         com.cremerias.puntoventa.ui.admin.ConexionNube.olvidar();
         contexto.sincronizador().revisarAhora();

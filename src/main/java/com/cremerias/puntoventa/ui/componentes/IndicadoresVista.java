@@ -530,7 +530,12 @@ public class IndicadoresVista {
         }
         String sucursalId = sucursalActual();
         LocalDate[] rango = calcularRango();
-        if (sucursalId == null || rango[0] == null || rango[1] == null) {
+        if (sucursalId == null) {
+            zonaContenido.getChildren().setAll(new EstadoVacio("mdi2s-storefront-outline", "Primero crea una sucursal.",
+                    "Se da de alta en «Sucursales». Cuando venda, aquí verás cómo va."));
+            return;
+        }
+        if (rango[0] == null || rango[1] == null) {
             return;
         }
         if (rango[0].isAfter(rango[1])) {
@@ -664,7 +669,7 @@ public class IndicadoresVista {
             grupoInventario.valor("final", Dinero.formatear(inv.inventarioFinalCentavos()));
             grupoInventario.valor("promedio", Dinero.formatear(inv.inventarioPromedioCentavos()));
             grupoInventario.valor("dias", inv.diasInventario().map(x -> uno(x) + " días").orElse("Sin ventas al costo"));
-            grupoInventario.valor("credito", Dinero.formatear(inv.saldoCreditoCentavos()));
+            grupoInventario.valor("credito", Dinero.saldo(inv.saldoCreditoCentavos()));
         }
 
         List<IndicadoresService.Kpi> kpis = d.kpis().kpis().stream()
@@ -715,18 +720,26 @@ public class IndicadoresVista {
         String textoEstado = cumplimiento >= 100 ? "Meta alcanzada" : ritmo >= 95 ? "Va bien"
                 : ritmo >= 80 ? "Va un poco atrás" : "Va atrás";
         boolean desdeElDiaUno = d.desde().getDayOfMonth() == 1;
+        // «Hoy» o una semana se comparan con lo que toca vender en esos días, no con el mes completo.
+        long toca = desdeElDiaUno ? r.metaMensual().get() : r.metaDiaria().orElse(0L) * r.diasEnPeriodo();
+        long falta = desdeElDiaUno ? r.faltanteMeta() : Math.max(0, toca - r.ventaNeta());
+        double avance = desdeElDiaUno ? cumplimiento : ritmo;
         tarjetaMeta.sinDato(false);
-        tarjetaMeta.valor(porcentaje(cumplimiento), textoEstado
-                + (r.faltanteMeta() > 0 && desdeElDiaUno ? " · faltan " + Dinero.formatear(r.faltanteMeta()) : ""));
-        tarjetaMeta.barra(Math.max(0, Math.min(1.0, cumplimiento / 100.0)), estado);
+        tarjetaMeta.valor(porcentaje(avance), textoEstado + (falta > 0 ? " · faltan " + Dinero.formatear(falta) : ""));
+        tarjetaMeta.barra(Math.max(0, Math.min(1.0, avance / 100.0)), estado);
 
         Label estadoTexto = new Label(textoEstado);
         estadoTexto.getStyleClass().addAll("indicadores-meta-estado", estado);
         cuerpoMeta.getChildren().addAll(
-                PanelDetalle.dato("Meta de " + MESES[mes - 1].toLowerCase(ES), Dinero.formatear(r.metaMensual().get())),
+                PanelDetalle.dato("Meta de " + MESES[mes - 1].toLowerCase(ES), Dinero.formatear(r.metaMensual().get())));
+        if (!desdeElDiaUno) {
+            cuerpoMeta.getChildren().add(PanelDetalle.dato(r.diasEnPeriodo() == 1 ? "Toca en un día"
+                    : "Toca en estos " + r.diasEnPeriodo() + " días", Dinero.formatear(toca)));
+        }
+        cuerpoMeta.getChildren().addAll(
                 PanelDetalle.dato("Vendido", Dinero.formatear(r.ventaNeta())),
-                PanelDetalle.dato(r.faltanteMeta() > 0 ? "Falta" : "Arriba de la meta",
-                        Dinero.formatear(r.faltanteMeta() > 0 ? r.faltanteMeta() : r.diferenciaVsMeta().orElse(0L))),
+                PanelDetalle.dato(falta > 0 ? "Falta" : "Arriba de la meta",
+                        Dinero.formatear(falta > 0 ? falta : r.ventaNeta() - toca)),
                 estadoTexto,
                 new javafx.scene.control.Separator(),
                 PanelDetalle.dato("Meta diaria", r.metaDiaria().map(Dinero::formatear).orElse("—")),

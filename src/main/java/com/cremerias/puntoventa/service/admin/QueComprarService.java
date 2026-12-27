@@ -67,8 +67,12 @@ public class QueComprarService {
                                    WHERE y.venta_detalle_id = d.id), 0))
                     FROM venta_detalle d JOIN ventas v ON v.id = d.venta_id
                     WHERE v.estado = 'COMPLETADA' AND v.fecha >= ? GROUP BY d.producto_id""", Tiempo.formatear(desde));
-            Map<String, BigDecimal> existencias = sumas(c,
-                    "SELECT producto_id, SUM(existencia) FROM v_existencias GROUP BY producto_id", null);
+            // Lo caducado sigue ahí, pero ya no se vende: no cuenta como que queda.
+            Map<String, BigDecimal> existencias = sumas(c, """
+                    SELECT m.producto_id, SUM(m.cantidad) FROM movimientos_inventario m
+                    WHERE m.sucursal_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM caducidades_lote k
+                        WHERE k.id = m.lote_id AND k.caduca_el < date('now', 'localtime'))
+                    GROUP BY m.producto_id""", null);
             Map<String, Origen> origenes = origenes(c);
             List<Sugerencia> lista = new ArrayList<>();
             for (ProductoCatalogo p : productos.listar(c)) {

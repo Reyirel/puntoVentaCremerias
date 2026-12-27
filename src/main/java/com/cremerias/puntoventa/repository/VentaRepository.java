@@ -43,6 +43,13 @@ public class VentaRepository {
         }
     }
 
+    /** Gramos netos (gramaje − merma) por unidad base del producto {@code p}, como está hoy. */
+    static final String GRAMOS_NETOS =
+            "MAX(0, COALESCE(p.gramaje_gramos, CASE p.unidad WHEN 'KG' THEN 1000 ELSE 0 END) - p.merma_gramos)";
+
+    /** Los del renglón {@code d}: los que tenía el producto cuando se vendió. */
+    public static final String GRAMOS_VENDIDOS = "COALESCE(d.gramos_netos, " + GRAMOS_NETOS + ")";
+
     /**
      * @param precioLista precio por unidad antes del mayoreo
      * @param nivel       MENUDEO, MAYOREO o SUPER_MAYOREO
@@ -55,8 +62,10 @@ public class VentaRepository {
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO venta_detalle (id, venta_id, renglon, producto_id, presentacion_id, descripcion, unidad,
                                            cantidad, cantidad_base, precio_unitario_centavos, importe_centavos,
-                                           precio_lista_centavos, nivel_precio, escala_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                                           precio_lista_centavos, nivel_precio, escala_id, gramos_netos)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT
+                """ + GRAMOS_NETOS + """
+                 FROM productos p WHERE p.id = ?))""")) {
             ps.setString(1, Ids.nuevo());
             ps.setString(2, ventaId);
             ps.setInt(3, renglon);
@@ -71,6 +80,7 @@ public class VentaRepository {
             ps.setLong(12, precioLista);
             ps.setString(13, nivel);
             ps.setString(14, escalaId);
+            ps.setString(15, productoId);
             ps.executeUpdate();
         }
     }

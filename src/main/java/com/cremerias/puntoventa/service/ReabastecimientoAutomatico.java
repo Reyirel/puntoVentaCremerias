@@ -31,6 +31,17 @@ public class ReabastecimientoAutomatico {
     /** @return el folio de la orden generada, o {@code null} si no hizo falta. */
     public String revisar(Connection c, String sucursalId, String productoId, Usuario usuario, String dispositivoId)
             throws SQLException {
+        return revisar(c, sucursalId, productoId, usuario, dispositivoId, false);
+    }
+
+    /** Se le mandó menos de lo que pidió y el resto se le queda pedido, aunque ya haya pasado de su mínimo. */
+    public String dejarPedido(Connection c, String sucursalId, String productoId, Usuario usuario, String dispositivoId)
+            throws SQLException {
+        return revisar(c, sucursalId, productoId, usuario, dispositivoId, true);
+    }
+
+    private String revisar(Connection c, String sucursalId, String productoId, Usuario usuario, String dispositivoId,
+                           boolean aunqueTenga) throws SQLException {
         var limite = ordenes.limite(c, sucursalId, productoId);
         if (limite.isEmpty() || limite.get().maximo().signum() <= 0) {
             return null;
@@ -38,8 +49,12 @@ public class ReabastecimientoAutomatico {
         if (!seVendeHoy(c, productoId)) {
             return null;
         }
-        BigDecimal existencia = lotes.existencia(c, productoId, sucursalId);
-        if (existencia.compareTo(limite.get().minimo()) > 0 || ordenes.hayPendiente(c, sucursalId, productoId)) {
+        BigDecimal existencia = lotes.existenciaVigente(c, productoId, sucursalId);
+        if (ordenes.hayPendiente(c, sucursalId, productoId)) {
+            return null;
+        }
+        if (!aunqueTenga && (existencia.compareTo(limite.get().minimo()) > 0
+                || ordenes.sigueRechazado(c, sucursalId, productoId))) {
             return null;
         }
         BigDecimal sugerida = limite.get().maximo().subtract(existencia.max(BigDecimal.ZERO));

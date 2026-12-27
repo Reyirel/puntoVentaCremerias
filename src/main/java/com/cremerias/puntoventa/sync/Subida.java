@@ -16,6 +16,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -36,6 +37,10 @@ class Subida {
 
     private static final Logger log = LoggerFactory.getLogger(Subida.class);
     static final int LOTE = 200;
+    /** Un envío más grande que esto (muchas fotos) se parte: con internet lento no terminaría a tiempo. */
+    static final int LETRAS_POR_ENVIO = 1_500_000;
+    /** Tantos cambios seguidos con error de la nube: es ella la que está mal, no los datos. */
+    private static final int FALLAS_SEGUIDAS = 10;
     /**
      * Postgres al faltar el registro padre: {@code insert or update on table "surtidos" violates
      * foreign key constraint "…" (Key … is not present in table "sucursales".)}.
@@ -48,6 +53,13 @@ class Subida {
     private final com.cremerias.puntoventa.repository.ConfigLocalRepository config =
             new com.cremerias.puntoventa.repository.ConfigLocalRepository();
     private final ObjectMapper json = new ObjectMapper();
+    /** Cada cuánto se vuelve a intentar lo que la nube ya rechazó muchas veces. */
+    Duration insistirCada = Duration.ofMinutes(5);
+    private long ultimaInsistencia = System.nanoTime();
+    private boolean seguirInsistiendo;
+    /** Si la nube contesta aunque haya fallado un envío; nulo mientras no se haya necesitado saber. */
+    private Boolean nubeResponde;
+    private int fallasSeguidas;
 
     /** Un cambio de la cola con las filas que se mandan por él ({@code {tabla, fila}}). */
     record Cambio(long outboxId, List<ObjectNode> filas) {
@@ -63,11 +75,27 @@ class Subida {
 
     /** @return cuántos cambios se subieron. Los rechazados quedan en la cola con su error. */
     int subir(Nube nube) throws IOException, ErrorNube {
+        boolean insistir = seguirInsistiendo || System.nanoTime() - ultimaInsistencia >= insistirCada.toNanos();
+        if (!insistir) {
+            return subir(nube, false);
+        }
+        ultimaInsistencia = System.nanoTime();
+        seguirInsistiendo = false;
+        int antes = database.con(outbox::contarRechazados);
+        int subidos = subir(nube, true);
+        // Si ya entró alguno, los que dependían de él (las ventas de ese turno) van en la siguiente vuelta.
+        seguirInsistiendo = database.con(outbox::contarRechazados) < antes;
+        return subidos;
+    }
+
+    private int subir(Nube nube, boolean insistir) throws IOException, ErrorNube {
+        nubeResponde = null;
+        fallasSeguidas = 0;
         int subidos = 0;
         long ultimo = 0;
         while (true) {
             long desde = ultimo;
-            Reclamo reclamo = database.enTransaccionInmediata(c -> reclamar(c, desde));
+            Reclamo reclamo = database.enTransaccionInmediata(c -> reclamar(c, desde, insistir));
             if (reclamo.hastaId() == 0) {
                 return subidos;
             }
@@ -88,10 +116,10 @@ class Subida {
         }
     }
 
-    private Reclamo reclamar(Connection c, long despuesDe) throws SQLException {
+    private Reclamo reclamar(Connection c, long despuesDe, boolean insistir) throws SQLException {
         List<Cambio> cambios = new ArrayList<>();
         List<Long> sinNadaQueSubir = new ArrayList<>();
-        List<Pendiente> pendientes = outbox.reclamar(c, despuesDe, LOTE);
+        List<Pendiente> pendientes = outbox.reclamar(c, despuesDe, LOTE, insistir);
         for (Pendiente p : pendientes) {
             if (!TablasNube.seSincroniza(p.tabla())) {
                 outbox.marcarError(c, p.id(), "La tabla " + p.tabla() + " no se sincroniza con la nube");
@@ -159,10 +187,16 @@ class Subida {
     private int enviar(Nube nube, List<Cambio> lote) throws IOException, ErrorNube {
         ArrayNode cambios = json.createArrayNode();
         lote.forEach(cambio -> cambios.addAll(cambio.filas()));
+        if (lote.size() > 1 && cambios.toString().length() > LETRAS_POR_ENVIO) {
+            return enviarPorMitades(nube, lote);
+        }
         try {
             nube.rpc("subir_cambios", json.createObjectNode().set("p_cambios", cambios));
         } catch (ErrorNube e) {
-            if (!e.esDeLosDatos()) {
+            // Un registro que la nube no puede procesar también responde «error del servidor»: si ella contesta lo
+            // demás, se aparta ese registro en vez de detener todo lo que falta por subir.
+            boolean delServidor = e.estado() == 413 || e.estado() >= 500;
+            if (e instanceof CuentaDeCajaInvalida || !e.esDeLosDatos() && !(delServidor && responde(nube))) {
                 throw e;
             }
             if (lote.size() == 1) {
@@ -177,16 +211,38 @@ class Subida {
                     }
                     return null;
                 });
+                fallasSeguidas = delServidor ? fallasSeguidas + 1 : 0;
+                if (fallasSeguidas >= FALLAS_SEGUIDAS) {
+                    throw e;
+                }
                 return 0;
             }
-            int mitad = lote.size() / 2;
-            return enviar(nube, lote.subList(0, mitad)) + enviar(nube, lote.subList(mitad, lote.size()));
+            return enviarPorMitades(nube, lote);
         }
+        fallasSeguidas = 0;
         database.enTransaccion(c -> {
             outbox.marcarEnviados(c, ids(lote), Tiempo.ahora());
             return null;
         });
         return lote.size();
+    }
+
+    private int enviarPorMitades(Nube nube, List<Cambio> lote) throws IOException, ErrorNube {
+        int mitad = lote.size() / 2;
+        return enviar(nube, lote.subList(0, mitad)) + enviar(nube, lote.subList(mitad, lote.size()));
+    }
+
+    /** La nube contesta una consulta sencilla: lo que falla es el envío, no todo el servicio. */
+    private boolean responde(Nube nube) throws IOException {
+        if (nubeResponde == null) {
+            try {
+                nube.consultar("sucursales?select=id&id=eq.00000000-0000-0000-0000-000000000000");
+                nubeResponde = true;
+            } catch (ErrorNube e) {
+                nubeResponde = false;
+            }
+        }
+        return nubeResponde;
     }
 
     /** Registros de {@code tabla} que la nube no tiene y la caja sí: se vuelven a subir. */

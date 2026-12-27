@@ -200,7 +200,19 @@ public class AdminController implements ConMenuLateral {
         actualizarContadores();
         ir("avisos");
 
-        contenido.addEventFilter(KeyEvent.KEY_PRESSED, this::atajos);
+        // En toda la ventana: después de tocar el menú, Ctrl+F y F5 tienen que seguir sirviendo.
+        javafx.event.EventHandler<KeyEvent> atajos = this::atajos;
+        contenido.sceneProperty().addListener((o, antes, escena) -> {
+            if (antes != null) {
+                antes.removeEventFilter(KeyEvent.KEY_PRESSED, atajos);
+            }
+            if (escena != null) {
+                escena.addEventFilter(KeyEvent.KEY_PRESSED, atajos);
+            }
+        });
+        if (contenido.getScene() != null) {
+            contenido.getScene().addEventFilter(KeyEvent.KEY_PRESSED, atajos);
+        }
         Timeline revision = new Timeline(new KeyFrame(Duration.seconds(15), e -> actualizarContadores()));
         revision.setCycleCount(Timeline.INDEFINITE);
         revision.play();

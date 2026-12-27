@@ -358,7 +358,7 @@ public class RecepcionVista {
             d.enviar(() -> ctx.sincronizador().apartar(Apartados.RECEPCION_SURTIDO, p.surtidoId()), apartado -> {
                 switch (apartado.estado()) {
                     case DE_OTRA_CAJA -> {
-                        d.mostrarError("Este surtido ya lo recibió " + apartado.otraCaja() + ". No se registra otra vez"
+                        d.mostrarError("Este surtido ya lo recibió o lo canceló " + apartado.otraCaja() + ". No se registra otra vez"
                                 + " aquí: cierra esta ventana y la lista se actualizará en unos segundos.");
                         ctx.sincronizador().revisarAhora();
                     }

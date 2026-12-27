@@ -56,6 +56,7 @@ final class DialogoPrecioEnTienda {
                 "campo-ayuda"));
         d.setContenido(contenido.toArray(Node[]::new));
 
+        Object[] revisados = {null};
         Runnable guardar = () -> {
             Map<String, Long> nuevos = new LinkedHashMap<>();
             for (Map.Entry<Precio, CampoDinero> e : campos.entrySet()) {
@@ -72,6 +73,16 @@ final class DialogoPrecioEnTienda {
             }
             if (nuevos.isEmpty()) {
                 d.mostrarError("Es el mismo precio que ya tiene. Escribe el nuevo.");
+                return;
+            }
+            Precio raro = campos.entrySet().stream().filter(e -> e.getKey().precioCentavos() > 0
+                    && e.getValue().centavosOCero() >= e.getKey().precioCentavos() * 5).map(Map.Entry::getKey).findFirst()
+                    .orElse(null);
+            if (raro != null && !nuevos.equals(revisados[0])) {
+                revisados[0] = nuevos;
+                d.mostrarError("¿Está bien el precio? Era " + Dinero.formatear(raro.precioCentavos()) + " y pusiste "
+                        + Dinero.formatear(campos.get(raro).centavosOCero())
+                        + ". Si es correcto, pulsa «Cambiar precio» otra vez.");
                 return;
             }
             List<Sucursal> donde = enTodas.isSelected() ? todas : List.of(f.sucursal());

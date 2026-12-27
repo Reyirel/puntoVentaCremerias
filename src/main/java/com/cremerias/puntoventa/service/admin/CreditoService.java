@@ -27,7 +27,8 @@ import java.util.Map;
 /**
  * Crédito de cada sucursal con el almacén: cargos (surtidos a crédito, al precio interno) y abonos.
  * Un abono es un pago o una nota de crédito (devolución, diferencia de entrega, cancelación de un
- * surtido, ajuste); el saldo siempre es cargos − abonos y nunca queda negativo.
+ * surtido, ajuste); el saldo siempre es cargos − abonos. Si queda negativo es dinero a favor de la tienda (devolvió
+ * algo que ya había pagado, o mandó de más) y se descuenta solo de su próximo surtido.
  */
 public class CreditoService {
 
@@ -143,22 +144,29 @@ public class CreditoService {
         if (monto <= 0) {
             throw new IllegalArgumentException("El abono debe ser mayor a cero.");
         }
-        return database.enTransaccion(c -> abonar(c, sucursal, monto, null, nota, quien));
+        return database.enTransaccion(c -> {
+            // Escrito a mano, un abono mayor a la deuda casi siempre es un cero de más.
+            long saldo = saldo(c, sucursal.id());
+            if (monto > saldo) {
+                throw new IllegalArgumentException(saldo <= 0 ? sucursal.nombre() + " no debe nada."
+                        : "El abono no puede ser mayor al saldo (" + Dinero.formatear(saldo) + ").");
+            }
+            return abonar(c, sucursal, monto, null, nota, quien);
+        });
     }
 
     private Abono abonar(Connection c, Sucursal sucursal, long monto, String referenciaId, String nota, Usuario quien)
             throws SQLException {
         long saldo = saldo(c, sucursal.id());
-        if (monto > saldo) {
-            throw new IllegalArgumentException("El abono no puede ser mayor al saldo (" + Dinero.formatear(saldo) + ").");
-        }
         String folio = bitacora.siguienteFolio(c, AccionBitacora.ABONO_CREDITO.prefijo(), dispositivoId);
-        String id = Ids.nuevo();
+        // Confirmar el mismo pago en dos computadoras sin internet da el mismo número: en la nube queda un solo abono.
+        String id = referenciaId == null ? Ids.nuevo() : java.util.UUID.nameUUIDFromBytes(
+                ("abono:" + referenciaId).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         String ahora = insertarMovimiento(c, id, folio, sucursal.id(), "ABONO", Concepto.PAGO.name(), monto, null, referenciaId,
                 nota == null || nota.isBlank() ? null : nota.strip(), quien.id());
         bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_credito", id,
-                sucursal.nombre() + ": abono de " + Dinero.formatear(monto) + ", saldo " + Dinero.formatear(saldo)
-                        + " → " + Dinero.formatear(saldo - monto), folio);
+                sucursal.nombre() + ": abono de " + Dinero.formatear(monto) + ", saldo " + Dinero.saldo(saldo)
+                        + " → " + Dinero.saldo(saldo - monto), folio);
         return new Abono(folio, sucursal, monto, saldo, saldo - monto, nota, Tiempo.leer(ahora), quien.nombreCompleto());
     }
 
@@ -191,7 +199,7 @@ public class CreditoService {
         });
     }
 
-    /** La sede recibió el dinero: baja lo que debe la tienda. Si mandó de más, solo se abona lo que debía. */
+    /** La sede recibió el dinero: baja lo que debe la tienda. Si mandó de más, lo que sobra le queda a favor. */
     public Abono confirmar(PagoPorConfirmar pago, Usuario quien) {
         Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
         return database.enTransaccion(c -> {
@@ -201,7 +209,7 @@ public class CreditoService {
                 throw new IllegalStateException(pago.sucursal().nombre() + " ya no debe nada. Si este pago ya lo habías "
                         + "abonado, pulsa «Ya estaba anotado».");
             }
-            return abonar(c, pago.sucursal(), Math.min(saldo, pago.montoCentavos()), pago.movimientoId(),
+            return abonar(c, pago.sucursal(), pago.montoCentavos(), pago.movimientoId(),
                     "Efectivo de su caja", quien);
         });
     }
@@ -231,26 +239,24 @@ public class CreditoService {
     }
 
     /**
-     * Nota de crédito dentro de otra operación (devolución, diferencia, cancelación). Si el monto pasa
-     * del saldo solo se acredita hasta el saldo: no hay anticipos. Devuelve lo acreditado.
+     * Nota de crédito dentro de otra operación (devolución, diferencia, cancelación). Se acredita completa: si la
+     * tienda ya había pagado esa mercancía, le queda a favor. Devuelve lo acreditado.
      */
     static long notaDeCredito(Connection c, BitacoraRepository bitacora, String dispositivoId, String sucursalId,
                               String sucursalNombre, Concepto concepto, long monto, String surtidoId, String referenciaId,
                               String nota, Usuario quien) throws SQLException {
-        long saldo = saldo(c, sucursalId);
-        long acreditado = Math.min(monto, Math.max(0, saldo));
-        if (acreditado <= 0) {
+        if (monto <= 0) {
             return 0;
         }
+        long saldo = saldo(c, sucursalId);
         String folio = bitacora.siguienteFolio(c, AccionBitacora.NOTA_CREDITO.prefijo(), dispositivoId);
         String id = Ids.nuevo();
-        insertarMovimiento(c, id, folio, sucursalId, "ABONO", concepto.name(), acreditado, surtidoId, referenciaId, nota,
+        insertarMovimiento(c, id, folio, sucursalId, "ABONO", concepto.name(), monto, surtidoId, referenciaId, nota,
                 quien.id());
         bitacora.registrar(c, AccionBitacora.NOTA_CREDITO, quien, dispositivoId, "movimientos_credito", id,
-                sucursalNombre + ": " + concepto.nombre().toLowerCase() + " por " + Dinero.formatear(acreditado)
-                        + (acreditado < monto ? " (de " + Dinero.formatear(monto) + "; el saldo no alcanzaba)" : "")
-                        + ", saldo " + Dinero.formatear(saldo) + " → " + Dinero.formatear(saldo - acreditado), folio);
-        return acreditado;
+                sucursalNombre + ": " + concepto.nombre().toLowerCase() + " por " + Dinero.formatear(monto)
+                        + ", saldo " + Dinero.saldo(saldo) + " → " + Dinero.saldo(saldo - monto), folio);
+        return monto;
     }
 
     /** Inserta un movimiento de crédito. Devuelve la fecha con que quedó. */

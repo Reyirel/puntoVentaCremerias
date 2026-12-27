@@ -19,7 +19,7 @@ import java.util.Optional;
  * @param cantidad     null si no es seguro que la factura cuente en esa presentación: se escribe a mano
  */
 public record ProductoDeFactura(ProductoCatalogo producto, Presentacion presentacion, BigDecimal cantidad,
-                                Long costoCentavos) {
+                                Long costoCentavos, Long importeCentavos) {
 
     /** El que tiene ese código de barras o, si no, el único con las mismas palabras en su nombre. */
     public static Optional<ProductoDeFactura> encontrar(Concepto c, List<ProductoCatalogo> productos) {
@@ -27,6 +27,10 @@ public record ProductoDeFactura(ProductoCatalogo producto, Presentacion presenta
             for (ProductoCatalogo p : productos) {
                 for (Presentacion pr : activas(p)) {
                     if (c.codigo().equalsIgnoreCase(pr.codigoBarras())) {
+                        // Hay quien factura la caja con el código de la pieza: 5 cajas no son 5 piezas.
+                        if (suelta(pr) && enCajas(c)) {
+                            return Optional.of(de(c, p));
+                        }
                         return Optional.of(con(c, p, activas(p).size() > 1 || !suelta(pr) ? pr : null));
                     }
                 }
@@ -52,7 +56,7 @@ public record ProductoDeFactura(ProductoCatalogo producto, Presentacion presenta
                 return con(c, p, activas.getFirst());
             }
             boolean coincide = p.unidad() == Unidad.KG ? kilo : pieza;
-            return coincide ? con(c, p, null) : new ProductoDeFactura(p, null, null, null);
+            return coincide ? con(c, p, null) : new ProductoDeFactura(p, null, null, null, null);
         }
         List<Presentacion> posibles = activas.stream().filter(pr -> kilo ? pr.granel()
                 : pieza ? !pr.granel() && pr.factor().compareTo(BigDecimal.ONE) == 0
@@ -60,7 +64,7 @@ public record ProductoDeFactura(ProductoCatalogo producto, Presentacion presenta
         if (posibles.size() == 1) {
             return con(c, p, posibles.getFirst());
         }
-        return new ProductoDeFactura(p, activas.contains(p.principal()) ? p.principal() : activas.getFirst(), null, null);
+        return new ProductoDeFactura(p, activas.contains(p.principal()) ? p.principal() : activas.getFirst(), null, null, null);
     }
 
     private static ProductoDeFactura con(Concepto c, ProductoCatalogo p, Presentacion pr) {
@@ -68,12 +72,19 @@ public record ProductoDeFactura(ProductoCatalogo producto, Presentacion presenta
         BigDecimal cantidad = c.cantidad();
         boolean sirve = cantidad != null && cantidad.signum() > 0
                 && cantidad.stripTrailingZeros().scale() <= (porPeso ? 3 : 0);
-        return new ProductoDeFactura(p, pr, sirve ? cantidad : null, sirve ? c.costoCentavos() : null);
+        return new ProductoDeFactura(p, pr, sirve ? cantidad : null, sirve ? c.costoCentavos() : null,
+                sirve ? c.importeCentavos() : null);
     }
 
     /** Se cuenta en la misma unidad que las existencias: a granel, o de una en una. */
     private static boolean suelta(Presentacion pr) {
         return pr.granel() || pr.factor().compareTo(BigDecimal.ONE) == 0;
+    }
+
+    private static boolean enCajas(Concepto c) {
+        String u = c.unidad() == null ? "" : Busqueda.normalizar(c.unidad());
+        return u.equals("xbx") || u.equals("xct") || u.equals("xpk") || u.equals("cj") || u.startsWith("caja")
+                || u.startsWith("paq");
     }
 
     private static boolean mismoNombre(String uno, String otro) {

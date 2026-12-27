@@ -104,6 +104,13 @@ public final class AppContext implements AutoCloseable {
         return iniciar(false);
     }
 
+    private static volatile boolean seguirConDano;
+
+    /** La persona decidió seguir por ahora con la base dañada (para que suba lo que falta). */
+    public static void seguirConDano() {
+        seguirConDano = true;
+    }
+
     /** @param reemplazarConLaNube la caja se acaba de conectar: lo que tenga se cambia por lo de la nube */
     private static AppContext iniciar(boolean reemplazarConLaNube) {
         AppPaths.crearDirectorios();
@@ -113,6 +120,9 @@ public final class AppContext implements AutoCloseable {
         Respaldos respaldos = new Respaldos(database, AppPaths.respaldos());
         Migraciones migraciones = new Migraciones(database);
         if (Files.exists(database.archivo())) {
+            if (!seguirConDano) {
+                Respaldos.exigirSana(database.archivo());
+            }
             if (migraciones.hayPorAplicar()) {
                 respaldos.respaldarAntesDeActualizar();
             } else {
