@@ -1909,10 +1909,22 @@ public class CajaController {
                 restaurando = true;
                 cargarRenglones(renglones);
                 restaurando = false;
-                avisos.info("Se recuperó la venta que estaba en curso.");
+                avisos.info("Se recuperó la venta que estaba en curso. Todavía no se cobra.");
             }
         });
+        avisarUltimaCobrada();
         enfocarBusqueda();
+    }
+
+    /** Si la caja se apagó al cobrar, al volver se ve vacía: se dice que esa venta sí quedó, para no cobrarla otra vez. */
+    private void avisarUltimaCobrada() {
+        if (!carrito.vacio()) {
+            return;
+        }
+        ctx.ventas().delTurno(turno.id()).stream().max(java.util.Comparator.comparing(VentaResumen::fecha))
+                .filter(v -> !v.cancelada() && v.fecha().isAfter(java.time.Instant.now().minus(java.time.Duration.ofMinutes(15))))
+                .ifPresent(v -> avisos.info("La última venta sí se cobró: " + Dinero.formatear(v.totalCentavos())
+                        + ", ticket " + v.folio() + ". Está en Ventas (F5) por si falta imprimirla."));
     }
 
     private boolean cajaAbierta() {

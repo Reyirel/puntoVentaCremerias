@@ -21,6 +21,7 @@ import com.cremerias.puntoventa.repository.InventarioRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.repository.PreciosRepository;
 import com.cremerias.puntoventa.repository.TurnoRepository;
+import com.cremerias.puntoventa.repository.VentaEsperaRepository;
 import com.cremerias.puntoventa.repository.VentaRepository;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
@@ -100,6 +101,7 @@ public class VentaService {
     private final Database database;
     private final String dispositivoId;
     private final VentaRepository ventas = new VentaRepository();
+    private final VentaEsperaRepository enCurso = new VentaEsperaRepository();
     private final TurnoRepository turnos = new TurnoRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final LoteRepository lotes = new LoteRepository();
@@ -365,6 +367,8 @@ public class VentaService {
             for (String productoId : productos) {
                 reabastecimiento.revisar(c, sucursalId, productoId, usuario, sesion.dispositivoId());
             }
+            // Junto con la venta: si se va la luz justo aquí, o quedó cobrada o sigue en curso, nunca las dos.
+            enCurso.eliminarAutoguardado(c, usuario.id());
             return suma;
         });
         log.info("Venta registrada {} por {}", ventaId, Dinero.formatear(total));
