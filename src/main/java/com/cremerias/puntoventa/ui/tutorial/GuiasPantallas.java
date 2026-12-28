@@ -352,6 +352,9 @@ public final class GuiasPantallas {
                                             + "y después se surte."),
                             p("mdi2c-call-split", "Si no alcanza para todas",
                               "En «En el almacén» sale cuánto le toca a cada tienda, según lo que pidió. Si le mandas menos, te pregunta por lo que falta: «Dejarlo pedido» o «Ya no hace falta», con su motivo."),
+                            p("mdi2c-check-all", "Si ya no le falta",
+                                    "El pedido se quita solo de la lista cuando la tienda ya tiene suficiente, y vuelve si baja "
+                                            + "a su mínimo. Lo caducado no cuenta: no se puede vender."),
                             p("mdi2p-playlist-check", "Todo lo que pide una sucursal",
                                     "Cuando una sucursal pide varios productos, arriba de la lista sale "
                                             + "un botón con su nombre para surtirle todo de una vez."),

@@ -39,11 +39,13 @@ public class LimitesService {
     /**
      * @param existencia lo que está en la tienda
      * @param enCamino   lo que ya se le mandó y no ha recibido: cuenta para no pedirlo otra vez
+     * @param caducado   de lo que tiene o le viene, lo que ya caducó: no cuenta, porque no se puede vender
      */
     public record Fila(ProductoCatalogo producto, BigDecimal existencia, BigDecimal minimo, BigDecimal maximo,
-                       BigDecimal enCamino) {
+                       BigDecimal enCamino, BigDecimal caducado) {
+        /** Con cuánto cuenta la tienda para vender: con esto se decide si hace falta pedir. */
         public BigDecimal conLoQueViene() {
-            return existencia.add(enCamino);
+            return existencia.add(enCamino).subtract(caducado);
         }
 
         public boolean enMinimo() {
@@ -141,6 +143,7 @@ public class LimitesService {
             }
             Map<String, BigDecimal> existencias = existencias(c, sucursalId);
             Map<String, BigDecimal> vienen = lotes.enCamino(c, sucursalId);
+            Map<String, BigDecimal> caducado = lotes.caducado(c, sucursalId);
             List<Fila> filas = new ArrayList<>();
             for (ProductoCatalogo p : productos.listar(c)) {
                 if (!p.activo() || !asignados.contains(p.id())) {
@@ -148,7 +151,8 @@ public class LimitesService {
                 }
                 BigDecimal[] l = limites.getOrDefault(p.id(), new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
                 BigDecimal viene = vienen.getOrDefault(p.id(), BigDecimal.ZERO);
-                filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO).subtract(viene), l[0], l[1], viene));
+                filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO).subtract(viene), l[0], l[1], viene,
+                        caducado.getOrDefault(p.id(), BigDecimal.ZERO)));
             }
             return filas;
         });

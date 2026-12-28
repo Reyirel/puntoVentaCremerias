@@ -418,6 +418,80 @@ class ArreglosMedianosTest extends EscenarioBase {
         assertEquals(1, pedidos(norte, leche).size());
     }
 
+    private void pide(Sucursal s, ProductoCatalogo p, String cuanto) {
+        var suyos = pedidos(s, p);
+        assertEquals(cuanto == null ? 0 : 1, suyos.size());
+        assertEquals(suyos.size(), admin.ordenes().contarPendientes()); // el número del menú dice lo mismo que la lista
+        if (cuanto != null) {
+            assertEquals(0, new BigDecimal(cuanto).compareTo(suyos.getFirst().cantidadSugerida()));
+        }
+    }
+
+    private void sale(ProductoCatalogo p, Sucursal s, String cantidad) {
+        db.enTransaccion(c -> {
+            new com.cremerias.puntoventa.repository.InventarioRepository().registrar(c, p.id(), s.id(), null, "MERMA",
+                    new BigDecimal(cantidad).negate(), null, administrador.id(), null);
+            return null;
+        });
+    }
+
+    @Test
+    void elPedidoSeEscondeCuandoLaTiendaYaTieneYVuelveSiBajaASuMinimo() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        lote(leche, norte, "5");
+        limites(norte, leche, 10, 30);
+        pide(norte, leche, "25");
+        lote(leche, norte, "30"); // apareció mercancía: ya tiene 35
+        pide(norte, leche, null);
+        sale(leche, norte, "10"); // 25: ni llena ni en su mínimo
+        pide(norte, leche, null);
+        sale(leche, norte, "15"); // 10: justo su mínimo
+        pide(norte, leche, "20");
+        limites(norte, leche, 2, 10); // con el máximo en 10 ya está llena
+        pide(norte, leche, null);
+    }
+
+    @Test
+    void loCaducadoNoCuentaEnElPedidoNiEnLoQueLeFalta() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        admin.caducidades().poner(administrador, lote(leche, norte, "20"), hoy.minusDays(1));
+        limites(norte, leche, 10, 30);
+        pide(norte, leche, "30");
+        var fila = admin.limites().listar(norte.id()).stream().filter(f -> f.producto().id().equals(leche.id()))
+                .findFirst().orElseThrow();
+        assertTrue(fila.enMinimo());
+        assertEquals(0, fila.conLoQueViene().signum());
+        assertEquals(0, new BigDecimal("20").compareTo(fila.existencia())); // pero sigue ahí hasta que lo saquen
+    }
+
+    @Test
+    void loQueYaVaEnCaminoSeDescuentaDeLoQueLeFalta() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        lote(leche, norte, "2");
+        limites(norte, leche, 10, 30);
+        surtirDe(norte, leche, "6", List.of());
+        pide(norte, leche, "22");
+        var fila = admin.limites().listar(norte.id()).stream().filter(f -> f.producto().id().equals(leche.id()))
+                .findFirst().orElseThrow();
+        assertEquals(0, new BigDecimal("8").compareTo(fila.conLoQueViene()));
+    }
+
+    @Test
+    void elRestoQueSeDejoPedidoSigueAunqueLaTiendaPaseDeSuMinimo() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        limites(norte, leche, 5, 30);
+        surtirDe(norte, leche, "20", List.of(leche.id()));
+        pide(norte, leche, "10");
+        sale(leche, norte, "3");
+        pide(norte, leche, "13");
+        lote(leche, norte, "13");
+        pide(norte, leche, null);
+    }
+
     private void surtirDe(Sucursal s, ProductoCatalogo p, String cantidad, List<String> dejarPedidos) {
         admin.surtidos().registrarConOrdenes(s, SurtidoService.FormaPago.CREDITO, List.of(new SurtidoService.Linea(p,
                 new BigDecimal(cantidad), precios(p))), null, null, administrador, pedidos(s, p).stream()

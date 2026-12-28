@@ -41,14 +41,17 @@ public class InventarioSucursalService {
     /**
      * @param existencia lo que de verdad está en la tienda
      * @param enCamino   lo que ya se le mandó y todavía no recibe: no se vende, pero cuenta para no pedirlo otra vez
+     * @param caducado de lo que tiene o le viene, lo que ya caducó: no cuenta para pedir, porque no se puede vender
      * @param surtido si ya le llegó alguna vez; un producto recién asignado no está agotado: está por surtirse
      * @param suspendido la tienda lo dejó de vender: se ve mientras le quede mercancía, y ya no se pide
      */
     public record Fila(ProductoCatalogo producto, BigDecimal existencia, BigDecimal minimo, BigDecimal maximo,
-                       List<Precio> precios, boolean surtido, boolean suspendido, BigDecimal enCamino) {
+                       List<Precio> precios, boolean surtido, boolean suspendido, BigDecimal enCamino,
+                       BigDecimal caducado) {
 
+        /** Con cuánto cuenta la tienda para vender: con esto se decide si hace falta pedir. */
         public BigDecimal conLoQueViene() {
-            return existencia.add(enCamino);
+            return existencia.add(enCamino).subtract(caducado);
         }
 
         public boolean agotado() {
@@ -105,6 +108,7 @@ public class InventarioSucursalService {
             Map<String, BigDecimal[]> limites = limites(c, sucursalId);
             Map<String, BigDecimal> existencias = existencias(c, sucursalId);
             Map<String, BigDecimal> vienen = lotes.enCamino(c, sucursalId);
+            Map<String, BigDecimal> caducado = lotes.caducado(c, sucursalId);
 
             java.util.Set<String> suspendidos = new com.cremerias.puntoventa.repository.SuspensionRepository()
                     .deSucursal(c, sucursalId);
@@ -128,7 +132,8 @@ public class InventarioSucursalService {
                 BigDecimal[] l = limites.getOrDefault(p.id(), new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
                 BigDecimal viene = vienen.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3));
                 filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3)).subtract(viene), l[0], l[1],
-                        List.copyOf(preciosProducto), suyos != null, suspendido, viene));
+                        List.copyOf(preciosProducto), suyos != null, suspendido, viene,
+                        caducado.getOrDefault(p.id(), BigDecimal.ZERO)));
             }
             return filas;
         });

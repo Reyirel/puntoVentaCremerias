@@ -121,6 +121,24 @@ public class LoteRepository {
         return vienen;
     }
 
+    /** Lo que ya caducó en la ubicación, de cada producto: sigue ahí hasta que alguien lo saca, pero no se vende. */
+    public Map<String, BigDecimal> caducado(Connection c, String sucursalId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT m.producto_id, SUM(m.cantidad) FROM movimientos_inventario m
+                JOIN caducidades_lote k ON k.id = m.lote_id AND k.caduca_el < ?
+                WHERE m.sucursal_id = ? GROUP BY m.producto_id""")) {
+            ps.setString(1, hoy());
+            ps.setString(2, sucursalId);
+            try (ResultSet rs = ps.executeQuery()) {
+                Map<String, BigDecimal> caducado = new HashMap<>();
+                while (rs.next()) {
+                    caducado.put(rs.getString(1), ProductoRepository.decimal(rs, 2));
+                }
+                return caducado;
+            }
+        }
+    }
+
     /** Los lotes que ya están en la ubicación, sin los que vienen en camino. */
     public java.util.Set<String> idsEnPiso(Connection c, String sucursalId) throws SQLException {
         java.util.Set<String> ids = new java.util.HashSet<>();

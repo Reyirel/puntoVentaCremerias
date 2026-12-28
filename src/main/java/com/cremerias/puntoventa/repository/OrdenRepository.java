@@ -29,12 +29,29 @@ public class OrdenRepository {
      * Lo que la tienda tiene y necesita ahora: desde que se pidió pudo seguir vendiendo. Se calcula al verlo y no se
      * guarda: si la caja reescribiera su pedido sin internet, al subirlo reviviría uno que ya se atendió.
      */
-    private static final String AL_DIA = """
-             (SELECT COALESCE(SUM(m.cantidad), 0) FROM movimientos_inventario m
-                 WHERE m.producto_id = o.producto_id AND m.sucursal_id = o.sucursal_id) AS existencia_hoy,
+    private static final String TIENE_HOY = """
+            (SELECT ROUND(COALESCE(SUM(m.cantidad), 0), 3) FROM movimientos_inventario m
+                 WHERE m.producto_id = o.producto_id AND m.sucursal_id = o.sucursal_id
+                   AND NOT EXISTS (SELECT 1 FROM caducidades_lote k
+                                   WHERE k.id = m.lote_id AND k.caduca_el < date('now', 'localtime')))""";
+
+    private static final String AL_DIA = " " + TIENE_HOY + """
+             AS existencia_hoy,
                        (SELECT l.maximo FROM limites_sucursal l
                  WHERE l.producto_id = o.producto_id AND l.sucursal_id = o.sucursal_id) AS maximo_hoy,
             """;
+
+    /**
+     * Un pedido que ya no hace falta se esconde: la tienda ya tiene su máximo, o volvió a pasar de su mínimo. No se cierra,
+     * por lo mismo de arriba; si vuelve a bajar a su mínimo, sale otra vez. El que se hizo con la tienda arriba de su mínimo
+     * es el resto de un surtido que se decidió dejar pedido: ese espera hasta que la tienda se llene.
+     */
+    private static final String HACE_FALTA = """
+             NOT EXISTS (SELECT 1 FROM limites_sucursal l
+                 WHERE l.producto_id = o.producto_id AND l.sucursal_id = o.sucursal_id
+                   AND (l.maximo <= MAX(0, %1$s)
+                        OR (o.existencia <= o.minimo AND l.minimo < %1$s)))
+            """.formatted(TIENE_HOY);
 
     public Optional<Limite> limite(Connection c, String sucursalId, String productoId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
@@ -126,7 +143,9 @@ public class OrdenRepository {
                 JOIN sucursales s ON s.id = o.sucursal_id
                 JOIN productos p ON p.id = o.producto_id
                 LEFT JOIN usuarios u ON u.id = o.resuelto_por
-                WHERE (? IS NULL AND o.estado <> 'PENDIENTE') OR (o.estado = ? AND (o.estado <> 'PENDIENTE' OR p.activo = 1))
+                WHERE (? IS NULL AND o.estado <> 'PENDIENTE') OR (o.estado = ? AND (o.estado <> 'PENDIENTE'
+                      OR (p.activo = 1 AND """ + HACE_FALTA + """
+                )))
                 ORDER BY o.creado_en DESC LIMIT ?""")) {
             ps.setString(1, estado);
             ps.setString(2, estado);
@@ -161,7 +180,7 @@ public class OrdenRepository {
         try (PreparedStatement ps = c.prepareStatement(
                 // Lo que terminó su temporada se esconde, no se rechaza: si vuelve, su pedido sigue ahí.
                 "SELECT COUNT(*) FROM ordenes_reabastecimiento o JOIN productos p ON p.id = o.producto_id "
-                        + "WHERE o.estado = 'PENDIENTE' AND p.activo = 1");
+                        + "WHERE o.estado = 'PENDIENTE' AND p.activo = 1 AND " + HACE_FALTA);
              ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getInt(1) : 0;
         }

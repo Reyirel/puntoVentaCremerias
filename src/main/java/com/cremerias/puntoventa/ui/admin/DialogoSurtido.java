@@ -354,7 +354,7 @@ final class DialogoSurtido {
         }
         for (var f : suyos) {
             if (f.enMinimo()) {
-                enMinimo.add(new Faltante(f.producto(), f.maximo().subtract(f.existencia()),
+                enMinimo.add(new Faltante(f.producto(), f.maximo().subtract(f.conLoQueViene().max(BigDecimal.ZERO)),
                         a.admin().almacen().paraSurtir(f.producto().id())));
             } else if (f.maximo().signum() == 0 && f.existencia().signum() <= 0) {
                 sinMaximo++;
