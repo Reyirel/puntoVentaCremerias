@@ -77,6 +77,11 @@ final class DialogoHorario {
             descanso.setSelected(h.tieneDescanso());
             MaskTextField inicio = hora(h.descansoInicio());
             MaskTextField fin = hora(h.descansoFin());
+            entrada.setAccessibleText(h.nombreDia() + ", hora de entrada");
+            salida.setAccessibleText(h.nombreDia() + ", hora de salida");
+            descanso.setAccessibleText(h.nombreDia() + ", tiene descanso");
+            inicio.setAccessibleText(h.nombreDia() + ", empieza el descanso");
+            fin.setAccessibleText(h.nombreDia() + ", termina el descanso");
             entrada.disableProperty().bind(labora.selectedProperty().not());
             salida.disableProperty().bind(labora.selectedProperty().not());
             descanso.disableProperty().bind(labora.selectedProperty().not());
@@ -115,13 +120,13 @@ final class DialogoHorario {
         Campos.soloNumeros(tolerancia, 0);
         tolerancia.setPrefColumnCount(4);
         tolerancia.setMaxWidth(90);
-        tolerancia.setAlignment(Pos.CENTER_RIGHT);
+        tolerancia.setAlignment(Pos.CENTER_LEFT);
         var campoTolerancia = Ui.campo("Minutos de tolerancia", tolerancia)
                 .ayuda("Con 10, quien entra a las 9:00 puede llegar hasta las 9:10. Con 0 se bloquea desde el primer minuto.");
         if (companeros.isEmpty()) {
-            d.setContenido(grid, copiar, ayuda, campoTolerancia);
+            d.setContenido(campoTolerancia, grid, copiar, ayuda);
         } else {
-            d.setContenido(grid, copiar, ayuda, campoTolerancia, paraTodos, avisoTodos);
+            d.setContenido(campoTolerancia, grid, copiar, ayuda, paraTodos, avisoTodos);
         }
 
         Runnable guardar = () -> {

@@ -127,6 +127,7 @@ public class IndicadoresService {
 
     /** La meta que solo ve la sede principal: dice cuánto se gana. */
     public static final String KPI_UTILIDAD = "Utilidad";
+    public static final String KPI_VENTA = "Venta";
 
     private final Database database;
     private final String dispositivoId;
@@ -292,7 +293,7 @@ public class IndicadoresService {
                 ? metaCapturada(quien, sucursalId, desde.getYear(), desde.getMonthValue()) : Optional.empty();
         IndicadoresRepository.Ponderaciones pond = database.con(indicadores::ponderaciones);
 
-        Kpi ventaKpi = new Kpi("Venta", Dinero.formatear(r.ventaNeta()),
+        Kpi ventaKpi = new Kpi(KPI_VENTA, Dinero.formatear(r.ventaNeta()),
                 meta.map(m -> Dinero.formatear(m.ventaCentavos())).orElse("—"),
                 meta.map(m -> m.ventaCentavos() == 0 ? 0.0 : r.ventaNeta() * 100.0 / m.ventaCentavos()),
                 pond.venta());

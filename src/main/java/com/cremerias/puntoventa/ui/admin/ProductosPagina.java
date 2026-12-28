@@ -204,7 +204,7 @@ public class ProductosPagina extends Pagina {
             columnaEstado.columna().setVisible(!reducida);
             columnaAcciones.columna().setVisible(!reducida);
         });
-        pagina.getChildren().addAll(pestanasEstado, maestro, marcar.barra());
+        pagina.getChildren().addAll(pestanasEstado, marcar.barra(), maestro);
         return Ui.ajustable(pagina, maestro, 340);
     }
 

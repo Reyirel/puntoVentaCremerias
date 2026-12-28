@@ -173,7 +173,7 @@ public final class GuiasPantallas {
                                             + "sus datos. Si escaneas uno que no existe, aparece «Nuevo producto» "
                                             + "con el código ya puesto."),
                             p("mdi2c-checkbox-multiple-marked-outline", "Cambiar varios de un jalón",
-                                    "Pulsa «Marcar varios», palomea los que quieras y abajo elige «Categoría» "
+                                    "Pulsa «Marcar varios», palomea los que quieras y arriba elige «Categoría» "
                                             + "o «Marca» para ponerles la misma a todos. Si te equivocas, pulsa "
                                             + "«Deshacer» en el aviso."),
                             p("mdi2c-calendar-range", "De temporada, o si pierde peso",
@@ -408,7 +408,7 @@ public final class GuiasPantallas {
                                             + "para no capturar todo otra vez."),
                             p("mdi2v-view-list", "Cuatro vistas de la misma lista",
                                     "«Existencias» dice cuánto tiene cada una; en «Mínimos y máximos» los "
-                                            + "cambias; «Precio y ganancia» y «Ventas y rotación» dicen a cuánto y "
+                                            + "cambias; «Precio y ganancia» y «Qué se vende más» dicen a cuánto y "
                                             + "qué tanto se vende."),
                             p("mdi2m-microsoft-excel", "Muchos de una vez: «Cambiar con Excel»",
                                     "Baja la lista, escribe solo los precios, mínimos o máximos nuevos y súbela. Lo vacío no "
@@ -653,7 +653,7 @@ public final class GuiasPantallas {
                                     "Si le pones horario, solo puede entrar en esas horas. Si intenta fuera, te llega un "
                                             + "aviso para que decidas."),
                             p("mdi2t-timer-sand", "«Minutos de tolerancia»",
-                              "Está en su horario. Con 10, quien entra a las 9:00 puede llegar hasta las 9:10 y no cuenta como tarde. Si pones 0, no se perdona ninguno."),
+                              "Está arriba de su horario. Con 10, quien entra a las 9:00 puede llegar hasta las 9:10 y no cuenta como tarde. Si pones 0, no se perdona ninguno."),
                             p("mdi2c-calendar-star", "«Días especiales»",
                               "En el menú ⋯ de su renglón: vacaciones, permisos, festivos u otras horas. Eliges desde y hasta qué día. Su horario de siempre no cambia."),
                             p("mdi2a-account-group-outline", "El mismo horario para todos",
@@ -708,7 +708,7 @@ public final class GuiasPantallas {
                             p("mdi2t-table-edit", "«Capturar la semana»",
                                     "Sale una tabla con todos los empleados y su último sueldo ya "
                                             + "escrito: cambia lo que haga falta y pulsa «Guardar la semana»."),
-                            p("mdi2a-account-clock-outline", "«Descontar falta»",
+                            p("mdi2a-account-clock-outline", "Descontar faltas",
                                     "Junto a cada quien dice cuántos días vino. Si faltó, este botón le quita esos días "
                                             + "al sueldo. No se descuenta solo: tú decides."),
                             p("mdi2a-account-outline", "«Solo un empleado»",
@@ -839,7 +839,7 @@ public final class GuiasPantallas {
                                     "Se resuelve en «Lo que se mandó», con el botón «Lo que no llegó bien».")))),
 
             Map.entry("pago", new Guia("Sueldo o comisión",
-                    "Para decidir cómo conviene pagar. Aquí no se cambia ningún pago.",
+                    "Para decidir cómo conviene pagar. Se abre desde «Comisiones». Aquí no se cambia ningún pago.",
                     List.of(e("mdi2c-cash", "Capturas los sueldos en «Nómina»"),
                             e("mdi2p-percent-outline", "Escribes un porcentaje"),
                             e("mdi2s-scale-balance", "Comparas cuánto pagarías")),

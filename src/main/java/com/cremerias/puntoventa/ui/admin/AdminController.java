@@ -139,6 +139,7 @@ public class AdminController implements ConMenuLateral {
                 "premios por vender, comisión");
         junto("gastos", "pago", "Sueldo o comisión", CompararPagoPagina::new,
                 "comparar pago fijo y variable, cuánto pagar");
+        soloAlUsarla("pago"); // se abre con el botón de «Comisiones» o desde «Ir a…»
         opcion("indicadores", "Indicadores", "mdi2c-chart-line", IndicadoresPagina::new,
                 "metas, utilidad, ganancias, gráficas, comparación, KPI, análisis");
         junto("indicadores", "indicadores", "Cómo va", null, "");
@@ -273,6 +274,13 @@ public class AdminController implements ConMenuLateral {
             opciones.put(clave, new Opcion(clave, fabrica));
             menu.atajo(opcion, pestana, otrasPalabras, () -> ir(clave));
         }
+    }
+
+    /** Una pantalla de vez en cuando: su pestaña solo se ve mientras está abierta, para que la franja quede corta. */
+    private void soloAlUsarla(String clave) {
+        javafx.scene.control.ToggleButton pestana = pestanas.get(clave);
+        pestana.visibleProperty().bind(pestana.selectedProperty());
+        pestana.managedProperty().bind(pestana.visibleProperty());
     }
 
     /** Marca en el menú la opción de la pantalla y, si es de varias, su pestaña. */

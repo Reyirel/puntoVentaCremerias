@@ -19,13 +19,12 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Region;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
- * «Marcar varios» en Productos: una casilla por renglón y, abajo, una barra que dice cuántos van marcados
+ * «Marcar varios» en Productos: una casilla por renglón y, arriba de la lista, una barra que dice cuántos van marcados
  * con lo que se les puede hacer de un jalón (categoría, marca, habilitar). Todo trae «Deshacer».
  */
 final class MarcarVarios {
@@ -36,7 +35,8 @@ final class MarcarVarios {
     private final Set<String> marcados = new LinkedHashSet<>();
     private final TableColumn<ProductoCatalogo, ?> columna;
     private final Button boton = Ui.secundario("Marcar varios", "mdi2c-checkbox-multiple-marked-outline");
-    private final HBox barra = new HBox(8);
+    /** Si no caben todos los botones, los que sobran bajan al siguiente renglón. */
+    private final FlowPane barra = new FlowPane(8, 6);
     private final Label cuantos = new Label();
     private final Button todos = Ui.boton("", "mdi2c-checkbox-multiple-outline", "flat");
     private final List<Button> acciones = new ArrayList<>();
@@ -77,6 +77,7 @@ final class MarcarVarios {
         etiquetas.setOnAction(e -> DialogoEtiquetas.abrir(a, elegidos()));
         acciones.addAll(List.of(etiquetas, categoria, marca, deshabilitar, habilitar));
 
+        todos.setTooltip(new javafx.scene.control.Tooltip("Marcar todos los que se ven en la lista"));
         todos.setOnAction(e -> {
             for (ProductoCatalogo p : tabla.visibles()) {
                 marcados.add(p.id());
@@ -89,16 +90,12 @@ final class MarcarVarios {
             marcados.clear();
             pintar();
         });
-        Button terminar = Ui.boton("Terminar", "mdi2c-check", "flat");
-        terminar.setOnAction(e -> setActivo(false));
 
-        Region espacio = new Region();
-        HBox.setHgrow(espacio, Priority.ALWAYS);
         FontIcon icono = new FontIcon("mdi2c-checkbox-multiple-marked");
         icono.getStyleClass().add("barra-seleccion-icono");
         barra.getChildren().addAll(icono, cuantos);
         barra.getChildren().addAll(acciones);
-        barra.getChildren().addAll(espacio, todos, quitar, terminar);
+        barra.getChildren().addAll(todos, quitar);
         barra.setAlignment(Pos.CENTER_LEFT);
         for (javafx.scene.Node n : barra.getChildren()) {
             if (n instanceof Button b) {
@@ -117,7 +114,7 @@ final class MarcarVarios {
         return boton;
     }
 
-    HBox barra() {
+    FlowPane barra() {
         return barra;
     }
 
@@ -167,7 +164,7 @@ final class MarcarVarios {
         deshabilitar.setVisible(elegidos.stream().anyMatch(ProductoCatalogo::activo));
         habilitar.setVisible(elegidos.stream().anyMatch(p -> !p.activo()));
         int visibles = tabla.visibles().size();
-        todos.setText("Todos los que se ven (" + Texto.numero(visibles) + ")");
+        todos.setText("Todos (" + Texto.numero(visibles) + ")");
         todos.setDisable(visibles == 0);
         tabla.redibujar();
     }

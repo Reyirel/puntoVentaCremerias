@@ -119,7 +119,6 @@ public class SurtidosPagina extends Pagina {
         diferencias.setOnAction(e -> diferencias());
         VBox pagina = Ui.pagina("Surtidos a sucursales",
                 "Lo que sale del almacén a cada tienda.", diferencias, tiendas, nuevo);
-        pagina.getStyleClass().add("pagina-clara");
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaPorRecibir = resumen.agregar("Por recibir en las tiendas").principal();
@@ -366,7 +365,7 @@ public class SurtidosPagina extends Pagina {
                 s.formaPago() == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO));
         etiquetas.add(Etiqueta.de(estado(s).nombre(), tono(estado(s))));
         if (s.ordenFolio() != null) {
-            etiquetas.add(Etiqueta.simple("Por orden " + s.ordenFolio(), Etiqueta.Tono.NEUTRO));
+            etiquetas.add(Etiqueta.simple("Pedido " + s.ordenFolio(), Etiqueta.Tono.NEUTRO));
         }
         detalle.setEtiquetas(etiquetas.toArray(Node[]::new));
         VBox cifras = new VBox(6,

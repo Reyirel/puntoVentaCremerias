@@ -86,6 +86,30 @@ public class BarraHerramientas extends VBox {
         activos.setVisible(false);
 
         getChildren().addAll(principal, adicionales, activos);
+        // Con el detalle abierto la barra queda angosta: el total baja a su propio renglón en vez de cortarse.
+        setMinWidth(0);
+        widthProperty().addListener((o, a, b) -> acomodar());
+        derecha.widthProperty().addListener((o, a, b) -> acomodar());
+        resultados.textProperty().addListener((o, a, b) -> javafx.application.Platform.runLater(this::acomodar));
+    }
+
+    private void acomodar() {
+        if (getWidth() <= 0) {
+            return;
+        }
+        boolean abajo = getWidth() - snappedLeftInset() - snappedRightInset() - derecha.prefWidth(-1)
+                < izquierda.minWidth(-1) + principal.getSpacing();
+        if (abajo == getChildren().contains(derecha)) {
+            return;
+        }
+        if (abajo) {
+            principal.getChildren().remove(derecha);
+            getChildren().add(1, derecha);
+            VBox.setMargin(derecha, new javafx.geometry.Insets(8, 0, 0, 0));
+        } else {
+            getChildren().remove(derecha);
+            principal.getChildren().add(derecha);
+        }
     }
 
     /** Se llama cada vez que cambia la búsqueda o algún filtro. */

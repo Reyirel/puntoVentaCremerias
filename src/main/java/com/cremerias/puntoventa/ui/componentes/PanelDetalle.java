@@ -26,7 +26,7 @@ public class PanelDetalle extends VBox {
 
     private final Label titulo = new Label();
     private final Label subtitulo = new Label();
-    private final HBox extra = new HBox(6);
+    private final FlowPane extra = new FlowPane(6, 6);
     private final VBox cuerpo = new VBox();
     private final FlowPane pie = new FlowPane(8, 8);
     private final Button cerrar = new Button(null, new FontIcon("mdi2c-close"));

@@ -171,7 +171,7 @@ public final class RecorridosGuiados {
             Map.entry("gastos", Map.of(
                     "Anotar un gasto", Destino.ver(boton("Nuevo gasto")))),
             Map.entry("nomina", Map.of(
-                    "«Descontar falta»", Destino.ver(boton("Capturar la semana")),
+                    "Descontar faltas", Destino.ver(boton("Capturar la semana")),
                     "Elige la sucursal y el mes", Destino.ver(indicacion("Elige la sucursal")))),
             Map.entry("distribuidores", Map.of(
                     "Cambiar rol, ruta o PIN", Destino.ver(boton("Cambiar rol")),

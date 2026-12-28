@@ -119,6 +119,7 @@ public class IndicadoresVista {
     private Grupo grupoUtilidad;
     private Grupo grupoInventario;
     private TablaDatos<IndicadoresService.Kpi> tablaKpis;
+    private VBox panelKpis;
     private Label avanceTotal;
     private TablaDatos<IndicadoresService.ConsolidadoFila> tablaConsolidado;
     private BarChart<Number, String> graficaSucursales;
@@ -413,7 +414,7 @@ public class IndicadoresVista {
         VBox panelTabla = new VBox(tablaKpis.tabla());
         panelTabla.getStyleClass().add("panel-tabla");
         Diseno.recortarRedondeado(panelTabla, Diseno.RADIO_PANEL);
-        VBox panelKpis = new VBox(Diseno.ESPACIO_S, cabeceraKpis(), panelTabla);
+        panelKpis = new VBox(Diseno.ESPACIO_S, cabeceraKpis(), panelTabla);
 
         GridPane grid = new GridPane(Diseno.ESPACIO_L, Diseno.ESPACIO_L);
         ColumnConstraints mitad = new ColumnConstraints();
@@ -485,7 +486,7 @@ public class IndicadoresVista {
         tablaConsolidado.formato("Meta venta", f -> f.cumplimientoPct().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
                 .numero().ancho(110).ayuda("Avance de la meta de venta del mes (solo si el periodo es un mes).");
         tablaConsolidado.formato("Avance total", f -> f.avanceTotalPonderado().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
-                .numero().ancho(110).ayuda("Todas sus metas juntas: venta, kilos, artículos por ticket y ganancia.");
+                .numero().ancho(110).oculta().ayuda("Todas sus metas juntas: venta, kilos, artículos por ticket y ganancia.");
         tablaConsolidado.tabla().setPrefHeight(40 + 5 * 44 + 2);
         tablaConsolidado.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales activas.", null).compacto());
         VBox panelTabla = new VBox(tablaConsolidado.tabla());
@@ -683,6 +684,11 @@ public class IndicadoresVista {
         List<IndicadoresService.Kpi> kpis = d.kpis().kpis().stream()
                 .filter(kpi -> esAdmin || !IndicadoresService.KPI_UTILIDAD.equals(kpi.nombre())).toList();
         tablaKpis.setDatos(kpis);
+        // Con una sola meta, la de venta, ya la dice la tarjeta de arriba: la tabla repetida solo confundía.
+        boolean otraMeta = kpis.stream().anyMatch(kpi -> kpi.avancePct().isPresent()
+                && !IndicadoresService.KPI_VENTA.equals(kpi.nombre()));
+        panelKpis.setVisible(otraMeta);
+        panelKpis.setManaged(otraMeta);
         // Una meta sin capturar no suma: sin decirlo, «30%» parecería ir mal aunque la única meta esté cumplida.
         int posible = kpis.stream().filter(kpi -> kpi.avancePct().isPresent())
                 .mapToInt(IndicadoresService.Kpi::ponderacion).sum();
@@ -691,7 +697,7 @@ public class IndicadoresVista {
         avanceTotal.setText((sumas.isEmpty() ? java.util.Optional.<Double>empty()
                 : java.util.Optional.of(sumas.stream().mapToDouble(x -> x).sum()))
                 .map(a -> "Avance total: " + porcentaje(a)
-                        + (faltan ? " de " + posible + "% posible (hay metas sin capturar)" : ""))
+                        + (faltan ? " de " + posible + "%, porque faltan metas por capturar" : ""))
                 .orElse(mismoMes(d) ? "Sin metas capturadas para este mes" : "Las metas son por mes: elige un solo mes"));
     }
 

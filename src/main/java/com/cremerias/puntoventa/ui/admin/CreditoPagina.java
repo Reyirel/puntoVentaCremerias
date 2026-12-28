@@ -112,6 +112,7 @@ public class CreditoPagina extends Pagina {
         subtitulo.getStyleClass().add("detalle-subtitulo");
         saldo = new Label("—");
         saldo.getStyleClass().add("detalle-cifra");
+        saldo.setMinWidth(Region.USE_PREF_SIZE); // la cantidad nunca se corta
         detalleSaldo = new Label();
         detalleSaldo.getStyleClass().add("campo-ayuda");
         detalleSaldo.setWrapText(true);
@@ -145,7 +146,7 @@ public class CreditoPagina extends Pagina {
                 .exportar(l -> Dinero.formatear(l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos()))
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");
-        movimientos.dinero("Saldo", Linea::saldoDespues).ancho(116).minimo(104).ayuda("Saldo que quedó después del movimiento.");
+        movimientos.dinero("Saldo", Linea::saldoDespues).ancho(122).minimo(118).ayuda("Saldo que quedó después del movimiento.");
         movimientos.nodo("Nota", this::notaConQuitar).flexible(160)
                 .exportar(l -> l.movimiento().nota() == null ? "" : l.movimiento().nota());
         movimientos.texto("Registró", l -> l.movimiento().usuario()).ancho(150).oculta().siempreEnExcel();
@@ -189,6 +190,7 @@ public class CreditoPagina extends Pagina {
                     (notas ? "Notas pendientes de " : "Cuenta de ") + saldos.seleccionado().sucursal().nombre(), debe());
         });
         antiguedad.setWrapText(true);
+        antiguedad.setMinHeight(Region.USE_PREF_SIZE);
         HBox barraVista = new HBox(12, vista, antiguedad, Ui.espacio(), new HBox(excel, pdf));
         barraVista.setAlignment(Pos.CENTER_LEFT);
         barraVista.setStyle("-fx-padding: 0 20 12 20;");

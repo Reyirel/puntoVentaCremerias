@@ -169,6 +169,7 @@ public class NominaPagina extends Pagina {
             }
             return;
         }
+        tabla.setVacio(sinCapturar()); // pudo quedarse diciendo «Primero crea una sucursal»
         tabla.setVacio(sinCapturar());
         tabla.cargando("Cargando nómina…");
         carga.cargar(() -> a.admin().nomina().listar(a.usuario(), s.id(), m), lista -> {
@@ -192,7 +193,7 @@ public class NominaPagina extends Pagina {
         String t = barra.busqueda();
         tabla.setFiltro(n -> Texto.contiene(t, n.usuario()));
         pagarTodo.setDisable(porPagar().isEmpty());
-        barra.exportar(tabla, "Nomina");
+        barra.exportar(tabla, "Nómina");
         barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros") + " · "
                 + Dinero.formatear(tabla.visibles().stream().mapToLong(Nomina::total).sum()));
     }

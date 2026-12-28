@@ -88,8 +88,12 @@ public class ComisionesPagina extends Pagina {
     protected Node construir() {
         Button nueva = Ui.principal("Nueva comisión", "mdi2p-plus");
         nueva.setOnAction(e -> formulario(null));
+        // De vez en cuando: por eso va aquí y no en una pestaña fija.
+        Button comparar = Ui.boton("Sueldo o comisión", "mdi2s-scale-balance");
+        comparar.setTooltip(new javafx.scene.control.Tooltip("Compara lo que pagas hoy con pagar solo una parte de la ganancia"));
+        comparar.setOnAction(e -> a.irA().accept("pago"));
         VBox pagina = Ui.pagina("Comisiones",
-                "Premios por llegar a una meta, por cada cantidad vendida o por lo que se gana.", nueva);
+                "Premios por llegar a una meta, por cada cantidad vendida o por lo que se gana.", comparar, nueva);
         pestanas = new Pestanas();
         pestanaReglas = pestanas.agregar("Cómo se calculan");
         pestanaAvance = pestanas.agregar("Cuánto les falta");
@@ -407,7 +411,7 @@ public class ComisionesPagina extends Pagina {
                 : r.porcentaje().stripTrailingZeros().toPlainString());
         Campos.soloNumeros(porcentaje, 2);
         porcentaje.setAlignment(Pos.CENTER_RIGHT);
-        porcentaje.setPromptText("5");
+        porcentaje.setPromptText("Ej. 5");
         var todoLoQueVenda = new com.cremerias.puntoventa.repository.ProductoRepository.Categoria(null, "Todos los productos");
         List<com.cremerias.puntoventa.repository.ProductoRepository.Categoria> categorias = new ArrayList<>();
         categorias.add(todoLoQueVenda);

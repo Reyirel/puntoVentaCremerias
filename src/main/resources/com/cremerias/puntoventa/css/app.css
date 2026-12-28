@@ -1434,7 +1434,7 @@
 }
 
 .tabla-datos .table-row-cell:atenuada > .table-cell {
-    -fx-opacity: 0.62;
+    -fx-opacity: 0.88; /* menos ya no se lee: 4.5 a 1 */
 }
 
 .celda-principal {
@@ -1455,11 +1455,6 @@
 .acciones-fila {
     -fx-spacing: 2;
     -fx-alignment: center-right;
-}
-
-.acciones-fila .button,
-.acciones-fila .menu-button {
-    -fx-opacity: 0.85;
 }
 
 .menu-button.boton-mas {
@@ -4645,85 +4640,6 @@ HBox:con-pendientes .accion-texto {
 .franja-pantallas {
     -fx-background-color: -superficie;
     -fx-padding: 2 28 0 28;
-}
-
-/* =====================================================================
-   PÁGINA CLARA (muestra: Surtir sucursales)
-   Menos naranja: solo el botón principal y lo que pide atención. El
-   título va sin caja, los números en una franja y la tabla sube.
-   ===================================================================== */
-.pagina-clara .encabezado-pagina {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent;
-    -fx-effect: null;
-    -fx-padding: 0 2 0 2;
-}
-
-.pagina-clara .resumen-metricas {
-    -fx-background-color: -superficie;
-    -fx-background-radius: 12;
-    -fx-border-color: -borde-sutil;
-    -fx-border-radius: 12;
-    -fx-spacing: 0;
-    -fx-padding: 4 6 4 4;
-}
-
-.pagina-clara .resumen-metricas:oculto {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent;
-    -fx-padding: 0;
-}
-
-.pagina-clara .metrica {
-    -fx-background-color: transparent;
-    -fx-background-radius: 8;
-    -fx-border-color: transparent;
-    -fx-border-radius: 8;
-    -fx-effect: null;
-    -fx-padding: 6 14 7 14;
-}
-
-.pagina-clara .metrica-accion:hover {
-    -fx-background-color: -superficie-hover;
-}
-
-.pagina-clara .metrica-accion:focused {
-    -fx-border-color: -foco;
-}
-
-.pagina-clara .metrica-separador {
-    -fx-min-width: 1;
-    -fx-max-width: 1;
-    -fx-max-height: 32;
-    -fx-background-color: -borde;
-    -fx-opacity: 1;
-}
-
-.pagina-clara .tabla-datos > .column-header-background {
-    -fx-background-color: -borde, -superficie-sutil;
-    -fx-background-insets: 0, 1 0 1 0;
-    -fx-background-radius: 0;
-}
-
-.pagina-clara .tabla-datos .column-header .label {
-    -fx-text-fill: -texto-secundario;
-}
-
-.pagina-clara .tabla-datos .column-header .arrow,
-.pagina-clara .tabla-datos > .column-header-background > .show-hide-columns-button > .show-hide-column-image {
-    -fx-background-color: -texto-secundario;
-}
-
-.pagina-clara .tabla-datos .column-header:hover {
-    -fx-background-color: -superficie-hover;
-}
-
-.pagina-clara .estado-vacio-icono {
-    -fx-background-color: -acento-suave;
-}
-
-.pagina-clara .estado-vacio-icono .ikonli-font-icon {
-    -fx-icon-color: -acento-texto;
 }
 
 .estado-vacio-pasos {
