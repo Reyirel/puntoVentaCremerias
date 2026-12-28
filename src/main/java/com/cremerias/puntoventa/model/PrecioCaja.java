@@ -13,7 +13,8 @@ import java.util.Map;
  * precio de pieza. Solo aplica si sale más barato: comprar más nunca cuesta más.
  *
  * <p>No cambia el inventario: salen las mismas piezas de los mismos lotes; solo cambia lo que se
- * cobra. Lo usan igual el carrito de la caja y el registro de la venta, para que coincidan.
+ * cobra. Con varios tamaños de caja se prueban las combinaciones y queda la más barata (20 piezas pueden
+ * ser dos cajas de 10 y no una de 12 con 8 sueltas). Lo usan igual el carrito de la caja y el registro de la venta, para que coincidan.
  */
 public final class PrecioCaja {
 
@@ -38,6 +39,9 @@ public final class PrecioCaja {
             return detalle != null;
         }
     }
+
+    /** Tope para que un catálogo raro (muchos tamaños que no se acomodan entre sí) no haga lenta la caja. */
+    private static final int MAXIMO_MANERAS = 2000;
 
     private PrecioCaja() {
     }
@@ -69,7 +73,52 @@ public final class PrecioCaja {
                 : new Renglon(p.factor(), precios(p), p.cajas(), partes, importe);
     }
 
-    /** Cálculo puro: separa las cajas completas (de la más grande a la más chica) y cobra cada parte. */
+    /**
+     * Cuántas cajas de cada tamaño probar (de la más grande a la más chica); cada número es un tope. La primera manera
+     * es llenar siempre la más grande. En las demás una caja se lleva todo lo que se pueda y de las otras basta probar
+     * pocas: tantas como para que sus piezas ya se acomoden completas en aquella.
+     */
+    private static List<long[]> maneras(List<Caja> cajas, BigDecimal total) {
+        List<long[]> maneras = new ArrayList<>();
+        long[] todas = new long[cajas.size()];
+        java.util.Arrays.fill(todas, Long.MAX_VALUE);
+        maneras.add(todas);
+        for (int mejor = 0; mejor < cajas.size() && cajas.size() > 1; mejor++) {
+            maneras(cajas, mejor, 0, total, new long[cajas.size()], maneras);
+        }
+        return maneras;
+    }
+
+    private static void maneras(List<Caja> cajas, int mejor, int i, BigDecimal queda, long[] van, List<long[]> maneras) {
+        if (maneras.size() >= MAXIMO_MANERAS) {
+            return;
+        }
+        if (i == cajas.size()) {
+            long[] manera = van.clone();
+            manera[mejor] = queda.divide(cajas.get(mejor).factor(), 0, RoundingMode.DOWN).longValueExact();
+            maneras.add(manera);
+            return;
+        }
+        if (i == mejor) {
+            maneras(cajas, mejor, i + 1, queda, van, maneras);
+            return;
+        }
+        BigDecimal factor = cajas.get(i).factor();
+        BigDecimal sobra = queda;
+        BigDecimal piezas = BigDecimal.ZERO;
+        for (long n = 0; sobra.signum() >= 0; n++) {
+            if (n > 0 && piezas.remainder(cajas.get(mejor).factor()).signum() == 0) {
+                break; // esas piezas ya caben exactas en la otra caja
+            }
+            van[i] = n;
+            maneras(cajas, mejor, i + 1, sobra, van, maneras);
+            sobra = sobra.subtract(factor);
+            piezas = piezas.add(factor);
+        }
+        van[i] = 0;
+    }
+
+    /** Cálculo puro: cobra las cajas completas y lo que sobra, con la combinación de cajas que salga más barata. */
     public static Resultado aplicar(BigDecimal factorPieza, Map<String, Long> precioPieza, List<Caja> cajas,
                              List<Tarifa.Parte> partes, long importe) {
         BigDecimal totalBase = partes.stream().map(Tarifa.Parte::cantidadBase).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -78,13 +127,26 @@ public final class PrecioCaja {
                         && c.factor().remainder(factorPieza).signum() == 0)
                 .sorted(Comparator.comparing(Caja::factor).reversed())
                 .toList();
+        Resultado mejor = new Resultado(importe, null);
+        for (long[] manera : maneras(candidatas, totalBase)) {
+            Resultado r = aplicar(factorPieza, precioPieza, candidatas, manera, totalBase, partes, importe);
+            if (r.importe() < mejor.importe()) {
+                mejor = r;
+            }
+        }
+        return mejor;
+    }
+
+    private static Resultado aplicar(BigDecimal factorPieza, Map<String, Long> precioPieza, List<Caja> candidatas,
+                                     long[] manera, BigDecimal totalBase, List<Tarifa.Parte> partes, long importe) {
         // Cuántas unidades base se cobran con cada caja.
         List<Caja> cajaDe = new ArrayList<>();
         List<BigDecimal> baseDe = new ArrayList<>();
         BigDecimal restante = totalBase;
         StringBuilder detalle = new StringBuilder();
-        for (Caja c : candidatas) {
-            BigDecimal cuantas = restante.divide(c.factor(), 0, RoundingMode.DOWN);
+        for (int k = 0; k < candidatas.size(); k++) {
+            Caja c = candidatas.get(k);
+            BigDecimal cuantas = restante.divide(c.factor(), 0, RoundingMode.DOWN).min(BigDecimal.valueOf(manera[k]));
             if (cuantas.signum() <= 0) {
                 continue;
             }
@@ -173,9 +235,24 @@ public final class PrecioCaja {
             return null;
         }
         // Dos maneras de llenar la caja: primero con los paquetes o primero con las sueltas. Se cobra la más barata.
-        Junto a = juntar(renglones, Comparator.comparing(i -> renglones.get(i).factor().negate()));
-        Junto b = juntar(renglones, Comparator.comparing(i -> renglones.get(i).factor()));
-        return a == null ? b : b == null || total(a, renglones) <= total(b, renglones) ? a : b;
+        // Y con varios tamaños de caja, la combinación que salga más barata.
+        Map<String, Caja> porId = new java.util.HashMap<>();
+        renglones.forEach(r -> r.cajas().forEach(c -> porId.putIfAbsent(c.presentacionId(), c)));
+        List<Caja> cajas = porId.values().stream()
+                .sorted(Comparator.comparing(Caja::factor).reversed().thenComparing(Caja::presentacionId)).toList();
+        BigDecimal base = renglones.stream().map(Renglon::base).reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<Comparator<Integer>> ordenes = List.of(Comparator.comparing(i -> renglones.get(i).factor().negate()),
+                Comparator.comparing(i -> renglones.get(i).factor()));
+        Junto mejor = null;
+        for (long[] manera : maneras(cajas, base)) {
+            for (Comparator<Integer> orden : ordenes) {
+                Junto junto = juntar(renglones, cajas, manera, orden);
+                if (junto != null && (mejor == null || total(junto, renglones) < total(mejor, renglones))) {
+                    mejor = junto;
+                }
+            }
+        }
+        return mejor;
     }
 
     private static long total(Junto junto, List<Renglon> renglones) {
@@ -187,22 +264,19 @@ public final class PrecioCaja {
         return suma;
     }
 
-    private static Junto juntar(List<Renglon> renglones, Comparator<Integer> orden) {
-        Map<String, Caja> porId = new java.util.HashMap<>();
-        renglones.forEach(r -> r.cajas().forEach(c -> porId.putIfAbsent(c.presentacionId(), c)));
-        List<Caja> cajas = porId.values().stream()
-                .sorted(Comparator.comparing(Caja::factor).reversed().thenComparing(Caja::presentacionId)).toList();
+    private static Junto juntar(List<Renglon> renglones, List<Caja> cajas, long[] manera, Comparator<Integer> orden) {
         BigDecimal[] queda = renglones.stream().map(Renglon::base).toArray(BigDecimal[]::new);
         List<List<Aporte>> aportes = new ArrayList<>();
         renglones.forEach(r -> aportes.add(new ArrayList<>()));
         StringBuilder detalle = new StringBuilder();
-        for (Caja caja : cajas) {
+        for (int k = 0; k < cajas.size(); k++) {
+            Caja caja = cajas.get(k);
             List<Integer> menores = java.util.stream.IntStream.range(0, renglones.size()).boxed()
                     .filter(i -> renglones.get(i).factor().compareTo(caja.factor()) < 0).sorted(orden).toList();
             BigDecimal[] pone = new BigDecimal[renglones.size()];
             java.util.Arrays.fill(pone, BigDecimal.ZERO);
             BigDecimal deEsta = BigDecimal.ZERO;
-            while (llenar(caja, menores, renglones, queda, pone)) {
+            for (long n = 0; n < manera[k] && llenar(caja, menores, renglones, queda, pone); n++) {
                 deEsta = deEsta.add(caja.factor());
             }
             if (deEsta.signum() > 0) {
