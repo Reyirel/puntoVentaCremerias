@@ -134,10 +134,29 @@ public class OrdenRepository {
             ps.setBigDecimal(6, limite.minimo());
             ps.setBigDecimal(7, limite.maximo());
             ps.setBigDecimal(8, sugerida);
-            ps.setString(9, Tiempo.ahora());
+            ps.setString(9, despuesDeLoAtendido(c, sucursalId, productoId));
             ps.executeUpdate();
         }
         return id;
+    }
+
+    /**
+     * La hora del pedido nuevo, siempre después de lo último que se atendió de ese producto. La nube toma por repetido, y
+     * cierra, el que no sea posterior: al mandar una parte, el pedido viejo se cierra y el del resto nace en el mismo instante.
+     */
+    private static String despuesDeLoAtendido(Connection c, String sucursalId, String productoId) throws SQLException {
+        String ahora = Tiempo.ahora();
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT MAX(resuelto_en) FROM ordenes_reabastecimiento
+                WHERE sucursal_id = ? AND producto_id = ? AND estado <> 'PENDIENTE'""")) {
+            ps.setString(1, sucursalId);
+            ps.setString(2, productoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                String atendido = rs.next() ? rs.getString(1) : null;
+                return atendido == null || atendido.compareTo(ahora) < 0 ? ahora
+                        : Tiempo.formatear(Tiempo.leer(atendido).plusMillis(1));
+            }
+        }
     }
 
     public List<Orden> listar(Connection c, String estado, int limite) throws SQLException {

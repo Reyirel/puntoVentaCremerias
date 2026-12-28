@@ -599,6 +599,29 @@ class ArreglosMedianosTest extends EscenarioBase {
         pide(norte, leche, null);
     }
 
+    @Test
+    void elRestoPedidoSiempreEsPosteriorALoAtendido() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        // Todo en el mismo milisegundo: la nube tomaría por repetido un pedido que no sea posterior.
+        com.cremerias.puntoventa.util.Tiempo.usarReloj(java.time.Clock.fixed(java.time.Instant.parse("2026-12-28T18:00:00Z"),
+                java.time.ZoneOffset.UTC));
+        try {
+            limites(norte, leche, 5, 30);
+            surtirDe(norte, leche, "10", List.of(leche.id()));
+            surtirDe(norte, leche, "5", List.of(leche.id()));
+        } finally {
+            com.cremerias.puntoventa.util.Tiempo.usarReloj(null);
+        }
+        pide(norte, leche, "15");
+        // Lo atendió otra computadora con la hora adelantada.
+        ejecutar("UPDATE ordenes_reabastecimiento SET resuelto_en = '2099-01-01T00:00:00.000Z' WHERE estado <> 'PENDIENTE'");
+        surtirDe(norte, leche, "5", List.of(leche.id()));
+        assertEquals(1, numero("SELECT COUNT(*) FROM ordenes_reabastecimiento WHERE estado = 'PENDIENTE' AND producto_id = '"
+                + leche.id() + "' AND sucursal_id = '" + norte.id() + "' AND creado_en > (SELECT MAX(resuelto_en) "
+                + "FROM ordenes_reabastecimiento WHERE producto_id = '" + leche.id() + "' AND sucursal_id = '" + norte.id() + "')"));
+    }
+
     private void surtirDe(Sucursal s, ProductoCatalogo p, String cantidad, List<String> dejarPedidos) {
         admin.surtidos().registrarConOrdenes(s, SurtidoService.FormaPago.CREDITO, List.of(new SurtidoService.Linea(p,
                 new BigDecimal(cantidad), precios(p))), null, null, administrador, pedidos(s, p).stream()
