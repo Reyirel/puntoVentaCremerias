@@ -10,12 +10,12 @@ import com.cremerias.puntoventa.db.Respaldos;
 import com.cremerias.puntoventa.repository.DispositivoRepository;
 import com.cremerias.puntoventa.repository.SesionRepository;
 import com.cremerias.puntoventa.repository.SucursalRepository;
+import com.cremerias.puntoventa.repository.UsuarioRepository;
 import com.cremerias.puntoventa.security.PasswordHasher;
 import com.cremerias.puntoventa.service.AjusteService;
 import com.cremerias.puntoventa.service.AuthService;
 import com.cremerias.puntoventa.service.CajaService;
 import com.cremerias.puntoventa.service.CatalogoService;
-import com.cremerias.puntoventa.service.DatosDemo;
 import com.cremerias.puntoventa.service.IndicadoresService;
 import com.cremerias.puntoventa.service.InventarioSucursalService;
 import com.cremerias.puntoventa.service.VentaEsperaService;
@@ -171,20 +171,14 @@ public final class AppContext implements AutoCloseable {
         }
 
         PasswordHasher hasher = new PasswordHasher();
-        // Los usuarios y el catálogo de ejemplo solo se crean en una caja sin nube: en una caja de la
-        // nube se subirían (usuarios con contraseñas conocidas y productos que no existen). Una caja
-        // que se puede conectar espera a que entre un usuario de la nube, que trae los de verdad.
-        // Devuelve la sucursal creada solo si la base es nueva (no tenía usuarios).
+        // Una caja nueva espera a que entre un usuario de la nube, que trae los datos de verdad: nunca se crean
+        // usuarios ni catálogo de ejemplo. Un programa armado sin su nube no arranca.
         // La caja de prueba arranca limpia: solo el administrador, sin sucursales ni catálogo de ejemplo.
-        String sucursalNueva = soloLocal ? new DatosIniciales(database, hasher).sembrarSoloAdministrador()
-                : nube == null && porConectar == null
-                ? new DatosIniciales(database, hasher).sembrarSiVacia()
-                : null;
-
-        // El catálogo de ejemplo se carga solo en una base nueva: si se limpió y quedó sin
-        // productos a propósito, no debe volver a aparecer al crear la primera sucursal.
-        if (sucursalNueva != null) {
-            new DatosDemo(database).cargarSiVacio(sucursalNueva);
+        if (soloLocal) {
+            new DatosIniciales(database, hasher).sembrarSoloAdministrador();
+        } else if (nube == null && porConectar == null && database.con(c -> new UsuarioRepository().contar(c)) == 0) {
+            throw new IllegalStateException("A este programa le falta la conexión con la nube y no se puede usar."
+                    + " Instálalo otra vez con el instalador de la sede principal.");
         }
         String dispositivoId = database.enTransaccion(c -> {
             // Esta terminal es una caja de sucursal (no el almacén).

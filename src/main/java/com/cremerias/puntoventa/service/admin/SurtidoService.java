@@ -467,6 +467,7 @@ public class SurtidoService {
             if (l.cantidad() == null || l.producto().unidad().normalizar(l.cantidad()).signum() <= 0) {
                 throw new IllegalArgumentException("La cantidad de " + l.producto().nombre() + " debe ser mayor a cero.");
             }
+            Cantidades.exigirCompletas(l.producto().nombre(), l.producto().unidad(), l.cantidad());
             if (l.cobro() != null && l.cobro() <= 0) {
                 throw new IllegalArgumentException("Lo que se le cobra a la tienda por " + l.producto().nombre()
                         + " debe ser mayor a cero. Para cobrar lo de siempre, déjalo vacío.");

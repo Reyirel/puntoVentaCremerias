@@ -173,7 +173,8 @@ public class AuthService {
 
         if (encontrado.isEmpty()) {
             hasher.verificar(password, hashSenuelo);
-            bitacora.registrar(c, usuarioTexto, null, dispositivoId, false, "USUARIO_NO_EXISTE");
+            // No se guarda lo escrito: a veces es la contraseña, puesta en el renglón que no era.
+            bitacora.registrar(c, "(usuario que no existe)", null, dispositivoId, false, "USUARIO_NO_EXISTE");
             return new Verificacion.Falla(Motivo.CREDENCIALES_INVALIDAS, MENSAJE_INVALIDO);
         }
 

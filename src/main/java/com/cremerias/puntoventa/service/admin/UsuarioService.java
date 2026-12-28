@@ -66,7 +66,7 @@ public class UsuarioService {
         try {
             Permisos.exigirAdministrador(quien, "crear usuarios");
             validar(nombre, usuario, rol, sucursalId);
-            validarPassword(password);
+            validarPassword(password, usuario, rol);
             String hash = hasher.hash(password);
             return database.enTransaccion(c -> {
                 Permisos.exigirVigente(c, quien);
@@ -115,7 +115,7 @@ public class UsuarioService {
     public String cambiarPassword(Usuario usuario, char[] password, Usuario quien) {
         try {
             Permisos.exigirAdministrador(quien, "cambiar contraseñas");
-            validarPassword(password);
+            validarPassword(password, usuario.usuario(), usuario.rol());
             String hash = hasher.hash(password);
             return database.enTransaccion(c -> {
                 Permisos.exigirVigente(c, quien);
@@ -223,10 +223,38 @@ public class UsuarioService {
         }
     }
 
-    private static void validarPassword(char[] password) {
-        if (password == null || password.length < 6) {
-            throw new IllegalArgumentException("La contraseña debe tener al menos 6 caracteres.");
+    /** Cuántas letras o números pide la contraseña: la del administrador abre todo, también la página web. */
+    public static int minimoPassword(Rol rol) {
+        return rol == Rol.ADMINISTRADOR ? 8 : 6;
+    }
+
+    private static void validarPassword(char[] password, String usuario, Rol rol) {
+        int minimo = minimoPassword(rol);
+        if (password == null || password.length < minimo) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos " + minimo + " letras o números"
+                    + (rol == Rol.ADMINISTRADOR ? " porque es de administrador." : "."));
         }
+        if (!PasswordHasher.cabe(password)) {
+            throw new IllegalArgumentException("La contraseña es demasiado larga. Usa una más corta.");
+        }
+        if (esFacil(password) || new String(password).equalsIgnoreCase(usuario == null ? "" : usuario.strip())) {
+            throw new IllegalArgumentException("Esa contraseña es muy fácil de adivinar. Usa otra que no sea su usuario,"
+                    + " ni letras repetidas, ni números seguidos.");
+        }
+    }
+
+    /** «111111», «123456», «87654321», «abcdef»: siempre el mismo paso entre una letra y la siguiente. */
+    private static boolean esFacil(char[] password) {
+        int paso = password[1] - password[0];
+        if (Math.abs(paso) > 1) {
+            return false;
+        }
+        for (int i = 2; i < password.length; i++) {
+            if (password[i] - password[i - 1] != paso) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void validarUsuarioLibre(Connection c, String usuario, String excluir) throws SQLException {

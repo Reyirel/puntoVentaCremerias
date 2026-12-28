@@ -397,7 +397,8 @@ public class UsuariosPagina extends Pagina {
         Formulario.Campo campoUsuario = Formulario.campo("Usuario para iniciar sesión", usuario);
         Formulario.Campo campoPassword = Formulario.campo("Contraseña", password);
         if (nuevo) {
-            campoPassword.ayuda("Al menos 6 letras o números.");
+            campoPassword.ayuda(ayudaPassword(puesto.getValor()));
+            puesto.valorProperty().addListener((o, x, y) -> campoPassword.ayuda(ayudaPassword(y)));
         }
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
         usuario.textProperty().addListener((o, x, y) -> campoUsuario.setError(null));
@@ -611,13 +612,17 @@ public class UsuariosPagina extends Pagina {
         return partes.length == 1 ? partes[0] : partes[0].charAt(0) + partes[1];
     }
 
+    private static String ayudaPassword(Rol rol) {
+        return "Al menos " + UsuarioService.minimoPassword(rol) + " letras o números.";
+    }
+
     private void password(Usuario u) {
         Dialogo d = new Dialogo("Cambiar contraseña", u.nombreCompleto(), "mdi2k-key-outline", Dialogo.Tono.ACENTO);
         PasswordTextField password = new PasswordTextField();
         PasswordTextField confirmar = new PasswordTextField();
         Formulario.Campo campoConfirmar = Formulario.campo("Confirmar", confirmar);
         confirmar.passwordProperty().addListener((o, x, y) -> campoConfirmar.setError(null));
-        d.setContenido(Formulario.campo("Nueva contraseña", password).ayuda("También quita el bloqueo por intentos fallidos."),
+        d.setContenido(Formulario.campo("Nueva contraseña", password).ayuda(ayudaPassword(u.rol()) + " También quita el bloqueo por intentos fallidos."),
                 campoConfirmar);
         Runnable guardar = () -> {
             if (!password.getPassword().equals(confirmar.getPassword())) {

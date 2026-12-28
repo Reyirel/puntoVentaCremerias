@@ -57,6 +57,22 @@ public class NominaRepository {
         }
     }
 
+    /** La otra tienda donde ya se le capturó esa semana con algún importe. */
+    public Optional<String> otraTienda(Connection c, String sucursalId, String usuarioId, LocalDate semanaInicio)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT s.nombre FROM nomina_semanal n JOIN sucursales s ON s.id = n.sucursal_id
+                WHERE n.usuario_id = ? AND n.semana_inicio = ? AND n.sucursal_id <> ?
+                  AND n.salario_centavos + n.comida_centavos > 0 LIMIT 1""")) {
+            ps.setString(1, usuarioId);
+            ps.setString(2, semanaInicio.toString());
+            ps.setString(3, sucursalId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getString(1)) : Optional.empty();
+            }
+        }
+    }
+
     /** Suma de salario + comida de las semanas cuyo lunes de inicio cae en el periodo, para Indicadores. */
     public long sumar(Connection c, String sucursalId, LocalDate desde, LocalDate hasta) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""

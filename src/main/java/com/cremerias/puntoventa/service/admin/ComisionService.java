@@ -836,8 +836,14 @@ public class ComisionService {
         }
         record Suma(Venta venta, BigDecimal valor) { }
         List<Venta> todas = ventas(g.inicio(), g.fin(), r.tipo() == Tipo.POR_GANANCIA).stream().filter(v -> cuenta(r, v)).toList();
-        java.util.Set<String> dondeVendio = todas.stream().filter(v -> v.usuarioId().equals(g.usuarioId())).map(Venta::sucursalId)
+        // Las tiendas donde vendió; la que no llegó a la meta no le dejó nada, así que tampoco sale aquí.
+        java.util.Set<String> donde = todas.stream().filter(v -> v.usuarioId().equals(g.usuarioId())).map(Venta::sucursalId)
                 .collect(java.util.stream.Collectors.toSet());
+        java.util.Set<String> llegaron = donde.stream().filter(s ->
+                        resultado(r, todas.stream().filter(v -> v.sucursalId().equals(s)).toList()) != null)
+                .collect(java.util.stream.Collectors.toSet());
+        // Si ya no llega ninguna (se canceló algo después de pagarla), se enseñan todas.
+        java.util.Set<String> dondeVendio = llegaron.isEmpty() ? donde : llegaron;
         List<Suma> suyas = todas.stream()
                 .filter(v -> r.enEquipo() ? dondeVendio.contains(v.sucursalId()) : v.usuarioId().equals(g.usuarioId()))
                 .map(v -> new Suma(v, aporta(r, v))).filter(x -> x.valor().signum() != 0).toList();

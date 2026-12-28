@@ -546,7 +546,8 @@ public class RutasPagina extends Pagina {
                         j.diferencia() == null ? "—" : j.diferencia() == 0 ? "Cuadró" : Dinero.formatear(Math.abs(j.diferencia()))),
                 dato("Kilómetros", j.kmSalida() == null ? "—"
                         : j.kmSalida() + (j.kmCierre() == null ? " → …" : " → " + j.kmCierre()
-                        + " (" + (j.kmCierre() - j.kmSalida()) + " km)")));
+                        + (j.kmCierre() < j.kmSalida() ? " (revisa los km)"
+                        : " (" + (j.kmCierre() - j.kmSalida()) + " km)"))));
         liquidacion.getStyleClass().add("rutas-liquidacion");
 
         // Ventas

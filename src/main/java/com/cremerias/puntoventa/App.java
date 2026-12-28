@@ -185,6 +185,8 @@ public class App extends Application {
     }
 
     public static void main(String[] args) {
+        // La hora de las tiendas, la misma que usa la nube: con otra zona en Windows cambiaban los horarios y los cortes.
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Mexico_City"));
         launch();
     }
 }

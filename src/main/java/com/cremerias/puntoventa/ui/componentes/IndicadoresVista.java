@@ -298,7 +298,7 @@ public class IndicadoresVista {
         tarjetaVenta = new Tarjeta("Lo vendido").principal();
         tarjetaUtilidad = new Tarjeta("Ganancia de lo vendido");
         tarjetaMargen = new Tarjeta("Ganancia en %");
-        tarjetaMeta = new Tarjeta("Avance de la meta del mes");
+        tarjetaMeta = new Tarjeta("Avance de la meta");
         tarjetaMeta.conBarra();
         HBox fila = new HBox(Diseno.ESPACIO_L);
         // Lo que se gana y lo que cuesta es de la sede principal: la sucursal ve sus ventas y su meta.
@@ -663,10 +663,10 @@ public class IndicadoresVista {
         if (grupoUtilidad != null && d.utilidad() != null) {
             IndicadoresService.UtilidadResumen u = d.utilidad();
             grupoUtilidad.valor("bruta", Dinero.formatear(r.utilidadBruta()));
-            grupoUtilidad.valor("gastos", "−" + Dinero.formatear(u.gastosCentavos()));
-            grupoUtilidad.valor("nomina", "−" + Dinero.formatear(u.nominaCentavos()));
-            grupoUtilidad.valor("comisiones", "−" + Dinero.formatear(u.comisionesCentavos()));
-            grupoUtilidad.valor("mermas", "−" + Dinero.formatear(u.mermasCentavos()));
+            grupoUtilidad.valor("gastos", menos(u.gastosCentavos()));
+            grupoUtilidad.valor("nomina", menos(u.nominaCentavos()));
+            grupoUtilidad.valor("comisiones", menos(u.comisionesCentavos()));
+            grupoUtilidad.valor("mermas", menos(u.mermasCentavos()));
             grupoUtilidad.valor("neta", Dinero.formatear(u.utilidadNeta()));
             grupoUtilidad.valor("margen", sinVentas ? "—" : porcentaje(u.margenNetoPct()));
             grupoUtilidad.resaltar("neta", u.utilidadNeta() < 0);
@@ -1122,5 +1122,10 @@ public class IndicadoresVista {
             b.getStyleClass().addAll(clases);
             return b;
         }
+    }
+
+    /** Lo que se resta; en cero va sin signo. */
+    private static String menos(long centavos) {
+        return (centavos == 0 ? "" : "−") + Dinero.formatear(centavos);
     }
 }

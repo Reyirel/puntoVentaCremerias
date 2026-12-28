@@ -96,6 +96,14 @@ public class NominaService {
                         + " ya está pagada. Para corregirla, primero quítale lo pagado.");
             }
             boolean existia = antes.isPresent();
+            // Si cambió de tienda después de capturarla, se le pagaría dos veces la misma semana.
+            if (!existia && salarioCentavos + comidaCentavos > 0) {
+                Optional<String> otra = nomina.otraTienda(c, sucursalId, usuarioId, semanaInicio);
+                if (otra.isPresent()) {
+                    throw new IllegalStateException("Esa semana ya está capturada en " + otra.get()
+                            + ". Para pasarla aquí, primero ponla allá en cero.");
+                }
+            }
             nomina.guardar(c, sucursalId, usuarioId, semanaInicio, salarioCentavos, comidaCentavos);
             return bitacora.registrar(c, existia ? AccionBitacora.NOMINA_EDITADA : AccionBitacora.NOMINA_CAPTURADA,
                     quien, dispositivoId, "nomina_semanal", sucursalId, nombre(c, usuarioId) + "semana del " + EnPalabras.fecha(semanaInicio) + ": "

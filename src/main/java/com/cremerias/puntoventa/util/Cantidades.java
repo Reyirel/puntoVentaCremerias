@@ -32,6 +32,13 @@ public final class Cantidades {
         return n + (cantidadBase.compareTo(BigDecimal.ONE) == 0 ? " pza" : " pzas");
     }
 
+    /** Lo que se cuenta por piezas no se parte: media pieza se redondearía sin avisar. */
+    public static void exigirCompletas(String nombre, Unidad unidadBase, BigDecimal cantidad) {
+        if (unidadBase == Unidad.PZA && cantidad.stripTrailingZeros().scale() > 0) {
+            throw new IllegalArgumentException(nombre + " va por piezas completas.");
+        }
+    }
+
     /** Número a capturar en pantalla: gramos para kilos, piezas para piezas. */
     public static String aCaptura(Unidad unidadBase, BigDecimal cantidadBase) {
         BigDecimal valor = unidadBase == Unidad.KG ? cantidadBase.movePointRight(3) : cantidadBase;

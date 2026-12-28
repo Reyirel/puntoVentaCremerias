@@ -57,11 +57,7 @@ public final class TicketTexto {
             for (String linea : ajustar(r.descripcion(), ANCHO)) {
                 out.agregar(linea, Enfasis.DESTACADO);
             }
-            String detalle = "  " + r.unidad().formatear(r.cantidad()) + " x "
-                    + Dinero.formatear(r.precioCentavos()) + (r.unidad() == Unidad.KG ? "/kg" : "")
-                    + (r.nivel() == null ? "" : " " + r.nivel().nombre().toLowerCase())
-                    + (r.precioCaja() ? " precio de caja" : "");
-            out.ambos(detalle, Dinero.formatear(r.importeCentavos()));
+            out.ambos("  " + detalle(r), Dinero.formatear(r.importeCentavos()));
         }
         out.separador();
         out.ambos("TOTAL", Dinero.formatear(t.totalCentavos()), Enfasis.GRANDE);
@@ -79,6 +75,21 @@ public final class TicketTexto {
         out.agregar("");
         out.centrar("¡Gracias por su compra!", Enfasis.DESTACADO);
         return out;
+    }
+
+    /** «2 x $10.00». Si salió a más de un precio, multiplicar no da lo cobrado: se dice «en promedio». */
+    private static String detalle(Ticket.Renglon r) {
+        String cantidad = r.unidad().formatear(r.cantidad());
+        long multiplicado = r.cantidad().multiply(java.math.BigDecimal.valueOf(r.precioCentavos()))
+                .setScale(0, java.math.RoundingMode.HALF_UP).longValue();
+        boolean cuadra = Math.abs(multiplicado - r.importeCentavos()) <= 1;
+        if (!cuadra && r.precioCaja()) {
+            return cantidad + " a precio de caja";
+        }
+        return cantidad + (cuadra ? " x " : " a ") + Dinero.formatear(r.precioCentavos())
+                + (r.unidad() == Unidad.KG ? "/kg" : "") + (cuadra ? "" : " en promedio")
+                + (r.nivel() == null ? "" : " " + r.nivel().nombre().toLowerCase())
+                + (r.precioCaja() ? " precio de caja" : "");
     }
 
     public static String corte(ResumenTurno r, long contado, String sucursal, Instant cierre, String notas,

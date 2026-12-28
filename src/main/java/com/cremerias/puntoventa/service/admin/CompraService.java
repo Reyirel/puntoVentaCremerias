@@ -714,6 +714,7 @@ public class CompraService {
             if (l.cantidad() == null || l.cantidad().signum() <= 0) {
                 throw new IllegalArgumentException("La cantidad de " + l.producto().nombre() + " debe ser mayor a cero.");
             }
+            Cantidades.exigirCompletas(l.producto().nombre(), l.producto().unidad(), l.cantidad());
         }
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);

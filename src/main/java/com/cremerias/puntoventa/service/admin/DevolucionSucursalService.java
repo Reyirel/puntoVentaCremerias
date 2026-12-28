@@ -78,6 +78,7 @@ public class DevolucionSucursalService {
             if (l.cantidad() == null || l.cantidad().signum() <= 0 || l.estado() == null) {
                 throw new IllegalArgumentException("Indica cuánto regresa de " + l.producto().nombre() + " y en qué estado.");
             }
+            Cantidades.exigirCompletas(l.producto().nombre(), l.producto().unidad(), l.cantidad());
         }
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
@@ -211,11 +212,17 @@ public class DevolucionSucursalService {
 
     /**
      * Precio interno de lo que sale de un lote de la sucursal: la parte proporcional de lo que se le
-     * cobró en el surtido que creó ese lote; si el lote no vino de un surtido, su costo. Lo que otra tienda le mandó
+     * cobró en el surtido que creó ese lote; si la tienda lo preparó con otro producto, la parte de lo que se le cobró
+     * por aquel; si no vino de un surtido, su costo. Lo que otra tienda le mandó
      * sin pasarle la deuda, y lo que ya tenía al empezar, nunca se le cobró: no hay nada que descontarle.
      */
     private static long interno(Connection c, Peps.Salida s) throws SQLException {
-        if ("INICIAL".equals(s.lote().origen())) {
+        return interno(c, s.lote().id(), s.lote().origen(), s.cantidad(), s.costoCentavos());
+    }
+
+    private static long interno(Connection c, String loteId, String origen, BigDecimal cantidad, long costo)
+            throws SQLException {
+        if ("INICIAL".equals(origen)) {
             return 0;
         }
         try (PreparedStatement ps = c.prepareStatement("""
@@ -223,15 +230,47 @@ public class DevolucionSucursalService {
                                          WHERE m.surtido_id = d.surtido_id AND m.tipo = 'CARGO')
                             THEN COALESCE(d.importe_interno_centavos, d.costo_total_centavos) ELSE 0 END, d.cantidad
                 FROM surtido_detalle d WHERE d.lote_destino_id = ?""")) {
-            ps.setString(1, s.lote().id());
+            ps.setString(1, loteId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return RecepcionSurtidoService.proporcion(rs.getLong(1), s.cantidad(),
+                    return RecepcionSurtidoService.proporcion(rs.getLong(1), cantidad,
                             BigDecimal.valueOf(rs.getDouble(2)));
                 }
             }
         }
-        return s.costoCentavos();
+        return convertido(c, loteId, cantidad).orElse(costo);
+    }
+
+    /** Lo que se le había cobrado por lo que usó para preparar este lote; vacío si no salió de una conversión. */
+    private static Optional<Long> convertido(Connection c, String loteId, BigDecimal cantidad) throws SQLException {
+        record Usado(String loteId, String origen, BigDecimal cantidad, long costo) {
+        }
+        List<Usado> usados = new ArrayList<>();
+        BigDecimal producido = BigDecimal.ZERO;
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT l.id, l.origen, -m.cantidad, l.costo_unitario_centavos, t.cantidad_destino
+                FROM transformaciones t
+                JOIN movimientos_inventario m ON m.referencia_id = t.id AND m.tipo = 'TRANSFORMACION_SALIDA'
+                JOIN lotes l ON l.id = m.lote_id
+                WHERE t.lote_destino_id = ?""")) {
+            ps.setString(1, loteId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BigDecimal usado = BigDecimal.valueOf(rs.getDouble(3));
+                    usados.add(new Usado(rs.getString(1), rs.getString(2), usado, BigDecimal.valueOf(rs.getLong(4))
+                            .multiply(usado).setScale(0, RoundingMode.HALF_UP).longValueExact()));
+                    producido = BigDecimal.valueOf(rs.getDouble(5));
+                }
+            }
+        }
+        if (usados.isEmpty()) {
+            return Optional.empty();
+        }
+        long total = 0;
+        for (Usado u : usados) {
+            total += interno(c, u.loteId(), u.origen(), u.cantidad(), u.costo());
+        }
+        return Optional.of(RecepcionSurtidoService.proporcion(total, cantidad, producido));
     }
 
     public List<Resumen> listar(LocalDate desde, LocalDate hasta, String sucursalId, Usuario quien) {

@@ -849,7 +849,9 @@ public final class GuiasPantallas {
                             p("mdi2e-equal", "«Para pagar lo mismo»",
                                     "El porcentaje con el que pagarías igual que hoy entre todos."),
                             p("mdi2a-alert-circle-outline", "Quien no vende",
-                                    "A quien acomoda o limpia le saldría $0: a esa persona no le conviene solo comisión.")))),
+                                    "A quien acomoda o limpia le saldría $0: a esa persona no le conviene solo comisión."),
+                            p("mdi2a-arrow-u-left-top", "No suma igual que Indicadores",
+                                    "Lo que un cliente regresó se resta aquí en el mes de la venta; allá, en el mes en que lo regresó.")))),
 
             Map.entry("quien-gana", new Guia("Quién gana",
                     "Aquí ves la ganancia del mes separada: cuánto es del almacén y cuánto de cada tienda.",
