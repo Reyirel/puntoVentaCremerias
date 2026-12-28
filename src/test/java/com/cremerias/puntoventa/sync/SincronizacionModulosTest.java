@@ -381,7 +381,9 @@ class SincronizacionModulosTest {
     void unaDevolucionSinConexionDeUnTicketDeOtraCajaLlegaUnaVez() throws Exception {
         Caja a = new Caja("a");
         Caja b = new Caja("b");
-        Ticket venta = a.vender("Refresco de cola 600 ml", "5");
+        Producto refresco = a.articulo("Refresco de cola 600 ml");
+        Ticket venta = a.ventas.registrar(List.of(new VentaService.Renglon(refresco, new BigDecimal("5"))),
+                List.of(new Pago(MetodoPago.TARJETA, 5 * refresco.precioCentavos(), "1234")), a.cajero, a.turno);
         a.sincronizar();
         b.sincronizar();
 

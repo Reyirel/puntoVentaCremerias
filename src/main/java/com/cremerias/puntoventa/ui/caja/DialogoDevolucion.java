@@ -31,7 +31,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -99,9 +98,7 @@ final class DialogoDevolucion {
             if (c.isEmpty() || c.get().compareTo(r.disponible()) > 0) {
                 return 0;
             }
-            return c.get().compareTo(r.disponible()) == 0 ? r.importeCentavos() - r.importeDevueltoCentavos()
-                    : BigDecimal.valueOf(r.importeCentavos()).multiply(c.get())
-                    .divide(r.cantidadVendida(), 0, RoundingMode.HALF_UP).longValue();
+            return r.reembolso(c.get());
         }
     }
 
@@ -223,6 +220,7 @@ final class DialogoDevolucion {
         if (venta.pagoUnico() != null) {
             metodo.setValor(venta.pagoUnico());
         }
+        metodo.valorProperty().addListener((o, a, b) -> d.limpiarError());
         tipo.valorProperty().addListener((o, a, b) -> {
             boolean cambio = b == DevolucionService.Tipo.CAMBIO;
             ayudaTipo.setText(cambio ? "Registra lo que regresa; luego cobra los productos nuevos como una venta normal y "
@@ -287,6 +285,12 @@ final class DialogoDevolucion {
             String textoMotivo = motivo.getText();
             DevolucionService.Tipo t = tipo.getValor();
             DevolucionService.Metodo m = metodo.getValor();
+            // Antes de pedirle la clave al supervisor.
+            String problema = venta.problema(m, renglones.stream().mapToLong(Renglon::reembolso).sum());
+            if (problema != null) {
+                d.mostrarError(problema);
+                return;
+            }
             autorizar.accept("devolución del ticket " + venta.folio(), autorizador -> d.enviar(
                     () -> servicio.registrar(devolucionId, venta.ventaId(), lineas, t, m, textoMotivo, turno, usuario, autorizador),
                     resultado -> {

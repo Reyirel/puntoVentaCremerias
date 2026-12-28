@@ -104,6 +104,26 @@ public class DevolucionService {
             return cantidadVendida.subtract(cantidadDevuelta);
         }
 
+        /**
+         * Lo que se regresa por esa cantidad. Se cuenta con lo ya devuelto, no cada parte por su lado: redondeando de
+         * gramo en gramo se regresaba más de lo que pagó el cliente. Al terminar suma exactamente lo cobrado.
+         */
+        public long reembolso(BigDecimal cantidad) {
+            long queda = importeCentavos - importeDevueltoCentavos;
+            if (cantidad.compareTo(disponible()) >= 0) {
+                return queda;
+            }
+            long hastaAqui = BigDecimal.valueOf(importeCentavos).multiply(cantidadDevuelta.add(cantidad))
+                    .divide(cantidadVendida, 0, RoundingMode.HALF_UP).longValueExact();
+            return Math.clamp(hastaAqui - importeDevueltoCentavos, 0, Math.max(0, queda));
+        }
+
+        /** El mismo renglón cuando ya se devolvió además eso (una parte buena y otra dañada, por ejemplo). */
+        RenglonDevolvible menos(BigDecimal cantidad, long importe) {
+            return new RenglonDevolvible(ventaDetalleId, renglon, productoId, descripcion, unidad, cantidadVendida,
+                    cantidadDevuelta.add(cantidad), basePorUnidad, importeCentavos, importeDevueltoCentavos + importe);
+        }
+
         /** Precio cobrado por unidad (con mayoreo si se aplicó). */
         public long precioCentavos() {
             return BigDecimal.valueOf(importeCentavos).divide(cantidadVendida, 0, RoundingMode.HALF_UP).longValue();
@@ -112,9 +132,28 @@ public class DevolucionService {
 
     public record VentaDevolvible(String ventaId, String folio, Instant fecha, String sucursalId, long totalCentavos,
                                   long devueltoCentavos, boolean cancelada, List<RenglonDevolvible> renglones,
-                                  Metodo pagoUnico) {
+                                  Metodo pagoUnico, Map<Metodo, Long> porRegresar) {
 
         // pagoUnico: cómo pagó el cliente, o null si repartió el pago entre varias formas.
+        // porRegresar: lo que pagó con cada forma menos lo que ya se le regresó por ahí mismo.
+
+        /**
+         * Por qué no se puede regresar así, o {@code null} si se puede. A la tarjeta o por transferencia, a lo más lo que
+         * entró por ahí; en efectivo siempre se puede y sale del cajón.
+         */
+        public String problema(Metodo metodo, long reembolso) {
+            if (metodo != Metodo.TARJETA && metodo != Metodo.TRANSFERENCIA) {
+                return null;
+            }
+            long queda = Math.max(0, porRegresar.getOrDefault(metodo, 0L));
+            if (reembolso <= queda) {
+                return null;
+            }
+            String como = metodo == Metodo.TARJETA ? "a la tarjeta" : "por transferencia";
+            return (queda == 0 ? "De este ticket no hay nada que regresar " + como + "."
+                    : "De este ticket solo se pueden regresar " + Dinero.formatear(queda) + " " + como + ".")
+                    + " Elige «" + Metodo.EFECTIVO.nombre() + "»" + (queda == 0 ? "." : " o devuelve menos.");
+        }
 
         public boolean algoPorDevolver() {
             return !cancelada && renglones.stream().anyMatch(r -> r.disponible().signum() > 0);
@@ -241,7 +280,24 @@ public class DevolucionService {
                 }
             }
         }
-        return new VentaDevolvible(ventaId, folio, fecha, sucursalId, total, devuelto, cancelada, renglones, pagoUnico(c, ventaId));
+        return new VentaDevolvible(ventaId, folio, fecha, sucursalId, total, devuelto, cancelada, renglones, pagoUnico(c, ventaId),
+                porRegresar(c, ventaId));
+    }
+
+    private static Map<Metodo, Long> porRegresar(Connection c, String ventaId) throws SQLException {
+        Map<Metodo, Long> queda = new java.util.EnumMap<>(Metodo.class);
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT metodo, monto_centavos FROM venta_pagos WHERE venta_id = ?1
+                UNION ALL
+                SELECT metodo_reembolso, -reembolso_centavos FROM devoluciones_venta WHERE venta_id = ?1""")) {
+            ps.setString(1, ventaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    queda.merge(Metodo.valueOf(rs.getString(1)), rs.getLong(2), Long::sum);
+                }
+            }
+        }
+        return queda;
     }
 
     private static Metodo pagoUnico(Connection c, String ventaId) throws SQLException {
@@ -258,7 +314,7 @@ public class DevolucionService {
     /**
      * Registra la devolución (idempotente por {@code devolucionId}).
      *
-     * @param turno turno abierto de la caja donde se hace; obligatorio si el reembolso es en efectivo
+     * @param turno turno de la caja donde se hace; tiene que seguir abierto. Obligatorio si el reembolso es en efectivo
      */
     public Resultado registrar(String devolucionId, String ventaId, List<LineaDevolucion> lineas, Tipo tipo,
                                Metodo metodo, String motivo, Turno turno, Usuario usuario, Usuario autorizador) {
@@ -307,17 +363,22 @@ public class DevolucionService {
                             + r.unidad().formatear(r.disponible()) + (r.unidad() == Unidad.PZA ? " pzas" : "")
                             + (r.cantidadDevuelta().signum() > 0 ? " (ya se devolvió parte)" : "") + ".");
                 }
-                long importe = cantidad.compareTo(r.disponible()) == 0
-                        ? r.importeCentavos() - r.importeDevueltoCentavos()
-                        : BigDecimal.valueOf(r.importeCentavos()).multiply(cantidad)
-                        .divide(r.cantidadVendida(), 0, RoundingMode.HALF_UP).longValueExact();
+                long importe = r.reembolso(cantidad);
                 BigDecimal base = cantidad.multiply(r.basePorUnidad()).setScale(3, RoundingMode.HALF_UP);
                 calculadas.add(new Object[]{l, r, cantidad, base, importe});
                 reembolso += importe;
+                porId.put(r.ventaDetalleId(), r.menos(cantidad, importe)); // si viene en otra línea, ya cuenta esta
             }
             long reembolsoFinal = metodo == Metodo.SIN_REEMBOLSO ? 0 : reembolso;
+            if (turno != null && turnos.abiertoPorId(c, turno.id()).isEmpty()) {
+                throw new IllegalStateException("Ese turno ya se cerró. Abre un turno para registrar la devolución.");
+            }
+            String problema = venta.problema(metodo, reembolsoFinal);
+            if (problema != null) {
+                throw new IllegalStateException(problema);
+            }
             if (metodo == Metodo.EFECTIVO) {
-                if (turno == null || turnos.abiertoPorId(c, turno.id()).isEmpty()) {
+                if (turno == null) {
                     throw new IllegalStateException("Para reembolsar en efectivo la caja necesita su turno abierto.");
                 }
                 if (!venta.sucursalId().equals(turno.sucursalId())) {
@@ -426,6 +487,15 @@ public class DevolucionService {
                 }
             }
         }
+        // Lo dañado no volvió a ningún lote, pero ya se contó como si saliera de los últimos: el siguiente es otro.
+        BigDecimal noVendible = noVendible(c, venta.ventaId(), productoId);
+        for (int i = salidas.size() - 1; i >= 0 && noVendible.signum() > 0; i--) {
+            String lote = (String) salidas.get(i)[0];
+            BigDecimal toma = ((BigDecimal) salidas.get(i)[1]).subtract(yaRegreso.getOrDefault(lote, BigDecimal.ZERO))
+                    .max(BigDecimal.ZERO).min(noVendible);
+            yaRegreso.merge(lote, toma, BigDecimal::add);
+            noVendible = noVendible.subtract(toma);
+        }
         BigDecimal restante = base;
         long costo = 0;
         BigDecimal ultimoCosto = BigDecimal.ZERO;
@@ -444,7 +514,6 @@ public class DevolucionService {
                 inventario.registrar(c, productoId, venta.sucursalId(), lote, "DEVOLUCION_CLIENTE", toma, devolucionId,
                         usuario.id(), motivo);
             }
-            yaRegreso.merge(lote, vendible ? toma : BigDecimal.ZERO, BigDecimal::add);
             restante = restante.subtract(toma);
         }
         if (restante.signum() > 0) {
@@ -455,6 +524,21 @@ public class DevolucionService {
             costo += alCentavo(ultimoCosto.multiply(restante));
         }
         return costo;
+    }
+
+    /** Cuánto de ese producto ya regresó dañado o caducado de la venta. */
+    private static BigDecimal noVendible(Connection c, String ventaId, String productoId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT COALESCE(SUM(x.cantidad_base), 0)
+                FROM devolucion_venta_detalle x JOIN devoluciones_venta d ON d.id = x.devolucion_id
+                WHERE d.venta_id = ? AND x.producto_id = ? AND x.estado_producto <> 'VENDIBLE'""")) {
+            ps.setString(1, ventaId);
+            ps.setString(2, productoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return BigDecimal.valueOf(rs.getDouble(1)).setScale(3, RoundingMode.HALF_UP);
+            }
+        }
     }
 
     private static long alCentavo(BigDecimal centavos) {
