@@ -97,7 +97,7 @@ public class CreditoPagina extends Pagina {
             v.setAlignment(Pos.CENTER_RIGHT);
             return v;
         }).ancho(130).numero().orden(Comparator.comparingLong(CreditoService.Saldo::saldo))
-                .exportar(s -> java.math.BigDecimal.valueOf(s.saldo(), 2).toPlainString());
+                .exportar(s -> Dinero.formatear(s.saldo()));
         saldos.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales.", null).compacto());
         saldos.seleccionadoProperty().addListener((o, x, s) -> mostrar(s));
         VBox panelSaldos = Ui.panelTabla(null, saldos);
@@ -137,14 +137,12 @@ public class CreditoPagina extends Pagina {
         movimientos.setClave(l -> l.movimiento().id());
         movimientos.fecha("Fecha", l -> l.movimiento().fecha(), Formatos.FECHA,
                 l -> Formatos.HORA.format(l.movimiento().fecha().atZone(java.time.ZoneId.systemDefault()))).ancho(108);
-        movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre(), l -> l.movimiento().folio()).flexible(170)
-                .exportar(l -> l.movimiento().concepto().nombre());
-        movimientos.texto("Folio", l -> l.movimiento().folio()).ancho(150).oculta().siempreEnExcel();
+        movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre(), l -> l.movimiento().folio()).flexible(170);
         movimientos.formato("Monto", l -> l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos(),
                 (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(116).minimo(108)
-                .exportar(l -> java.math.BigDecimal.valueOf(l.movimiento().esCargo() ? l.movimiento().montoCentavos()
-                        : -l.movimiento().montoCentavos(), 2).toPlainString())
+                .exportar(l -> Dinero.formatear(l.movimiento().esCargo() ? l.movimiento().montoCentavos()
+                        : -l.movimiento().montoCentavos()))
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");
         movimientos.dinero("Saldo", Linea::saldoDespues).ancho(116).minimo(104).ayuda("Saldo que quedó después del movimiento.");
         movimientos.dosLineas("Nota", l -> l.movimiento().nota() == null || l.movimiento().nota().isBlank()
@@ -178,10 +176,20 @@ public class CreditoPagina extends Pagina {
         excel.setOnAction(e -> {
             boolean notas = vista.valorProperty().getValue() == Vista.PENDIENTES;
             com.cremerias.puntoventa.ui.componentes.BarraHerramientas.exportar(excel, notas ? pendientes : movimientos,
-                    (notas ? "Notas pendientes de " : "Cuenta de ") + saldos.seleccionado().sucursal().nombre());
+                    (notas ? "Notas pendientes de " : "Cuenta de ") + saldos.seleccionado().sucursal().nombre(), debe());
+        });
+        Button pdf = Ui.boton("PDF", "mdi2f-file-pdf-box", "flat", "small");
+        pdf.setAccessibleText("Guardar en PDF o imprimir la cuenta de la sucursal");
+        pdf.setTooltip(new javafx.scene.control.Tooltip("Guardar en PDF o imprimir lo que se ve de esta sucursal"));
+        pdf.setMinWidth(Region.USE_PREF_SIZE);
+        pdf.disableProperty().bind(saldos.seleccionadoProperty().isNull());
+        pdf.setOnAction(e -> {
+            boolean notas = vista.valorProperty().getValue() == Vista.PENDIENTES;
+            com.cremerias.puntoventa.ui.componentes.BarraHerramientas.pdf(pdf, notas ? pendientes : movimientos,
+                    (notas ? "Notas pendientes de " : "Cuenta de ") + saldos.seleccionado().sucursal().nombre(), debe());
         });
         antiguedad.setWrapText(true);
-        HBox barraVista = new HBox(12, vista, antiguedad, Ui.espacio(), excel);
+        HBox barraVista = new HBox(12, vista, antiguedad, Ui.espacio(), new HBox(excel, pdf));
         barraVista.setAlignment(Pos.CENTER_LEFT);
         barraVista.setStyle("-fx-padding: 0 20 12 20;");
         StackPane tablas = new StackPane(movimientos.tabla());
@@ -424,5 +432,11 @@ public class CreditoPagina extends Pagina {
             partes.add("de más de 3 meses " + Dinero.formatear(an.masDe90()));
         }
         return partes.isEmpty() ? "" : com.cremerias.puntoventa.ui.componentes.Texto.capitalizar(String.join(" · ", partes));
+    }
+
+    /** Lo que la sucursal debe hoy, para el encabezado de su estado de cuenta. */
+    private String debe() {
+        String cuanto = "Saldo de hoy: " + Dinero.saldo(saldos.seleccionado().saldo());
+        return antiguedad.getText().isBlank() ? cuanto : cuanto + "  ·  " + antiguedad.getText();
     }
 }

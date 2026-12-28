@@ -226,6 +226,9 @@ public final class GuiasPantallas {
                             p("mdi2p-package-down", "«Lo que ya tenía»",
                                     "Para empezar: carga la mercancía que ya había en el almacén o en una tienda, con lo que "
                                             + "costó. No cuenta como compra ni como deuda. Cada producto se carga una vez por lugar."),
+                            p("mdi2m-microsoft-excel", "¿Son muchos? Con Excel",
+                                    "En «Lo que ya tenía», elige dónde está y pulsa «Bajar la lista». Escribe cuánto hay y lo que "
+                                            + "costó en lo amarillo, y súbela con «Subir mi archivo». La revisas antes de guardar."),
                             p("mdi2l-layers-outline", "«Ver entradas»",
                                     "Muestra cada compra por separado, con su costo y la fecha en que llegó. Al surtir "
                                             + "siempre sale primero lo más antiguo, para que nada se eche a perder."),
@@ -315,7 +318,7 @@ public final class GuiasPantallas {
                             p("mdi2c-cash", "«De contado» o «Crédito»",
                                     "De contado es que paga al recibir; a crédito, después. De las dos formas queda en «Lo que deben» desde que lo recibe hasta que confirmas su pago."),
                             p("mdi2t-tag-edit-outline", "Cobrarle otro precio a la tienda",
-                              "Toca los precios del renglón y llena «Lo que le cobras a la tienda». Vale solo en ese surtido; en el siguiente se le cobra lo de siempre."),
+                              "Toca los precios del renglón y llena «Lo que le cobras a la tienda». Vale solo en ese surtido; el siguiente vuelve a lo de siempre. Te pide el motivo."),
                             p("mdi2g-gas-station-outline", "El costo del envío",
                               "Al surtir puedes anotar la gasolina o el flete. Se suma a lo que costó la mercancía, no a lo que debe la tienda. No lo anotes también en Gastos."),
                             p("mdi2s-storefront-outline", "La sucursal lo recibe",
@@ -342,7 +345,7 @@ public final class GuiasPantallas {
                                             + "Si no hay en el almacén, el botón dice «Comprar…»: primero se compra "
                                             + "y después se surte."),
                             p("mdi2c-call-split", "Si no alcanza para todas",
-                              "En «En el almacén» sale cuánto le toca a cada tienda, según lo que pidió. Si le mandas menos, lo que falta se vuelve a pedir."),
+                              "En «En el almacén» sale cuánto le toca a cada tienda, según lo que pidió. Si le mandas menos, te pregunta por lo que falta: «Dejarlo pedido» o «Ya no hace falta», con su motivo."),
                             p("mdi2p-playlist-check", "Todo lo que pide una sucursal",
                                     "Cuando una sucursal pide varios productos, arriba de la lista sale "
                                             + "un botón con su nombre para surtirle todo de una vez."),
@@ -398,7 +401,7 @@ public final class GuiasPantallas {
                                             + "se toca, y antes de guardar ves qué va a cambiar."),
                             p("mdi2t-tag-outline", "Cambiar un precio",
                                     "Toca el producto y pulsa «Cambiar precio…». La caja lo cobra desde la "
-                                            + "siguiente venta, también en lo que ya tenía."),
+                                            + "siguiente venta, también en lo que ya tenía. Te pide por qué cambió y queda anotado."),
                             p("mdi2m-magnify", "Busca y filtra",
                                     "Escribe o escanea un producto, o elige una sucursal o un estado "
                                             + "(agotados, en su mínimo, sin surtir…). Toca un renglón para ver su "
@@ -557,8 +560,8 @@ public final class GuiasPantallas {
                             p("mdi2f-file-document-outline", "«Notas pendientes»",
                                     "Cada surtido sin pagar y cuántos días lleva. Lo que paga la tienda se va primero a la nota más vieja. Lo que mandaste «De contado» también sale aquí hasta que confirmes el pago."),
                             p("mdi2h-history", "Sus movimientos",
-                                    "Toca una sucursal para ver cada surtido, abono y nota de crédito. Con «Excel» te llevas su "
-                                            + "cuenta en un archivo.")))),
+                                    "Toca una sucursal para ver cada surtido, abono y nota de crédito. Con «PDF» sacas su "
+                                            + "cuenta para imprimirla o mandársela; con «Excel», para hacer cuentas.")))),
 
             Map.entry("gastos", new Guia("Gastos",
                     "Aquí anotas lo que se paga en cada sucursal: renta, luz, sueldos extra, transporte. Se "
@@ -595,8 +598,8 @@ public final class GuiasPantallas {
                             p("mdi2r-receipt", "«Ver ticket»",
                                     "Abre el ticket completo de la venta: qué se vendió, cuánto y cómo pagaron. Puedes "
                                             + "volver a imprimirlo."),
-                            p("mdi2f-file-excel-outline", "Pásalo a Excel",
-                                    "El botón de Excel guarda la lista como la estás viendo y te deja abrirla o pasarla a una USB.")))),
+                            p("mdi2f-file-excel-outline", "Pásalo a Excel o PDF",
+                                    "Sacan la lista como la estás viendo, con sus filtros. «PDF» es para imprimir o mandar; «Excel», para sumar y hacer cuentas. Están en casi todas las listas.")))),
 
             Map.entry("cortes", new Guia("Cortes de caja",
                     "Aquí ves los cierres de caja de cada turno: cuánto se vendió, cuánto efectivo debía haber "

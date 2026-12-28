@@ -16,11 +16,14 @@ import java.util.stream.Collectors;
 public final class TicketTexto {
 
     public static final int ANCHO = 40;
+    /** Las que caben en un renglón con letra grande: ocupan lo mismo que las {@link #ANCHO} normales. */
+    public static final int ANCHO_GRANDE = 30;
+    static final String SEPARADOR = "-".repeat(ANCHO);
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String NEGOCIO = "CREMERÍA";
 
-    /** Qué tanto debe resaltar una línea al imprimirse (en pantalla todas se ven igual). */
-    public enum Enfasis { NORMAL, DESTACADO }
+    /** Qué tanto resalta una línea, en papel y en pantalla: normal, en negritas o en negritas y más grande. */
+    public enum Enfasis { NORMAL, DESTACADO, GRANDE }
 
     /** Una línea del ticket ya formateada, con su énfasis para la impresión. */
     public record Linea(String texto, Enfasis enfasis) {
@@ -39,7 +42,7 @@ public final class TicketTexto {
 
     private static Renglones construirVenta(Ticket t) {
         Renglones out = new Renglones();
-        out.centrar(NEGOCIO, Enfasis.DESTACADO);
+        out.centrar(NEGOCIO, Enfasis.GRANDE);
         out.centrar(t.sucursal(), Enfasis.DESTACADO);
         out.separador();
         out.agregar("Folio:  " + t.folio());
@@ -52,7 +55,7 @@ public final class TicketTexto {
         out.separador();
         for (Ticket.Renglon r : t.renglones()) {
             for (String linea : ajustar(r.descripcion(), ANCHO)) {
-                out.agregar(linea);
+                out.agregar(linea, Enfasis.DESTACADO);
             }
             String detalle = "  " + r.unidad().formatear(r.cantidad()) + " x "
                     + Dinero.formatear(r.precioCentavos()) + (r.unidad() == Unidad.KG ? "/kg" : "")
@@ -61,7 +64,7 @@ public final class TicketTexto {
             out.ambos(detalle, Dinero.formatear(r.importeCentavos()));
         }
         out.separador();
-        out.ambos("TOTAL", Dinero.formatear(t.totalCentavos()), Enfasis.DESTACADO);
+        out.ambos("TOTAL", Dinero.formatear(t.totalCentavos()), Enfasis.GRANDE);
         for (Ticket.PagoTicket p : t.pagos()) {
             out.ambos(p.metodo().nombre(), Dinero.formatear(p.recibidoCentavos()));
             if (p.referencia() != null && !p.referencia().isBlank()) {
@@ -119,7 +122,7 @@ public final class TicketTexto {
     private static Renglones construirCorte(ResumenTurno r, long contado, String sucursal, Instant cierre,
                                             String notas, String realizadoPor, boolean ciego) {
         Renglones out = new Renglones();
-        out.centrar(NEGOCIO, Enfasis.DESTACADO);
+        out.centrar(NEGOCIO, Enfasis.GRANDE);
         out.centrar(sucursal, Enfasis.DESTACADO);
         out.centrar("CORTE DE CAJA", Enfasis.DESTACADO);
         out.separador();
@@ -164,7 +167,7 @@ public final class TicketTexto {
     private static Renglones construirSurtido(com.cremerias.puntoventa.service.admin.SurtidoService.Detalle d) {
         var r = d.resumen();
         Renglones out = new Renglones();
-        out.centrar(NEGOCIO, Enfasis.DESTACADO);
+        out.centrar(NEGOCIO, Enfasis.GRANDE);
         out.centrar("ALMACÉN CENTRAL", Enfasis.DESTACADO);
         out.centrar("SURTIDO A SUCURSAL", Enfasis.DESTACADO);
         out.separador();
@@ -185,7 +188,7 @@ public final class TicketTexto {
         out.separador();
         for (var l : d.lineas()) {
             for (String linea : ajustar(l.producto(), ANCHO)) {
-                out.agregar(linea);
+                out.agregar(linea, Enfasis.DESTACADO);
             }
             out.ambos("  " + com.cremerias.puntoventa.util.Cantidades.formatear(l.unidad(), l.cantidad()),
                     Dinero.formatear(l.costoCentavos()));
@@ -226,7 +229,7 @@ public final class TicketTexto {
 
     private static Renglones construirAbono(com.cremerias.puntoventa.service.admin.CreditoService.Abono a) {
         Renglones out = new Renglones();
-        out.centrar(NEGOCIO, Enfasis.DESTACADO);
+        out.centrar(NEGOCIO, Enfasis.GRANDE);
         out.centrar("ALMACÉN CENTRAL", Enfasis.DESTACADO);
         out.centrar("ABONO A CRÉDITO", Enfasis.DESTACADO);
         out.separador();
@@ -236,7 +239,7 @@ public final class TicketTexto {
         out.agregar("Recibió:  " + a.usuario());
         out.separador();
         out.ambos("Saldo anterior", Dinero.saldo(a.saldoAnterior()));
-        out.ambos("ABONO", Dinero.formatear(a.montoCentavos()), Enfasis.DESTACADO);
+        out.ambos("ABONO", Dinero.formatear(a.montoCentavos()), Enfasis.GRANDE);
         out.ambos("Saldo nuevo", Dinero.saldo(a.saldoNuevo()), Enfasis.DESTACADO);
         if (a.nota() != null && !a.nota().isBlank()) {
             out.separador();
@@ -255,7 +258,7 @@ public final class TicketTexto {
     public static List<Linea> lineasPagoAlmacen(String folio, Instant fecha, String sucursal, String entrega,
                                                 String autoriza, long montoCentavos) {
         Renglones out = new Renglones();
-        out.centrar(NEGOCIO, Enfasis.DESTACADO);
+        out.centrar(NEGOCIO, Enfasis.GRANDE);
         out.centrar("PAGO AL ALMACÉN", Enfasis.DESTACADO);
         out.separador();
         out.agregar("Folio:    " + folio);
@@ -267,7 +270,7 @@ public final class TicketTexto {
             }
         }
         out.separador();
-        out.ambos("ENTREGADO", Dinero.formatear(montoCentavos), Enfasis.DESTACADO);
+        out.ambos("ENTREGADO", Dinero.formatear(montoCentavos), Enfasis.GRANDE);
         out.separador();
         ajustar("La deuda baja cuando la sede confirme que lo recibió.", ANCHO).forEach(out::agregar);
         out.agregar("");
@@ -285,7 +288,7 @@ public final class TicketTexto {
     public static List<Linea> lineasDevolucion(com.cremerias.puntoventa.service.DevolucionService.Resultado d,
                                                String sucursal) {
         Renglones out = new Renglones();
-        out.centrar(NEGOCIO, Enfasis.DESTACADO);
+        out.centrar(NEGOCIO, Enfasis.GRANDE);
         if (sucursal != null) {
             out.centrar(sucursal, Enfasis.DESTACADO);
         }
@@ -302,13 +305,13 @@ public final class TicketTexto {
         out.separador();
         for (com.cremerias.puntoventa.service.DevolucionService.Resultado.Renglon r : d.renglones()) {
             for (String linea : ajustar(r.descripcion(), ANCHO)) {
-                out.agregar(linea);
+                out.agregar(linea, Enfasis.DESTACADO);
             }
             out.ambos("  " + r.unidad().formatear(r.cantidad()) + " · " + r.estado().corto().toLowerCase(),
                     Dinero.formatear(r.importeCentavos()));
         }
         out.separador();
-        out.ambos("REEMBOLSO", Dinero.formatear(d.reembolsoCentavos()), Enfasis.DESTACADO);
+        out.ambos("REEMBOLSO", Dinero.formatear(d.reembolsoCentavos()), Enfasis.GRANDE);
         out.agregar("Forma: " + d.metodo().nombre());
         for (String linea : ajustar("Motivo: " + d.motivo(), ANCHO)) {
             out.agregar(linea);
@@ -357,7 +360,7 @@ public final class TicketTexto {
         }
 
         void separador() {
-            agregar("-".repeat(ANCHO));
+            agregar(SEPARADOR);
         }
 
         void centrar(String texto) {
@@ -365,7 +368,7 @@ public final class TicketTexto {
         }
 
         void centrar(String texto, Enfasis enfasis) {
-            int espacios = Math.max(0, (ANCHO - texto.length()) / 2);
+            int espacios = Math.max(0, (ancho(enfasis) - texto.length()) / 2);
             agregar(" ".repeat(espacios) + texto, enfasis);
         }
 
@@ -374,13 +377,18 @@ public final class TicketTexto {
         }
 
         void ambos(String izquierda, String derecha, Enfasis enfasis) {
-            int espacios = ANCHO - izquierda.length() - derecha.length();
+            int ancho = ancho(enfasis);
+            int espacios = ancho - izquierda.length() - derecha.length();
             if (espacios < 1) {
                 agregar(izquierda, enfasis);
-                agregar(" ".repeat(Math.max(0, ANCHO - derecha.length())) + derecha, enfasis);
+                agregar(" ".repeat(Math.max(0, ancho - derecha.length())) + derecha, enfasis);
             } else {
                 agregar(izquierda + " ".repeat(espacios) + derecha, enfasis);
             }
+        }
+
+        private static int ancho(Enfasis enfasis) {
+            return enfasis == Enfasis.GRANDE ? ANCHO_GRANDE : ANCHO;
         }
 
         List<Linea> lineas() {

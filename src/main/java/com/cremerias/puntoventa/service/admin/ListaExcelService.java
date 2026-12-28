@@ -38,6 +38,7 @@ public class ListaExcelService {
             "Precio nuevo", "Se cuenta en", "Mínimo de ahora", "Mínimo nuevo", "Máximo de ahora", "Máximo nuevo");
     /** Nombres: «100» o «1.50» no deben volverse números. */
     public static final Set<Integer> COLUMNAS_DE_TEXTO = Set.of(0, 1, 2);
+    public static final Set<Integer> PARA_LLENAR = Set.of(5, 8, 10);
     /** Un cambio así casi siempre es un cero de más o un punto que faltó. */
     private static final int VECES_RARO = 5;
 
@@ -168,11 +169,18 @@ public class ListaExcelService {
                 (int) grupos.stream().map(g -> g.sucursal().id()).distinct().count(), List.copyOf(grupos));
     }
 
-    /** Guarda todo o nada. Si algo cambió desde que se revisó, no toca nada y lo dice. */
-    public Resultado guardar(Revision r, Usuario quien) {
+    /**
+     * Guarda todo o nada. Si algo cambió desde que se revisó, no toca nada y lo dice.
+     *
+     * @param motivo por qué cambian los precios; no hace falta si solo cambian mínimos y máximos
+     */
+    public Resultado guardar(Revision r, String motivo, Usuario quien) {
         Permisos.exigirAdministrador(quien, "cambiar precios, mínimos y máximos");
         if (r.grupos().isEmpty()) {
             throw new IllegalArgumentException("No hay cambios que guardar.");
+        }
+        if (r.precios() > 0) {
+            PrecioEnTiendaService.exigirMotivo(motivo);
         }
         return database.enTransaccionInmediata(c -> {
             Map<String, Map<String, Long>> ahora = new HashMap<>();
@@ -187,7 +195,7 @@ public class ListaExcelService {
                                     + " en " + g.sucursal().nombre() + ". No se guardó nada: elige tu archivo otra vez.");
                         }
                     }
-                    precios.cambiar(c, g.producto(), g.sucursal(), g.precios(), quien);
+                    precios.cambiar(c, g.producto(), g.sucursal(), g.precios(), motivo, quien);
                 }
                 if (g.limite() != null) {
                     porTienda.computeIfAbsent(g.sucursal(), k -> new ArrayList<>()).add(g.limite());
@@ -374,17 +382,21 @@ public class ListaExcelService {
     }
 
     private static long centavos(String texto) {
-        BigDecimal n = numero(texto, "El precio").setScale(2, RoundingMode.HALF_UP);
+        return centavos(texto, "El precio");
+    }
+
+    static long centavos(String texto, String que) {
+        BigDecimal n = numero(texto, que).setScale(2, RoundingMode.HALF_UP);
         if (n.signum() <= 0) {
-            throw new IllegalArgumentException("El precio debe ser mayor a cero.");
+            throw new IllegalArgumentException(que + " debe ser mayor a cero.");
         }
         if (n.compareTo(new BigDecimal("1000000")) >= 0) {
-            throw new IllegalArgumentException("El precio es demasiado alto: " + texto + ".");
+            throw new IllegalArgumentException(que + " es demasiado alto: " + texto + ".");
         }
         return n.movePointRight(2).longValueExact();
     }
 
-    private static BigDecimal cantidad(Unidad unidad, String texto, String que) {
+    static BigDecimal cantidad(Unidad unidad, String texto, String que) {
         String limpio = texto.toLowerCase(Locale.ROOT).strip();
         boolean enKilos = unidad == Unidad.KG && limpio.matches(".*(kg|kgs|kilo|kilos)");
         String solo = limpio.replaceAll(unidad == Unidad.KG ? "\\s*(kgs?|kilos?|gramos?|grs?|g)$" : "\\s*(piezas?|pzas?|pz)$", "");
@@ -411,7 +423,7 @@ public class ListaExcelService {
         return new BigDecimal(sinMiles);
     }
 
-    private static String pesos(long centavos) {
+    static String pesos(long centavos) {
         return BigDecimal.valueOf(centavos, 2).toPlainString();
     }
 }

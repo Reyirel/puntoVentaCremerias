@@ -9,10 +9,12 @@ import com.cremerias.puntoventa.service.admin.LecturaCodigo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
+import com.cremerias.puntoventa.ui.componentes.CampoMotivo;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoTicket;
+import com.cremerias.puntoventa.ui.componentes.DialogoTexto;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.Texto;
@@ -67,25 +69,32 @@ final class DialogoSurtido {
 
     private enum Pago { EFECTIVO, CREDITO }
 
-    /** La tienda pidió más de lo que se le manda: ¿el resto se le queda pedido o ya no? */
+    /**
+     * La tienda pidió más de lo que se le manda: ¿el resto se le queda pedido o ya no?
+     *
+     * @param alElegir recibe por qué ya no se manda, o {@code null} si se le deja pedido
+     */
     private static void preguntarPorElResto(AdminContexto a, List<String> cortos,
-                                            java.util.function.Consumer<Boolean> alElegir) {
+                                            java.util.function.Consumer<String> alElegir) {
         int mas = cortos.size() - 8;
         Dialogo d = new Dialogo("¿Y lo que falta?", null, "mdi2h-help-circle-outline", Dialogo.Tono.ACENTO);
         Label texto = new Label("Mandas menos de lo que pidió la tienda:\n\n• "
                 + String.join("\n• ", cortos.stream().limit(8).toList()) + (mas > 0 ? "\n• y " + mas + " más" : "")
-                + "\n\nSi lo dejas pedido, sigue en «Lo que piden» para mandarlo después.");
+                + "\n\nSi lo dejas pedido, sigue en «Lo que piden» para mandarlo después. Si ya no hace falta, "
+                + "no se vuelve a pedir hasta que se venda más o le cambies su mínimo.");
         texto.setWrapText(true);
         texto.getStyleClass().add("dialogo-texto");
         d.setContenido(texto);
         d.agregarBoton("Regresar", null, d::cerrar, "flat");
         d.agregarBoton("Ya no hace falta", null, () -> {
             d.cerrar();
-            alElegir.accept(false);
+            DialogoTexto.motivo(a.dialogos(), "¿Por qué ya no se manda?", null, "mdi2c-close-circle-outline", "Motivo",
+                    "Ej. con eso le alcanza", "Surtir así", List.of("Con eso le alcanza", "No hay en el almacén",
+                            "Casi no se vende"), alElegir);
         });
         Button dejar = d.agregarBoton("Dejarlo pedido", null, () -> {
             d.cerrar();
-            alElegir.accept(true);
+            alElegir.accept(null);
         }, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(dejar::fire);
@@ -109,6 +118,8 @@ final class DialogoSurtido {
         Long normal;
         /** Lo que se le cobra por kilo o por pieza solo en este surtido; nulo: lo de siempre. */
         Long cobro;
+        /** Por qué se le cobra distinto. */
+        String cobroPorQue;
         final Label existencia = new Label();
         final Label costo = new Label();
         final Label detalleCosto = new Label();
@@ -181,6 +192,7 @@ final class DialogoSurtido {
             subida = null;
             revisado = false;
             cobro = null; // el precio especial era para la otra tienda
+            cobroPorQue = null;
             producto.presentaciones().stream().filter(Presentacion::activo).map(Presentacion::id)
                     .filter(id -> !anteriores.containsKey(id)).forEach(automaticos::add);
         }
@@ -1103,7 +1115,8 @@ final class DialogoSurtido {
         String[] cobroAceptado = {""};
         long[] envioAceptado = {-1};
         String[] parcialResuelto = {null};
-        boolean[] dejarElResto = {false};
+        /** Por qué ya no se manda lo que falta; nulo si se le deja pedido a la tienda. */
+        String[] porQueNoElResto = {null};
         Runnable[] surtirAhora = new Runnable[1];
         Runnable surtir = () -> {
             if (sucursal.getValue() == null) {
@@ -1218,7 +1231,7 @@ final class DialogoSurtido {
             }
             Sucursal destino = sucursal.getValue();
             List<SurtidoService.Linea> datos = enviar.stream()
-                    .map(l -> new SurtidoService.Linea(l.producto, l.base(), l.precios, l.cobro)).toList();
+                    .map(l -> new SurtidoService.Linea(l.producto, l.base(), l.precios, l.cobro, l.cobroPorQue)).toList();
             SurtidoService.FormaPago forma = pago.getValor() == Pago.CREDITO ? SurtidoService.FormaPago.CREDITO
                     : SurtidoService.FormaPago.EFECTIVO;
             String textoNotas = notas.getText();
@@ -1242,9 +1255,7 @@ final class DialogoSurtido {
                 if (ordenIds.contains(o.id())) {
                     BigDecimal va = enviar.stream().filter(l -> l.producto.id().equals(o.productoId())).map(Linea::base)
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
-                    // Si con lo que va sigue en su mínimo, lo que falta se vuelve a pedir solo: no hay nada que preguntar.
-                    if (va.compareTo(o.cantidadSugerida()) < 0
-                            && o.existencia().max(BigDecimal.ZERO).add(va).compareTo(o.minimo()) > 0) {
+                    if (va.compareTo(o.cantidadSugerida()) < 0) {
                         var unidad = com.cremerias.puntoventa.model.Unidad.valueOf(o.unidad());
                         cortos.add(o.producto() + ": pidió " + Cantidades.formatear(unidad, o.cantidadSugerida())
                                 + " y mandas " + Cantidades.formatear(unidad, va));
@@ -1254,14 +1265,16 @@ final class DialogoSurtido {
             }
             String firmaCortos = String.join("|", cortos);
             if (!cortos.isEmpty() && !firmaCortos.equals(parcialResuelto[0])) {
-                preguntarPorElResto(a, cortos, dejar -> {
+                preguntarPorElResto(a, cortos, porQue -> {
                     parcialResuelto[0] = firmaCortos;
-                    dejarElResto[0] = dejar;
+                    porQueNoElResto[0] = porQue;
                     surtirAhora[0].run();
                 });
                 return;
             }
-            List<String> dejarPedidos = !cortos.isEmpty() && dejarElResto[0] ? productosCortos : List.of();
+            String porQueNo = cortos.isEmpty() ? null : porQueNoElResto[0];
+            List<String> dejarPedidos = porQueNo == null ? productosCortos : List.of();
+            List<String> descartar = porQueNo == null ? List.of() : productosCortos;
             int extra = atendidasExtra;
             boolean[] estrenando = {false};
             // Sin camiones nadie escanea el QR: se ahorra esa ventana (sigue en el menú ⋯ del surtido).
@@ -1271,7 +1284,7 @@ final class DialogoSurtido {
                 estrenando[0] = a.admin().puestaEnMarcha().revisar().sinSurtir().stream()
                         .anyMatch(s -> s.id().equals(destino.id()));
                 return a.admin().surtidos().registrarConOrdenes(destino, forma, datos, textoNotas, quienes, a.usuario(),
-                        ordenIds, costoEnvio, dejarPedidos);
+                        ordenIds, costoEnvio, dejarPedidos, descartar, porQueNo);
             }, detalle -> {
                 d.cerrar();
                 a.avisos().exito((!aprobando ? "Surtido registrado" : ordenIds.size() > 1 ? ordenIds.size()
@@ -1463,7 +1476,15 @@ final class DialogoSurtido {
         Formulario.Campo campoCobro = Formulario.opcional("Lo que le cobras a la tienda, " + porCada, cobro)
                 .ayuda((siempre == null ? "" : "Lo de siempre: " + Dinero.formatear(siempre) + " " + porCada + ". ")
                         + "Si escribes otro, vale solo en este surtido. Vacío: lo de siempre.");
-        d.setContenido(Formulario.campo("Cómo se fija su precio", selectorModo), grid, ayudaModo, campoCobro);
+        CampoMotivo porQue = new CampoMotivo(List.of("Para ayudarle a vender", "Está por caducar", "Subió el costo"));
+        porQue.campo().setId("surtido-cobro-motivo");
+        porQue.campo().setText(l.cobroPorQue == null ? "" : l.cobroPorQue);
+        Formulario.Campo campoPorQue = Formulario.campo("¿Por qué le cobras distinto?", porQue);
+        porQue.campo().textProperty().addListener((o, x, y) -> campoPorQue.setError(null));
+        // Solo hace falta si se escribió otro precio.
+        campoPorQue.visibleProperty().bind(cobro.textProperty().isNotEmpty());
+        campoPorQue.managedProperty().bind(campoPorQue.visibleProperty());
+        d.setContenido(Formulario.campo("Cómo se fija su precio", selectorModo), grid, ayudaModo, campoCobro, campoPorQue);
         Runnable guardar = () -> {
             Map<String, Long> nuevos = new HashMap<>();
             for (Map.Entry<String, CampoDinero> e : campos.entrySet()) {
@@ -1480,7 +1501,13 @@ final class DialogoSurtido {
                 cobro.requestFocus();
                 return;
             }
+            if (cobro.centavosOCero() > 0 && porQue.texto().isEmpty()) {
+                campoPorQue.setError("Escribe por qué, o toca uno de los de abajo.");
+                porQue.campo().requestFocus();
+                return;
+            }
             l.cobro = cobro.centavosOCero() > 0 ? cobro.centavosOCero() : null;
+            l.cobroPorQue = l.cobro == null ? null : porQue.texto();
             l.precios = nuevos;
             l.automaticos.clear(); // lo que se escribe a mano ya no se recalcula
             l.promedio = promediado.isSelected();

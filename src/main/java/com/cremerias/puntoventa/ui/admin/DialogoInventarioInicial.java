@@ -6,6 +6,8 @@ import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.service.admin.InventarioInicialService.Linea;
 import com.cremerias.puntoventa.service.admin.InventarioInicialService.Sugerencia;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
+import com.cremerias.puntoventa.service.admin.InicialExcelService;
+import com.cremerias.puntoventa.ui.componentes.ArchivoListo;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
@@ -16,8 +18,12 @@ import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
+import com.cremerias.puntoventa.util.HojaExcel;
+import com.cremerias.puntoventa.util.LectorExcel;
+import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
@@ -29,18 +35,24 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** Cargar lo que el almacén o una tienda ya tenían antes de usar el sistema. Se puede guardar por partes. */
 final class DialogoInventarioInicial {
 
     private record Datos(List<Sucursal> lugares, List<ProductoCatalogo> productos) {
     }
+
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.of("es", "MX"));
 
     private DialogoInventarioInicial() {
     }
@@ -113,7 +125,8 @@ final class DialogoInventarioInicial {
                     dibujar[0].run();
                 });
                 lista.getChildren().add(PanelDetalle.filaLista(l.producto().nombre(), "Costó "
-                                + Dinero.formatear(l.costoCentavos()) + Formatos.porUnidad(l.producto().unidad()),
+                                + Dinero.formatear(l.costoCentavos()) + Formatos.porUnidad(l.producto().unidad())
+                                + (l.caduca() == null ? "" : " · Caduca " + FECHA.format(l.caduca())),
                         Cantidades.formatear(l.producto().unidad(), l.cantidad()), quitar));
             }
             if (lineas.isEmpty()) {
@@ -217,7 +230,42 @@ final class DialogoInventarioInicial {
         cantidad.setOnAction(e -> accionAgregar.run());
         costo.setOnAction(e -> accionAgregar.run());
 
-        d.setContenido(campoLugar, Formulario.seccionSeparada("Qué hay", null, new VBox(10, producto, capturar), error, lista));
+        VBox deExcel = new VBox(6);
+        deExcel.managedProperty().bind(Bindings.isNotEmpty(deExcel.getChildren()));
+        Button bajar = Ui.boton("Bajar la lista", "mdi2d-download-outline");
+        bajar.setOnAction(e -> {
+            if (lugar.getValue() == null) {
+                campoLugar.setError("Elige dónde está la mercancía.");
+            } else {
+                bajar(a, d, lugar.getValue());
+            }
+        });
+        Button subir = Ui.boton("Subir mi archivo", "mdi2f-folder-open-outline");
+        subir.setId("inicial-subir");
+        subir.setOnAction(e -> {
+            if (lugar.getValue() == null) {
+                campoLugar.setError("Elige dónde está la mercancía.");
+                return;
+            }
+            Sucursal donde = lugar.getValue();
+            DialogoSubirProductos.elegirArchivo(d, archivo -> leer(a, d, donde, archivo, r -> {
+                if (!donde.equals(lugar.getValue())) {
+                    return; // cambió de lugar mientras se leía
+                }
+                r.lineas().forEach(l -> lineas.put(l.producto().id(), l));
+                if (!r.lineas().isEmpty()) {
+                    d.marcarCambios();
+                }
+                dibujar[0].run();
+                deExcel.getChildren().setAll(resultado(r));
+            }));
+        });
+        HBox excel = new HBox(8, bajar, subir);
+        Label ayudaExcel = Ui.texto("Baja la lista de ese lugar, escribe cuánto hay y lo que costó, y súbela. Lo que dejes "
+                + "sin cantidad no se carga.", "campo-ayuda");
+        ayudaExcel.setWrapText(true);
+        d.setContenido(campoLugar, Formulario.seccionSeparada("¿Son muchos? Con Excel", null, ayudaExcel, excel, deExcel),
+                Formulario.seccionSeparada("Qué hay", null, new VBox(10, producto, capturar), error, lista));
         Runnable guardar = () -> {
             if (SelectorProducto.pendiente(producto) || lugar.getValue() == null) {
                 accionAgregar.run();
@@ -239,5 +287,49 @@ final class DialogoInventarioInicial {
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(lugar);
         a.dialogos().mostrar(d);
+    }
+
+    private static void bajar(AdminContexto a, Dialogo d, Sucursal lugar) {
+        d.mostrarError(null);
+        Cargador.ejecutar(() -> {
+            List<List<String>> filas = a.admin().inicialExcel().lista(lugar, a.usuario());
+            if (filas.size() == 1) {
+                throw new IllegalArgumentException("No falta nada: todos tus productos ya tienen entradas en " + lugar.nombre() + ".");
+            }
+            Path archivo = ArchivoListo.nuevo("Lo que ya tenía " + lugar.nombre(), "xlsx");
+            HojaExcel.escribir(archivo, "Lo que ya tenía", filas, InicialExcelService.COLUMNAS_DE_TEXTO,
+                    InicialExcelService.PARA_LLENAR);
+            return archivo;
+        }, archivo -> ArchivoListo.mostrar(a.dialogos(), archivo, "Escribe cuánto hay de cada uno, guárdala y súbela."),
+                e -> d.mostrarError(e instanceof IllegalArgumentException ? e.getMessage()
+                        : "No se pudo guardar la lista. Revisa que haya espacio en la computadora."));
+    }
+
+    private static void leer(AdminContexto a, Dialogo d, Sucursal lugar, Path archivo,
+                             Consumer<InicialExcelService.Revision> alLeer) {
+        d.mostrarError(null);
+        Cargador.ejecutar(() -> a.admin().inicialExcel().revisar(lugar, LectorExcel.leer(archivo), a.usuario()), alLeer,
+                e -> d.mostrarError(e instanceof IllegalArgumentException ? e.getMessage()
+                        : "No se pudo abrir ese archivo. Si lo tienes abierto en Excel, ciérralo e intenta otra vez."));
+    }
+
+    private static List<Node> resultado(InicialExcelService.Revision r) {
+        int n = r.lineas().size();
+        List<Node> nodos = new ArrayList<>();
+        nodos.add(Formulario.nota(n > 0 ? "mdi2c-check-circle-outline" : "mdi2i-information-outline",
+                (n > 0 ? Texto.plural(n, "producto listo", "productos listos") + " en la lista de abajo. Falta «Guardar»."
+                        : "No hay nada nuevo que cargar en ese archivo.")
+                        + (r.yaEstaban() == 0 ? "" : " " + Texto.plural(r.yaEstaban(), "ya estaba cargado", "ya estaban cargados")
+                        + " y no se toca" + (r.yaEstaban() == 1 ? "." : "n.")), n > 0 ? "exito" : "info"));
+        for (String raro : r.raros().subList(0, Math.min(8, r.raros().size()))) {
+            nodos.add(Formulario.nota("mdi2a-alert-outline", "Revisa " + raro + ".", "aviso"));
+        }
+        if (r.raros().size() > 8) {
+            nodos.add(Ui.texto("y " + (r.raros().size() - 8) + " más por revisar.", "campo-ayuda"));
+        }
+        if (!r.problemas().isEmpty()) {
+            nodos.add(DialogoSubirProductos.problemas(r.problemas(), "por corregir. Esos no se cargan."));
+        }
+        return nodos;
     }
 }

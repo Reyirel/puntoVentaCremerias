@@ -58,11 +58,13 @@ public class PrecioEnTiendaService {
 
     /**
      * @param precios presentación → precio nuevo en centavos; solo las que cambian
+     * @param motivo  por qué cambia; queda en la bitácora junto con quién lo hizo
      * @return las sucursales donde sí cambió algo (las que nunca lo han recibido no tienen precio que cambiar)
      */
     public List<Sucursal> cambiar(ProductoCatalogo producto, List<Sucursal> sucursales, Map<String, Long> precios,
-                                  Usuario quien) {
+                                  String motivo, Usuario quien) {
         Permisos.exigirAdministrador(quien, "cambiar precios");
+        exigirMotivo(motivo);
         if (precios.isEmpty() || sucursales.isEmpty()) {
             throw new IllegalArgumentException("Escribe el precio nuevo.");
         }
@@ -72,7 +74,7 @@ public class PrecioEnTiendaService {
         return database.enTransaccionInmediata(c -> {
             List<Sucursal> cambiadas = new ArrayList<>();
             for (Sucursal s : sucursales) {
-                if (cambiar(c, producto, s, precios, quien)) {
+                if (cambiar(c, producto, s, precios, motivo, quien)) {
                     cambiadas.add(s);
                 }
             }
@@ -80,8 +82,15 @@ public class PrecioEnTiendaService {
         });
     }
 
+    static void exigirMotivo(String motivo) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("Escribe por qué cambia el precio.");
+        }
+    }
+
     /** Igual, dentro de la transacción de quien llama. @return si había algo que cambiar */
-    boolean cambiar(Connection c, ProductoCatalogo producto, Sucursal s, Map<String, Long> precios, Usuario quien)
+    boolean cambiar(Connection c, ProductoCatalogo producto, Sucursal s, Map<String, Long> precios, String motivo,
+                    Usuario quien)
             throws SQLException {
         List<String> hechos = new ArrayList<>();
         for (Presentacion p : producto.presentaciones()) {
@@ -96,7 +105,7 @@ public class PrecioEnTiendaService {
             return false;
         }
         bitacora.registrar(c, AccionBitacora.PRECIO_EN_TIENDA, quien, dispositivoId, "productos",
-                producto.id(), producto.nombre() + " en " + s.nombre() + ": " + String.join(", ", hechos));
+                producto.id(), producto.nombre() + " en " + s.nombre() + ": " + String.join(", ", hechos) + ". Motivo: " + motivo.strip());
         return true;
     }
 

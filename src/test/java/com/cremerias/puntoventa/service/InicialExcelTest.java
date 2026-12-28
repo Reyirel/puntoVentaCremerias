@@ -1,0 +1,112 @@
+package com.cremerias.puntoventa.service;
+
+import com.cremerias.puntoventa.model.ProductoCatalogo;
+import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.service.admin.InicialExcelService;
+import com.cremerias.puntoventa.util.HojaExcel;
+import com.cremerias.puntoventa.util.LectorExcel;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** «Lo que ya tenía» con Excel: ida y vuelta por un archivo de verdad. */
+class InicialExcelTest extends EscenarioBase {
+
+    private static final int CUANTO = 4;
+    private static final int COSTO = 5;
+    private static final int PRECIO = 6;
+    private static final int CADUCA = 7;
+    private InicialExcelService servicio;
+    private Sucursal norte;
+    private ProductoCatalogo leche;
+    private ProductoCatalogo queso;
+    private List<List<String>> lista;
+
+    @BeforeEach
+    void bajarLaLista() throws Exception {
+        servicio = admin.inicialExcel();
+        admin.sucursales().guardar(null, "NTE", "Norte", null, null, administrador);
+        norte = admin.sucursales().tiendas().stream().filter(s -> s.nombre().equals("Norte")).findFirst().orElseThrow();
+        leche = catalogoAdmin("Leche entera 1 L");
+        queso = catalogoAdmin("Queso Oaxaca");
+        lista = deExcel(servicio.lista(norte, administrador));
+    }
+
+    private List<List<String>> deExcel(List<List<String>> filas) throws Exception {
+        Path archivo = carpeta.resolve("inicial.xlsx");
+        HojaExcel.escribir(archivo, "Lista", filas, InicialExcelService.COLUMNAS_DE_TEXTO);
+        List<List<String>> leidas = new ArrayList<>();
+        for (List<String> f : LectorExcel.leer(archivo)) {
+            List<String> completa = new ArrayList<>(f);
+            while (completa.size() < 8) {
+                completa.add("");
+            }
+            leidas.add(completa);
+        }
+        return leidas;
+    }
+
+    private List<List<String>> de(ProductoCatalogo p) {
+        return lista.stream().filter(f -> f.get(1).equals(p.nombre())).toList();
+    }
+
+    private void llenar(ProductoCatalogo p, String cuanto, String costo, String precio) {
+        de(p).getFirst().set(CUANTO, cuanto);
+        de(p).getFirst().set(COSTO, costo);
+        de(p).forEach(f -> f.set(PRECIO, precio));
+    }
+
+    @Test
+    void seCargaLoLlenadoYSubirloOtraVezNoLoDuplica() throws Exception {
+        llenar(leche, "24", "20", "900");
+        llenar(queso, "2.5 kg", "100", "9000");
+        String fecha = String.format("15/03/%d", LocalDate.now().getYear() + 1);
+        de(queso).getFirst().set(CADUCA, fecha);
+        var r = servicio.revisar(norte, deExcel(lista), administrador);
+        assertEquals(List.of(), r.problemas());
+        assertEquals(2, r.lineas().size()); // lo que quedó sin cantidad no cuenta
+        admin.inventarioInicial().registrar(norte, r.lineas(), administrador);
+        assertEquals(2, numero("SELECT COUNT(*) FROM lotes WHERE origen = 'INICIAL' AND sucursal_id = '" + norte.id() + "'"));
+        assertEquals("2.5", consultar("SELECT cantidad_inicial FROM lotes WHERE origen = 'INICIAL' AND producto_id = '"
+                + queso.id() + "'"));
+        var otra = servicio.revisar(norte, lista, administrador);
+        assertEquals(0, otra.lineas().size());
+        assertEquals(2, otra.yaEstaban());
+        assertTrue(servicio.lista(norte, administrador).stream().noneMatch(f -> f.get(1).equals(leche.nombre())));
+    }
+
+    @Test
+    void diceQueFaltaYQueSeVeRaro() {
+        llenar(leche, "24", "", "900");
+        llenar(queso, "5", "100", "1");
+        var r = servicio.revisar(norte, lista, administrador);
+        assertEquals("Falta cuánto costó.", r.problemas().getFirst().motivo());
+        assertEquals(1, r.lineas().size());
+        assertEquals(2, r.raros().size()); // vende perdiendo y son solo 5 gramos
+    }
+
+    @Test
+    void laListaDeOtroLugarNoSeCarga() {
+        llenar(leche, "24", "20", "900");
+        assertThrows(IllegalArgumentException.class, () -> servicio.revisar(matriz, lista, administrador));
+        assertThrows(RuntimeException.class, () -> servicio.lista(norte, supervisor));
+        assertThrows(RuntimeException.class, () -> servicio.revisar(norte, lista, supervisor));
+    }
+
+    @Test
+    void unaFechaMalEscritaSeDice() {
+        llenar(leche, "24", "20", "900");
+        de(leche).getFirst().set(CADUCA, "31/02/2030");
+        assertTrue(servicio.revisar(norte, lista, administrador).problemas().getFirst().motivo().contains("31/02/2030"));
+        de(leche).getFirst().set(CADUCA, "47500"); // así la guarda Excel
+        assertEquals(LocalDate.of(2030, 1, 17), servicio.revisar(norte, lista, administrador).lineas().getFirst().caduca());
+    }
+}

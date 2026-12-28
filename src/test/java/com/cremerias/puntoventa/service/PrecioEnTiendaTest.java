@@ -30,17 +30,17 @@ class PrecioEnTiendaTest extends EscenarioBase {
         db.con(c -> c.createStatement().execute("UPDATE sync_outbox SET enviado_en = '2026-01-01T00:00:00.000Z'"));
 
         assertEquals(List.of(matriz), admin.precioEnTienda().cambiar(leche, List.of(matriz),
-                Map.of(leche.principal().id(), nuevo), administrador));
+                Map.of(leche.principal().id(), nuevo), "Subió el costo", administrador));
 
         assertEquals(nuevo, vender(turno, articulo(LECHE), "1").totalCentavos());
         assertEquals(antes, numero("SELECT MIN(total_centavos) FROM ventas"));
         assertEquals(numero("SELECT COUNT(*)" + donde(leche) + " AND x.cambiado_en IS NOT NULL"),
                 numero("SELECT COUNT(*) FROM sync_outbox WHERE tabla = 'lote_precios' AND enviado_en IS NULL"));
-        assertTrue(consultar("SELECT descripcion FROM bitacora WHERE accion = 'PRECIO_EN_TIENDA'").contains(LECHE));
+        assertTrue(consultar("SELECT descripcion FROM bitacora WHERE accion = 'PRECIO_EN_TIENDA'").contains("Motivo: Subió el costo"));
         // Lo siguiente que se surta propone el precio nuevo.
         assertEquals(nuevo, admin.surtidos().preciosSugeridos(matriz.id(), leche.id()).get(leche.principal().id()));
         // Repetirlo no cambia nada.
-        assertTrue(admin.precioEnTienda().cambiar(leche, List.of(matriz), Map.of(leche.principal().id(), nuevo),
+        assertTrue(admin.precioEnTienda().cambiar(leche, List.of(matriz), Map.of(leche.principal().id(), nuevo), "Subió el costo",
                 administrador).isEmpty());
     }
 
@@ -48,7 +48,7 @@ class PrecioEnTiendaTest extends EscenarioBase {
     void conElRelojAtrasadoElCambioNuevoQuedaDespuesDelAnterior() {
         ProductoCatalogo leche = catalogoAdmin(LECHE);
         db.con(c -> c.createStatement().execute("UPDATE lote_precios SET cambiado_en = '2099-01-01T00:00:00.000Z'"));
-        admin.precioEnTienda().cambiar(leche, List.of(matriz), Map.of(leche.principal().id(), 9900L), administrador);
+        admin.precioEnTienda().cambiar(leche, List.of(matriz), Map.of(leche.principal().id(), 9900L), "Subió el costo", administrador);
         assertEquals("2099-01-01T00:00:00.001Z", consultar("SELECT MAX(x.cambiado_en)" + donde(leche)));
     }
 
@@ -56,10 +56,12 @@ class PrecioEnTiendaTest extends EscenarioBase {
     void soloElAdministradorYNuncaEnCero() {
         ProductoCatalogo leche = catalogoAdmin(LECHE);
         String id = leche.principal().id();
-        assertThrows(RuntimeException.class, () -> admin.precioEnTienda().cambiar(leche, List.of(matriz), Map.of(id, 100L),
+        assertThrows(RuntimeException.class, () -> admin.precioEnTienda().cambiar(leche, List.of(matriz), Map.of(id, 100L), "Subió el costo",
                 supervisor));
         assertThrows(IllegalArgumentException.class, () -> admin.precioEnTienda().cambiar(leche, List.of(matriz),
-                Map.of(id, 0L), administrador));
+                Map.of(id, 0L), "Subió el costo", administrador));
+        assertThrows(IllegalArgumentException.class, () -> admin.precioEnTienda().cambiar(leche, List.of(matriz),
+                Map.of(id, 100L), " ", administrador));
         assertEquals(0, numero("SELECT COUNT(*) FROM lote_precios WHERE cambiado_en IS NOT NULL"));
         assertTrue(admin.precioEnTienda().costoMayor(leche.id(), List.of(matriz)) > 0);
     }

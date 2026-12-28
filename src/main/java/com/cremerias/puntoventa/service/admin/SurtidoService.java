@@ -78,10 +78,12 @@ public class SurtidoService {
      * Renglón a surtir: cantidad en unidad base y precio de venta por presentación (id → centavos).
      *
      * @param cobro lo que se le cobra a la tienda por kilo o por pieza solo en este surtido; null para lo de siempre
+     * @param porQue por qué se le cobra distinto; obligatorio con {@code cobro}
      */
-    public record Linea(ProductoCatalogo producto, BigDecimal cantidad, Map<String, Long> precios, Long cobro) {
+    public record Linea(ProductoCatalogo producto, BigDecimal cantidad, Map<String, Long> precios, Long cobro,
+                        String porQue) {
         public Linea(ProductoCatalogo producto, BigDecimal cantidad, Map<String, Long> precios) {
-            this(producto, cantidad, precios, null);
+            this(producto, cantidad, precios, null, null);
         }
     }
 
@@ -417,7 +419,21 @@ public class SurtidoService {
     public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
                                        LlegadaSurtidoService.Encargados encargados, Usuario quien, List<String> ordenIds,
                                        long envioCentavos, List<String> dejarPedidos) {
+        return registrarConOrdenes(sucursal, formaPago, lineas, notas, encargados, quien, ordenIds, envioCentavos,
+                dejarPedidos, List.of(), null);
+    }
+
+    /**
+     * @param descartar productos de los que se manda solo una parte y lo demás ya no se va a mandar
+     * @param porQue    por qué ya no se manda; obligatorio si hay algo que descartar
+     */
+    public Detalle registrarConOrdenes(Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
+                                       LlegadaSurtidoService.Encargados encargados, Usuario quien, List<String> ordenIds,
+                                       long envioCentavos, List<String> dejarPedidos, List<String> descartar, String porQue) {
         validar(sucursal, lineas);
+        if (!descartar.isEmpty() && (porQue == null || porQue.isBlank())) {
+            throw new IllegalArgumentException("Escribe por qué ya no se manda lo que falta.");
+        }
         if (envioCentavos < 0) {
             throw new IllegalArgumentException("El costo del envío no puede ser negativo.");
         }
@@ -429,6 +445,9 @@ public class SurtidoService {
             LlegadaSurtidoService.guardarEncargados(c, surtidoId, encargados, quien);
             for (String productoId : dejarPedidos) {
                 reabastecimiento.dejarPedido(c, sucursal.id(), productoId, quien, dispositivoId);
+            }
+            for (String productoId : descartar) {
+                reabastecimiento.descartar(c, sucursal.id(), productoId, porQue.strip(), quien, dispositivoId);
             }
             return null;
         });
@@ -450,6 +469,9 @@ public class SurtidoService {
             if (l.cobro() != null && l.cobro() <= 0) {
                 throw new IllegalArgumentException("Lo que se le cobra a la tienda por " + l.producto().nombre()
                         + " debe ser mayor a cero. Para cobrar lo de siempre, déjalo vacío.");
+            }
+            if (l.cobro() != null && (l.porQue() == null || l.porQue().isBlank())) {
+                throw new IllegalArgumentException("Escribe por qué le cobras distinto a la tienda " + l.producto().nombre() + ".");
             }
             if (!vistos.add(l.producto().id())) {
                 throw new IllegalArgumentException(l.producto().nombre() + " está dos veces: déjalo en un solo renglón.");
@@ -514,7 +536,7 @@ public class SurtidoService {
                 long importe = Math.max(1, Dinero.importe(l.cobro(), l.cantidad()));
                 especiales.add(l.producto().nombre() + " a " + Dinero.formatear(l.cobro())
                         + (l.producto().unidad() == Unidad.KG ? " por kilo" : " por pieza") + " (lo normal eran "
-                        + Dinero.formatear(interno.importeCentavos()) + " y se cobran " + Dinero.formatear(importe) + ")");
+                        + Dinero.formatear(interno.importeCentavos()) + " y se cobran " + Dinero.formatear(importe) + "). Motivo: " + l.porQue().strip());
                 interno = new PrecioInterno(importe, null);
             }
             salidasPorLinea.add(salidas);

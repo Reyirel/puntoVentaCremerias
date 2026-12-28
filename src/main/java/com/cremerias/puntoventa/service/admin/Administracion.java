@@ -41,6 +41,7 @@ public class Administracion {
     private final ClaveSatService clavesSat;
     private final PaqueteService paquetes;
     private final ListaExcelService listaExcel;
+    private final InicialExcelService inicialExcel;
     private final ControlService control;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
@@ -78,6 +79,7 @@ public class Administracion {
         this.clavesSat = new ClaveSatService(database);
         this.paquetes = new PaqueteService(database, dispositivoId, almacenId);
         this.listaExcel = new ListaExcelService(database, sucursales, precioEnTienda, limites);
+        this.inicialExcel = new InicialExcelService(productos, inventarioInicial, caducidades);
         this.reportes = new ReportesService(database, sucursales, gastos, nomina);
     }
 
@@ -146,6 +148,11 @@ public class Administracion {
 
     public SubirProductosService subirProductos() {
         return new SubirProductosService(productos, limites);
+    }
+
+    /** Lo que ya había antes de usar el sistema, con una hoja de Excel. */
+    public InicialExcelService inicialExcel() {
+        return inicialExcel;
     }
 
     /** Precios, mínimos y máximos de muchos productos con una hoja de Excel. */

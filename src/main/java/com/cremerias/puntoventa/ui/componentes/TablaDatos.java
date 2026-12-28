@@ -225,7 +225,13 @@ public class TablaDatos<T> {
 
     /** Lo mismo, solo con las columnas que se ven: en papel el ancho no sobra. */
     public List<List<String>> paraImprimir() {
-        return filas(false);
+        return filas(false).stream().map(f -> f.stream().map(TablaDatos::fechaLegible).toList()).toList();
+    }
+
+    /** «2026-12-27 11:35» → «27/12/2026 11:35». */
+    private static String fechaLegible(String v) {
+        return v.matches("\\d{4}-\\d{2}-\\d{2}( \\d{2}:\\d{2})?")
+                ? v.substring(8, 10) + "/" + v.substring(5, 7) + "/" + v.substring(0, 4) + v.substring(10) : v;
     }
 
     @SuppressWarnings("unchecked")
@@ -745,7 +751,7 @@ public class TablaDatos<T> {
         // Un importe recortado («$277.…») engaña: no se encoge de más.
         return new Columna<>(c).numero().ancho(120).minimo(96).exportar(f -> {
             Long v = centavos.apply(f);
-            return v == null ? "" : BigDecimal.valueOf(v, 2).toPlainString();
+            return v == null ? "" : Dinero.formatear(v);
         });
     }
 

@@ -396,6 +396,28 @@ class ArreglosMedianosTest extends EscenarioBase {
         assertEquals(0, pedidos(norte, leche).size());
     }
 
+    @Test
+    void loQueYaNoSeMandaNoSeVuelveAPedirHastaQueSeVenda() throws Exception {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        limites(norte, leche, 25, 30);
+        var ids = pedidos(norte, leche).stream().map(com.cremerias.puntoventa.repository.OrdenRepository.Orden::id).toList();
+        var lineas = List.of(new SurtidoService.Linea(leche, new BigDecimal("20"), precios(leche)));
+        assertThrows(IllegalArgumentException.class, () -> admin.surtidos().registrarConOrdenes(norte,
+                SurtidoService.FormaPago.CREDITO, lineas, null, null, administrador, ids, 0, List.of(), List.of(leche.id()), " "));
+        admin.surtidos().registrarConOrdenes(norte, SurtidoService.FormaPago.CREDITO, lineas, null, null, administrador, ids,
+                0, List.of(), List.of(leche.id()), "Con eso le alcanza");
+        // Quedó en 20, abajo de su mínimo de 25, y aun así no se pide otra vez.
+        assertEquals(0, pedidos(norte, leche).size());
+        assertEquals("Con eso le alcanza", consultar("SELECT motivo_rechazo FROM ordenes_reabastecimiento WHERE sucursal_id = '"
+                + norte.id() + "' AND estado = 'RECHAZADA'"));
+        limites(norte, catalogoAdmin("Refresco de cola 600 ml"), 5, 20);
+        assertEquals(0, pedidos(norte, leche).size());
+        Thread.sleep(5);
+        limites(norte, leche, 26, 31);
+        assertEquals(1, pedidos(norte, leche).size());
+    }
+
     private void surtirDe(Sucursal s, ProductoCatalogo p, String cantidad, List<String> dejarPedidos) {
         admin.surtidos().registrarConOrdenes(s, SurtidoService.FormaPago.CREDITO, List.of(new SurtidoService.Linea(p,
                 new BigDecimal(cantidad), precios(p))), null, null, administrador, pedidos(s, p).stream()

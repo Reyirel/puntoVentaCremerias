@@ -128,7 +128,7 @@ class FechasYPrecioEspecialTest extends EscenarioBase {
         Map<String, Long> precios = new HashMap<>();
         p.presentaciones().forEach(x -> precios.put(x.id(), 99900L));
         return admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO,
-                List.of(new SurtidoService.Linea(p, new BigDecimal(cantidad), precios, cobro)), null, administrador, null);
+                List.of(new SurtidoService.Linea(p, new BigDecimal(cantidad), precios, cobro, cobro == null ? null : "Para ayudarle")), null, administrador, null);
     }
 
     private void recibir(String surtidoId, String cantidad) {

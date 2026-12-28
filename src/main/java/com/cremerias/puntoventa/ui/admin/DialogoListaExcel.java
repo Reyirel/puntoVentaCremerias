@@ -5,9 +5,11 @@ import com.cremerias.puntoventa.service.admin.ListaExcelService;
 import com.cremerias.puntoventa.service.admin.ListaExcelService.Cambio;
 import com.cremerias.puntoventa.service.admin.ListaExcelService.Revision;
 import com.cremerias.puntoventa.ui.componentes.ArchivoListo;
+import com.cremerias.puntoventa.ui.componentes.CampoMotivo;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
+import com.cremerias.puntoventa.ui.componentes.DialogoTexto;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.util.HojaExcel;
@@ -99,7 +101,8 @@ final class DialogoListaExcel {
                 throw new IllegalArgumentException("Son demasiados renglones para un solo archivo. Baja una sucursal a la vez.");
             }
             Path archivo = ArchivoListo.nuevo("Precios y mínimos " + elegida.nombre(), "xlsx");
-            HojaExcel.escribir(archivo, "Precios y mínimos", filas, ListaExcelService.COLUMNAS_DE_TEXTO);
+            HojaExcel.escribir(archivo, "Precios y mínimos", filas, ListaExcelService.COLUMNAS_DE_TEXTO,
+                    ListaExcelService.PARA_LLENAR);
             return archivo;
         }, archivo -> ArchivoListo.mostrar(a.dialogos(), archivo, "Llena solo lo que cambia, guárdala y súbela."),
                 e -> d.mostrarError(e instanceof IllegalArgumentException ? e.getMessage()
@@ -169,18 +172,22 @@ final class DialogoListaExcel {
             return;
         }
         long raros = revision.cambios().stream().filter(c -> c.raro() != null).count();
-        if (raros == 0) {
-            guardar();
-            return;
+        String aviso = raros == 0 ? null
+                : (raros == 1 ? "Un cambio se ve raro: es muy grande o vende" : raros + " cambios se ven raros: son muy grandes o venden")
+                        + " en menos de lo que costó. Si está bien, guárdalo.";
+        if (revision.precios() > 0) {
+            DialogoTexto.motivo(a.dialogos(), "¿Por qué cambian los precios?", aviso, "mdi2t-tag-outline", "Motivo",
+                    "Ej. subió el proveedor", aviso == null ? "Guardar" : "Guardar así", CampoMotivo.DE_PRECIO, this::guardar);
+        } else if (aviso == null) {
+            guardar(null);
+        } else {
+            DialogoConfirmacion.mostrar(a.dialogos(), "¿Guardar así?", aviso, "Guardar así", true, () -> guardar(null));
         }
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Guardar así?",
-                (raros == 1 ? "Un cambio se ve raro: es muy grande o vende" : raros + " cambios se ven raros: son muy grandes o venden")
-                        + " en menos de lo que costó. Si está bien, guárdalo.", "Guardar así", true, this::guardar);
     }
 
-    private void guardar() {
+    private void guardar(String motivo) {
         Revision r = revision;
-        d.enviar(() -> a.admin().listaExcel().guardar(r, a.usuario()), x -> {
+        d.enviar(() -> a.admin().listaExcel().guardar(r, motivo, a.usuario()), x -> {
             d.cerrar();
             a.ctx().sincronizador().revisarAhora();
             a.refrescarContadores().run();

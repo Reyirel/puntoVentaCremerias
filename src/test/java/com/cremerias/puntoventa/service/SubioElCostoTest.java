@@ -97,7 +97,7 @@ class SubioElCostoTest extends EscenarioBase {
         surtir(150_00);
         comprar(140_00);
         surtir(150_00);
-        admin.precioEnTienda().cambiar(queso, List.of(matriz), Map.of(queso.principal().id(), 180_00L), administrador);
+        admin.precioEnTienda().cambiar(queso, List.of(matriz), Map.of(queso.principal().id(), 180_00L), "Subió el costo", administrador);
         comprar(140_00);
         assertTrue(subida().isEmpty());
     }

@@ -31,9 +31,25 @@ class HojaExcelTest {
             assertTrue(hoja.contains(">7501055300075</t>"), "un código de barras no se vuelve 7.50E+12");
             assertTrue(hoja.contains(">0012</t>"), "ni pierde sus ceros");
             assertTrue(hoja.contains(">=SUMA(A1)</t>"), "un texto nunca es una fórmula");
-            assertTrue(hoja.contains("<c r=\"B4\" s=\"2\"><v>-1234.50</v></c>"), "el dinero escrito se puede sumar");
+            assertTrue(hoja.contains("<c r=\"B4\" s=\"4\"><v>-1234.50</v></c>"), "el dinero escrito se puede sumar");
             assertTrue(hoja.contains(">$99.40 / kg</t>"));
             assertFalse(hoja.contains("r=\"C3\""), "sin dato, la celda va vacía");
+        }
+    }
+
+    @Test
+    void elReporteDiceQueEsYSusDatosSePuedenSumar() throws Exception {
+        Path archivo = carpeta.resolve("reporte.xlsx");
+        HojaExcel.reporte(archivo, "Ventas", "Del 1 al 27", List.of(List.of("Producto", "Código", "Existencia", "Total"),
+                List.of("Queso", "401", "1.5 kg", "$44.50"), List.of("Agua", "7501234000314", "50 pzas", "$1,000.00")));
+        try (ZipFile zip = new ZipFile(archivo.toFile())) {
+            for (var parte : zip.stream().toList()) {
+                DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(zip.getInputStream(parte));
+            }
+            String hoja = new String(zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).readAllBytes(), "UTF-8");
+            assertTrue(hoja.contains(">Ventas</t>") && hoja.contains(">Del 1 al 27  ·  Sacado el "));
+            assertTrue(hoja.contains("<c r=\"D6\" s=\"4\"><v>1000.00</v></c>"));
+            assertTrue(hoja.contains(">401</t>"), "la clave corta queda igual que los códigos de barras");
         }
     }
 

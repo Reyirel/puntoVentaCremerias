@@ -1348,6 +1348,11 @@
     -fx-text-fill: -texto;
 }
 
+/* Renglones alternados: la vista no se brinca de uno a otro en las tablas anchas. */
+.tabla-datos .table-row-cell:filled:odd {
+    -fx-background-color: -borde-sutil, -superficie-sutil;
+}
+
 .tabla-datos .table-row-cell:empty {
     -fx-background-color: transparent;
 }
@@ -2223,6 +2228,23 @@
     -fx-font-family: "Consolas", "Menlo", "Monospaced";
     -fx-font-size: 12.5px;
     -fx-text-fill: #111827;
+}
+
+.ticket-texto.ticket-fuerte {
+    -fx-font-weight: bold;
+}
+
+/* 30 letras miden lo mismo que 40 de las normales. */
+.ticket-texto.ticket-grande {
+    -fx-font-weight: bold;
+    -fx-font-size: 16.67px;
+}
+
+.ticket-raya {
+    -fx-min-height: 13;
+    -fx-pref-height: 13;
+    -fx-background-color: #9CA3AF;
+    -fx-background-insets: 6 0 6 0;
 }
 
 /* =====================================================================

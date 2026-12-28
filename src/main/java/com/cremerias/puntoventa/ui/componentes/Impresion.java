@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  *
  * <p>Una impresora térmica solo tiene un color (el del papel al quemarse), así que el
  * contraste se logra con negritas: lo que marca {@link TicketTexto.Enfasis#DESTACADO} sale en
- * negrita y el resto en regular, ambos en negro puro, en vez de un gris parejo y desvaído.</p>
+ * negrita (y {@code GRANDE}, además, con letra más grande) y el resto en regular, ambos en negro puro, en vez de un gris parejo y desvaído.</p>
  *
  * <p>Si aun así sale tenue (cabezal gastado, papel de baja sensibilidad o densidad baja en el
  * controlador), se puede pedir todo en negritas: es una preferencia del equipo. La densidad del
@@ -43,6 +43,8 @@ public final class Impresion {
     private static final double ANCHO_ROLLO_MM = 80;
     private static final double TOLERANCIA_ANCHO_MM = 15;
     private static final double TAMANO_FUENTE = 9;
+    /** 30 letras de este tamaño miden lo mismo que 40 de las normales. */
+    private static final double TAMANO_GRANDE = 12;
 
     private static volatile boolean todoEnNegritas;
     private static volatile Consumer<Boolean> guardarPreferencia = valor -> { };
@@ -106,6 +108,18 @@ public final class Impresion {
         double y = 0;
         double anchoMaximo = 0;
         for (TicketTexto.Linea linea : lineas) {
+            if (linea.texto().equals(TicketTexto.SEPARADOR)) {
+                // Una raya de verdad en lugar de cuarenta guiones.
+                Text ancho = new Text(linea.texto());
+                ancho.setFont(fuente(linea.enfasis()));
+                javafx.scene.shape.Line raya = new javafx.scene.shape.Line(0, y + 5, ancho.getLayoutBounds().getWidth(), y + 5);
+                raya.setStroke(Color.BLACK);
+                raya.setStrokeWidth(0.8);
+                nodos.add(raya);
+                anchoMaximo = Math.max(anchoMaximo, ancho.getLayoutBounds().getWidth());
+                y += 10;
+                continue;
+            }
             Text t = new Text(linea.texto());
             t.setFont(fuente(linea.enfasis()));
             t.setFill(Color.BLACK);
@@ -121,8 +135,9 @@ public final class Impresion {
     }
 
     private static Font fuente(TicketTexto.Enfasis enfasis) {
-        boolean negrita = todoEnNegritas || enfasis == TicketTexto.Enfasis.DESTACADO;
-        return Font.font("Monospaced", negrita ? FontWeight.BOLD : FontWeight.NORMAL, TAMANO_FUENTE);
+        boolean negrita = todoEnNegritas || enfasis != TicketTexto.Enfasis.NORMAL;
+        return Font.font("Monospaced", negrita ? FontWeight.BOLD : FontWeight.NORMAL,
+                enfasis == TicketTexto.Enfasis.GRANDE ? TAMANO_GRANDE : TAMANO_FUENTE);
     }
 
     /** Busca, entre los papeles que reporta la impresora, el más parecido al rollo térmico de

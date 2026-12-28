@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.service.InventarioSucursalService.FilaDetallada;
 import com.cremerias.puntoventa.service.InventarioSucursalService.Precio;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
+import com.cremerias.puntoventa.ui.componentes.CampoMotivo;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
@@ -52,6 +53,11 @@ final class DialogoPrecioEnTienda {
         if (todas.size() > 1) {
             contenido.add(enTodas);
         }
+        CampoMotivo motivo = new CampoMotivo(CampoMotivo.DE_PRECIO);
+        motivo.campo().setId("precio-motivo");
+        Formulario.Campo marcoMotivo = Formulario.campo("¿Por qué cambia?", motivo);
+        motivo.campo().textProperty().addListener((o, x, y) -> marcoMotivo.setError(null));
+        contenido.add(marcoMotivo);
         contenido.add(Ui.texto("Vale para todo lo que ya tiene, desde la siguiente venta. Lo ya cobrado no cambia.",
                 "campo-ayuda"));
         d.setContenido(contenido.toArray(Node[]::new));
@@ -75,6 +81,11 @@ final class DialogoPrecioEnTienda {
                 d.mostrarError("Es el mismo precio que ya tiene. Escribe el nuevo.");
                 return;
             }
+            if (motivo.texto().isEmpty()) {
+                marcoMotivo.setError("Escribe por qué, o toca uno de los de abajo.");
+                motivo.campo().requestFocus();
+                return;
+            }
             Precio raro = campos.entrySet().stream().filter(e -> e.getKey().precioCentavos() > 0
                     && e.getValue().centavosOCero() >= e.getKey().precioCentavos() * 5).map(Map.Entry::getKey).findFirst()
                     .orElse(null);
@@ -89,12 +100,12 @@ final class DialogoPrecioEnTienda {
             d.enviar(() -> SurtidoService.bajoCosto(p, nuevos, a.admin().precioEnTienda().costoMayor(p.id(), donde)),
                     pierde -> {
                         if (pierde.isEmpty()) {
-                            aplicar(a, d, p, donde, nuevos, alTerminar);
+                            aplicar(a, d, p, donde, nuevos, motivo.texto(), alTerminar);
                         } else {
                             d.marcarCambios(); // lo escrito sigue sin guardar
                             DialogoConfirmacion.mostrar(a.dialogos(), "¿Vender en menos de lo que costó?",
                                     "Con este precio pierdes dinero:\n\n• " + String.join("\n• ", pierde), "Cambiarlo así",
-                                    true, () -> aplicar(a, d, p, donde, nuevos, alTerminar));
+                                    true, () -> aplicar(a, d, p, donde, nuevos, motivo.texto(), alTerminar));
                         }
                     });
         };
@@ -109,8 +120,8 @@ final class DialogoPrecioEnTienda {
     }
 
     private static void aplicar(AdminContexto a, Dialogo d, ProductoCatalogo p, List<Sucursal> donde,
-                                Map<String, Long> nuevos, Runnable alTerminar) {
-        d.enviar(() -> a.admin().precioEnTienda().cambiar(p, donde, nuevos, a.usuario()), cambiadas -> {
+                                Map<String, Long> nuevos, String motivo, Runnable alTerminar) {
+        d.enviar(() -> a.admin().precioEnTienda().cambiar(p, donde, nuevos, motivo, a.usuario()), cambiadas -> {
             d.cerrar();
             if (cambiadas.isEmpty()) {
                 a.avisos().exito(p.nombre() + " ya tenía ese precio.");

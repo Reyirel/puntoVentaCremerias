@@ -61,14 +61,19 @@ public class VentaService {
     public record Renglon(Producto producto, BigDecimal cantidad) {
     }
 
-    /** Producto del que se pide más de lo que hay en la sucursal (cantidades en unidad base). */
+    /**
+     * Producto del que se pide más de lo que hay en la sucursal (cantidades en unidad base).
+     *
+     * @param alcanza lo más que se puede vender, ya escrito como lo ve el cajero; {@code null} si es todo lo que hay
+     */
     public record Faltante(String productoId, String nombre, Unidad unidadBase, BigDecimal existencia,
-                           BigDecimal pedida) {
+                           BigDecimal pedida, String alcanza) {
 
         public String mensaje() {
             return existencia.signum() <= 0
                     ? nombre + " ya no tiene existencia"
-                    : "De " + nombre + " solo hay " + cantidad(existencia) + " y se piden " + cantidad(pedida);
+                    : "De " + nombre + " solo hay " + cantidad(existencia) + " y se piden " + cantidad(pedida)
+                    + (alcanza == null ? "" : ": " + alcanza);
         }
 
         private String cantidad(BigDecimal base) {
@@ -151,10 +156,40 @@ public class VentaService {
             Producto p = presentacion.get(productoId);
             BigDecimal hay = existenciaDe.apply(p).max(BigDecimal.ZERO);
             if (base.compareTo(hay) > 0) {
-                faltan.add(new Faltante(productoId, p.nombre(), p.unidadBase(), hay, base));
+                // Lo que llevan las otras presentaciones ya está apartado: se dice cuánto cabe de esta.
+                BigDecimal otras = renglones.stream()
+                        .filter(r -> r.producto().productoId().equals(productoId) && !r.producto().id().equals(p.id()))
+                        .map(r -> consumo(r.producto(), r.cantidad())).reduce(BigDecimal.ZERO, BigDecimal::add);
+                faltan.add(new Faltante(productoId, p.nombre(), p.unidadBase(), hay, base,
+                        alcanza(p, hay, hay.subtract(otras).max(BigDecimal.ZERO))));
             }
         });
         return faltan;
+    }
+
+    /** Con merma o en cajas, lo que hay no es lo que se puede vender: se dice cuánto sí. */
+    private static String alcanza(Producto p, BigDecimal hay, BigDecimal libre) {
+        BigDecimal maximo = queAlcanza(p, libre);
+        if (hay.signum() <= 0 || maximo.multiply(p.factor()).compareTo(hay) == 0) {
+            return null;
+        }
+        if (maximo.signum() <= 0) {
+            return "no alcanza para esta presentación";
+        }
+        return "alcanza para " + p.unidad().formatear(maximo) + (p.mermaPct().signum() > 0 ? ", contando su merma" : "");
+    }
+
+    /** La cantidad más grande de esta presentación que cabe, con su merma, en lo que hay. */
+    private static BigDecimal queAlcanza(Producto p, BigDecimal hay) {
+        int decimales = p.unidad() == Unidad.KG ? 3 : 0;
+        BigDecimal paso = BigDecimal.ONE.movePointLeft(decimales);
+        BigDecimal porUnidad = consumo(p, BigDecimal.ONE);
+        BigDecimal cantidad = porUnidad.signum() <= 0 ? BigDecimal.ZERO
+                : hay.divide(porUnidad, decimales, RoundingMode.FLOOR);
+        while (cantidad.signum() > 0 && consumo(p, cantidad).compareTo(hay) > 0) {
+            cantidad = cantidad.subtract(paso);
+        }
+        return cantidad.max(BigDecimal.ZERO);
     }
 
     /**
@@ -170,15 +205,7 @@ public class VentaService {
             BigDecimal hay = queda.computeIfAbsent(p.productoId(), k -> existenciaDe.apply(p).max(BigDecimal.ZERO));
             BigDecimal cantidad = r.cantidad();
             if (consumo(p, cantidad).compareTo(hay) > 0) {
-                int decimales = p.unidad() == Unidad.KG ? 3 : 0;
-                BigDecimal paso = BigDecimal.ONE.movePointLeft(decimales);
-                BigDecimal porUnidad = consumo(p, BigDecimal.ONE);
-                cantidad = porUnidad.signum() <= 0 ? BigDecimal.ZERO
-                        : hay.divide(porUnidad, decimales, RoundingMode.FLOOR);
-                while (cantidad.signum() > 0 && consumo(p, cantidad).compareTo(hay) > 0) {
-                    cantidad = cantidad.subtract(paso);
-                }
-                cantidad = cantidad.max(BigDecimal.ZERO);
+                cantidad = queAlcanza(p, hay);
             }
             queda.put(p.productoId(), hay.subtract(consumo(p, cantidad)));
             cantidades.add(cantidad);
@@ -406,7 +433,7 @@ public class VentaService {
         }
         if (restante.signum() > 0) {
             throw new ExistenciaInsuficienteException(List.of(new Faltante(p.productoId(), p.nombre(), p.unidadBase(),
-                    BigDecimal.ZERO, merma)));
+                    BigDecimal.ZERO, merma, null)));
         }
         String motivo = "Merma de " + p.nombre() + " (" + Cantidades.formatear(p.unidadBase(), merma)
                 + ") al vender en " + folioVenta;

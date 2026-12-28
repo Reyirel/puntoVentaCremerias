@@ -487,7 +487,6 @@ public class ProductosSucursalPagina extends Pagina {
         });
         long valor = tabla.visibles().stream().mapToLong(FilaDetallada::valorInventarioCentavos).sum();
         barra.exportar(tabla, "Productos por sucursal");
-        barra.imprimir(Formatos.fechaHoy());
         barra.setResultados(cuantos() + " · " + Dinero.formatear(valor));
     }
 

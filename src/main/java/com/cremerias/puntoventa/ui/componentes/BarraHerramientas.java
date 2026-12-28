@@ -45,6 +45,9 @@ public class BarraHerramientas extends VBox {
     private final FlowPane adicionales = new FlowPane();
     private final FlowPane activos = new FlowPane();
     private final Label resultados = new Label();
+    private static final java.time.format.DateTimeFormatter DIA = java.time.format.DateTimeFormatter.ofPattern("d/MM/yyyy");
+    /** Controles sueltos (fechas, sucursal…) que dicen de qué es la tabla. */
+    private final List<Node> contexto = new ArrayList<>();
     private final List<Filtro> filtros = new ArrayList<>();
     private final Label contadorAdicionales = new Label();
     private ToggleButton masFiltros;
@@ -52,8 +55,6 @@ public class BarraHerramientas extends VBox {
     private Runnable alCambiar = () -> { };
     private boolean limpiando;
     private Button botonExportar;
-    private Button botonImprimir;
-    private String detalleImpreso = "";
     private TablaDatos<?> tablaExportar;
     private String nombreExportar = "tabla";
 
@@ -155,6 +156,7 @@ public class BarraHerramientas extends VBox {
     /** Control libre en la barra (segmentado, fechas...) sin etiqueta de filtro activo. */
     public void agregar(Node control) {
         izquierda.getChildren().add(control);
+        contexto.add(control);
     }
 
     /**
@@ -173,45 +175,58 @@ public class BarraHerramientas extends VBox {
         botonExportar.setAccessibleText("Exportar a Excel");
         botonExportar.setTooltip(new javafx.scene.control.Tooltip("Exportar a Excel lo que se ve en la tabla (con los filtros aplicados)"));
         botonExportar.setOnAction(e -> exportarAhora());
-        agregarDerecha(botonExportar);
+        Button pdf = new Button("PDF", new FontIcon("mdi2f-file-pdf-box"));
+        pdf.getStyleClass().addAll("flat", "small");
+        pdf.setAccessibleText("Guardar en PDF o imprimir");
+        pdf.setTooltip(new Tooltip("Guardar en PDF o imprimir lo que se ve en la tabla (con los filtros aplicados)"));
+        pdf.setOnAction(e -> pdf(this, tablaExportar, nombreExportar, detalle()));
+        HBox botones = new HBox(botonExportar, pdf);
+        botones.setAlignment(Pos.CENTER_RIGHT);
+        agregarDerecha(botones);
     }
 
-    /** Botón para imprimir en hojas la misma tabla que se exporta. Se puede llamar varias veces. */
-    public void imprimir(String detalle) {
-        detalleImpreso = detalle;
-        if (botonImprimir != null) {
-            return;
+    /** De qué es lo que se ve: el periodo, los filtros y cuántos son. Sin esto, la hoja suelta no dice nada. */
+    private String detalle() {
+        List<String> partes = new ArrayList<>();
+        contexto.stream().filter(Node::isVisible).map(BarraHerramientas::elegido).filter(t -> !t.isBlank()).forEach(partes::add);
+        filtros.stream().filter(f -> f.activo().getAsBoolean())
+                .forEach(f -> partes.add(f.nombre().isBlank() ? f.valor().get() : f.nombre() + ": " + f.valor().get()));
+        if (!resultados.getText().isBlank()) {
+            partes.add(resultados.getText());
         }
-        botonImprimir = new Button("Imprimir", new FontIcon("mdi2p-printer-outline"));
-        botonImprimir.getStyleClass().addAll("flat", "small");
-        botonImprimir.setTooltip(new Tooltip("Imprimir en hojas lo que se ve en la tabla (con los filtros aplicados)"));
-        botonImprimir.setOnAction(e -> imprimirAhora());
-        agregarDerecha(botonImprimir);
+        return String.join("  ·  ", partes);
     }
 
-    private void imprimirAhora() {
-        Avisos avisos = Avisos.de(this).orElse(null);
-        if (tablaExportar == null || !tablaExportar.exportable()) {
-            if (avisos != null) {
-                avisos.info("No hay nada que imprimir con estos filtros.");
-            }
-            return;
+    /** Lo elegido en un control de la barra: «27/12/2026», «Del 1/12/2026 al 27/12/2026», «Cremería Centro». */
+    @SuppressWarnings("unchecked")
+    private static String elegido(Node control) {
+        if (control instanceof ComboBox<?> c) {
+            ComboBox<Object> combo = (ComboBox<Object>) c;
+            return combo.getValue() == null ? "" : combo.getConverter() == null ? combo.getValue().toString()
+                    : combo.getConverter().toString(combo.getValue());
         }
-        String error = ListaImpresa.imprimir(nombreExportar, detalleImpreso, tablaExportar.paraImprimir(),
-                getScene().getWindow());
-        if (error != null && !error.isEmpty() && avisos != null) {
-            avisos.error(error);
-        } else if (error == null && avisos != null) {
-            avisos.exito("Se mandó a imprimir.");
+        if (control instanceof ToggleButton t) {
+            return t.isSelected() ? t.getText() == null ? "" : t.getText() : "";
         }
+        if (!(control instanceof javafx.scene.layout.Pane p)) {
+            return "";
+        }
+        List<java.time.LocalDate> fechas = p.getChildren().stream().filter(javafx.scene.control.DatePicker.class::isInstance)
+                .map(n -> ((javafx.scene.control.DatePicker) n).getValue()).filter(Objects::nonNull).toList();
+        if (!fechas.isEmpty()) {
+            String desde = DIA.format(fechas.getFirst());
+            String hasta = DIA.format(fechas.getLast());
+            return desde.equals(hasta) ? desde : "Del " + desde + " al " + hasta;
+        }
+        return String.join(" ", p.getChildren().stream().map(BarraHerramientas::elegido).filter(t -> !t.isBlank()).toList());
     }
 
     private void exportarAhora() {
-        exportar(this, tablaExportar, nombreExportar);
+        exportar(this, tablaExportar, nombreExportar, detalle());
     }
 
     /** Lo mismo que el botón «Excel» de la barra, para una tabla que no tiene barra. */
-    public static void exportar(Node desde, TablaDatos<?> tabla, String nombre) {
+    public static void exportar(Node desde, TablaDatos<?> tabla, String nombre, String detalle) {
         Avisos avisos = Avisos.de(desde).orElse(null);
         if (tabla == null || !tabla.exportable()) {
             if (avisos != null) {
@@ -223,11 +238,34 @@ public class BarraHerramientas extends VBox {
         String que = nombre + " · " + Texto.plural(tabla.mostrados(), "fila", "filas");
         Cargador.ejecutar(() -> {
             java.nio.file.Path archivo = ArchivoListo.nuevo(nombre, "xlsx");
-            com.cremerias.puntoventa.util.HojaExcel.escribir(archivo, nombre, filas);
+            com.cremerias.puntoventa.util.HojaExcel.reporte(archivo, nombre, detalle, filas);
             return archivo;
         }, archivo -> Dialogos.de(desde).ifPresent(d -> ArchivoListo.mostrar(d, archivo, que)), e -> {
             if (avisos != null) {
                 avisos.error("No se pudo guardar el archivo. Revisa que haya espacio en la computadora.");
+            }
+        });
+    }
+
+    /** Lo que se ve, en hojas: queda guardado en PDF y desde ahí también se imprime. */
+    public static void pdf(Node desde, TablaDatos<?> tabla, String nombre, String detalle) {
+        Avisos avisos = Avisos.de(desde).orElse(null);
+        if (tabla == null || !tabla.exportable()) {
+            if (avisos != null) {
+                avisos.info("No hay nada que sacar con estos filtros.");
+            }
+            return;
+        }
+        List<List<String>> filas = tabla.paraImprimir();
+        String que = nombre + " · " + Texto.plural(tabla.mostrados(), "fila", "filas");
+        Cargador.ejecutar(() -> {
+            java.nio.file.Path archivo = ArchivoListo.nuevo(nombre, "pdf");
+            ListaImpresa.pdf(archivo, nombre, detalle, filas);
+            return archivo;
+        }, archivo -> Dialogos.de(desde).ifPresent(d -> ArchivoListo.mostrar(d, archivo, que,
+                ventana -> ListaImpresa.imprimir(nombre, detalle, filas, ventana))), e -> {
+            if (avisos != null) {
+                avisos.error("No se pudo guardar el PDF. Revisa que haya espacio en la computadora.");
             }
         });
     }

@@ -8,6 +8,8 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import javafx.stage.Window;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileStore;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -52,9 +55,15 @@ public final class ArchivoListo {
 
     /** @param que qué trae («128 ventas») */
     public static void mostrar(Dialogos dialogos, Path archivo, String que) {
+        mostrar(dialogos, archivo, que, null);
+    }
+
+    /** @param imprimir manda a la impresora lo mismo que trae el archivo y dice el problema, si hubo; nulo si no se imprime */
+    public static void mostrar(Dialogos dialogos, Path archivo, String que, Function<Window, String> imprimir) {
+        boolean pdf = archivo.toString().endsWith(".pdf");
         Dialogo d = new Dialogo("Listo, ya está guardado", que, "mdi2c-check-circle-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(520);
-        Label nombre = new Label(archivo.getFileName().toString(), new FontIcon("mdi2f-file-excel-outline"));
+        Label nombre = new Label(archivo.getFileName().toString(), new FontIcon(pdf ? "mdi2f-file-pdf-box" : "mdi2f-file-excel-outline"));
         nombre.getStyleClass().add("celda-principal");
         nombre.setWrapText(true);
         Label donde = new Label("En " + archivo.getParent());
@@ -76,7 +85,17 @@ public final class ArchivoListo {
             }
         };
         d.agregarBoton("Cerrar", null, d::cerrar, "flat");
-        d.agregarBoton("Abrir en Excel", "mdi2m-microsoft-excel", abrir, "accent");
+        if (imprimir != null) {
+            d.agregarBoton("Imprimir", "mdi2p-printer-outline", () -> {
+                String problema = imprimir.apply(d.getScene().getWindow());
+                if (problema == null) {
+                    d.cerrar();
+                } else if (!problema.isEmpty()) {
+                    d.mostrarError(problema);
+                }
+            });
+        }
+        d.agregarBoton(pdf ? "Abrir" : "Abrir en Excel", pdf ? "mdi2f-file-pdf-box" : "mdi2m-microsoft-excel", abrir, "accent");
         d.setAlConfirmar(abrir);
         d.setAlCancelar(d::cerrar);
         dialogos.mostrar(d);
@@ -92,7 +111,8 @@ public final class ArchivoListo {
         FileChooser fc = new FileChooser();
         fc.setTitle("Guardar en otro lado");
         fc.setInitialFileName(archivo.getFileName().toString());
-        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel", "*.xlsx"));
+        fc.getExtensionFilters().add(archivo.toString().endsWith(".pdf")
+                ? new FileChooser.ExtensionFilter("PDF", "*.pdf") : new FileChooser.ExtensionFilter("Excel", "*.xlsx"));
         File destino = fc.showSaveDialog(d.getScene().getWindow());
         if (destino != null) {
             copiar(d, archivo, destino.toPath());

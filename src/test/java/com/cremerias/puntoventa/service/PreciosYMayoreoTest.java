@@ -519,5 +519,7 @@ class PreciosYMayoreoTest extends EscenarioBase {
                 List.of(new VentaService.Renglon(falso, new BigDecimal("83"))), p -> kilo.existencia());
         assertEquals(1, faltan.size());
         mismo("26.145", faltan.getFirst().pedida());
+        // 79 × 300 g con su merma son 24.885 kg; 80 ya no caben.
+        assertTrue(faltan.getFirst().mensaje().endsWith("alcanza para 79, contando su merma"), faltan.getFirst().mensaje());
     }
 }

@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-zzzzzzzzzz";
+    static final String EDICION = "2026-12-27-zzzzzzzzzzz";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -57,6 +57,10 @@ final class Novedades {
         // Pocas y que cambian el día: una lista larga nadie la lee. Lo demás está en «¿Cómo se usa?» de cada pantalla.
         return List.of(
                 guias,
+                new Novedad("mdi2f-file-pdf-box", "Listas más claras, en PDF y Excel",
+                        "Arriba de cada lista: «PDF» para imprimir o mandar, «Excel» para hacer cuentas. El ticket también se lee mejor."),
+                new Novedad("mdi2c-call-split", "Si mandas menos de lo que piden",
+                        "Te pregunta si lo que falta se queda pedido o ya no hace falta. Al cambiar un precio también te pide el motivo."),
                 new Novedad("mdi2c-cash-plus", "Mayoreo según lo que compran",
                         "En «Cambiar precios», pestaña «Mayoreo», elige «Por importe»: el precio baja desde cierta compra en pesos."),
                 new Novedad("mdi2c-calendar-range", "Comisiones con fecha",
@@ -80,7 +84,7 @@ final class Novedades {
                 new Novedad("mdi2s-scale-balance", "Quién gana",
                         "En «Indicadores», pestaña «Quién gana»: cuánto es del almacén, de cada tienda y de cada ruta."),
                 new Novedad("mdi2p-package-down", "Carga lo que ya tenías",
-                        "En «Inventario del almacén», botón «Lo que ya tenía». No cuenta como compra ni como deuda."),
+                        "En «Inventario del almacén», botón «Lo que ya tenía». No cuenta como compra ni como deuda. Si son muchos, con Excel."),
                 new Novedad("mdi2c-cash-check", "Lo que ya pagaste no cambia",
                         "En «Nómina» y «Comisiones» marca lo pagado: queda fijo aunque después cambies la meta o el premio."),
                 new Novedad("mdi2t-trending-down", "Lo perdido ya baja la ganancia",

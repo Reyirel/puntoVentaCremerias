@@ -161,7 +161,7 @@ class GuiasTareasTest {
                         // Va una vez a cada pantalla: dos pasos seguidos en la misma no la recargan.
                         assertEquals(t.pasos().stream().map(Paso::ruta).filter(r -> r != null).toList(), visitadas, t.id());
                     }
-                    List<Node> hojas = GuiaImpresa.paginas(rol, GuiasTareas.para(rol), 522, 702);
+                    List<javafx.scene.Group> hojas = GuiaImpresa.paginas(rol, GuiasTareas.para(rol), 522, 702);
                     assertTrue(hojas.size() >= 1 && hojas.size() <= 14, rol + ": " + hojas.size());
                     for (Node h : hojas) {
                         assertTrue(h.getBoundsInLocal().getMaxY() <= 703, "abajo: " + h.getBoundsInLocal());

@@ -1,6 +1,7 @@
 package com.cremerias.puntoventa.ui.tutorial;
 
 import com.cremerias.puntoventa.model.Rol;
+import com.cremerias.puntoventa.ui.componentes.ArchivoListo;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
 import com.cremerias.puntoventa.ui.componentes.Texto;
@@ -121,10 +122,13 @@ final class VentanaGuias {
 
         d.setContenido(new VBox(10, buscar, lista));
         d.agregarBoton("Imprimir las guías", "mdi2p-printer-outline", () -> {
-            String problema = GuiaImpresa.imprimir(rol, tareas, dialogos.raiz().getScene().getWindow());
-            if (problema != null && !problema.isEmpty()) {
-                d.mostrarError(problema);
-            }
+            com.cremerias.puntoventa.ui.componentes.Cargador.ejecutar(() -> {
+                java.nio.file.Path archivo = ArchivoListo.nuevo(GuiaImpresa.titulo(rol), "pdf");
+                GuiaImpresa.pdf(archivo, rol, tareas);
+                return archivo;
+            }, archivo -> ArchivoListo.mostrar(dialogos, archivo, GuiaImpresa.titulo(rol),
+                    ventana -> GuiaImpresa.imprimir(rol, tareas, ventana)),
+                    e -> d.mostrarError("No se pudieron guardar las guías. Revisa que haya espacio en la computadora."));
         }, "flat");
         d.agregarBoton("Cerrar", null, d::cerrar);
         d.setAlConfirmar(elegir);

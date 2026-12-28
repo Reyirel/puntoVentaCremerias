@@ -83,7 +83,7 @@ class ListaExcelTest extends EscenarioBase {
     void subirlaSinLlenarNoCambiaNada() throws Exception {
         Revision r = revisar();
         assertTrue(r.cambios().isEmpty() && r.problemas().isEmpty() && r.grupos().isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> servicio.guardar(r, administrador));
+        assertThrows(IllegalArgumentException.class, () -> servicio.guardar(r, "Subió el costo", administrador));
     }
 
     @Test
@@ -103,7 +103,7 @@ class ListaExcelTest extends EscenarioBase {
         assertEquals(1, r.precios());
         assertEquals(1, r.limites());
         assertEquals(antes, precios(leche)); // revisar no guarda
-        servicio.guardar(r, administrador);
+        servicio.guardar(r, "Subió el costo", administrador);
 
         Map<String, Long> esperado = new java.util.HashMap<>(antes);
         esperado.put(presentacion, nuevo);
@@ -130,7 +130,7 @@ class ListaExcelTest extends EscenarioBase {
 
         // Otra persona cambia el máximo del queso entre la revisión y el guardado: no queda nada a medias.
         admin.limites().guardar(matriz, List.of(cambio(queso, "2", "7")), administrador);
-        assertThrows(IllegalStateException.class, () -> servicio.guardar(vista, administrador));
+        assertThrows(IllegalStateException.class, () -> servicio.guardar(vista, "Subió el costo", administrador));
         assertEquals(antes, precios(leche).get(presentacion));
         mismo("7", fila(queso).maximo());
 
@@ -141,8 +141,8 @@ class ListaExcelTest extends EscenarioBase {
 
         String id = fila(leche).precios().stream().filter(p -> p.presentacion().nombreClaro().equals(presentacion))
                 .findFirst().orElseThrow().presentacion().id();
-        admin.precioEnTienda().cambiar(leche, List.of(matriz), Map.of(id, antes + 100), administrador);
-        assertThrows(IllegalStateException.class, () -> servicio.guardar(otra, administrador));
+        admin.precioEnTienda().cambiar(leche, List.of(matriz), Map.of(id, antes + 100), "Estaba mal", administrador);
+        assertThrows(IllegalStateException.class, () -> servicio.guardar(otra, "Subió el costo", administrador));
         assertEquals(antes + 100, precios(leche).get(presentacion));
     }
 

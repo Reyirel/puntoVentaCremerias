@@ -195,7 +195,7 @@ public final class RecorridosGuiados {
                     "Elige las fechas y la sucursal", Destino.ver(boton("Elegir el periodo")),
                     "Busca una venta", Destino.ver(indicacion("Buscar")),
                     "«Ver ticket»", Destino.ver(tabla()),
-                    "Pásalo a Excel", Destino.ver(boton("Excel")))),
+                    "Pásalo a Excel o PDF", Destino.ver(boton("Excel")))),
             Map.entry("cortes", Map.of(
                     "Cajas abiertas", Destino.ver(texto("Cajas abiertas")),
                     "Elige la sucursal y el día", Destino.ver(texto("Cortes realizados")),

@@ -42,6 +42,21 @@ public class ReabastecimientoAutomatico {
         return revisar(c, sucursalId, productoId, usuario, dispositivoId, true);
     }
 
+    /**
+     * Se le mandó menos de lo que pidió y el resto ya no se le va a mandar. Queda anotado como un pedido rechazado, con su
+     * motivo: así no se vuelve a pedir solo hasta que salga mercancía de la tienda o se cambie su mínimo.
+     */
+    public void descartar(Connection c, String sucursalId, String productoId, String motivo, Usuario usuario,
+                          String dispositivoId) throws SQLException {
+        dejarPedido(c, sucursalId, productoId, usuario, dispositivoId);
+        for (String id : ordenes.pendientesDe(c, sucursalId, java.util.List.of(productoId))) {
+            ordenes.resolver(c, id, "RECHAZADA", usuario.id(), motivo, null);
+            String[] datos = nombreYUnidad(c, productoId, sucursalId);
+            bitacora.registrar(c, AccionBitacora.ORDEN_RECHAZADA, usuario, dispositivoId, "ordenes_reabastecimiento", id,
+                    "Se mandó menos " + datos[0] + " a " + datos[2] + " y lo demás ya no se manda: " + motivo);
+        }
+    }
+
     private String revisar(Connection c, String sucursalId, String productoId, Usuario usuario, String dispositivoId,
                            boolean aunqueTenga) throws SQLException {
         var limite = ordenes.limite(c, sucursalId, productoId);
