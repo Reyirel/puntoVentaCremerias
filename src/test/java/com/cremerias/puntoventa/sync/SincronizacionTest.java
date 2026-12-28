@@ -396,7 +396,7 @@ class SincronizacionTest {
 
         ErrorNube error = assertThrows(ErrorNube.class, () -> new RegistroCaja(database, caja).asegurar(nube, "caja@x"));
 
-        assertTrue(error.getMessage().contains("datos propios"));
+        assertTrue(error.getMessage().contains("otro negocio"));
         assertTrue(nube.cajasRegistradas.isEmpty());
     }
 

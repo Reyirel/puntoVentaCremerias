@@ -38,7 +38,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Pestaña «Promociones» de Cambiar precios: un precio más bajo por unos días, que se quita solo. */
+/** Pestaña «Promociones» de Ganancias y promociones: un precio más bajo por unos días, que se quita solo. */
 final class PromocionesVista {
 
     private record Datos(List<Escala> promociones, Map<String, Long> vendido, List<ProductoCatalogo> productos,

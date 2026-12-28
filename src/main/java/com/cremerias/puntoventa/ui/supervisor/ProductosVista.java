@@ -39,7 +39,7 @@ import java.util.stream.Stream;
 
 /**
  * Productos de la sucursal del supervisor, solo para consulta: existencia, precios, mínimo/máximo
- * y los que hay que ofertar porque llevan su plazo sin venderse. No hay nada que editar; la
+ * y los que conviene poner en oferta porque llevan su plazo sin venderse. No hay nada que editar; la
  * existencia baja con cada venta registrada en caja.
  */
 public class ProductosVista {
@@ -113,7 +113,7 @@ public class ProductosVista {
                 : Cantidades.formatear(f.producto().unidad(), f.minimo()) + " / " + Cantidades.formatear(f.producto().unidad(), v))
                 .numero().ancho(170).ayuda("Con el máximo en 0, el producto no se pide solo.");
         tabla.nodo("Estado", this::estado).ancho(200).exportar(this::estadoTexto)
-                .ayuda("Solo se marcan los agotados, los que hay que ofertar, los que están en su mínimo y los que "
+                .ayuda("Solo se marcan los agotados, los que conviene poner en oferta, los que están en su mínimo y los que "
                         + "aún no te han surtido.");
         tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", sucursalId == null
                 ? "Tu usuario no tiene una sucursal asignada." : "Esta sucursal aún no tiene productos surtidos.", null));
@@ -229,7 +229,7 @@ public class ProductosVista {
         }
         SinVenta s = paraOfertar.get(f.producto().id());
         if (s != null) {
-            partes.add("Ofertar · " + AvisoSinVenta.formatear(s.sinVender()));
+            partes.add("Poner en oferta · " + AvisoSinVenta.formatear(s.sinVender()));
         }
         if (f.enMinimo()) {
             partes.add("En mínimo");

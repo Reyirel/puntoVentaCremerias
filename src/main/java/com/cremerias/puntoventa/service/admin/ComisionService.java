@@ -580,10 +580,14 @@ public class ComisionService {
         LocalDate antes = deHoy.stream().map(Ganada::inicio).min(LocalDate::compareTo).filter(d -> d.isBefore(desde)).orElse(desde);
         LocalDate despues = deHoy.stream().map(Ganada::fin).max(LocalDate::compareTo).filter(h -> h.isAfter(hasta)).orElse(hasta);
         List<Bono> bonos = database.con(c -> pagos.bonos(c, antes, despues));
+        java.util.Set<String> reemplazos = database.con(ComisionService::reemplazos);
         List<Ganada> lista = new ArrayList<>();
         Map<String, Long> saldria = new java.util.HashMap<>(); // pago → lo que saldría hoy
         for (Ganada g : deHoy) {
-            List<Bono> suyos = bonos.stream().filter(b -> g.regla().id().equals(b.reglaId())
+            // Se borró y se hizo otra igual o sobre lo mismo: lo que se pagó con aquella cuenta como pagado con esta.
+            List<Bono> suyos = bonos.stream().filter(b -> (g.regla().id().equals(b.reglaId())
+                    || reglas.stream().noneMatch(x -> x.id().equals(b.reglaId()))
+                    && (g.regla().esLaDe(b) || reemplazos.contains(g.regla().id() + ">" + b.reglaId())))
                     && g.usuarioId().equals(b.usuarioId()) && !b.fin().isBefore(g.inicio()) && !b.inicio().isAfter(g.fin())).toList();
             // Si la regla pasó de semanal a mensual, las semanas ya pagadas se restan: no se pagan otra vez.
             long yaPagado = suyos.stream().filter(b -> !g.mismoPeriodo(b)).mapToLong(Bono::importe).sum();
@@ -616,6 +620,30 @@ public class ComisionService {
                     b.logrado(), b.importe(), b.id(), igual ? saldria.getOrDefault(b.id(), 0L) - b.importe() : 0));
         }
         return lista;
+    }
+
+    /**
+     * "nueva>vieja": comisiones hechas después de borrar otra que contaba lo mismo (mismo tipo, producto o categoría y forma de
+     * venderse), aunque ahora pague otra cantidad. Es como haberla editado. Dos que existieron a la vez no son reemplazo.
+     */
+    private static java.util.Set<String> reemplazos(Connection c) throws java.sql.SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                WITH r AS (
+                    SELECT id, tipo || '|' || medida || '|' || COALESCE(producto_id, '') AS que, creado_en, eliminado_en
+                    FROM reglas_comision
+                    UNION ALL
+                    SELECT id, 'POR_GANANCIA|' || COALESCE(categoria_id, ''), creado_en, eliminado_en FROM comisiones_ganancia)
+                SELECT n.id || '>' || v.id FROM r n JOIN r v ON v.que = n.que AND v.eliminado_en <= n.creado_en
+                LEFT JOIN condiciones_comision cn ON cn.id = n.id
+                LEFT JOIN condiciones_comision cv ON cv.id = v.id
+                WHERE n.eliminado_en IS NULL AND cn.presentacion_id IS cv.presentacion_id""");
+             ResultSet rs = ps.executeQuery()) {
+            java.util.Set<String> pares = new java.util.HashSet<>();
+            while (rs.next()) {
+                pares.add(rs.getString(1));
+            }
+            return pares;
+        }
     }
 
     private static boolean noSeJunta(Bono b) {

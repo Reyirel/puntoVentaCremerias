@@ -287,7 +287,7 @@ final class DialogoSurtido {
             @SuppressWarnings("unchecked")
             Map<String, BigDecimal> reparto = (Map<String, BigDecimal>) datos[3];
             if (sucursal == null) {
-                a.avisos().error("Esa sucursal ya no está activa: rechaza sus órdenes.");
+                a.avisos().error("Esa sucursal ya no está activa: rechaza sus pedidos.");
                 return;
             }
             List<Map.Entry<ProductoCatalogo, BigDecimal>> lineas = new ArrayList<>();
@@ -310,7 +310,7 @@ final class DialogoSurtido {
             }
             if (lineas.isEmpty()) {
                 if (sinAlmacen.isEmpty()) {
-                    a.avisos().error("Lo que piden estas órdenes ya no está activo en el catálogo: recházalas.");
+                    a.avisos().error("Lo que piden estos pedidos ya no está activo en el catálogo: recházalos.");
                 } else {
                     ofrecerCompra(a, nombres(sinAlmacen) + (sinAlmacen.size() == 1 ? " no tiene" : " no tienen")
                             + " existencia en el almacén.", sinAlmacen, alTerminar);
@@ -320,7 +320,7 @@ final class DialogoSurtido {
             mostrar(a, sucursal, lineas, porProducto, false, alTerminar);
             if (!sinAlmacen.isEmpty()) {
                 a.avisos().advertencia("Sin existencia en el almacén: " + nombres(sinAlmacen) + ". "
-                        + (sinAlmacen.size() == 1 ? "Su orden sigue pendiente." : "Sus órdenes siguen pendientes."));
+                        + (sinAlmacen.size() == 1 ? "Su pedido sigue pendiente." : "Sus pedidos siguen pendientes."));
             }
         }, e -> a.avisos().error("No se pudo abrir el surtido: " + AdminContexto.mensaje(e)));
     }
@@ -403,8 +403,8 @@ final class DialogoSurtido {
         }
         // ordenes: id de la orden → producto que pide. Solo se dan por surtidas las que sigan en la lista.
         boolean aprobando = !ordenes.isEmpty();
-        Dialogo d = new Dialogo(!aprobando ? "Nuevo surtido" : ordenes.size() == 1 ? "Surtir la orden de reabasto"
-                : "Surtir " + ordenes.size() + " órdenes de reabasto",
+        Dialogo d = new Dialogo(!aprobando ? "Nuevo surtido" : ordenes.size() == 1 ? "Surtir el pedido"
+                : "Surtir " + ordenes.size() + " pedidos",
                 "Sale primero lo más antiguo del almacén y entra a la sucursal con su precio de venta.",
                 "mdi2t-truck-delivery-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(1180);
@@ -522,7 +522,7 @@ final class DialogoSurtido {
         Label saldoActual = Ui.texto("", "surtido-detalle");
         Label saldoNuevo = Ui.texto("", "surtido-saldo");
         VBox bloqueCredito = new VBox(2, Ui.texto("Lo que debe la sucursal", "surtido-etiqueta"), saldoActual, saldoNuevo);
-        Label deContado = Ui.texto("Al recibirlo queda por cobrar, hasta que confirmes su pago en «Lo que deben».", "surtido-detalle");
+        Label deContado = Ui.texto("La tienda te paga al recibir. Cuando tengas el dinero, confírmalo en «Lo que deben».", "surtido-detalle");
         deContado.setWrapText(true);
         deContado.visibleProperty().bind(pago.valorProperty().isEqualTo(Pago.EFECTIVO));
         deContado.managedProperty().bind(deContado.visibleProperty());
@@ -549,7 +549,7 @@ final class DialogoSurtido {
                 l.botonPrecios.setText(resumenPrecios(l));
                 boolean pierde = !l.bajoCosto().isEmpty();
                 String subio = l.textoSubida();
-                String origen = pierde ? "Abajo de lo que costó" : l.promedio ? "Promedio de lo que ya tiene" : l.todoConMargen() ? "Sale de tu margen" : "";
+                String origen = pierde ? "Abajo de lo que costó" : l.promedio ? "Promedio de lo que ya tiene" : l.todoConMargen() ? "Sale de tu ganancia" : "";
                 if (!subio.isEmpty()) {
                     origen = pierde ? origen + ". " + subio : subio;
                 }
@@ -853,7 +853,7 @@ final class DialogoSurtido {
                 // A granel: se elige el producto abajo para escribir el peso.
                 selector.setValue(lectura.producto());
                 escaner.clear();
-                ultimaLectura.setText(lectura.producto().nombre() + ": escribe el peso y presiona Enter.");
+                ultimaLectura.setText(lectura.producto().nombre() + ": escribe el peso y pulsa Enter.");
                 ultimaLectura.setVisible(true);
                 return;
             }
@@ -926,7 +926,11 @@ final class DialogoSurtido {
         envio.setTooltip(new javafx.scene.control.Tooltip("Gasolina o flete. Se suma a lo que cuesta la mercancía en la tienda.\n"
                 + "No lo registres también en «Gastos»: contaría doble."));
         envio.setPrefWidth(200);
-        HBox filaEncargados = new HBox(8, encargados.preparo, encargados.llevo, envio);
+        HBox.setHgrow(notas, Priority.ALWAYS);
+        HBox encargadosFila = new HBox(8, encargados.preparo, encargados.llevo);
+        // Casi siempre van vacíos.
+        HBox masOpciones = new HBox(8, envio, notas);
+        Button verMas = Ui.masOpciones("Más opciones: costo del envío y notas", masOpciones, false);
 
         // Llena de un clic lo que la sucursal tiene en su mínimo, hasta su máximo (sin pasar de lo que hay en el almacén).
         // Solo aparece cuando sirve: una sucursal elegida con productos en su mínimo (antes era un botón gris sin explicación).
@@ -1087,13 +1091,13 @@ final class DialogoSurtido {
         VBox bloqueCaptura = new VBox(6, filaEscaner, ultimaLectura, captura, errorCaptura);
         bloqueCaptura.getStyleClass().add("surtido-captura");
         definirMargen.setOnAction(e -> DialogoMargen.mostrar(a, recalcular[0]));
-        VBox izquierda = new VBox(12, cabecera, bloqueCaptura, vacio, avisoPrecios, scroll, filaEncargados, notas);
+        VBox izquierda = new VBox(12, cabecera, bloqueCaptura, vacio, avisoPrecios, scroll, encargadosFila, verMas, masOpciones);
         HBox.setHgrow(izquierda, Priority.ALWAYS);
         izquierda.setMinWidth(0);
         List<javafx.scene.Node> contenido = new ArrayList<>();
         if (aprobando) {
             contenido.add(Formulario.nota("mdi2i-information-outline", "Puedes cambiar lo que se envía. Si quitas un "
-                    + "producto, su orden sigue pendiente. Con «Verificar la carga con escáner» compruebas que lo que sube "
+                    + "producto, su pedido sigue pendiente. Con «Verificar la carga con escáner» compruebas que lo que sube "
                     + "al camión es lo pedido.", null));
         }
         contenido.add(Dialogo.conResumen(izquierda, resumen, 1200));
@@ -1288,10 +1292,10 @@ final class DialogoSurtido {
             }, detalle -> {
                 d.cerrar();
                 a.avisos().exito((!aprobando ? "Surtido registrado" : ordenIds.size() > 1 ? ordenIds.size()
-                        + " órdenes surtidas" : "Orden surtida") + " · Folio "
+                        + " pedidos surtidos" : "Pedido surtido") + " · Folio "
                         + detalle.resumen().folio() + " · " + Dinero.formatear(detalle.resumen().costoCentavos())
-                        + (aprobando || extra == 0 ? "" : extra == 1 ? " · Con esto quedó surtida su orden pendiente"
-                        : " · Con esto quedaron surtidas sus " + extra + " órdenes pendientes"));
+                        + (aprobando || extra == 0 ? "" : extra == 1 ? " · Con esto quedó surtido su pedido pendiente"
+                        : " · Con esto quedaron surtidos sus " + extra + " pedidos pendientes"));
                 a.refrescarContadores().run();
                 a.ctx().sincronizador().revisarAhora();
                 alTerminar.run();

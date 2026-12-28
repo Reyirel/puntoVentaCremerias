@@ -83,7 +83,7 @@ public final class PasosTutorial {
                         + "escribe su usuario y contraseña y queda registrado quién autorizó.",
                 () -> Ilustraciones.autorizacion("¿Puedo cancelar esta venta?"), id("accion-F8")));
         pasos.add(new Paso("Cierra tu turno con el corte",
-                "Al terminar el día presiona F9: cuenta todo el efectivo del cajón y escríbelo. Con eso se cierra tu "
+                "Al terminar el día pulsa F9: cuenta todo el efectivo del cajón y escríbelo. Con eso se cierra tu "
                         + "turno, y la sede principal revisa que cuadre.",
                 Ilustraciones::corte, id("accion-F9")));
     }
@@ -148,7 +148,7 @@ public final class PasosTutorial {
                         + "un clic y el precio sale solo de tu ganancia, que pones una sola vez.",
                 Ilustraciones::surtido, menu("surtidos", "Almacén")));
         pasos.add(new Paso("Las sucursales piden solas",
-                "Cuando algo llega a su mínimo, la orden aparece en «Lo que piden», dentro de Surtir sucursales. Tú decides cuánto se manda o si "
+                "Cuando algo llega a su mínimo, el pedido aparece en «Lo que piden», dentro de Surtir sucursales. Tú decides cuánto se manda o si "
                         + "se rechaza. Al surtirla, «Verificar la carga con escáner» compara lo que sube al camión con lo "
                         + "que se pidió.",
                 Ilustraciones::verificarCarga, menu("surtidos", "Almacén")));

@@ -69,8 +69,8 @@ final class SiguientePaso {
             a.avisos().conAccion("Siguiente paso: registra la compra de " + p.nombre() + ". Así entra al almacén con su "
                     + "costo y ya lo puedes surtir.", "Nueva compra", () -> DialogoCompra.abrir(a, p, alTerminar));
         } else if (ordenes > 0) {
-            a.avisos().conAccion("Siguiente paso: surte " + (ordenes == 1 ? "la orden de reabasto que se generó."
-                    : "las " + ordenes + " órdenes de reabasto que se generaron."), "Ver órdenes",
+            a.avisos().conAccion("Siguiente paso: surte " + (ordenes == 1 ? "el pedido que se hizo."
+                    : "los " + ordenes + " pedidos que se hicieron."), "Ver pedidos",
                     () -> a.irA().accept("ordenes"));
         } else if (nuevas.size() == 1) {
             trasAsignar(a, nuevas.getFirst(), true, alTerminar);
@@ -117,9 +117,9 @@ final class SiguientePaso {
                 return;
             }
             if (c.ordenes() > 0) {
-                a.avisos().conAccion("Siguiente paso: " + Texto.plural(c.ordenes(), "orden de reabasto esperaba",
-                        "órdenes de reabasto esperaban") + " esta mercancía. Ya se " + (c.ordenes() == 1 ? "puede" : "pueden")
-                        + " surtir.", "Ver órdenes", () -> a.irA().accept("ordenes"));
+                a.avisos().conAccion("Siguiente paso: " + Texto.plural(c.ordenes(), "pedido esperaba",
+                        "pedidos esperaban") + " esta mercancía. Ya se " + (c.ordenes() == 1 ? "puede" : "pueden")
+                        + " surtir.", "Ver pedidos", () -> a.irA().accept("ordenes"));
                 return;
             }
             Runnable verSurtidos = () -> a.irA().accept("surtidos");

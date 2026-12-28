@@ -94,7 +94,7 @@ public class MayoreoPagina extends Pagina {
                 v -> v == Long.MIN_VALUE ? Etiqueta.Tono.NEUTRO : v < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.EXITO)
                 .ancho(130).ayuda("Lo cobrado menos lo que costó. No descuenta gastos ni sueldos.");
         tabla.setVacio(new EstadoVacio("mdi2t-tag-multiple-outline", "No hubo ventas de mayoreo en este mes.",
-                "Los precios por cantidad se ponen en «Cambiar precios», en la pestaña de mayoreo."));
+                "Los precios por cantidad se ponen en «Ganancias y promociones», en la pestaña de mayoreo."));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos ese producto.", () -> barra.limpiar()));
         VBox panel = Ui.panelTabla(barra, tabla);
         pagina.getChildren().addAll(resumen, panel);

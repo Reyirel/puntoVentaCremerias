@@ -99,13 +99,13 @@ public class TrasladoService {
             // A la que recibe se le carga lo mismo que se le había cobrado a la que manda: no se pierde ni un peso.
             Map<String, Long> importes = new HashMap<>();
             devoluciones.registrar(c, salida, origen, salen, SE_MANDO + destino.nombre(), pasarDeuda, quien, importes);
-            Map<String, String> lotes = new HashMap<>();
+            Map<String, List<String>> lotes = new HashMap<>();
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT producto_id, lote_destino_id FROM devolucion_sucursal_detalle WHERE devolucion_id = ?")) {
                 ps.setString(1, salida);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        lotes.put(rs.getString(1), rs.getString(2));
+                        lotes.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(rs.getString(2));
                     }
                 }
             }

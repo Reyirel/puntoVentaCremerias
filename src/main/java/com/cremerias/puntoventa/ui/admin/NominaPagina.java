@@ -120,9 +120,7 @@ public class NominaPagina extends Pagina {
         tabla.acciones(Accion.<Nomina>boton("mdi2c-cash-check", "Ya pagué", n -> pagar(List.of(n))).si(n -> !n.pagada()),
                 Accion.<Nomina>boton("mdi2p-pencil-outline", "Editar", this::formulario).si(n -> !n.pagada()),
                 Accion.<Nomina>boton("mdi2u-undo", "Quitar pagado", this::quitarPagado).si(Nomina::pagada));
-        tabla.setVacio(new EstadoVacio("mdi2a-account-cash-outline", "No hay nómina capturada en este mes.",
-                "Captura el salario y la comida de todos los empleados de la semana, en una sola pantalla.")
-                .accion("Capturar la semana", "mdi2t-table-edit", this::semanaCompleta));
+        tabla.setVacio(sinCapturar());
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos a ese empleado en la nómina del mes.", barra::limpiar));
         tabla.setAlActivar(n -> {
             if (n.pagada()) {
@@ -152,6 +150,12 @@ public class NominaPagina extends Pagina {
         }, e -> tabla.error("No se pudieron cargar las sucursales.", AdminContexto.mensaje(e), this::alMostrar));
     }
 
+    private EstadoVacio sinCapturar() {
+        return new EstadoVacio("mdi2a-account-cash-outline", "No hay nómina capturada en este mes.",
+                "Captura el salario y la comida de todos los empleados de la semana, en una sola pantalla.")
+                .accion("Capturar la semana", "mdi2t-table-edit", this::semanaCompleta);
+    }
+
     private void cargar() {
         capturar.setDisable(sucursal.getValue() == null);
         semanaCompleta.setDisable(sucursal.getValue() == null);
@@ -165,6 +169,7 @@ public class NominaPagina extends Pagina {
             }
             return;
         }
+        tabla.setVacio(sinCapturar());
         tabla.cargando("Cargando nómina…");
         carga.cargar(() -> a.admin().nomina().listar(a.usuario(), s.id(), m), lista -> {
             tabla.setDatos(lista);

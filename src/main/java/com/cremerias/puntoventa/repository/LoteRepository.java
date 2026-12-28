@@ -164,8 +164,15 @@ public class LoteRepository {
     public String insertar(Connection c, String folio, String productoId, String sucursalId, String origen,
                            String referenciaId, BigDecimal cantidad, long costoUnitario, String usuarioId)
             throws SQLException {
+        return insertar(c, folio, productoId, sucursalId, origen, referenciaId, cantidad, costoUnitario, usuarioId,
+                Tiempo.ahora());
+    }
+
+    /** @param ahora con qué fecha entra: dos entradas a la vez llevan distinta, para que siempre salga primero la misma */
+    public String insertar(Connection c, String folio, String productoId, String sucursalId, String origen,
+                           String referenciaId, BigDecimal cantidad, long costoUnitario, String usuarioId, String ahora)
+            throws SQLException {
         String id = Ids.nuevo();
-        String ahora = Tiempo.ahora();
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO lotes (id, folio, producto_id, sucursal_id, origen, referencia_id, cantidad_inicial,
                                    costo_unitario_centavos, fecha_ingreso, usuario_id, creado_en)

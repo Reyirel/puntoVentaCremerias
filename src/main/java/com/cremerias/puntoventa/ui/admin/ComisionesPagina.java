@@ -559,8 +559,8 @@ public class ComisionesPagina extends Pagina {
             // «1 kg por kilo» no dice nada: en lo que se pesa solo se explica si su kilo se puso con otro peso.
             boolean kiloCompleto = u == Unidad.KG && p != null && p.gramajeNeto() != null
                     && p.gramajeNeto().compareTo(Masa.KG.aGramos(BigDecimal.ONE)) == 0;
-            campoCantidad.ayuda(todo ? "Lo que se vende por pieza suma su gramaje; si no lo tiene, no cuenta." : !enGramos || p == null || kiloCompleto ? null
-                    : p.gramajeGramos() == null ? "Este producto aún no tiene gramaje: captúralo en Productos."
+            campoCantidad.ayuda(todo ? "Lo que se vende por pieza suma lo que pesa; si no tiene su peso, no cuenta." : !enGramos || p == null || kiloCompleto ? null
+                    : p.gramajeGramos() == null ? "Falta cuánto pesa este producto: escríbelo en «Productos»."
                     : "Cuenta lo que pesa lo vendido: " + Masa.formatear(p.gramajeNeto())
                     + (u == Unidad.KG ? " por kilo" : " por pieza") + ".");
             boolean total = tipo.getValue() == ComisionService.Tipo.META_TOTAL;
@@ -667,13 +667,16 @@ public class ComisionesPagina extends Pagina {
             comision.setCentavos(r.comisionCentavos());
         }
         actualizar.run();
+        VBox masOpciones = new VBox(10, soloFechas, bloqueFechas, enEquipo, bloqueEquipo, conTope, campoTope, soloLaMejor, ayudaMejor);
+        Button verMas = Ui.masOpciones("Más opciones: fechas, en equipo, con tope", masOpciones,
+                conFechas || enEquipo.isSelected() || conTope.isSelected() || soloLaMejor.isSelected());
         d.setContenido(Formulario.campo("Tipo", tipo), explicacion,
                 Formulario.seccionSeparada("Condición", null, bloqueProducto, bloqueImporte, bloqueGanancia,
-                        Formulario.fila(campoComision, Formulario.campo("Periodo", periodo)), soloFechas, bloqueFechas),
+                        Formulario.fila(campoComision, Formulario.campo("Periodo", periodo))),
                 Formulario.seccionSeparada("A quién aplica", null,
                         Formulario.fila(Formulario.campo("Empleado", empleado), Formulario.campo("Sucursal", sucursal)),
                         campoNombre, activa),
-                Formulario.seccionSeparada("Si lo necesitas", null, enEquipo, bloqueEquipo, conTope, campoTope, soloLaMejor, ayudaMejor));
+                verMas, masOpciones);
         Runnable guardar = () -> {
             LocalDate empieza = soloFechas.isSelected() ? valeDesde.getValue() : null;
             LocalDate termina = soloFechas.isSelected() ? valeHasta.getValue() : null;

@@ -79,7 +79,7 @@ public class OrdenesPagina extends Pagina {
                 "Al llegar a su mínimo, cada sucursal pide sola lo que le falta para su máximo. Tú decides qué se le manda.");
         pestanas = new Pestanas();
         porAprobar = pestanas.agregar("Por surtir");
-        atendidasPestana = pestanas.agregar("Atendidas");
+        atendidasPestana = pestanas.agregar("Atendidos");
 
         barra = new BarraHerramientas();
         barra.buscador("Buscar folio, sucursal o producto");
@@ -100,10 +100,10 @@ public class OrdenesPagina extends Pagina {
                 .ayuda("Lo que hay para mandarle. Si no alcanza para todas las que lo piden, dice cuánto le toca a "
                         + "cada una según lo que pidió.");
         pendientes.nodo("", this::botonesDecision).ancho(170).minimo(170);
-        pendientes.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay órdenes pendientes.",
+        pendientes.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay pedidos pendientes.",
                 "Llegan solas cuando un producto baja a su mínimo en una sucursal.").tono("exito")
                 .accion("Ver mínimos y máximos", "mdi2t-tune-vertical", () -> a.irA().accept("productos-sucursal#limites")));
-        pendientes.setSinResultados(EstadoVacio.sinResultados("No encontramos órdenes con esa búsqueda.", barra::limpiar));
+        pendientes.setSinResultados(EstadoVacio.sinResultados("No encontramos pedidos con esa búsqueda.", barra::limpiar));
 
         atendidas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         atendidas.setClave(OrdenRepository.Orden::id);
@@ -116,8 +116,8 @@ public class OrdenesPagina extends Pagina {
                 e -> "APROBADA".equals(e) ? Etiqueta.Tono.EXITO : Etiqueta.Tono.PELIGRO).ancho(126);
         atendidas.dosLineas("Atendió", OrdenRepository.Orden::resueltoPor, o -> Formatos.fechaHora(o.resueltoEn())).ancho(190);
         atendidas.textoLargo("Motivo del rechazo", o -> o.motivoRechazo() == null ? "—" : o.motivoRechazo()).ancho(220);
-        atendidas.setVacio(new EstadoVacio("mdi2c-clipboard-list-outline", "Aún no se ha atendido ninguna orden.", null));
-        atendidas.setSinResultados(EstadoVacio.sinResultados("No encontramos órdenes con esa búsqueda.", barra::limpiar));
+        atendidas.setVacio(new EstadoVacio("mdi2c-clipboard-list-outline", "Aún no se ha atendido ningún pedido.", null));
+        atendidas.setSinResultados(EstadoVacio.sinResultados("No encontramos pedidos con esa búsqueda.", barra::limpiar));
 
         zonaTabla = new StackPane(pendientes.tabla());
         VBox panel = new VBox(barra, zonaTabla);
@@ -168,7 +168,7 @@ public class OrdenesPagina extends Pagina {
         }
         Button rechazar = Ui.boton(null, "mdi2c-close-circle-outline", "flat", "danger", "small", "button-icon");
         rechazar.setTooltip(new Tooltip("Rechazar la orden…"));
-        rechazar.setAccessibleText("Rechazar la orden " + o.folio());
+        rechazar.setAccessibleText("Rechazar el pedido " + o.folio());
         rechazar.setMinWidth(Region.USE_PREF_SIZE);
         rechazar.setOnAction(e -> rechazar(o));
         HBox h = new HBox(6, surtir, rechazar);
@@ -201,8 +201,8 @@ public class OrdenesPagina extends Pagina {
 
     @Override
     public void alMostrar() {
-        pendientes.cargando("Cargando órdenes…");
-        atendidas.cargando("Cargando órdenes…");
+        pendientes.cargando("Cargando pedidos…");
+        atendidas.cargando("Cargando pedidos…");
         carga.cargar(() -> {
             Map<String, BigDecimal> hay = new HashMap<>();
             a.admin().almacen().existencias().forEach(e -> hay.put(e.producto().id(), e.existencia()));
@@ -221,8 +221,8 @@ public class OrdenesPagina extends Pagina {
             filtrar();
         }, e -> {
             String m = AdminContexto.mensaje(e);
-            pendientes.error("No se pudieron cargar las órdenes.", m, this::alMostrar);
-            atendidas.error("No se pudieron cargar las órdenes.", m, this::alMostrar);
+            pendientes.error("No se pudieron cargar los pedidos.", m, this::alMostrar);
+            atendidas.error("No se pudieron cargar los pedidos.", m, this::alMostrar);
         });
     }
 
@@ -232,9 +232,9 @@ public class OrdenesPagina extends Pagina {
             tabla.setFiltro(o -> Texto.contiene(t, o.folio(), o.sucursal(), o.producto()));
         }
         TablaDatos<OrdenRepository.Orden> visible = porAprobar.isSelected() ? pendientes : atendidas;
-        barra.exportar(visible, "Ordenes de reabasto");
-        barra.setResultados(visible.mostrados() == visible.total() ? Texto.plural(visible.total(), "orden", "órdenes")
-                : Texto.numero(visible.mostrados()) + " de " + Texto.plural(visible.total(), "orden", "órdenes"));
+        barra.exportar(visible, "Pedidos de sucursales");
+        barra.setResultados(visible.mostrados() == visible.total() ? Texto.plural(visible.total(), "pedido", "pedidos")
+                : Texto.numero(visible.mostrados()) + " de " + Texto.plural(visible.total(), "pedido", "pedidos"));
     }
 
     private void surtir(List<OrdenRepository.Orden> ordenes) {
@@ -245,7 +245,7 @@ public class OrdenesPagina extends Pagina {
         Cargador.ejecutar(() -> a.admin().productos().listar().stream()
                 .filter(p -> p.id().equals(o.productoId()) && p.activo()).findFirst(), p -> {
             if (p.isEmpty()) {
-                a.avisos().error(o.producto() + " ya no está activo en el catálogo: rechaza la orden.");
+                a.avisos().error(o.producto() + " ya no está activo en el catálogo: rechaza el pedido.");
             } else {
                 DialogoCompra.abrir(a, p.get(), this::recargar);
             }
@@ -258,11 +258,11 @@ public class OrdenesPagina extends Pagina {
     }
 
     private void rechazar(OrdenRepository.Orden o) {
-        DialogoTexto.motivo(a.dialogos(), "Rechazar la orden " + o.folio(),
+        DialogoTexto.motivo(a.dialogos(), "Rechazar el pedido " + o.folio(),
                 o.sucursal() + " pide " + cantidad(o, o.cantidadSugerida()) + " de " + o.producto()
                         + ". Se cierra sin surtir; si la sucursal sigue en su mínimo, más adelante se generará otra.",
                 "mdi2c-close-circle-outline", "Motivo del rechazo", "Ej. No hay existencia en el almacén",
-                "Rechazar orden", java.util.List.of("No hay en el almacén", "Ya se le mandó", "Ya no lo vende"), motivo -> a.enFondo("Orden " + o.folio() + " rechazada",
+                "Rechazar pedido", java.util.List.of("No hay en el almacén", "Ya se le mandó", "Ya no lo vende"), motivo -> a.enFondo("Pedido " + o.folio() + " rechazado",
                         () -> a.admin().ordenes().rechazar(o, motivo, a.usuario()), this::alMostrar));
     }
 }

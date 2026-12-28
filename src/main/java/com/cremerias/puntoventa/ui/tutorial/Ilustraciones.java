@@ -983,7 +983,7 @@ public final class Ilustraciones {
 
         String[][] avisos = {
                 {"mdi2f-flag-checkered", "Primeros pasos: qué sigue"},
-                {"mdi2c-clipboard-list-outline", "Órdenes por surtir"},
+                {"mdi2c-clipboard-list-outline", "Pedidos por surtir"},
                 {"mdi2t-truck-alert-outline", "Surtido recibido con diferencia"}};
         VBox lista = new VBox(10);
         List<Node> filas = new ArrayList<>();

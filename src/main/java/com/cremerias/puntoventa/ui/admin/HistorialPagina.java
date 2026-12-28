@@ -46,7 +46,7 @@ public class HistorialPagina extends Pagina {
         TIPOS.put("ACC", "Accesos");
         TIPOS.put("PRD", "Productos");
         TIPOS.put("LIM", "Mínimos y máximos");
-        TIPOS.put("PRE", "Márgenes de precio");
+        TIPOS.put("PRE", "Ganancias");
         TIPOS.put("PRT", "Precios cambiados en tienda");
         TIPOS.put("ESC", "Precios de mayoreo");
         TIPOS.put("PRV", "Proveedores");

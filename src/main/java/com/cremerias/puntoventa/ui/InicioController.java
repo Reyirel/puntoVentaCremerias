@@ -367,10 +367,11 @@ public class InicioController {
         var prefs = navegador.contexto().preferencias();
         String persona = sesion.usuario().id();
         if (!prefs.novedadesVistas(persona, Novedades.EDICION) && rol != Rol.CAJERO) {
+            boolean primeraVez = prefs.sinNovedadesPrevias(persona);
             prefs.guardarNovedadesVistas(persona, Novedades.EDICION);
             // En un negocio que apenas se está armando todo es nuevo: ahí mandan los «Primeros pasos».
             var marcha = navegador.contexto().admin().puestaEnMarcha().revisar();
-            if (!bienvenidaPendiente && marcha.productos() && marcha.compra()) {
+            if (!primeraVez && !bienvenidaPendiente && marcha.productos() && marcha.compra()) {
                 Platform.runLater(() -> navegador.dialogos().cuandoNoHayaAbiertos(
                         () -> Novedades.mostrar(navegador.dialogos(), rol)));
             }

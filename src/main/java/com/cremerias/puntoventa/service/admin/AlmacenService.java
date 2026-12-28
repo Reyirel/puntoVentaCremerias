@@ -175,12 +175,12 @@ public class AlmacenService {
         return salidaPeps(producto, lotes.enPiso(c, producto.id(), ubicacionId), cantidad);
     }
 
-    /** Lo que se manda a una tienda: nunca lo caducado, porque allá no se podría vender. Con {@code loteId}, sale solo de esa entrada. */
-    List<SalidaLote> salidaParaSurtir(Connection c, ProductoCatalogo producto, BigDecimal cantidad, String loteId)
+    /** Lo que se manda a una tienda: nunca lo caducado, porque allá no se podría vender. Con {@code deEstas}, sale solo de esas entradas. */
+    List<SalidaLote> salidaParaSurtir(Connection c, ProductoCatalogo producto, BigDecimal cantidad, List<String> deEstas)
             throws SQLException {
-        if (loteId != null) {
+        if (deEstas != null) {
             return salidaPeps(producto, lotes.paraVender(c, producto.id(), almacenId()).stream()
-                    .filter(l -> l.id().equals(loteId)).toList(), cantidad);
+                    .filter(l -> deEstas.contains(l.id())).toList(), cantidad);
         }
         List<LoteRepository.Lote> vigentes = lotes.paraVender(c, producto.id(), almacenId());
         BigDecimal caducado = LoteRepository.sumar(lotes.enPiso(c, producto.id(), almacenId()))

@@ -148,7 +148,7 @@ public class ProductoAdminService {
                             + EnPalabras.plural(d.presentaciones().size(), "presentación", "presentaciones")
                             + " · " + d.disponibilidad().nombre()
                             + (d.unidad() == Unidad.KG && gramaje.compareTo(Masa.KG.aGramos(BigDecimal.ONE)) == 0 ? ""
-                            : " · gramaje " + Masa.formatear(gramaje) + (d.unidad() == Unidad.KG ? " por kilo" : ""))
+                            : " · pesa " + Masa.formatear(gramaje) + (d.unidad() == Unidad.KG ? " por kilo" : ""))
                             + (d.sujetoMerma() ? " · sujeto a merma" : "")
                             + (d.avisoSinVenta() == null ? "" : " · aviso si no se vende en "
                             + d.avisoSinVenta().describir() + " (" + d.avisoSinVenta().destinatarios() + ")"));
@@ -452,8 +452,8 @@ public class ProductoAdminService {
         }
         if (d.gramajeGramos() == null || d.gramajeGramos().signum() <= 0) {
             throw new IllegalArgumentException(d.unidad() == Unidad.KG
-                    ? "Escribe el gramaje de referencia por kilo (normalmente 1000 g)."
-                    : "Escribe el gramaje del producto (lo que pesa una pieza).");
+                    ? "Escribe cuánto pesa un kilo (normalmente 1000 g)."
+                    : "Escribe cuánto pesa una pieza.");
         }
         if (d.gramajeGramos().compareTo(new BigDecimal(d.unidad() == Unidad.KG ? "10000" : "1000000")) > 0) {
             throw new IllegalArgumentException("El peso (" + Masa.formatear(d.gramajeGramos())
@@ -466,7 +466,7 @@ public class ProductoAdminService {
             }
             if (d.mermaGramos().compareTo(d.gramajeGramos()) >= 0) {
                 throw new IllegalArgumentException(
-                        "La merma debe ser menor que el gramaje (" + Masa.formatear(d.gramajeGramos()) + ").");
+                        "La merma debe ser menor que lo que pesa (" + Masa.formatear(d.gramajeGramos()) + ").");
             }
         }
         if (d.disponibilidad() == Disponibilidad.TEMPORADA) {

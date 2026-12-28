@@ -51,7 +51,7 @@ final class LimitesVista {
 
     private static final PseudoClass MODIFICADA = PseudoClass.getPseudoClass("modificada");
     private static final Tooltip AYUDA_SIN_CONTROL =
-            new Tooltip("Máximo en 0: este producto no pide órdenes solo. Pon un mínimo y un máximo para que la sucursal pida sola.");
+            new Tooltip("Máximo en 0: este producto no se pide solo. Pon un mínimo y un máximo para que la sucursal pida sola.");
     private static final PseudoClass MODIFICADO = PseudoClass.getPseudoClass("modificado");
 
     /** Qué pasa con la reposición del producto con los valores capturados. */
@@ -525,7 +525,7 @@ final class LimitesVista {
                     + s.nombre());
             if (g.ordenesGeneradas() > 0) {
                 a.avisos().conAccion(Texto.plural(g.ordenesGeneradas(), "producto ya está", "productos ya están")
-                        + " en su mínimo: se generaron sus órdenes de reabasto.", "Ver órdenes",
+                        + " en su mínimo: ya se hizo su pedido.", "Ver pedidos",
                         () -> a.irA().accept("ordenes"));
             }
             a.refrescarContadores().run();

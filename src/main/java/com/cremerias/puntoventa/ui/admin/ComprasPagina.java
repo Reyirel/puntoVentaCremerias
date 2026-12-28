@@ -245,7 +245,7 @@ public class ComprasPagina extends Pagina {
         var columnaLineas = compras.numero("Productos", CompraService.Resumen::lineas, String::valueOf).ancho(96);
         compras.dinero("Total", CompraService.Resumen::totalCentavos).ancho(124);
         var columnaBonificacion = compras.etiqueta("Mercancía regalada", c -> c.conBonificacion() ? c.politica().nombre() : null,
-                t -> t == null ? null : "Con bonificación", t -> Etiqueta.Tono.INFO).ancho(150);
+                t -> t == null ? null : "Con regalo", t -> Etiqueta.Tono.INFO).ancho(150);
         compras.texto("Registró", CompraService.Resumen::usuario).ancho(170).oculta();
         var columnaAcciones = compras.acciones(
                 Accion.<CompraService.Resumen>boton("mdi2e-eye-outline", "Ver detalle", c -> {
@@ -304,7 +304,7 @@ public class ComprasPagina extends Pagina {
         detalle.setTitulo("Compra " + c.folio(), c.proveedor() + " · " + Formatos.fechaHora(c.fecha()));
         List<Node> etiquetas = new ArrayList<>();
         if (c.conBonificacion()) {
-            etiquetas.add(Etiqueta.de("Con bonificación", Etiqueta.Tono.INFO));
+            etiquetas.add(Etiqueta.de("Con regalo", Etiqueta.Tono.INFO));
             etiquetas.add(Etiqueta.simple(c.politica() == CompraService.PoliticaBonificacion.PRORRATEAR
                     ? "Costo repartido" : "Regalo a costo cero", Etiqueta.Tono.NEUTRO));
         }

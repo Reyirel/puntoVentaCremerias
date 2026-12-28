@@ -1932,8 +1932,8 @@ public class CajaController {
             log.warn("No se pudieron revisar los productos sin venta", e);
             return;
         }
-        avisoOfertarTitulo.setText(sinVenta.size() == 1 ? "1 producto para ofertar"
-                : sinVenta.size() + " productos para ofertar");
+        avisoOfertarTitulo.setText(sinVenta.size() == 1 ? "1 producto para poner en oferta"
+                : sinVenta.size() + " productos para poner en oferta");
         avisoOfertar.setAccessibleText(avisoOfertarTitulo.getText());
         avisoOfertar.setVisible(!sinVenta.isEmpty());
 

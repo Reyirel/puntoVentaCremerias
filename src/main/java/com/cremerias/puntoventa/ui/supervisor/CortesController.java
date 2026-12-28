@@ -138,7 +138,7 @@ public class CortesController {
         ResumenMetricas resumen = new ResumenMetricas();
         metricaAbiertas = resumen.agregar("Cajas abiertas").principal();
         if (esAdministrador) {
-            metricaEfectivo = resumen.agregar("Efectivo por recoger");
+            metricaEfectivo = resumen.agregar("Dinero en las cajas");
         }
         metricaCortes = resumen.agregar("Cortes de hoy");
 

@@ -100,22 +100,35 @@ public class CaducidadRepository {
         }
     }
 
-    /** La fecha más próxima de esas entradas. */
-    public void copiarMasProxima(Connection c, String loteNuevo, java.util.List<String> lotesOrigen, String usuarioId)
-            throws SQLException {
-        String fecha = null;
-        for (String lote : lotesOrigen) {
-            try (PreparedStatement ps = c.prepareStatement("SELECT caduca_el FROM caducidades_lote WHERE id = ?")) {
-                ps.setString(1, lote);
-                try (ResultSet rs = ps.executeQuery()) {
-                    String suya = rs.next() ? rs.getString(1) : null;
-                    fecha = suya == null || fecha != null && fecha.compareTo(suya) <= 0 ? fecha : suya;
-                }
+    /** Cuándo caduca esa entrada, o {@code null} si no se sabe. */
+    private static LocalDate fecha(Connection c, String loteId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT caduca_el FROM caducidades_lote WHERE id = ?")) {
+            ps.setString(1, loteId);
+            try (ResultSet rs = ps.executeQuery()) {
+                String fecha = rs.next() ? rs.getString(1) : null;
+                return fecha == null ? null : LocalDate.parse(fecha);
             }
         }
-        if (fecha != null) {
-            poner(c, loteNuevo, LocalDate.parse(fecha), usuarioId);
+    }
+
+    /**
+     * Separa lo que sale por su fecha, de la que caduca antes a la que caduca después y al final lo que no la tiene. Cada
+     * grupo llega como una entrada aparte: si se juntaran, todo quedaría con la fecha más próxima y se tiraría lo bueno.
+     */
+    public <T> java.util.List<Grupo<T>> porFecha(Connection c, java.util.List<T> salidas,
+                                                 java.util.function.Function<T, String> lote) throws SQLException {
+        java.util.TreeMap<LocalDate, java.util.List<T>> grupos = new java.util.TreeMap<>(
+                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()));
+        for (T s : salidas) {
+            grupos.computeIfAbsent(fecha(c, lote.apply(s)), k -> new java.util.ArrayList<>()).add(s);
         }
+        java.util.List<Grupo<T>> lista = new java.util.ArrayList<>();
+        grupos.forEach((fecha, suyas) -> lista.add(new Grupo<>(fecha, suyas)));
+        return lista;
+    }
+
+    /** Lo que caduca el mismo día; {@code caduca} es nulo si no se sabe. */
+    public record Grupo<T>(LocalDate caduca, java.util.List<T> salidas) {
     }
 
     /** La misma fecha que otra entrada (lo que regresa de un surtido). */

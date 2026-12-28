@@ -182,7 +182,7 @@ public class DevolucionesPagina extends Pagina {
         sucursales.numero("Productos", DevolucionSucursalService.Resumen::productos, String::valueOf).ancho(96);
         sucursales.dinero("Lo que costó", DevolucionSucursalService.Resumen::costoCentavos).ancho(120);
         sucursales.dinero("Nota de crédito", DevolucionSucursalService.Resumen::notaCreditoCentavos).ancho(140)
-                .ayuda("Lo que se le acreditó a la sucursal (precio interno de lo devuelto).");
+                .ayuda("Lo que se le descontó de su deuda.");
         sucursales.dosLineas("Motivo", DevolucionSucursalService.Resumen::motivo, d -> "Registró " + d.usuario())
                 .flexible(220);
         sucursales.setVacio(new EstadoVacio("mdi2k-keyboard-return", "No hay devoluciones de sucursales en estas fechas.",

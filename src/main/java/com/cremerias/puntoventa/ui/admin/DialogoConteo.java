@@ -49,7 +49,9 @@ final class DialogoConteo {
     /** Un producto contado. */
     private static final class Renglon {
         final ProductoCatalogo producto;
-        final BigDecimal sistema;
+        /** Lo que había en el momento de contarlo: lo que se venda después no cambia lo que faltó o sobró. */
+        BigDecimal sistema;
+        final Label segunSistema = new Label();
         final TextField contado = new TextField();
         final Label diferencia = new Label();
         /** Por qué toca contarlo hoy; nulo si se escaneó. En blanco no se guarda. */
@@ -58,7 +60,15 @@ final class DialogoConteo {
         Renglon(ProductoCatalogo producto, BigDecimal sistema, String razon) {
             this.razon = razon;
             this.producto = producto;
-            this.sistema = sistema;
+            habia(sistema);
+        }
+
+        void habia(BigDecimal cuanto) {
+            sistema = cuanto;
+            segunSistema.setText(producto.unidad() == Unidad.KG
+                    // En gramos, igual que lo que se escribe al lado.
+                    ? Texto.numero(Long.parseLong(Cantidades.aCaptura(Unidad.KG, cuanto))) + " g"
+                    : Cantidades.formatear(producto.unidad(), cuanto));
         }
 
         /** Borrado y sin escribir de nuevo: no es lo mismo que contar cero. */
@@ -161,10 +171,6 @@ final class DialogoConteo {
                 if (x.razon != null) {
                     quien.getChildren().add(Ui.texto(x.razon, "campo-ayuda"));
                 }
-                Label sistema = new Label(x.producto.unidad() == Unidad.KG
-                        // En gramos, igual que lo que se escribe al lado.
-                        ? Texto.numero(Long.parseLong(Cantidades.aCaptura(Unidad.KG, x.sistema))) + " g"
-                        : Cantidades.formatear(x.producto.unidad(), x.sistema));
                 HBox contado = new HBox(6, x.contado, new UnidadCaptura(x.contado, x.producto.unidad()));
                 contado.setAlignment(Pos.CENTER_LEFT);
                 Button quitar = new Button(null, new FontIcon("mdi2t-trash-can-outline"));
@@ -179,7 +185,7 @@ final class DialogoConteo {
                         escaner.requestFocus();
                     });
                 });
-                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(x.producto.categoria(), x.producto.nombre(), quien), sistema, contado, x.diferencia, quitar);
+                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(x.producto.categoria(), x.producto.nombre(), quien), x.segunSistema, contado, x.diferencia, quitar);
             }
             vacio.setVisible(renglones.isEmpty());
             vacio.setManaged(renglones.isEmpty());
@@ -229,6 +235,11 @@ final class DialogoConteo {
             x.contado.setAccessibleText("Contado de " + x.producto.nombre());
             x.contado.textProperty().addListener((o, viejo, y) -> {
                 d.marcarCambios();
+                // Con la ventana abierta se pudo vender o recibir: se compara con lo que hay ahora, no con lo de al abrir.
+                if (lugar.getValue() != null) {
+                    x.habia(x.producto.unidad().normalizar(
+                            a.admin().almacen().existencia(x.producto.id(), lugar.getValue().id())));
+                }
                 recalcular[0].run();
             });
             x.contado.focusedProperty().addListener((o, viejo, enfocado) -> {

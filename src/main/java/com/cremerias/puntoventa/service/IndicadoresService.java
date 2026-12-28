@@ -404,7 +404,7 @@ public class IndicadoresService {
             throw new IllegalArgumentException("La meta de artículos por ticket no puede ser negativa.");
         }
         if (utilidadPct != null && (utilidadPct < 0 || utilidadPct > 100)) {
-            throw new IllegalArgumentException("La meta de utilidad debe estar entre 0 y 100%.");
+            throw new IllegalArgumentException("La meta de ganancia debe estar entre 0 y 100%.");
         }
         return database.enTransaccion(c -> {
             indicadores.guardarMeta(c, sucursalId, anio, mes, metaCentavos, kilosGramos, articulosTicket, utilidadPct);
@@ -422,7 +422,7 @@ public class IndicadoresService {
     /** La utilidad neta y el consolidado dependen de gastos y nómina, exclusivos del administrador. */
     private static void validarAdmin(Usuario quien) {
         if (quien.rol() != Rol.ADMINISTRADOR) {
-            throw new IllegalStateException("Solo el administrador puede ver la utilidad neta.");
+            throw new IllegalStateException("Solo el administrador puede ver lo que te queda.");
         }
     }
 

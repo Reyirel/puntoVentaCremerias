@@ -184,9 +184,9 @@ public final class GuiasPantallas {
                               "Lo que ya se compró o vendió no se borra: se deshabilita y conserva su historia. Lo que quede en las tiendas se puede contar y regresar al almacén."),
                             p("mdi2i-information-outline", "Dar de alta no le pone mercancía",
                                     "El producto nace en 0: regístralo en Compras y luego súrtelo a tus "
-                                            + "sucursales. Su precio sale solo de tu ganancia («Cambiar precios»).")))),
+                                            + "sucursales. Su precio sale solo de tu ganancia («Ganancias y promociones»).")))),
 
-            Map.entry("precios", new Guia("Cambiar precios",
+            Map.entry("precios", new Guia("Ganancias y promociones",
                     "Aquí decides cuánto ganas. Pones un porcentaje sobre el costo y el sistema calcula "
                             + "solo el precio de venta de cada producto.",
                     List.of(e("mdi2c-cart-arrow-down", "Compras a un costo"),
@@ -326,7 +326,7 @@ public final class GuiasPantallas {
                             p("mdi2t-tag-edit-outline", "Cobrarle otro precio a la tienda",
                               "Toca los precios del renglón y llena «Lo que le cobras a la tienda». Vale solo en ese surtido; el siguiente vuelve a lo de siempre. Te pide el motivo."),
                             p("mdi2g-gas-station-outline", "El costo del envío",
-                              "Al surtir puedes anotar la gasolina o el flete. Se suma a lo que costó la mercancía, no a lo que debe la tienda. No lo anotes también en Gastos."),
+                              "Al surtir, en «Más opciones», puedes anotar la gasolina o el flete. Se suma a lo que costó la mercancía, no a lo que debe la tienda. No lo anotes también en Gastos."),
                             p("mdi2s-storefront-outline", "La sucursal lo recibe",
                                     "Mientras no lo reciben, dice «Por recibir». Si llegó algo de menos o dañado, o de más, "
                                             + "aparece en «Lo que no llegó bien» (el botón sale solo cuando hay algo) para que decidas."),
@@ -336,18 +336,18 @@ public final class GuiasPantallas {
 
             Map.entry("ordenes", new Guia("Pedidos de sucursales",
                     "Cuando un producto llega a su mínimo en una sucursal, el sistema pide solo lo que le "
-                            + "falta. Aquí llegan esas órdenes y tú decides qué se manda.",
+                            + "falta. Aquí llegan esos pedidos y tú decides qué se manda.",
                     List.of(e("mdi2a-arrow-collapse-down", "Un producto llega a su mínimo"),
-                            e("mdi2c-clipboard-list-outline", "Se genera su orden"),
+                            e("mdi2c-clipboard-list-outline", "Se hace su pedido"),
                             e("mdi2c-check-decagram-outline", "Tú decides cuánto se manda"),
                             e("mdi2t-truck-delivery-outline", "Se surte")),
                     List.of(
-                            p("mdi2c-clipboard-list-outline", "Cada orden",
+                            p("mdi2c-clipboard-list-outline", "Cada pedido",
                                     "Dice qué sucursal y qué producto, cuánto le quedaba, cuánto pide "
                                             + "para llegar a su máximo y cuánto hay en el almacén. Nada sale hasta "
                                             + "que tú lo surtes."),
                             p("mdi2t-truck-delivery-outline", "«Surtir…»",
-                                    "Abre el surtido de esa orden ya lleno; puedes cambiar la cantidad. "
+                                    "Abre el surtido de ese pedido ya lleno; puedes cambiar la cantidad. "
                                             + "Si no hay en el almacén, el botón dice «Comprar…»: primero se compra "
                                             + "y después se surte."),
                             p("mdi2c-call-split", "Si no alcanza para todas",
@@ -356,11 +356,11 @@ public final class GuiasPantallas {
                                     "Cuando una sucursal pide varios productos, arriba de la lista sale "
                                             + "un botón con su nombre para surtirle todo de una vez."),
                             p("mdi2c-close-circle-outline", "Rechazar",
-                                    "La ✕ roja la cierra sin surtir y pide el motivo; si el producto "
-                                            + "sigue en su mínimo, más adelante se genera otra. Si hoy no conviene, "
-                                            + "déjala pendiente."),
-                            p("mdi2h-history", "«Atendidas»",
-                                    "Las órdenes que ya se surtieron o se rechazaron, con quién lo hizo y "
+                                    "La ✕ roja lo cierra sin surtir y pide el motivo; si el producto "
+                                            + "sigue en su mínimo, más adelante se vuelve a pedir. Si hoy no conviene, "
+                                            + "déjalo pendiente."),
+                            p("mdi2h-history", "«Atendidos»",
+                                    "Los pedidos que ya se surtieron o se rechazaron, con quién lo hizo y "
                                             + "cuándo.")))),
 
             Map.entry("sucursales", new Guia("Sucursales",
@@ -722,7 +722,7 @@ public final class GuiasPantallas {
                                     "Un porcentaje de lo que se gana (precio menos costo) en todo lo que vende o en una "
                                             + "sola categoría, por ejemplo quesos."),
                             p("mdi2c-calendar-range", "«Vale solo en unas fechas»",
-                                    "Enciéndelo al crearla o al editarla, por ejemplo para diciembre. Si ya no la vas a dar, ponle «Hasta»: "
+                                    "Está en «Más opciones», por ejemplo para diciembre. Si ya no la vas a dar, ponle «Hasta»: "
                                             + "lo que ya ganaron se queda para pagarlo. No la borres."),
                             p("mdi2p-package-variant-closed", "«Qué cuenta»: por caja o por pieza",
                                     "Al elegir un producto que se vende de varias formas, puedes contar solo una: por ejemplo, $20 por cada caja de 12."),
@@ -887,7 +887,7 @@ public final class GuiasPantallas {
                             p("mdi2i-information-outline", "Es un cálculo",
                                     "Con pocos días de ventas es aproximado. No incluye comisiones ni compras de mercancía.")))),
 
-            Map.entry("mayoreo", new Guia("Mayoreo",
+            Map.entry("mayoreo", new Guia("Ventas de mayoreo",
                     "Aquí ves qué se vende por mayoreo y si te conviene.",
                     List.of(e("mdi2t-tag-multiple-outline", "Pones el precio por cantidad"),
                             e("mdi2c-cart-outline", "La caja lo cobra sola"),
@@ -897,7 +897,7 @@ public final class GuiasPantallas {
                                     "Lo que dejaste de cobrar por no venderlo a precio normal."),
                             p("mdi2c-cash-plus", "Ganancia",
                                     "Lo cobrado menos lo que costó. En rojo, ese mayoreo te hace perder: revisa su precio en "
-                                            + "«Cambiar precios»."),
+                                            + "«Ganancias y promociones»."),
                             p("mdi2h-help-circle-outline", "«Sin costo»",
                                     "Parte de esa mercancía entró sin costo. Captúralo en tus compras.")))),
 

@@ -183,6 +183,11 @@ public class PreferenciasService {
         return database.con(c -> config.obtener(c, "ui.novedades." + usuarioId)).map(edicion::equals).orElse(false);
     }
 
+    /** Es su primera vez: para esta persona todo es nuevo, no hay nada que contarle. */
+    public boolean sinNovedadesPrevias(String usuarioId) {
+        return database.con(c -> config.obtener(c, "ui.novedades." + usuarioId)).isEmpty();
+    }
+
     public void guardarNovedadesVistas(String usuarioId, String edicion) {
         database.con(c -> {
             config.guardar(c, "ui.novedades." + usuarioId, edicion);

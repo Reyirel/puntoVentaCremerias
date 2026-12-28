@@ -72,6 +72,24 @@ public final class Ui {
         return boton(texto, icono, "accent");
     }
 
+    /** El botón que enseña y esconde lo que casi nunca hace falta. {@code abiertas} si ya trae algo escrito. */
+    public static Button masOpciones(String texto, javafx.scene.Node opciones, boolean abiertas) {
+        Button ver = boton("", "mdi2c-chevron-down", "flat");
+        Runnable pintar = () -> {
+            opciones.setManaged(opciones.isVisible());
+            ver.setText(opciones.isVisible() ? "Ocultar más opciones" : texto);
+            ver.setGraphic(new org.kordamp.ikonli.javafx.FontIcon(
+                    opciones.isVisible() ? "mdi2c-chevron-up" : "mdi2c-chevron-down"));
+        };
+        opciones.setVisible(abiertas);
+        pintar.run();
+        ver.setOnAction(e -> {
+            opciones.setVisible(!opciones.isVisible());
+            pintar.run();
+        });
+        return ver;
+    }
+
     public static Button secundario(String texto, String icono) {
         return boton(texto, icono);
     }

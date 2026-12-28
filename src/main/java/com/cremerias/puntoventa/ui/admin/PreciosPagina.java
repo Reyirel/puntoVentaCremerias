@@ -159,7 +159,7 @@ public class PreciosPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Cambiar precios";
+        return "Ganancias y promociones";
     }
 
     @Override
@@ -182,7 +182,7 @@ public class PreciosPagina extends Pagina {
                 formularioRegla(null);
             }
         });
-        VBox pagina = Ui.pagina("Cambiar precios",
+        VBox pagina = Ui.pagina("Ganancias y promociones",
                 "Cuánto le ganas a lo que compras: de aquí sale el precio de cada producto al surtirlo.", nuevo);
 
         Pestanas pestanas = new Pestanas();
@@ -240,7 +240,7 @@ public class PreciosPagina extends Pagina {
         reglas.dosLineas("Aplica a", this::alcance, r -> donde(r.sucursalId())).flexible(220);
         reglas.dosLineas("Porcentaje", PreciosService::porcentaje, PreciosPagina::equivalente).ancho(200)
                 .orden(Comparator.comparing((String s) -> s));
-        reglas.dosLineas("Vigencia", r -> "Desde " + Formatos.FECHA_CORTA.format(r.vigenteDesde()),
+        reglas.dosLineas("Fechas", r -> "Desde " + Formatos.FECHA_CORTA.format(r.vigenteDesde()),
                 r -> r.vigenteHasta() == null ? "Sin fecha final" : "Hasta " + Formatos.FECHA_CORTA.format(r.vigenteHasta()))
                 .ancho(168).minimo(168);
         reglas.etiqueta("Estado", this::situacion, s -> s.texto, s -> s.tono).ancho(120);
@@ -459,7 +459,7 @@ public class PreciosPagina extends Pagina {
             ReglaPrecio prueba = new ReglaPrecio(null, null, c, tipo.getValor(), pct.get(), null, null, null, null,
                     LocalDate.now(), null, null, true);
             ejemplo.setText(Dinero.formatear(prueba.precioDesde(10000)));
-            equivalencia.setText(equivalente(prueba) + ". Utilidad: "
+            equivalencia.setText(equivalente(prueba) + ". Ganas "
                     + Dinero.formatear(prueba.precioDesde(10000) - 10000) + " por cada $100.00 de costo.");
         };
         canal.valorProperty().addListener((o, x, y) -> vista.run());
@@ -616,7 +616,7 @@ public class PreciosPagina extends Pagina {
         escalas.dosLineas("Sucursal", e -> e.sucursalId() == null || !sucursales.containsKey(e.sucursalId())
                 ? donde(e.sucursalId()) : sucursales.get(e.sucursalId()).nombre(), e -> e.sucursalId() == null
                 || !sucursales.containsKey(e.sucursalId()) ? null : sucursales.get(e.sucursalId()).codigo()).flexible(170);
-        escalas.dosLineas("Vigencia", e -> "Desde " + Formatos.FECHA_CORTA.format(e.vigenteDesde()),
+        escalas.dosLineas("Fechas", e -> "Desde " + Formatos.FECHA_CORTA.format(e.vigenteDesde()),
                 e -> e.vigenteHasta() == null ? "Sin fecha final" : "Hasta " + Formatos.FECHA_CORTA.format(e.vigenteHasta()))
                 .ancho(160).minimo(160);
         escalas.etiqueta("Estado", e -> Situacion.de(e.activo(), e.vigenteDesde(), e.vigenteHasta()), s -> s.texto,

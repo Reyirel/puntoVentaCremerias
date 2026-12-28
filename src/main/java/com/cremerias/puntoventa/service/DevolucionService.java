@@ -525,7 +525,7 @@ public class DevolucionService {
 
     private static Optional<Resultado> resultado(Connection c, String devolucionId) throws SQLException {
         if (devolucionId == null || devolucionId.isBlank()) {
-            throw new IllegalArgumentException("Falta el identificador de la devolución.");
+            throw new IllegalArgumentException("Algo falló al guardar. Cierra esta ventana y vuelve a intentarlo.");
         }
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT d.folio, v.folio, d.fecha, d.tipo, d.metodo_reembolso, d.reembolso_centavos, d.motivo,

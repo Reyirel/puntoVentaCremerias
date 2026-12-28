@@ -46,9 +46,9 @@ public record ReglaPrecio(String id, String folio, Canal canal, Tipo tipo, BigDe
     /** Cómo se aplica el porcentaje. */
     public enum Tipo {
         /** precio = costo × (1 + %); el porcentaje se calcula sobre el costo. */
-        RECARGO_COSTO("Recargo sobre el costo"),
+        RECARGO_COSTO("Ganancia sobre el costo"),
         /** precio = costo ÷ (1 − %); el porcentaje es la parte del precio que queda de margen. */
-        MARGEN_PRECIO("Margen sobre el precio");
+        MARGEN_PRECIO("Ganancia sobre el precio");
 
         private final String nombre;
 

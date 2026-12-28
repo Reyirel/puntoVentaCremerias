@@ -264,7 +264,7 @@ public class CompraService {
                              List<Linea> capturadas, String notas, Usuario quien) {
         Permisos.exigirAdministrador(quien, "registrar compras");
         if (compraId == null || compraId.isBlank()) {
-            throw new IllegalArgumentException("Falta el identificador de la compra.");
+            throw new IllegalArgumentException("Algo falló al guardar. Cierra esta ventana y vuelve a intentarlo.");
         }
         if (proveedor == null) {
             throw new IllegalArgumentException("Elige el proveedor.");
@@ -862,7 +862,7 @@ public class CompraService {
 
     static Optional<String> folioDe(Connection c, String tabla, String id) throws SQLException {
         if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("Falta el identificador de la operación.");
+            throw new IllegalArgumentException("Algo falló al guardar. Cierra esta ventana y vuelve a intentarlo.");
         }
         try (PreparedStatement ps = c.prepareStatement("SELECT folio FROM " + tabla + " WHERE id = ?")) {
             ps.setString(1, id);

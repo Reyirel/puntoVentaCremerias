@@ -86,10 +86,12 @@ class RegistroCaja {
             }
         });
         if (almacenNube != null && almacenLocal != null && !almacenNube.equals(almacenLocal)) {
-            throw new ErrorNube(0, "Esta caja tiene datos propios que no son los de la nube (otro almacén central),"
+            // Los pasos son para quien instala: en pantalla solo se dice a quién llamar.
+            log.warn("Esta caja tiene datos propios que no son los de la nube (otro almacén central),"
                     + " así que no se sincroniza. Para conectarla: cierra la app, borra " + AppPaths.configNube()
                     + " y vuelve a abrirla. Al entrar un administrador de la nube, la caja se conecta y toma todo de"
                     + " la nube (lo que tenía queda en una copia en " + AppPaths.reserva() + ").");
+            throw new ErrorNube(0, "Esta caja tiene datos de otro negocio y no se puede conectar. Llama a quien instala el sistema.");
         }
     }
 }

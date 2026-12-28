@@ -133,7 +133,7 @@ public class ProductosPagina extends Pagina {
                 TODAS_MARCAS, m -> m);
         marca.setValue(TODAS_MARCAS);
         soloMerma = casilla("Sujetos a merma");
-        sinGramaje = casilla("Sin gramaje");
+        sinGramaje = casilla("Sin peso");
         conAviso = casilla("Con aviso propio sin venta");
         soloSinSucursal = casilla("Que no vende ninguna sucursal");
         for (CheckBox c : List.of(soloSinSucursal, soloMerma, sinGramaje, conAviso)) {
@@ -337,7 +337,7 @@ public class ProductosPagina extends Pagina {
     /** Lo que pesa cada unidad; en productos por kilo es por cada kilo. */
     private static String gramaje(ProductoCatalogo p) {
         if (p.gramajeGramos() == null) {
-            return "Sin gramaje";
+            return "Sin peso";
         }
         String porUnidad = p.unidad() == Unidad.KG ? " por kg" : "";
         return Masa.formatear(p.gramajeGramos()) + porUnidad;
@@ -408,13 +408,13 @@ public class ProductosPagina extends Pagina {
 
         List<Node> gramaje = new ArrayList<>();
         if (p.gramajeGramos() == null) {
-            gramaje.add(Ui.texto("Aún no tiene gramaje: captúralo al editar el producto (lo usan las comisiones por gramaje).",
+            gramaje.add(Ui.texto("Falta cuánto pesa: escríbelo al editar el producto (lo usan las comisiones por kilos).",
                     "campo-ayuda"));
         } else {
             String porUnidad = p.unidad() == Unidad.KG ? " por kg" : " por pieza";
-            gramaje.add(PanelDetalle.dato("Gramaje", Masa.formatear(p.gramajeGramos()) + porUnidad));
+            gramaje.add(PanelDetalle.dato("Cuánto pesa", Masa.formatear(p.gramajeGramos()) + porUnidad));
         }
-        VBox seccionGramaje = PanelDetalle.seccion("Gramaje", gramaje.toArray(Node[]::new));
+        VBox seccionGramaje = PanelDetalle.seccion("Peso", gramaje.toArray(Node[]::new));
 
         List<Node> filas = new ArrayList<>();
         for (Presentacion pr : p.presentaciones()) {

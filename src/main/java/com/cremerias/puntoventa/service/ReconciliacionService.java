@@ -95,8 +95,7 @@ public class ReconciliacionService {
             BigDecimal disponible = suyos.stream().map(LoteRepository.Lote::existencia).filter(e -> e.signum() > 0)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             if (disponible.compareTo(faltante) < 0) {
-                throw new IllegalStateException("La existencia total es negativa: primero cuenta el producto y registra"
-                        + " el ajuste; luego se reacomodan los lotes.");
+                throw new IllegalStateException("Se vendió más de lo que había. Cuenta el producto y registra el ajuste.");
             }
             String referencia = Ids.nuevo();
             for (LoteRepository.Lote lote : suyos) {

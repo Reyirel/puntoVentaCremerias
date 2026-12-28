@@ -84,7 +84,7 @@ public class CreditoPagina extends Pagina {
                 "Lo que cada sucursal le debe al almacén: sube cuando recibe sus surtidos y baja cuando paga.");
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total por cobrar").principal();
-        metricaConAdeudo = resumen.agregar("Sucursales con adeudo");
+        metricaConAdeudo = resumen.agregar("Sucursales que deben");
 
         saldos = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         saldos.setClave(s -> s.sucursal().id());
@@ -92,7 +92,7 @@ public class CreditoPagina extends Pagina {
         saldos.nodo("Saldo", s -> {
             Label monto = new Label(Dinero.formatear(Math.abs(s.saldo())));
             monto.getStyleClass().add("celda-principal");
-            VBox v = new VBox(3, monto, s.saldo() > 0 ? Etiqueta.de("Con adeudo", Etiqueta.Tono.AVISO)
+            VBox v = new VBox(3, monto, s.saldo() > 0 ? Etiqueta.de("Debe", Etiqueta.Tono.AVISO)
                     : Etiqueta.de(s.saldo() < 0 ? "A su favor" : "Al corriente", Etiqueta.Tono.EXITO));
             v.setAlignment(Pos.CENTER_RIGHT);
             return v;
@@ -121,7 +121,7 @@ public class CreditoPagina extends Pagina {
         abonar = Ui.principal("Registrar abono", "mdi2c-cash-plus");
         abonar.setOnAction(e -> abonar(saldos.seleccionado()));
         abonar.setDisable(true);
-        sinAdeudo = new Label("Sin adeudo: no hay nada que abonar.");
+        sinAdeudo = new Label("No debe nada.");
         sinAdeudo.getStyleClass().add("campo-ayuda");
         sinAdeudo.managedProperty().bind(sinAdeudo.visibleProperty());
         sinAdeudo.setVisible(false);
@@ -295,7 +295,7 @@ public class CreditoPagina extends Pagina {
                 : "\nEn camino " + Dinero.formatear(s.enCamino()) + ": se cobra cuando lo reciba"));
         abonar.setDisable(s.saldo() <= 0);
         sinAdeudo.setText(s.saldo() < 0 ? "Lo que tiene a favor se descuenta de su próximo surtido."
-                : "Sin adeudo: no hay nada que abonar.");
+                : "No debe nada.");
         sinAdeudo.setVisible(s.saldo() <= 0);
         movimientos.cargando("Cargando movimientos…");
         pendientes.cargando("Cargando notas…");

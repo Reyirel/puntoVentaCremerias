@@ -143,7 +143,7 @@ public class AjusteService {
                 }
             } else {
                 LoteRepository.Lote lote = Peps.loteDeEntrada(c, producto.id(), ubicacion.id(), loteId, !ubicacion.esAlmacen())
-                        .orElseThrow(() -> new IllegalStateException("No hay lotes de " + producto.nombre() + " en "
+                        .orElseThrow(() -> new IllegalStateException("No hay " + producto.nombre() + " en "
                                 + ubicacion.nombre() + (ubicacion.esAlmacen() ? ": registra una entrada o compra."
                                 : ": primero hay que surtirle el producto.")));
                 inventario.registrar(c, producto.id(), ubicacion.id(), lote.id(), "AJUSTE", normal, ajusteId, quien.id(),
@@ -248,7 +248,7 @@ public class AjusteService {
 
     private static Optional<String> folio(Connection c, String id) throws SQLException {
         if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("Falta el identificador del ajuste.");
+            throw new IllegalArgumentException("Algo falló al guardar. Cierra esta ventana y vuelve a intentarlo.");
         }
         try (PreparedStatement ps = c.prepareStatement("SELECT folio FROM ajustes_inventario WHERE id = ?")) {
             ps.setString(1, id);

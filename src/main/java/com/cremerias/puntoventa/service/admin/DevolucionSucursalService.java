@@ -113,17 +113,30 @@ public class DevolucionSucursalService {
                 importes.merge(l.producto().id(), cobrado, Long::sum);
             }
             reabastecimiento.revisar(c, sucursal.id(), l.producto().id(), quien, dispositivoId);
-            String loteDestino = null;
             if (l.estado() == EstadoProducto.VENDIBLE) {
-                long costoUnitario = BigDecimal.valueOf(costo).divide(cantidad, 0, RoundingMode.HALF_UP).longValueExact();
-                loteDestino = lotes.insertar(c, folio, l.producto().id(), almacenId, "ENTRADA", id, cantidad,
-                        costoUnitario, quien.id());
-                caducidades.copiarMasProxima(c, loteDestino, salidas.stream().map(s -> s.lote().id()).toList(), quien.id());
-                inventario.registrar(c, l.producto().id(), almacenId, loteDestino, "DEVOLUCION_SUCURSAL_ENTRADA",
-                        cantidad, id, quien.id(), "Devolución de " + sucursal.nombre());
+                // Una entrada por cada fecha de caducidad: juntas, todo quedaría con la más próxima.
+                java.time.Instant entra = Tiempo.leer(Tiempo.ahora());
+                for (var g : caducidades.porFecha(c, salidas, s -> s.lote().id())) {
+                    BigDecimal suya = g.salidas().stream().map(Peps.Salida::cantidad).reduce(BigDecimal.ZERO, BigDecimal::add);
+                    long suCosto = 0;
+                    for (Peps.Salida s : g.salidas()) {
+                        suCosto += SurtidoService.costoSinEnvio(c, s.lote(), s.cantidad());
+                    }
+                    long costoUnitario = BigDecimal.valueOf(suCosto).divide(suya, 0, RoundingMode.HALF_UP).longValueExact();
+                    String loteDestino = lotes.insertar(c, folio, l.producto().id(), almacenId, "ENTRADA", id, suya,
+                            costoUnitario, quien.id(), Tiempo.formatear(entra));
+                    entra = entra.plusMillis(1);
+                    if (g.caduca() != null) {
+                        caducidades.poner(c, loteDestino, g.caduca(), quien.id());
+                    }
+                    inventario.registrar(c, l.producto().id(), almacenId, loteDestino, "DEVOLUCION_SUCURSAL_ENTRADA",
+                            suya, id, quien.id(), "Devolución de " + sucursal.nombre());
+                    detalle.add(new Object[]{l, suya, suCosto, loteDestino});
+                }
+            } else {
+                detalle.add(new Object[]{l, cantidad, costo, null});
             }
             costoTotal += costo;
-            detalle.add(new Object[]{l, cantidad, costo, loteDestino});
             textos.add(l.producto().nombre() + " " + Cantidades.formatear(l.producto().unidad(), cantidad)
                     + (l.estado() == EstadoProducto.VENDIBLE ? "" : " (" + l.estado().name().toLowerCase() + ")"));
         }
@@ -196,9 +209,12 @@ public class DevolucionSucursalService {
     /**
      * Precio interno de lo que sale de un lote de la sucursal: la parte proporcional de lo que se le
      * cobró en el surtido que creó ese lote; si el lote no vino de un surtido, su costo. Lo que otra tienda le mandó
-     * sin pasarle la deuda nunca se le cobró: no hay nada que descontarle.
+     * sin pasarle la deuda, y lo que ya tenía al empezar, nunca se le cobró: no hay nada que descontarle.
      */
     private static long interno(Connection c, Peps.Salida s) throws SQLException {
+        if ("INICIAL".equals(s.lote().origen())) {
+            return 0;
+        }
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT CASE WHEN EXISTS (SELECT 1 FROM movimientos_credito m
                                          WHERE m.surtido_id = d.surtido_id AND m.tipo = 'CARGO')

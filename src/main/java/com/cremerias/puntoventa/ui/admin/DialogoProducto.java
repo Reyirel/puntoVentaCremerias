@@ -152,7 +152,7 @@ final class DialogoProducto {
         if (conBase) {
             gramaje.setGramos(base.gramajeGramos() == null && base.unidad() == Unidad.KG ? UN_KILO : base.gramajeGramos());
         }
-        Formulario.Campo campoGramaje = Formulario.campo("Gramaje", gramaje);
+        Formulario.Campo campoGramaje = Formulario.campo("Cuánto pesa", gramaje);
         // El peso que ya dice el nombre («Yogurt 900 g») no se vuelve a escribir; lo corregido a mano se respeta.
         BigDecimal[] delNombre = {nuevo && conBase ? MedidaEnNombre.gramos(base.nombre()).orElse(null) : null};
         Runnable actualizarGramaje = () -> {
@@ -166,9 +166,9 @@ final class DialogoProducto {
         gramaje.campo().textProperty().addListener((o, x, y) -> actualizarGramaje.run());
         gramaje.selectorUnidad().valueProperty().addListener((o, x, y) -> actualizarGramaje.run());
 
-        // Aviso opcional si el producto no se vende en cierto tiempo (para ofertarlo)
+        // Aviso opcional si el producto no se vende en cierto tiempo (para ponerlo en oferta)
         AvisoSinVenta avisoActual = conBase ? base.avisoSinVenta() : null;
-        ToggleSwitch avisar = new ToggleSwitch("Avisar si no se vende en cierto tiempo (para ofertarlo)");
+        ToggleSwitch avisar = new ToggleSwitch("Avisar si no se vende en cierto tiempo (para ponerlo en oferta)");
         avisar.setSelected(avisoActual != null);
         TextField plazo = new TextField(avisoActual == null ? "" : String.valueOf(avisoActual.plazo()));
         Campos.soloNumeros(plazo, 0);
@@ -431,7 +431,7 @@ final class DialogoProducto {
         for (com.cremerias.puntoventa.model.Presentacion x : ahora) {
             antes.presentaciones().stream().filter(y -> y.id().equals(x.id()) && y.factor().compareTo(x.factor()) != 0)
                     .findFirst().ifPresent(y -> a.avisos().advertencia("Cambió cuánto trae «" + x.nombre()
-                            + "», pero en las tiendas se sigue cobrando lo de antes. Revisa su precio en «Cambiar precios»."));
+                            + "», pero en las tiendas se sigue cobrando lo de antes. Revisa su precio en «Productos por sucursal»."));
         }
     }
 

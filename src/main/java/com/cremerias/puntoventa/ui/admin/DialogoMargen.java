@@ -20,7 +20,7 @@ import java.util.Optional;
 /**
  * Lo mínimo para tener precios de venta: un solo porcentaje de ganancia para todo lo que se vende en las
  * sucursales. Es la regla general del canal «Público en sucursal»; las demás (por producto, categoría,
- * sucursal o con fechas) se ponen en «Cambiar precios».
+ * sucursal o con fechas) se ponen en «Ganancias y promociones».
  */
 final class DialogoMargen {
 
@@ -70,7 +70,7 @@ final class DialogoMargen {
         tipo.setVisible(sobreElPrecio);
         tipo.setManaged(sobreElPrecio);
         d.setContenido(tipo, campo, resumen, Ui.texto("Vale para todos los productos y sucursales. Si alguno lleva otro "
-                + "porcentaje, ponlo en «Cambiar precios».", "campo-ayuda"));
+                + "porcentaje, ponlo en «Ganancias y promociones».", "campo-ayuda"));
         Runnable guardar = () -> {
             Optional<ReglaPrecio> nueva = regla(tipo.getValor(), porcentaje.getText());
             if (nueva.isEmpty()) {

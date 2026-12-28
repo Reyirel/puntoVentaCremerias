@@ -235,7 +235,7 @@ public class TransformacionService {
 
     private static Optional<String> folio(Connection c, String id) throws SQLException {
         if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("Falta el identificador de la transformación.");
+            throw new IllegalArgumentException("Algo falló al guardar. Cierra esta ventana y vuelve a intentarlo.");
         }
         try (PreparedStatement ps = c.prepareStatement("SELECT folio FROM transformaciones WHERE id = ?")) {
             ps.setString(1, id);

@@ -250,7 +250,8 @@ public class RecepcionSurtidoService {
         }
         List<LineaEnviada> lineas = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT d.id, d.producto_id, p.nombre, p.unidad, d.cantidad, d.lote_destino_id,
+                SELECT d.id, d.producto_id, p.nombre || """ + CON_SU_FECHA + """
+                       , p.unidad, d.cantidad, d.lote_destino_id,
                        COALESCE(e.existencia, 0)
                 FROM surtido_detalle d
                 JOIN productos p ON p.id = d.producto_id
@@ -766,6 +767,21 @@ public class RecepcionSurtidoService {
     }
 
     // ================================================================== utilidades
+
+    /**
+     * Si un producto viene en varios renglones (caducan en fechas distintas), cada uno lleva su fecha junto al nombre
+     * para saber cuál es cuál. Va en consultas con {@code surtido_detalle d}.
+     */
+    static final String CON_SU_FECHA = """
+            CASE WHEN (SELECT COUNT(*) FROM surtido_detalle o WHERE o.surtido_id = d.surtido_id
+                       AND o.producto_id = d.producto_id) = 1 THEN ''
+                 ELSE COALESCE((SELECT strftime(' (caduca %d/%m/%Y)', k.caduca_el) FROM caducidades_lote k
+                                WHERE k.id = d.lote_destino_id), ' (sin fecha de caducidad)') END""";
+
+    /** Lo que le toca a {@code parte} de un importe que se va repartiendo: al terminar suma exactamente el total. */
+    static long tramo(long importe, BigDecimal van, BigDecimal parte, BigDecimal total) {
+        return proporcion(importe, van.add(parte), total) - proporcion(importe, van, total);
+    }
 
     /** Parte proporcional de un importe (el precio interno de una parte de la línea). */
     static long proporcion(long importe, BigDecimal parte, BigDecimal total) {

@@ -159,7 +159,7 @@ public final class RecorridosGuiados {
             Map.entry("limites", Map.of(
                     "Escribe los números", Destino.ver(tabla()))),
             Map.entry("ordenes", Map.of(
-                    "Cada orden", Destino.ver(tabla()),
+                    "Cada pedido", Destino.ver(tabla()),
                     "Si no alcanza para todas", Destino.ver(texto("En el almacén")),
                     "Rechazar", Destino.ver(primero(boton("Rechazar"), tabla())))),
             Map.entry("devoluciones", Map.of(

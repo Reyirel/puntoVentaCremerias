@@ -118,10 +118,10 @@ public class AdminController implements ConMenuLateral {
         menu.grupo("Productos");
         opcion("productos", "Productos", "mdi2p-package-variant-closed", ProductosPagina::new,
                 "catálogo, categorías, presentaciones, códigos de barras, temporada, dónde se vende");
-        opcion("precios", "Cambiar precios", "mdi2p-percent-outline", PreciosPagina::new,
+        opcion("precios", "Ganancias y promociones", "mdi2p-percent-outline", PreciosPagina::new,
                 "ganancia, utilidad, canales, mayoreo, descuentos, promociones, ofertas");
         opcion("productos-sucursal", "Productos por sucursal", "mdi2v-view-list-outline", ProductosSucursalPagina::new,
-                "existencias de una sucursal, límites, mínimos, máximos, rotación");
+                "cambiar precio, subir precio, existencias de una sucursal, límites, mínimos, máximos, rotación");
         menu.grupo("Ventas y dinero");
         opcion("ventas", "Ventas", "mdi2r-receipt-text-outline", VentasPagina::new,
                 "tickets, canceladas");
@@ -148,7 +148,7 @@ public class AdminController implements ConMenuLateral {
                 "ganancia del almacén, ganancia de cada tienda, utilidad por sucursal, separar");
         junto("indicadores", "cierre", "Fin de mes", CierreMesPagina::new,
                 "proyección, pronóstico, va a alcanzar, faltará dinero, cierre del mes");
-        junto("indicadores", "mayoreo", "Mayoreo", MayoreoPagina::new,
+        junto("indicadores", "mayoreo", "Ventas de mayoreo", MayoreoPagina::new,
                 "ventas por volumen, descuentos por cantidad");
         // Lo que se hace de vez en cuando: plegado para que el menú no abrume.
         menu.grupo("Configuración", true);

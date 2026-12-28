@@ -158,8 +158,8 @@ final class DialogoDevolucionSucursal {
         acreditar.setSelected(true);
         d.setContenido(campoOrigen, Formulario.seccionSeparada("Qué regresa", "Sale primero lo más antiguo de la sucursal.",
                         captura, error, lista), campoMotivo, motivos,
-                new VBox(6, acreditar, Ui.texto("Con una nota de crédito, su saldo baja lo que se le cobró por esa mercancía "
-                        + "(precio interno). Si ya lo había pagado, le queda a favor para su próximo surtido.", "campo-ayuda")));
+                new VBox(6, acreditar, Ui.texto("Su deuda baja lo que se le cobró por esa mercancía. Si ya la había pagado, le "
+                        + "queda a favor para su próximo surtido. Lo que ya tenía al empezar nunca se le cobró: no se descuenta.", "campo-ayuda")));
         Runnable guardar = () -> {
             boolean valido = true;
             if (origen.getValue() == null) {

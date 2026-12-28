@@ -103,13 +103,13 @@ public class AvisosPagina extends Pagina {
                 (s, v) -> AvisoSinVenta.formatear(v)).ancho(140).clase("columna-fuerte");
         tablaSinVenta.fecha("Última venta", SinVentaService.SinVenta::ultimaVenta, Formatos.FECHA_HORA).ancho(150);
         tablaSinVenta.tabla().setPrefHeight(48 + 6 * 44);
-        Button ofertar = Ui.boton("Ofertarlos en Productos por sucursal", "mdi2a-arrow-right", "flat", "small");
+        Button ofertar = Ui.boton("Bajarles el precio en Productos por sucursal", "mdi2a-arrow-right", "flat", "small");
         ofertar.setOnAction(e -> a.irA().accept("productos-sucursal"));
         Button plazo = Ui.boton("Cambiar cuándo avisar", "mdi2c-cog-outline", "flat", "small");
         plazo.setOnAction(e -> cambiarPlazo());
         VBox tabla = Ui.panelTabla(null, tablaSinVenta);
         tabla.getStyleClass().setAll();
-        panelSinVenta = Ui.panel("Productos sin venta", "Llevan su plazo sin venderse en la sucursal: conviene ofertarlos.",
+        panelSinVenta = Ui.panel("Productos sin venta", "Llevan su plazo sin venderse en la sucursal: conviene ponerlos en oferta.",
                 new HBox(4, plazo, ofertar), tabla);
         Diseno.recortarRedondeado(panelSinVenta, Diseno.RADIO_PANEL);
         panelSinVenta.setId("inicio-sin-venta");

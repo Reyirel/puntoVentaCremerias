@@ -174,7 +174,7 @@ public class ProductosSucursalPagina extends Pagina {
                 .opcion(Vista.INVENTARIO, "Existencias", "mdi2p-package-variant-closed")
                 .opcion(Vista.LIMITES, "Mínimos y máximos", "mdi2t-tune-vertical")
                 .opcion(Vista.PRECIOS, "Precio y ganancia", "mdi2t-tag-outline")
-                .opcion(Vista.VENTAS, "Ventas y rotación", "mdi2c-chart-timeline-variant");
+                .opcion(Vista.VENTAS, "Qué se vende más", "mdi2c-chart-timeline-variant");
         LocalDate hoy = LocalDate.now();
         desdeVendido = new DatePicker(hoy.minusDays(29));
         hastaVendido = new DatePicker(hoy);
@@ -605,7 +605,7 @@ public class ProductosSucursalPagina extends Pagina {
         VBox movimientos = PanelDetalle.seccion("Últimos movimientos", Ui.texto("Cargando movimientos…", "texto-secundario"));
         List<Node> secciones = new ArrayList<>(List.of(existencia, reposicion, precios, costos, ventas, lotes, movimientos));
         if (t != null) {
-            secciones.add(2, PanelDetalle.seccion("Temporada", PanelDetalle.dato("Vigencia",
+            secciones.add(2, PanelDetalle.seccion("Temporada", PanelDetalle.dato("Fechas",
                     Formatos.FECHA.format(t.desde()) + " – " + Formatos.FECHA.format(t.fin())
                             + (t.repite() ? " (se repite " + t.describirRepeticion() + ")" : ""))));
         }

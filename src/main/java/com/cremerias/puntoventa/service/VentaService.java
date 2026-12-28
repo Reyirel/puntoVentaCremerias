@@ -463,14 +463,12 @@ public class VentaService {
             ps.setDouble(3, p.factor().doubleValue());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Map<String, Long> porLote = new HashMap<>();
-                    for (LoteRepository.Lote lote : lotesProducto) {
-                        Long precio = precios.getOrDefault(lote.id(), Map.of()).get(rs.getString("id"));
-                        if (precio != null) {
-                            porLote.put(lote.id(), precio);
-                        }
-                    }
-                    if (!porLote.isEmpty()) {
+                    // Igual que en el catálogo: si la caja se dio de alta después, en lo que ya había vale el precio más reciente.
+                    PreciosLote.Tramos tramos = PreciosLote.de(lotesProducto, precios, rs.getString("id"));
+                    if (tramos != null) {
+                        Map<String, Long> porLote = new HashMap<>();
+                        tramos.tramos().forEach(t -> porLote.put(t.loteId(), t.precioCentavos()));
+                        porLote.putIfAbsent(tramos.extra().loteId(), tramos.extra().precioCentavos());
                         cajas.add(new PrecioCaja.Caja(rs.getString("id"), rs.getString("nombre"),
                                 BigDecimal.valueOf(rs.getDouble("factor")).setScale(3, RoundingMode.HALF_UP), porLote));
                     }

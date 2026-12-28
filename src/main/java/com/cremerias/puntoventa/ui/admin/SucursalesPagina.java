@@ -216,7 +216,7 @@ public class SucursalesPagina extends Pagina {
             long supervisores = activos.stream().filter(f -> f.usuario().rol() == Rol.SUPERVISOR).count();
             operacion.getChildren().setAll(operacion.getChildren().getFirst(),
                     PanelDetalle.dato("Saldo de crédito con el almacén",
-                            c.saldoCredito() != 0 ? Dinero.saldo(c.saldoCredito()) : "Sin adeudo"),
+                            c.saldoCredito() != 0 ? Dinero.saldo(c.saldoCredito()) : "No debe nada"),
                     PanelDetalle.dato("Cómo se le cobra", s.esAlmacen() ? "—" : c.canal().nombre()),
                     PanelDetalle.dato("Empleados activos", activos.size() + (supervisores > 0
                             ? " (" + supervisores + (supervisores == 1 ? " supervisor)" : " supervisores)") : "")));
@@ -247,7 +247,7 @@ public class SucursalesPagina extends Pagina {
             canal.valorProperty().addListener((o, x, c) -> ayuda.setText(c.descripcion() + "."));
             d.setContenido(Formulario.campo("Se le surte como", new VBox(6, canal, ayuda)),
                     Formulario.nota("mdi2i-information-outline", "Los surtidos siguientes se cobran con la "
-                            + "ganancia que pusiste en «Cambiar precios». Los surtidos ya registrados no cambian.", null));
+                            + "ganancia que pusiste en «Ganancias y promociones». Los surtidos ya registrados no cambian.", null));
             Runnable guardar = () -> {
                 ReglaPrecio.Canal elegido = canal.getValor();
                 if (elegido == actual) {

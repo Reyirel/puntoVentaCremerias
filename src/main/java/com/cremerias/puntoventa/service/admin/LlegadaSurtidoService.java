@@ -334,7 +334,7 @@ public class LlegadaSurtidoService {
         for (Presentacion p : producto.presentaciones()) {
             if (p.activo() && precios.getOrDefault(p.id(), 0L) <= 0) {
                 throw new IllegalStateException(producto.nombre() + " todavía no tiene precio en " + x.sucursal()
-                        + ". Ponle su ganancia en «Cambiar precios» y vuelve a intentarlo.");
+                        + ". Ponle su ganancia en «Ganancias y promociones» y vuelve a intentarlo.");
             }
         }
         return precios;

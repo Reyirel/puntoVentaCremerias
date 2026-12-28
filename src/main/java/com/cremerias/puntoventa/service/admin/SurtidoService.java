@@ -489,17 +489,17 @@ public class SurtidoService {
      * Registra el surtido dentro de una transacción ya abierta.
      *
      * @param seCobra    si la tienda deberá esta mercancía al recibirla (también la de contado, hasta que se confirme su pago)
-     * @param lotesFijos producto → entrada del almacén de la que debe salir; los demás salen de la más antigua
+     * @param lotesFijos producto → entradas del almacén de las que debe salir; los demás salen de la más antigua
      * @param importes   producto → lo que se le cobra, si ya está decidido (lo que se le descontó a la otra tienda)
      */
     void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas, String notas,
-                   Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos, Map<String, Long> importes,
+                   Usuario quien, List<String> ordenIds, Map<String, List<String>> lotesFijos, Map<String, Long> importes,
                    boolean seCobra) throws SQLException {
         registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, lotesFijos, importes, 0, seCobra);
     }
 
     private void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas,
-                           String notas, Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos,
+                           String notas, Usuario quien, List<String> ordenIds, Map<String, List<String>> lotesFijos,
                            Map<String, Long> importes, long envioCentavos, boolean seCobra) throws SQLException {
         java.util.Set<String> suspendidos = new com.cremerias.puntoventa.repository.SuspensionRepository()
                 .deSucursal(c, sucursal.id());
@@ -570,42 +570,57 @@ public class SurtidoService {
             ps.setString(11, canal.name());
             ps.executeUpdate();
         }
+        int renglon = 0;
         for (int i = 0; i < lineas.size(); i++) {
             Linea l = lineas.get(i);
-            long costo = totales.get(i)[0];
             for (AlmacenService.SalidaLote s : salidasPorLinea.get(i)) {
                 inventario.registrar(c, l.producto().id(), almacen.almacenId(), s.lote().id(), "SURTIDO_SALIDA",
                         s.cantidad().negate(), surtidoId, quien.id(), "Surtido " + folio);
             }
-            BigDecimal conEnvio = envioCentavos == 0 ? BigDecimal.valueOf(costo) : BigDecimal.valueOf(costo)
-                    .add(BigDecimal.valueOf(envioCentavos).multiply(BigDecimal.valueOf(costo))
-                            .divide(BigDecimal.valueOf(costoTotal), 4, RoundingMode.HALF_UP));
-            long costoUnitario = conEnvio.divide(l.cantidad(), 0, RoundingMode.HALF_UP).longValue();
-            String lote = lotes.insertar(c, folio, l.producto().id(), sucursal.id(), "SURTIDO", surtidoId,
-                    l.cantidad(), costoUnitario, quien.id());
-            caducidades.heredar(c, lote, surtidoId, l.producto().id(), quien.id());
-            for (Map.Entry<String, Long> precio : l.precios().entrySet()) {
-                lotes.insertarPrecio(c, lote, precio.getKey(), precio.getValue());
-            }
-            inventario.registrar(c, l.producto().id(), sucursal.id(), lote, "SURTIDO_ENTRADA", l.cantidad(),
-                    surtidoId, quien.id(), "Surtido " + folio);
             PrecioInterno interno = internos.get(i);
-            try (PreparedStatement ps = c.prepareStatement("""
-                    INSERT INTO surtido_detalle (id, surtido_id, renglon, producto_id, cantidad, costo_total_centavos,
-                                                 valor_venta_centavos, lote_destino_id, importe_interno_centavos,
-                                                 regla_precio_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
-                ps.setString(1, Ids.nuevo());
-                ps.setString(2, surtidoId);
-                ps.setInt(3, i + 1);
-                ps.setString(4, l.producto().id());
-                ps.setBigDecimal(5, l.cantidad());
-                ps.setLong(6, costo);
-                ps.setLong(7, totales.get(i)[1]);
-                ps.setString(8, lote);
-                ps.setLong(9, interno.importeCentavos());
-                ps.setString(10, interno.regla() == null ? null : interno.regla().id());
-                ps.executeUpdate();
+            // Un renglón por cada fecha de caducidad. El último se lleva los centavos: entre todos suman lo mismo.
+            java.time.Instant entra = Tiempo.leer(Tiempo.ahora());
+            BigDecimal van = BigDecimal.ZERO;
+            for (CaducidadRepository.Grupo<AlmacenService.SalidaLote> g : caducidades.porFecha(c, salidasPorLinea.get(i),
+                    s -> s.lote().id())) {
+                BigDecimal cantidad = g.salidas().stream().map(AlmacenService.SalidaLote::cantidad)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                long costo = g.salidas().stream().mapToLong(AlmacenService.SalidaLote::costoCentavos).sum();
+                long venta = RecepcionSurtidoService.tramo(totales.get(i)[1], van, cantidad, l.cantidad());
+                long importe = RecepcionSurtidoService.tramo(interno.importeCentavos(), van, cantidad, l.cantidad());
+                van = van.add(cantidad);
+                BigDecimal conEnvio = envioCentavos == 0 ? BigDecimal.valueOf(costo) : BigDecimal.valueOf(costo)
+                        .add(BigDecimal.valueOf(envioCentavos).multiply(BigDecimal.valueOf(costo))
+                                .divide(BigDecimal.valueOf(costoTotal), 4, RoundingMode.HALF_UP));
+                long costoUnitario = conEnvio.divide(cantidad, 0, RoundingMode.HALF_UP).longValue();
+                String lote = lotes.insertar(c, folio, l.producto().id(), sucursal.id(), "SURTIDO", surtidoId,
+                        cantidad, costoUnitario, quien.id(), Tiempo.formatear(entra));
+                entra = entra.plusMillis(1);
+                if (g.caduca() != null) {
+                    caducidades.poner(c, lote, g.caduca(), quien.id());
+                }
+                for (Map.Entry<String, Long> precio : l.precios().entrySet()) {
+                    lotes.insertarPrecio(c, lote, precio.getKey(), precio.getValue());
+                }
+                inventario.registrar(c, l.producto().id(), sucursal.id(), lote, "SURTIDO_ENTRADA", cantidad,
+                        surtidoId, quien.id(), "Surtido " + folio);
+                try (PreparedStatement ps = c.prepareStatement("""
+                        INSERT INTO surtido_detalle (id, surtido_id, renglon, producto_id, cantidad, costo_total_centavos,
+                                                     valor_venta_centavos, lote_destino_id, importe_interno_centavos,
+                                                     regla_precio_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                    ps.setString(1, Ids.nuevo());
+                    ps.setString(2, surtidoId);
+                    ps.setInt(3, ++renglon);
+                    ps.setString(4, l.producto().id());
+                    ps.setBigDecimal(5, cantidad);
+                    ps.setLong(6, costo);
+                    ps.setLong(7, venta);
+                    ps.setString(8, lote);
+                    ps.setLong(9, importe);
+                    ps.setString(10, interno.regla() == null ? null : interno.regla().id());
+                    ps.executeUpdate();
+                }
             }
         }
         // La tienda lo debe cuando lo recibe, a crédito o de contado (ver RecepcionSurtidoService.cobrarLoRecibido).
@@ -622,7 +637,7 @@ public class SurtidoService {
             }
         }
         String orden = folios.isEmpty() ? ""
-                : (folios.size() == 1 ? " · surte la orden " : " · surte las órdenes ") + String.join(", ", folios);
+                : (folios.size() == 1 ? " · surte el pedido " : " · surte los pedidos ") + String.join(", ", folios);
         bitacora.registrar(c, AccionBitacora.SURTIDO, quien, dispositivoId, "surtidos", surtidoId,
                 "A " + sucursal.nombre() + " (" + formaPago.nombre().toLowerCase() + "): "
                         + EnPalabras.plural(lineas.size(), "producto", "productos") + ", costo " + Dinero.formatear(costoTotal)
@@ -728,7 +743,8 @@ public class SurtidoService {
             }
             List<DetalleLinea> lineas = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT d.lote_destino_id, p.nombre, p.unidad, d.cantidad, d.costo_total_centavos, d.valor_venta_centavos,
+                    SELECT d.lote_destino_id, p.nombre || """ + RecepcionSurtidoService.CON_SU_FECHA + """
+                           , p.unidad, d.cantidad, d.costo_total_centavos, d.valor_venta_centavos,
                            COALESCE(d.importe_interno_centavos, d.costo_total_centavos) AS interno
                     FROM surtido_detalle d JOIN productos p ON p.id = d.producto_id
                     WHERE d.surtido_id = ? ORDER BY d.renglon""")) {
@@ -762,7 +778,7 @@ public class SurtidoService {
             SELECT t.id, t.folio, t.fecha, s.nombre AS sucursal, t.forma_pago, t.total_costo_centavos,
                    t.total_venta_centavos, t.notas, t.sucursal_id, u.nombre_completo AS usuario,
                    COALESCE(t.total_interno_centavos, t.total_costo_centavos) AS total_interno,
-                   (SELECT COUNT(*) FROM surtido_detalle d WHERE d.surtido_id = t.id) AS productos,
+                   (SELECT COUNT(DISTINCT d.producto_id) FROM surtido_detalle d WHERE d.surtido_id = t.id) AS productos,
                    (SELECT o.folio FROM ordenes_reabastecimiento o WHERE o.surtido_id = t.id LIMIT 1) AS orden
             FROM surtidos t
             JOIN sucursales s ON s.id = t.sucursal_id

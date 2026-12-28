@@ -26,7 +26,7 @@ final class DialogoOfertar {
     }
 
     static void mostrar(Dialogos dialogos, List<SinVenta> productos, Runnable alCerrar) {
-        Dialogo d = new Dialogo("Productos para ofertar", productos.size() == 1
+        Dialogo d = new Dialogo("Productos para poner en oferta", productos.size() == 1
                 ? "1 producto lleva tiempo sin venderse en esta sucursal"
                 : productos.size() + " productos llevan tiempo sin venderse en esta sucursal",
                 "mdi2t-tag-outline", Dialogo.Tono.ADVERTENCIA);

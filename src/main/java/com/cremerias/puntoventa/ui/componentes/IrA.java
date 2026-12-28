@@ -107,7 +107,7 @@ public final class IrA {
     public static void mostrar(Dialogos dialogos, List<MenuLateral.Destino> destinos,
                                Supplier<List<MenuLateral.Destino>> buscarRegistros) {
         List<MenuLateral.Destino> registros = new ArrayList<>();
-        Dialogo d = new Dialogo("Ir a…", "Escribe a dónde quieres ir o qué buscas, y presiona Enter.",
+        Dialogo d = new Dialogo("Ir a…", "Escribe a dónde quieres ir o qué buscas, y pulsa Enter.",
                 "mdi2c-compass-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(520);
 

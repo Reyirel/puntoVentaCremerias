@@ -149,7 +149,7 @@ public final class GuiasTareas {
                     "Hay 10 cremas y dos tiendas piden 10 cada una: te dice cuánto le toca a cada quien para que ninguna se quede sin nada.",
                     en("ordenes", "Surtir|@tabla", "Pulsa «Surtir…»", "Abre el envío ya lleno. Si no hay en el almacén, el botón dice «Comprar…»."),
                     y("@tabla", "Si no alcanza", "En «En el almacén» dice cuánto hay y cuánto le toca a cada tienda. Si mandas menos, te pregunta si lo demás se queda pedido o ya no hace falta."),
-                    y("Atendidas", "Lo que ya se resolvió", "Lo surtido y lo rechazado, con quién lo hizo.")),
+                    y("Atendidos", "Lo que ya se resolvió", "Lo surtido y lo rechazado, con quién lo hizo.")),
             // ---------------------------------------------------------------- administrador: precios y tiendas
             tarea("precio", "mdi2t-tag-outline", "Cambiar un precio",
                     "En una tienda, en todas o a muchos productos.", ADMIN,

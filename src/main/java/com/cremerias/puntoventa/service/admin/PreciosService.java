@@ -396,7 +396,7 @@ public class PreciosService {
             throw new IllegalArgumentException("Escribe un porcentaje de 0 o más.");
         }
         if (d.tipo() == ReglaPrecio.Tipo.MARGEN_PRECIO && d.porcentaje().compareTo(BigDecimal.valueOf(100)) >= 0) {
-            throw new IllegalArgumentException("El margen sobre el precio debe ser menor a 100 %.");
+            throw new IllegalArgumentException("La ganancia sobre el precio debe ser menor a 100 %.");
         }
         if (d.porcentaje().compareTo(BigDecimal.valueOf(1000)) > 0) {
             throw new IllegalArgumentException("El recargo no puede pasar de 1000 %.");
@@ -477,9 +477,9 @@ public class PreciosService {
         }
     }
 
-    /** "23 % sobre costo" o "18 % de margen". */
+    /** "23 % sobre el costo" o "18 % del precio". */
     public static String porcentaje(ReglaPrecio r) {
-        return r.porcentaje().toPlainString() + (r.tipo() == ReglaPrecio.Tipo.RECARGO_COSTO ? " % sobre costo" : " % de margen");
+        return r.porcentaje().toPlainString() + (r.tipo() == ReglaPrecio.Tipo.RECARGO_COSTO ? " % sobre el costo" : " % del precio");
     }
 
     public static String vigencia(ReglaPrecio r) {
