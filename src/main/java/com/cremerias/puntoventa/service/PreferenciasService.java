@@ -94,9 +94,15 @@ public class PreferenciasService {
         });
     }
 
-    /** Sin animaciones de transición (para quien las encuentra molestas o en equipos lentos). */
+    /** Sin animaciones ni sombras. Mientras nadie lo elija, se enciende solo en una computadora lenta. */
     public boolean movimientoReducido() {
-        return marcada(ConfigLocalRepository.MOVIMIENTO_REDUCIDO);
+        return database.con(c -> config.obtener(c, ConfigLocalRepository.MOVIMIENTO_REDUCIDO)).map("1"::equals)
+                .orElseGet(() -> esLenta(Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory()));
+    }
+
+    /** @param memoria la que Java puede usar, que es la cuarta parte de la del equipo: 1 GB son 4 GB */
+    static boolean esLenta(int procesadores, long memoria) {
+        return procesadores <= 2 || memoria <= 1_100L * 1024 * 1024;
     }
 
     public void guardarMovimientoReducido(boolean reducido) {

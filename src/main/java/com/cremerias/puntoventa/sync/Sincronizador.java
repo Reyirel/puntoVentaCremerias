@@ -188,6 +188,27 @@ public class Sincronizador implements AutoCloseable {
                 primeraRevision.countDown();
             }
         }, 0, INTERVALO_SEGUNDOS, TimeUnit.SECONDS);
+        if (nube != null) {
+            // Con la caja ya en marcha y de a pocos, para no detener a quien cobra.
+            ejecutor.schedule(this::olvidarLoSubido, 2, TimeUnit.MINUTES);
+        }
+    }
+
+    private void olvidarLoSubido() {
+        try {
+            String antesDe = com.cremerias.puntoventa.util.Tiempo.formatear(java.time.Instant.now().minus(Duration.ofDays(30)));
+            int total = 0;
+            int quitados;
+            do {
+                quitados = database.enTransaccion(c -> outbox.olvidarSubidos(c, antesDe, 5_000));
+                total += quitados;
+            } while (quitados > 0 && !ejecutor.isShutdown());
+            if (total > 0) {
+                log.info("Se olvidaron {} cambios que subieron hace más de 30 días", total);
+            }
+        } catch (RuntimeException e) {
+            log.warn("No se pudo limpiar la lista de cambios ya subidos; se intenta al volver a abrir", e);
+        }
     }
 
     /**

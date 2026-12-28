@@ -43,12 +43,14 @@ public class LoteRepository {
         }
     }
 
+    /** Lo que queda de cada entrada. Se suma solo la que se pide: sumar todas en cada venta tardaba más con los meses. */
+    private static final String QUEDA = "COALESCE((SELECT ROUND(SUM(m.cantidad), 3) FROM movimientos_inventario m"
+            + " WHERE m.lote_id = l.id), 0)";
     private static final String SELECT = """
             SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
-                   COALESCE(e.existencia, 0) AS existencia, l.costo_unitario_centavos, l.fecha_ingreso, l.costo_exacto
+                   %s AS existencia, l.costo_unitario_centavos, l.fecha_ingreso, l.costo_exacto
             FROM v_lotes l
-            LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
-            """;
+            """.formatted(QUEDA);
     /** Un surtido que la sucursal todavía no recibe: la mercancía va en camino. */
     public static final String EN_CAMINO = """
             EXISTS (SELECT 1 FROM surtidos t WHERE l.origen = 'SURTIDO' AND t.id = l.referencia_id
@@ -57,19 +59,17 @@ public class LoteRepository {
                       AND NOT EXISTS (SELECT 1 FROM cancelaciones_surtido x WHERE x.surtido_id = t.id))""";
     private static final String EN_PISO = """
             SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
-                   CASE WHEN %s THEN 0 ELSE COALESCE(e.existencia, 0) END AS existencia,
+                   CASE WHEN %s THEN 0 ELSE %s END AS existencia,
                    l.costo_unitario_centavos, l.fecha_ingreso, l.costo_exacto
             FROM v_lotes l
-            LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
-            """.formatted(EN_CAMINO);
+            """.formatted(EN_CAMINO, QUEDA);
     private static final String PARA_VENDER = """
             SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
                    CASE WHEN EXISTS (SELECT 1 FROM caducidades_lote k WHERE k.id = l.id AND k.caduca_el < ?) THEN 0
-                        WHEN %s THEN 0 ELSE COALESCE(e.existencia, 0) END AS existencia,
+                        WHEN %s THEN 0 ELSE %s END AS existencia,
                    l.costo_unitario_centavos, l.fecha_ingreso, l.costo_exacto
             FROM v_lotes l
-            LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
-            """.formatted(EN_CAMINO);
+            """.formatted(EN_CAMINO, QUEDA);
     /** Primero en entrar, primero en salir. */
     private static final String ORDEN_PEPS = " ORDER BY l.fecha_ingreso, l.creado_en, l.id";
 
@@ -164,17 +164,32 @@ public class LoteRepository {
 
     /** Precios por presentación de todos los lotes de una sucursal: lote → (presentación → precio). */
     public Map<String, Map<String, Long>> preciosDeSucursal(Connection c, String sucursalId) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("""
-                SELECT lp.lote_id, lp.presentacion_id, lp.precio_centavos
-                FROM lote_precios lp JOIN lotes l ON l.id = lp.lote_id
-                WHERE l.sucursal_id = ?""")) {
-            ps.setString(1, sucursalId);
+        Map<String, Map<String, Long>> precios = new HashMap<>();
+        agregarPrecios(c, precios, "l.sucursal_id = ?", sucursalId);
+        return precios;
+    }
+
+    /** Lo mismo, solo de esos productos: al cobrar no hace falta releer los de toda la tienda. */
+    public Map<String, Map<String, Long>> preciosDeProductos(Connection c, String sucursalId,
+                                                             java.util.Collection<String> productos) throws SQLException {
+        Map<String, Map<String, Long>> precios = new HashMap<>();
+        for (String producto : new java.util.HashSet<>(productos)) {
+            agregarPrecios(c, precios, "l.sucursal_id = ? AND l.producto_id = ?", sucursalId, producto);
+        }
+        return precios;
+    }
+
+    private static void agregarPrecios(Connection c, Map<String, Map<String, Long>> precios, String cuales,
+                                       String... parametros) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT lp.lote_id, lp.presentacion_id, lp.precio_centavos"
+                + " FROM lotes l JOIN lote_precios lp ON lp.lote_id = l.id WHERE " + cuales)) {
+            for (int i = 0; i < parametros.length; i++) {
+                ps.setString(i + 1, parametros[i]);
+            }
             try (ResultSet rs = ps.executeQuery()) {
-                Map<String, Map<String, Long>> precios = new HashMap<>();
                 while (rs.next()) {
                     precios.computeIfAbsent(rs.getString(1), k -> new HashMap<>()).put(rs.getString(2), rs.getLong(3));
                 }
-                return precios;
             }
         }
     }
@@ -267,9 +282,9 @@ public class LoteRepository {
     public Map<String, Detenido> detenidos(Connection c, String sucursalId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT l.producto_id, MAX(%s), MAX(COALESCE(k.caduca_el < ?, 0))
-                FROM lotes l JOIN v_existencias_lote e ON e.lote_id = l.id
+                FROM lotes l
                 LEFT JOIN caducidades_lote k ON k.id = l.id
-                WHERE l.sucursal_id = ? AND e.existencia > 0 GROUP BY l.producto_id""".formatted(EN_CAMINO))) {
+                WHERE l.sucursal_id = ? AND %s > 0 GROUP BY l.producto_id""".formatted(EN_CAMINO, QUEDA))) {
             ps.setString(1, hoy());
             ps.setString(2, sucursalId);
             try (ResultSet rs = ps.executeQuery()) {

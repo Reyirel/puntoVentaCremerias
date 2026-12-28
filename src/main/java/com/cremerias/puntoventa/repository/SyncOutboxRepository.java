@@ -209,6 +209,21 @@ public class SyncOutboxRepository {
         }
     }
 
+    /**
+     * Olvida un tanto de lo que ya subió antes de esa fecha: nadie lo vuelve a consultar y en un año eran más de medio
+     * millón de renglones, copiados en cada respaldo. Lo que espera o se está enviando nunca se toca.
+     */
+    public int olvidarSubidos(Connection c, String antesDe, int limite) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                DELETE FROM sync_outbox WHERE id IN (SELECT id FROM sync_outbox
+                    WHERE enviado_en IS NOT NULL AND enviado_en <> ? AND enviado_en < ? LIMIT ?)""")) {
+            ps.setString(1, ENVIANDO);
+            ps.setString(2, antesDe);
+            ps.setInt(3, limite);
+            return ps.executeUpdate();
+        }
+    }
+
     /** Registros de una tabla con cambios locales que aún no llegan a la nube. */
     public Set<String> registrosSinSubir(Connection c, String tabla) throws SQLException {
         Set<String> ids = new HashSet<>();

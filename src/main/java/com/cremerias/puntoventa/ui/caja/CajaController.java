@@ -635,6 +635,10 @@ public class CajaController {
         if (animacionTotal != null) {
             animacionTotal.stop();
         }
+        if (com.cremerias.puntoventa.ui.componentes.Diseno.movimientoReducido()) {
+            totalAnimado.set(ahora);
+            return;
+        }
         animacionTotal = new Timeline(new KeyFrame(Duration.millis(420),
                 new KeyValue(totalAnimado, ahora, Interpolator.EASE_OUT)));
         animacionTotal.play();

@@ -250,7 +250,8 @@ public class VentaService {
                 }
             }
             // Se vuelven a leer los lotes: el precio y la existencia salen de la base, no de la pantalla.
-            Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
+            Map<String, Map<String, Long>> precios = lotes.preciosDeProductos(c, sucursalId,
+                    renglones.stream().map(r -> r.producto().productoId()).toList());
             Map<String, List<LoteRepository.Lote>> lotesPorProducto = new HashMap<>();
             List<Faltante> faltan = faltantes(renglones, p -> lotesPorProducto
                     .computeIfAbsent(p.productoId(), id -> consultarLotes(c, id, sucursalId)).stream()

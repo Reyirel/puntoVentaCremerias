@@ -58,12 +58,25 @@ public class SinVentaService {
         Instant ahora = reloj.instant();
         // A la caja y al supervisor solo les tocan los que tienen aviso propio: buscar la última venta de todos los
         // productos en un año de ventas tardaba varios segundos después de cada cobro.
-        String soloConAviso = rol == Rol.ADMINISTRADOR ? "" : " AND p.aviso_plazo IS NOT NULL";
+        boolean todos = rol == Rol.ADMINISTRADOR;
+        String soloConAviso = todos ? "" : " AND p.aviso_plazo IS NOT NULL";
+        // Para todos los productos se recorren las ventas una sola vez. Para unos cuantos conviene ir de la venta más
+        // reciente hacia atrás (eso hace el «+»), y detenerse en la primera que lo traiga.
+        String juntarUltimas = !todos ? "" : """
+                WITH ultimas AS MATERIALIZED (
+                    SELECT v.sucursal_id, d.producto_id, MAX(v.fecha) AS fecha
+                    FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
+                    WHERE v.estado = 'COMPLETADA' GROUP BY v.sucursal_id, d.producto_id)
+                """;
+        String ultimaVenta = todos ? "(SELECT x.fecha FROM ultimas x WHERE x.sucursal_id = s.id AND x.producto_id = p.id)"
+                : """
+                (SELECT MAX(v.fecha) FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
+                            WHERE +d.producto_id = p.id AND v.sucursal_id = s.id AND v.estado = 'COMPLETADA')""";
         return database.con(c -> {
-            try (PreparedStatement ps = c.prepareStatement("""
+            try (PreparedStatement ps = c.prepareStatement(juntarUltimas + """
                     SELECT s.id, s.nombre, p.id, p.nombre, p.unidad, e.existencia,
-                           (SELECT MAX(v.fecha) FROM venta_detalle d JOIN ventas v ON v.id = d.venta_id
-                            WHERE d.producto_id = p.id AND v.sucursal_id = s.id AND v.estado = 'COMPLETADA') AS ultima,
+                           """ + " " + ultimaVenta + """
+                            AS ultima,
                            (SELECT MIN(l.fecha_ingreso) FROM lotes l
                             WHERE l.sucursal_id = s.id AND l.producto_id = p.id) AS primer_lote,
                            COALESCE(a.dias_sin_venta, ?) AS dias,

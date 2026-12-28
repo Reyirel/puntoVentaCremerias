@@ -109,13 +109,17 @@ public final class Diseno {
         new ParallelTransition(mover, fade).play();
     }
 
-    /** Recorta el contenido a esquinas redondeadas (las tablas no salen del borde de su panel). */
+    /**
+     * Recorta el contenido a esquinas redondeadas (las tablas no salen del borde de su panel). En modo ligero no:
+     * recortar obliga a dibujar la tabla dos veces.
+     */
     public static void recortarRedondeado(Region region, double radio) {
         Rectangle recorte = new Rectangle();
         recorte.setArcWidth(radio * 2);
         recorte.setArcHeight(radio * 2);
         recorte.widthProperty().bind(region.widthProperty());
         recorte.heightProperty().bind(region.heightProperty());
-        region.setClip(recorte);
+        region.clipProperty().bind(javafx.beans.binding.Bindings.when(MOVIMIENTO_REDUCIDO)
+                .then((Node) null).otherwise(recorte));
     }
 }

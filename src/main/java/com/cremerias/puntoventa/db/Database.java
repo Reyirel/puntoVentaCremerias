@@ -31,6 +31,8 @@ public class Database {
         config.setJournalMode(SQLiteConfig.JournalMode.WAL);
         config.setSynchronous(SQLiteConfig.SynchronousMode.FULL);
         config.setBusyTimeout(5_000);
+        // 16 MB mientras dura cada consulta (de fábrica son 2): con meses de ventas se relee menos del disco.
+        config.setCacheSize(-16_000);
         return config;
     }
 

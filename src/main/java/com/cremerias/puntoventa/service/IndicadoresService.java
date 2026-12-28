@@ -352,8 +352,10 @@ public class IndicadoresService {
         ZoneId zona = ZoneId.systemDefault();
         Rango periodo = rango(desde, hasta, zona);
 
-        long inicial = database.con(c -> indicadores.valorInventarioAntesDe(c, sucursalId, periodo.inicio()));
-        long finalInventario = database.con(c -> indicadores.valorInventarioAntesDe(c, sucursalId, periodo.fin()));
+        IndicadoresRepository.ValorInventario valor = database.con(c -> indicadores.valorInventario(c, sucursalId,
+                periodo.inicio(), periodo.fin()));
+        long inicial = valor.inicial();
+        long finalInventario = valor.fin();
         long promedio = (inicial + finalInventario) / 2;
 
         long costoVenta = database.con(c -> indicadores.costoVenta(c, sucursalId, periodo.inicio(), periodo.fin()));

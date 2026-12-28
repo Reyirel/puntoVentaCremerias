@@ -139,14 +139,15 @@ public class IndicadoresRepository {
      */
     public long costoVenta(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(ROUND(SUM(-mi.cantidad * COALESCE(l.costo_exacto,
-                           (SELECT x.costo_unitario_centavos FROM lotes x WHERE x.producto_id = mi.producto_id
-                            AND x.sucursal_id = mi.sucursal_id ORDER BY x.fecha_ingreso DESC LIMIT 1), 0))), 0)
-                FROM movimientos_inventario mi
-                LEFT JOIN v_lotes l ON l.id = mi.lote_id
-                JOIN v_ventas v ON v.id = mi.referencia_id
-                WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA'
-                  AND v.fecha >= ? AND v.fecha < ?""")) {
+                SELECT COALESCE(ROUND(SUM(-s.cantidad * COALESCE(
+                           (SELECT l.costo_exacto FROM v_lotes l WHERE l.id = s.lote_id),
+                           (SELECT x.costo_unitario_centavos FROM lotes x WHERE x.producto_id = s.producto_id
+                            AND x.sucursal_id = s.sucursal_id ORDER BY x.fecha_ingreso DESC LIMIT 1), 0))), 0)
+                FROM (SELECT mi.lote_id, mi.producto_id, mi.sucursal_id, SUM(mi.cantidad) AS cantidad
+                      FROM v_ventas v CROSS JOIN movimientos_inventario mi ON mi.referencia_id = v.id
+                      WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA'
+                        AND v.fecha >= ? AND v.fecha < ?
+                      GROUP BY mi.lote_id, mi.producto_id, mi.sucursal_id) s""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, Tiempo.formatear(desde));
             ps.setString(3, Tiempo.formatear(hastaExclusivo));
@@ -155,8 +156,10 @@ public class IndicadoresRepository {
                 // Lo que un cliente devolvió en buen estado regresó al inventario: ya no es costo de lo vendido.
                 return rs.getLong(1) - suma(c, """
                         SELECT COALESCE(ROUND(SUM(mi.cantidad * l.costo_exacto)), 0)
-                        FROM movimientos_inventario mi JOIN v_lotes l ON l.id = mi.lote_id
-                        WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND mi.sucursal_id = ? AND mi.fecha >= ? AND mi.fecha < ?""",
+                        FROM devoluciones_venta dv CROSS JOIN movimientos_inventario mi ON mi.referencia_id = dv.id
+                        JOIN v_lotes l ON l.id = mi.lote_id
+                        WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND dv.sucursal_id = ? AND mi.sucursal_id = dv.sucursal_id
+                          AND mi.fecha >= ? AND mi.fecha < ?""",
                         sucursalId, Tiempo.formatear(desde), Tiempo.formatear(hastaExclusivo));
             }
         }
@@ -219,9 +222,11 @@ public class IndicadoresRepository {
                 WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?""",
                 sucursalId, d, h);
         long devuelto = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(mi.cantidad * g.margen), 0)) AS INTEGER)"
-                + " FROM movimientos_inventario mi " + MARGEN + """
+                + " FROM devoluciones_venta dv CROSS JOIN movimientos_inventario mi ON mi.referencia_id = dv.id "
+                + MARGEN + """
                  mi.lote_id
-                WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND mi.sucursal_id = ? AND mi.fecha >= ? AND mi.fecha < ?""",
+                WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND dv.sucursal_id = ? AND mi.sucursal_id = dv.sucursal_id
+                  AND mi.fecha >= ? AND mi.fecha < ?""",
                 sucursalId, d, h);
         long merma = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen), 0)) AS INTEGER)"
                 + " FROM movimientos_inventario mi JOIN mermas m ON m.id = mi.referencia_id " + MARGEN + """
@@ -275,22 +280,27 @@ public class IndicadoresRepository {
                 Tiempo.formatear(hastaExclusivo));
     }
 
+    public record ValorInventario(long inicial, long fin) {
+    }
+
     /**
-     * Valor del inventario de la sucursal al costo, justo antes de {@code corte}: la existencia de
+     * Valor del inventario de la sucursal al costo, justo antes de empezar el periodo y al terminarlo: la existencia de
      * cada lote (entradas − salidas registradas en movimientos_inventario) valuada a su propio
-     * costo unitario (PEPS), sumada en todos sus lotes.
+     * costo unitario (PEPS), sumada en todos sus lotes. Los dos salen de una sola pasada por los movimientos.
      */
-    public long valorInventarioAntesDe(Connection c, String sucursalId, Instant corte) throws SQLException {
+    public ValorInventario valorInventario(Connection c, String sucursalId, Instant inicio, Instant fin) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(ROUND(SUM(mi.cantidad * l.costo_exacto)), 0)
-                FROM movimientos_inventario mi
-                JOIN v_lotes l ON l.id = mi.lote_id
-                WHERE mi.sucursal_id = ? AND mi.fecha < ?""")) {
-            ps.setString(1, sucursalId);
-            ps.setString(2, Tiempo.formatear(corte));
+                SELECT COALESCE(ROUND(SUM(s.habia * l.costo_exacto)), 0), COALESCE(ROUND(SUM(s.queda * l.costo_exacto)), 0)
+                FROM (SELECT lote_id, SUM(CASE WHEN fecha < ?1 THEN cantidad ELSE 0 END) AS habia,
+                             SUM(cantidad) AS queda
+                      FROM movimientos_inventario WHERE sucursal_id = ?3 AND fecha < ?2 GROUP BY lote_id) s
+                JOIN v_lotes l ON l.id = s.lote_id""")) {
+            ps.setString(1, Tiempo.formatear(inicio));
+            ps.setString(2, Tiempo.formatear(fin));
+            ps.setString(3, sucursalId);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
-                return rs.getLong(1);
+                return new ValorInventario(rs.getLong(1), rs.getLong(2));
             }
         }
     }

@@ -28,12 +28,15 @@ public class OrdenRepository {
     /**
      * Lo que la tienda tiene y necesita ahora: desde que se pidió pudo seguir vendiendo. Se calcula al verlo y no se
      * guarda: si la caja reescribiera su pedido sin internet, al subirlo reviviría uno que ya se atendió.
+     * Es todo lo que hay menos lo caducado: revisar la fecha movimiento por movimiento tardaba segundos con los meses.
      */
     private static final String TIENE_HOY = """
-            (SELECT ROUND(COALESCE(SUM(m.cantidad), 0), 3) FROM movimientos_inventario m
-                 WHERE m.producto_id = o.producto_id AND m.sucursal_id = o.sucursal_id
-                   AND NOT EXISTS (SELECT 1 FROM caducidades_lote k
-                                   WHERE k.id = m.lote_id AND k.caduca_el < date('now', 'localtime')))""";
+            ROUND(COALESCE((SELECT SUM(m.cantidad) FROM movimientos_inventario m
+                 WHERE m.producto_id = o.producto_id AND m.sucursal_id = o.sucursal_id), 0)
+                 - COALESCE((SELECT SUM(m.cantidad) FROM lotes x
+                     JOIN caducidades_lote k ON k.id = x.id AND k.caduca_el < date('now', 'localtime')
+                     JOIN movimientos_inventario m ON m.lote_id = x.id
+                     WHERE x.producto_id = o.producto_id AND x.sucursal_id = o.sucursal_id), 0), 3)""";
 
     private static final String AL_DIA = " " + TIENE_HOY + """
              AS existencia_hoy,
