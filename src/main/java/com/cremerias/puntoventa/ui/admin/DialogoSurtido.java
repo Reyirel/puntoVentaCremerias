@@ -1289,7 +1289,10 @@ final class DialogoSurtido {
             boolean[] estrenando = {false};
             // Sin camiones nadie escanea el QR: se ahorra esa ventana (sigue en el menú ⋯ del surtido).
             boolean[] hayRutas = {true};
-            d.enviar(() -> {
+            // El mismo pedido en dos computadoras de la sede sacaba la mercancía dos veces.
+            UnaSolaComputadora.revisar(a, d, ordenIds.stream().map(com.cremerias.puntoventa.sync.Apartados::pedido).toList(),
+                    () -> a.admin().ordenes().sinSubir(ordenIds), "Surtir", "la mercancía sale dos veces del almacén",
+                    () -> d.enviar(() -> {
                 hayRutas[0] = !a.admin().sucursales().rutas().isEmpty();
                 estrenando[0] = a.admin().puestaEnMarcha().revisar().sinSurtir().stream()
                         .anyMatch(s -> s.id().equals(destino.id()));
@@ -1313,7 +1316,7 @@ final class DialogoSurtido {
                 DialogoTicket.mostrar(a.dialogos(), a.avisos(), "Surtido " + detalle.resumen().folio(),
                         detalle.resumen().sucursal() + " · " + Dinero.formatear(detalle.resumen().costoCentavos()),
                         TicketTexto.lineasSurtido(detalle), mostrarQr);
-            });
+            }));
         };
         surtirAhora[0] = surtir;
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");

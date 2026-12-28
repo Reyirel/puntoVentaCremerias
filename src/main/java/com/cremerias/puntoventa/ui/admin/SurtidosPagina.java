@@ -619,7 +619,9 @@ public class SurtidosPagina extends Pagina {
         Runnable guardar = () -> {
             LlegadaSurtidoService.Decision elegida = decision.getValor();
             String texto = nota.getText();
-            a.guardar(d, elegida == LlegadaSurtidoService.Decision.SE_QUEDA ? x.producto() + " ya está en " + x.sucursal()
+            UnaSolaComputadora.revisar(a, d, List.of(com.cremerias.puntoventa.sync.Apartados.deMas(x.id())), () -> false,
+                    "Guardar", "la mercancía y la deuda de la tienda se cuentan doble",
+                    () -> a.guardar(d, elegida == LlegadaSurtidoService.Decision.SE_QUEDA ? x.producto() + " ya está en " + x.sucursal()
                     : "Queda anotado que regresa al almacén", () -> {
                 var producto = a.admin().productos().listar().stream().filter(p -> p.id().equals(x.productoId())).findFirst()
                         .orElseThrow(() -> new IllegalStateException("Ese producto ya no está en el catálogo."));
@@ -630,7 +632,7 @@ public class SurtidosPagina extends Pagina {
             }, () -> {
                 cargar();
                 despues.run();
-            });
+            }));
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
@@ -684,11 +686,13 @@ public class SurtidosPagina extends Pagina {
             RecepcionSurtidoService.Decision decisionElegida = decision.getValor();
             boolean absorbeCentral = !bloquePaga.isVisible() || !pagaTienda.isSelected();
             String texto = nota.getText();
-            a.guardar(d, "Diferencia aclarada", () -> a.admin().recepciones().aclarar(aclaracionId, dif, decisionElegida,
+            UnaSolaComputadora.revisar(a, d, List.of(com.cremerias.puntoventa.sync.Apartados.diferencia(
+                    dif.recepcionDetalleId())), () -> false, "Aclarar", "la mercancía o la deuda de la tienda se cuenta doble",
+                    () -> a.guardar(d, "Diferencia aclarada", () -> a.admin().recepciones().aclarar(aclaracionId, dif, decisionElegida,
                     absorbeCentral, texto, a.usuario()), () -> {
                 cargar();
                 despues.run();
-            });
+            }));
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Aclarar", "mdi2c-check", guardar, "accent");

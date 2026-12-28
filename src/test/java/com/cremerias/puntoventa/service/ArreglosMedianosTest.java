@@ -575,6 +575,18 @@ class ArreglosMedianosTest extends EscenarioBase {
     }
 
     @Test
+    void unPedidoQueNoHaSubidoNoLoPudoAtenderOtraComputadora() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        limites(norte, leche, 5, 30);
+        var ids = pedidos(norte, leche).stream().map(com.cremerias.puntoventa.repository.OrdenRepository.Orden::id).toList();
+        assertEquals(ids, admin.ordenes().pendientesDe(norte.id(), List.of(leche.id())));
+        assertTrue(admin.ordenes().sinSubir(ids));
+        ejecutar("UPDATE sync_outbox SET enviado_en = '2026-01-01' WHERE tabla = 'ordenes_reabastecimiento'");
+        assertTrue(!admin.ordenes().sinSubir(ids));
+    }
+
+    @Test
     void elRestoQueSeDejoPedidoSigueAunqueLaTiendaPaseDeSuMinimo() {
         Sucursal norte = norte();
         ProductoCatalogo leche = catalogoAdmin(LECHE);

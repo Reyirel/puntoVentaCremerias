@@ -20,6 +20,22 @@ public final class Apartados {
 
     public static final String RECEPCION_SURTIDO = "RECEPCION_SURTIDO";
 
+    /**
+     * Lo demás que solo hace una computadora. En la nube todo va con el mismo tipo, el único que conoce; no se confunde
+     * con la recepción de un surtido porque su clave empieza con el nombre de lo que es.
+     */
+    public static String pedido(String ordenId) {
+        return "pedido:" + ordenId;
+    }
+
+    public static String diferencia(String recepcionDetalleId) {
+        return "diferencia:" + recepcionDetalleId;
+    }
+
+    public static String deMas(String sobranteId) {
+        return "de-mas:" + sobranteId;
+    }
+
     /** Resultado de apartar. */
     public record Apartado(Estado estado, String otraCaja) {
 
@@ -40,6 +56,20 @@ public final class Apartados {
     }
 
     private Apartados() {
+    }
+
+    /**
+     * Aparta varios y se detiene en el primero que no se pudo. Van siempre en el mismo orden: si dos computadoras quieren
+     * los mismos, la que llega primero se queda con todos y no uno cada una.
+     */
+    public static Apartado apartarTodos(Nube nube, String dispositivoId, java.util.Collection<String> claves) {
+        for (String clave : new java.util.TreeSet<>(claves)) {
+            Apartado a = apartar(nube, dispositivoId, RECEPCION_SURTIDO, clave);
+            if (a.estado() != Apartado.Estado.PARA_ESTA_CAJA) {
+                return a;
+            }
+        }
+        return new Apartado(nube == null ? Apartado.Estado.SIN_NUBE : Apartado.Estado.PARA_ESTA_CAJA, null);
     }
 
     public static Apartado apartar(Nube nube, String dispositivoId, String tipo, String clave) {

@@ -58,6 +58,28 @@ class ApartadosTest {
     }
 
     @Test
+    void siDosQuierenLosMismosPedidosUnaSeQuedaConTodos() {
+        NubeConApartados nube = new NubeConApartados();
+        String a = Apartados.pedido("a");
+        String b = Apartados.pedido("b");
+        String c = Apartados.pedido("c");
+        assertTrue(Apartados.apartarTodos(nube, "caja-1", java.util.List.of(b, a)).puedeRegistrar());
+        // Llega en otro orden y con uno más: no se queda con ninguno a medias.
+        var otra = Apartados.apartarTodos(nube, "caja-2", java.util.List.of(c, b, a));
+        assertEquals(Apartados.Apartado.Estado.DE_OTRA_CAJA, otra.estado());
+        assertEquals("Matriz · Caja 1", otra.otraCaja());
+        assertEquals(java.util.Set.of("caja-1"), java.util.Set.copyOf(nube.duenos.values()));
+        assertTrue(Apartados.apartarTodos(nube, "caja-1", java.util.List.of(a, b, c)).puedeRegistrar()); // reintento
+        // Un pedido, una diferencia y la recepción de un surtido con el mismo número no se estorban.
+        assertTrue(Apartados.apartarTodos(nube, "caja-2", java.util.List.of("a", Apartados.diferencia("a"),
+                Apartados.deMas("a"))).puedeRegistrar());
+        nube.sinInternet = true;
+        assertEquals(Apartados.Apartado.Estado.SIN_COMPROBAR,
+                Apartados.apartarTodos(nube, "caja-1", java.util.List.of(a)).estado());
+        assertTrue(Apartados.apartarTodos(null, "caja-1", java.util.List.of(a)).puedeRegistrar());
+    }
+
+    @Test
     void sinInternetNoSeComprueba() {
         NubeConApartados nube = new NubeConApartados();
         nube.sinInternet = true;

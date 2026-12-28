@@ -355,6 +355,9 @@ public final class GuiasPantallas {
                             p("mdi2c-check-all", "Si ya no le falta",
                                     "El pedido se quita solo de la lista cuando la tienda ya tiene suficiente, y vuelve si baja "
                                             + "a su mínimo. Lo caducado no cuenta: no se puede vender."),
+                            p("mdi2m-monitor-multiple", "Si lo surten en dos computadoras",
+                                    "La primera se queda con el pedido y la otra avisa, para no mandarlo dos veces. Sin "
+                                            + "internet no se puede saber: te pregunta antes de seguir."),
                             p("mdi2p-playlist-check", "Todo lo que pide una sucursal",
                                     "Cuando una sucursal pide varios productos, arriba de la lista sale "
                                             + "un botón con su nombre para surtirle todo de una vez."),

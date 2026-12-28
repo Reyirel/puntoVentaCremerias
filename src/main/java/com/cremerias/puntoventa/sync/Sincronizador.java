@@ -231,6 +231,10 @@ public class Sincronizador implements AutoCloseable {
         return Apartados.apartar(nube, dispositivoId, tipo, clave);
     }
 
+    public Apartados.Apartado apartarTodos(java.util.Collection<String> claves) {
+        return Apartados.apartarTodos(nubeDePrueba != null ? nubeDePrueba : nube, dispositivoId, claves);
+    }
+
     /** Las fotos de un surtido que se recibió en otra computadora; vacío si esta caja no usa la nube. */
     public java.util.List<String> fotosSurtido(String surtidoId) throws java.io.IOException, ErrorNube {
         java.util.List<String> fotos = new java.util.ArrayList<>();

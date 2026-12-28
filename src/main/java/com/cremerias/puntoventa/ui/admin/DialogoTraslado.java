@@ -214,8 +214,13 @@ final class DialogoTraslado {
             Sucursal hacia = destino.getValue();
             boolean conDeuda = deuda.isSelected();
             List<TrasladoService.Linea> enviadas = List.copyOf(lineas.values());
-            a.guardar(d, "Va en camino a " + hacia.nombre() + ": falta que lo confirmen al recibir",
-                    () -> a.admin().traslados().enviar(id, de, hacia, enviadas, conDeuda, a.usuario()), alGuardar);
+            // También atiende lo que esa tienda había pedido: el almacén se lo puede estar mandando en este momento.
+            List<String> pedidos = a.admin().ordenes().pendientesDe(hacia.id(),
+                    enviadas.stream().map(l -> l.producto().id()).toList());
+            UnaSolaComputadora.revisar(a, d, pedidos.stream().map(com.cremerias.puntoventa.sync.Apartados::pedido).toList(),
+                    () -> a.admin().ordenes().sinSubir(pedidos), "Mandar", "a la tienda le llega dos veces lo que pidió",
+                    () -> a.guardar(d, "Va en camino a " + hacia.nombre() + ": falta que lo confirmen al recibir",
+                            () -> a.admin().traslados().enviar(id, de, hacia, enviadas, conDeuda, a.usuario()), alGuardar));
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         otraVez[0] = guardar;
