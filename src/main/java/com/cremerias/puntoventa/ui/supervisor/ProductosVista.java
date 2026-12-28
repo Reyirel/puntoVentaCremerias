@@ -107,7 +107,7 @@ public class ProductosVista {
         tabla.setClave(f -> f.producto().id());
         tabla.producto("Producto", f -> f.producto().nombre(), ProductosVista::detalle, f -> f.producto().categoria()).flexible(260);
         tabla.cantidad("Existencia", Fila::existencia, f -> f.producto().unidad(), f -> f.enCamino().signum() == 0 ? null
-                : "+ " + Cantidades.formatear(f.producto().unidad(), f.enCamino()) + " en camino").ancho(180).minimo(172);
+                : "vienen " + Cantidades.formatear(f.producto().unidad(), f.enCamino())).ancho(150);
         tabla.dosLineas("Precio de venta", ProductosVista::precioPrincipal, ProductosVista::otrosPrecios).ancho(240);
         tabla.formato("Mín. / máx.", Fila::maximo, (f, v) -> v.signum() == 0 ? "Sin mínimo"
                 : Cantidades.formatear(f.producto().unidad(), f.minimo()) + " / " + Cantidades.formatear(f.producto().unidad(), v))

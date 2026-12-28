@@ -234,24 +234,27 @@ public class LimitesService {
     }
 
     public Guardado guardar(Sucursal sucursal, List<Cambio> cambios, Usuario quien) {
+        return database.enTransaccion(c -> guardar(c, sucursal, cambios, quien));
+    }
+
+    /** Igual, dentro de la transacción de quien llama. */
+    Guardado guardar(Connection c, Sucursal sucursal, List<Cambio> cambios, Usuario quien) throws SQLException {
         Permisos.exigirAdministrador(quien, "cambiar mínimos y máximos");
         if (cambios.isEmpty()) {
             throw new IllegalArgumentException("No hay cambios que guardar.");
         }
-        cambios.forEach(c -> validar(c.producto().nombre(), c.minimo(), c.maximo()));
-        return database.enTransaccion(c -> {
-            exigirSinCambios(c, cambios.stream().map(x -> new Vigilado(x.producto().id(), x.producto().nombre(),
-                    sucursal.id(), x.producto(), x.minimo(), x.maximo(), x.antes())).toList());
-            for (Cambio cambio : cambios) {
-                escribir(c, sucursal.id(), cambio.producto().id(), cambio.minimo(), cambio.maximo());
-                dejarDePedir(c, sucursal.id(), cambio.producto().id(), cambio.maximo(), quien);
-            }
-            String folio = bitacora.registrar(c, AccionBitacora.LIMITES_ACTUALIZADOS, quien, dispositivoId,
-                    "limites_sucursal", sucursal.id(), sucursal.nombre() + ": "
-                            + (cambios.size() == 1 ? "se cambió 1 producto" : "se cambiaron " + cambios.size() + " productos"));
-            int ordenes = reabastecimiento.revisarSucursal(c, sucursal.id(), quien, dispositivoId);
-            return new Guardado(folio, ordenes);
-        });
+        cambios.forEach(x -> validar(x.producto().nombre(), x.minimo(), x.maximo()));
+        exigirSinCambios(c, cambios.stream().map(x -> new Vigilado(x.producto().id(), x.producto().nombre(),
+                sucursal.id(), x.producto(), x.minimo(), x.maximo(), x.antes())).toList());
+        for (Cambio cambio : cambios) {
+            escribir(c, sucursal.id(), cambio.producto().id(), cambio.minimo(), cambio.maximo());
+            dejarDePedir(c, sucursal.id(), cambio.producto().id(), cambio.maximo(), quien);
+        }
+        String folio = bitacora.registrar(c, AccionBitacora.LIMITES_ACTUALIZADOS, quien, dispositivoId,
+                "limites_sucursal", sucursal.id(), sucursal.nombre() + ": "
+                        + (cambios.size() == 1 ? "se cambió 1 producto" : "se cambiaron " + cambios.size() + " productos"));
+        int ordenes = reabastecimiento.revisarSucursal(c, sucursal.id(), quien, dispositivoId);
+        return new Guardado(folio, ordenes);
     }
 
     /**

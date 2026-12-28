@@ -130,13 +130,25 @@ public class ProductosSucursalPagina extends Pagina {
     /** {@code "limites"} abre los mínimos y máximos; {@code "precios"}, los precios; {@code "asignar"}, el formulario para asignar productos. */
     @Override
     public void abrir(String seccion) {
-        if ("limites".equals(seccion)) {
+        if ("existencias".equals(seccion)) {
+            vista.setValor(Vista.INVENTARIO);
+        } else if ("limites".equals(seccion)) {
             vista.setValor(Vista.LIMITES);
         } else if ("precios".equals(seccion)) {
             vista.setValor(Vista.PRECIOS);
         } else if ("asignar".equals(seccion)) {
             asignar(elegida());
+        } else if ("excel".equals(seccion)) {
+            cambiarConExcel();
         }
+    }
+
+    private void cambiarConExcel() {
+        if (cambiosPendientes()) {
+            a.avisos().advertencia("Tienes mínimos y máximos sin guardar. Guárdalos o descártalos antes de usar Excel.");
+            return;
+        }
+        DialogoListaExcel.abrir(a, enLimites() ? limites.sucursal() : elegida(), this::alMostrar);
     }
 
     @Override
@@ -152,8 +164,10 @@ public class ProductosSucursalPagina extends Pagina {
     protected Node construir() {
         Button asignar = Ui.principal("Poner mínimos y máximos", "mdi2t-tune-variant");
         asignar.setOnAction(e -> asignar(enLimites() ? limites.sucursal() : elegida()));
+        Button excel = Ui.boton("Cambiar con Excel", "mdi2m-microsoft-excel");
+        excel.setOnAction(e -> cambiarConExcel());
         VBox pagina = Ui.pagina("Productos por sucursal",
-                "Qué vende cada sucursal, cuánto tiene y con qué mínimo y máximo.", asignar);
+                "Qué vende cada sucursal, cuánto tiene y con qué mínimo y máximo.", excel, asignar);
 
         limites = new LimitesVista(a, this::asignar);
         vista = new Segmentado<Vista>()
@@ -212,7 +226,7 @@ public class ProductosSucursalPagina extends Pagina {
 
         // Inventario
         columnasInventario.add(tabla.cantidad("Existencia", f -> f.fila().existencia(), f -> f.fila().producto().unidad(),
-                        f -> enCamino(f.fila().producto().unidad(), f.fila().enCamino())).ancho(180).minimo(172)
+                        f -> enCamino(f.fila().producto().unidad(), f.fila().enCamino())).ancho(150)
                 .ayuda("Lo que ya está en la tienda. Lo que viene en camino va aparte: se vende cuando lo reciba.").columna());
         columnasInventario.add(secundaria(tabla.formato("Mínimo", f -> f.fila().minimo(),
                 (f, v) -> f.fila().maximo().signum() == 0 ? "—" : Cantidades.formatear(f.fila().producto().unidad(), v))
@@ -499,9 +513,9 @@ public class ProductosSucursalPagina extends Pagina {
                 + Formatos.seVende(p.unidad());
     }
 
-    /** «+ 25 kg en camino», o nada si no viene nada. */
+    /** «vienen 25 kg», o nada si no viene nada. */
     static String enCamino(com.cremerias.puntoventa.model.Unidad unidad, java.math.BigDecimal viene) {
-        return viene.signum() <= 0 ? null : "+ " + Cantidades.formatear(unidad, viene) + " en camino";
+        return viene.signum() <= 0 ? null : "vienen " + Cantidades.formatear(unidad, viene);
     }
 
     private static String textoEstado(EstadoInventario e) {

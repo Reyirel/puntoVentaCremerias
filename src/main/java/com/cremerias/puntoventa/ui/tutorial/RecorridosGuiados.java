@@ -153,6 +153,7 @@ public final class RecorridosGuiados {
                     "Editar o dar de baja", Destino.ver(primero(boton("Más acciones"), boton("Editar"))))),
             Map.entry("productos-sucursal", Map.of(
                     "Cuatro vistas de la misma lista", Destino.ver(clase("segmentado")),
+                    "Muchos de una vez: «Cambiar con Excel»", Destino.ver(boton("Cambiar con Excel")),
                     "Busca y filtra", Destino.ver(indicacion("Buscar")),
                     "Las existencias se mueven solas", Destino.ver(tabla()))),
             Map.entry("limites", Map.of(
@@ -364,7 +365,7 @@ public final class RecorridosGuiados {
         }
         pasos.add(new Paso(null, "mdi2c-check-circle-outline", "¡Listo!",
                 "Ya conoces " + guia.pantalla() + ". Para volver a ver este recorrido pulsa «¿Cómo se usa?» "
-                        + "arriba a la derecha.", Modo.VER, null));
+                        + "arriba a la derecha. Y en «Guías», abajo, eliges qué quieres hacer y te enseña cómo.", Modo.VER, null));
         return pasos;
     }
 

@@ -63,15 +63,20 @@ public final class RecorridoGuiado {
 
     /** Un paso. {@code objetivo} puede ser null (burbuja al centro) y {@code escena} un dibujo animado opcional. */
     public record Paso(Function<Parent, Node> objetivo, String icono, String titulo, String texto, Modo modo,
-                       Supplier<Ilustraciones.Escena> escena, boolean enVentana) {
+                       Supplier<Ilustraciones.Escena> escena, boolean enVentana, Runnable alEntrar) {
         public Paso(Function<Parent, Node> objetivo, String icono, String titulo, String texto, Modo modo,
                     Supplier<Ilustraciones.Escena> escena) {
-            this(objetivo, icono, titulo, texto, modo, escena, false);
+            this(objetivo, icono, titulo, texto, modo, escena, false, null);
         }
 
         /** El mismo paso, marcado como parte de una ventana (alta, surtido…) que la persona abrió. */
         public Paso dentroDeVentana() {
-            return new Paso(objetivo, icono, titulo, texto, modo, escena, true);
+            return new Paso(objetivo, icono, titulo, texto, modo, escena, true, alEntrar);
+        }
+
+        /** El mismo paso, que antes de mostrarse hace algo (ir a su pantalla). */
+        public Paso alEntrar(Runnable accion) {
+            return new Paso(objetivo, icono, titulo, texto, modo, escena, enVentana, accion);
         }
     }
 
@@ -89,6 +94,9 @@ public final class RecorridoGuiado {
     private final StackPane raiz;
     private final List<Paso> pasos;
     private final Runnable alTerminar;
+    /** Solo si la persona llegó al final o si ella lo dejó; no corren si se cierra por otra cosa (cerrar sesión). */
+    private Runnable alCompletar;
+    private Runnable alSalir;
     private final Pane capa = new Pane();
     private final Rectangle anillo = new Rectangle();
     private final VBox burbuja = new VBox(8);
@@ -96,6 +104,7 @@ public final class RecorridoGuiado {
     private final Scale escala = new Scale(1, 1);
     private final HBox puntos = new HBox(5);
     private final String textoFinal;
+    private final double ancho;
     private Animation animacion;
     private final Label contador = new Label();
     private final Label titulo = new Label();
@@ -139,8 +148,6 @@ public final class RecorridoGuiado {
         anillo.setArcHeight(14);
 
         burbuja.getStyleClass().add("recorrido-burbuja");
-        burbuja.setPrefWidth(ANCHO_BURBUJA);
-        burbuja.setMaxWidth(ANCHO_BURBUJA);
         contador.getStyleClass().add("recorrido-contador");
         titulo.getStyleClass().add("recorrido-titulo");
         titulo.setWrapText(true);
@@ -157,7 +164,12 @@ public final class RecorridoGuiado {
 
         Button salir = new Button(textoSalir);
         salir.getStyleClass().add("flat");
-        salir.setOnAction(e -> terminar());
+        salir.setOnAction(e -> {
+            terminar();
+            if (alSalir != null) {
+                alSalir.run();
+            }
+        });
         atras.getStyleClass().add("flat");
         atras.setOnAction(e -> ir(indice - 1));
         saltar.getStyleClass().addAll("flat", "recorrido-saltar");
@@ -166,6 +178,13 @@ public final class RecorridoGuiado {
         siguiente.setOnAction(e -> ir(indice + 1));
         saltar.managedProperty().bind(saltar.visibleProperty());
         siguiente.managedProperty().bind(siguiente.visibleProperty());
+        // Con nombres largos («Ver las guías», «Probarlo ahora») la burbuja se ensancha en lugar de cortarlos.
+        ancho = textoSalir.length() > 6 ? ANCHO_BURBUJA + 76 : ANCHO_BURBUJA;
+        burbuja.setPrefWidth(ancho);
+        burbuja.setMaxWidth(Math.max(ancho, Ilustraciones.ANCHO + ORILLAS));
+        for (Button b : List.of(salir, atras, saltar, siguiente)) {
+            b.setMinWidth(Region.USE_PREF_SIZE);
+        }
         Region hueco = new Region();
         HBox.setHgrow(hueco, Priority.ALWAYS);
         HBox botones = new HBox(6, salir, hueco, atras, saltar, siguiente);
@@ -216,11 +235,19 @@ public final class RecorridoGuiado {
     /** Igual, diciendo cómo se llaman el botón para dejarlo y el del último paso. */
     public static void iniciar(StackPane raiz, List<Paso> pasos, String textoSalir, String textoFinal,
                                Runnable alTerminar) {
+        iniciar(raiz, pasos, textoSalir, textoFinal, alTerminar, null, null);
+    }
+
+    /** Igual, distinguiendo si se completó o si la persona lo dejó antes. */
+    static void iniciar(StackPane raiz, List<Paso> pasos, String textoSalir, String textoFinal, Runnable alTerminar,
+                        Runnable alCompletar, Runnable alSalir) {
         cerrarActual();
         if (raiz == null || pasos.isEmpty()) {
             return;
         }
         RecorridoGuiado r = new RecorridoGuiado(raiz, pasos, textoSalir, textoFinal, alTerminar);
+        r.alCompletar = alCompletar;
+        r.alSalir = alSalir;
         actual = r;
         raiz.getChildren().add(r.capa);
         raiz.getChildren().addListener(r.alCambiarCapas);
@@ -283,7 +310,7 @@ public final class RecorridoGuiado {
     /** El dibujo se achica en ventanas chicas para que siempre quepan el texto y los botones. */
     private double anchoBurbuja(double w, double h) {
         if (!lienzo.isVisible()) {
-            return Math.min(ANCHO_BURBUJA, w - 24);
+            return Math.min(ancho, w - 24);
         }
         double e = Math.min(1, Math.min((w - 24 - ORILLAS) / Ilustraciones.ANCHO,
                 (h - ALTO_TEXTOS) / Ilustraciones.ALTO));
@@ -336,6 +363,9 @@ public final class RecorridoGuiado {
         }
         if (nuevo >= pasos.size()) {
             terminar();
+            if (alCompletar != null) {
+                alCompletar.run();
+            }
             return;
         }
         if (nuevo < 0) {
@@ -349,6 +379,9 @@ public final class RecorridoGuiado {
         alCentro = false;
         inicioPaso = System.nanoTime();
         Paso p = pasos.get(indice);
+        if (p.alEntrar() != null) {
+            p.alEntrar().run();
+        }
         contador.setText(pasos.size() > 1 ? "Paso " + (indice + 1) + " de " + pasos.size() : "");
         titulo.setText(p.titulo());
         titulo.setGraphic(p.icono() == null ? null : new FontIcon(p.icono()));

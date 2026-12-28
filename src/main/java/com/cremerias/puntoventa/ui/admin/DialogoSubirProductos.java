@@ -48,7 +48,7 @@ final class DialogoSubirProductos {
         plantilla.setOnAction(e -> bajarPlantilla());
         Button elegir = Ui.boton("Elegir mi archivo", "mdi2f-folder-open-outline");
         elegir.setId("elegir-excel");
-        elegir.setOnAction(e -> elegir());
+        elegir.setOnAction(e -> elegirArchivo(d, this::leer));
         d.setContenido(paso("1. Llena la plantilla: un producto por renglón.", plantilla),
                 paso("2. Sube tu archivo. Antes de crear algo te enseño qué encontré.", elegir), resultado);
         d.agregarBoton("Cancelar", null, d::cerrar, "flat");
@@ -76,7 +76,8 @@ final class DialogoSubirProductos {
                 e -> d.mostrarError("No se pudo guardar la plantilla. Revisa que haya espacio en la computadora."));
     }
 
-    private void elegir() {
+    /** Abre donde quedó lo que se bajó. No llama a nadie si se cancela. */
+    static void elegirArchivo(Dialogo d, java.util.function.Consumer<Path> alElegir) {
         FileChooser fc = new FileChooser();
         fc.setTitle("Elige tu archivo de Excel");
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel", "*.xlsx"));
@@ -87,7 +88,7 @@ final class DialogoSubirProductos {
         }
         File archivo = fc.showOpenDialog(d.getScene().getWindow());
         if (archivo != null) {
-            leer(archivo.toPath());
+            alElegir.accept(archivo.toPath());
         }
     }
 
@@ -122,7 +123,7 @@ final class DialogoSubirProductos {
         crear.setDisable(n == 0);
     }
 
-    private static Node problemas(List<Problema> lista, String que) {
+    static Node problemas(List<Problema> lista, String que) {
         VBox caja = new VBox(4, Ui.texto(Texto.plural(lista.size(), "renglón", "renglones") + " " + que, "celda-principal"));
         ((Label) caja.getChildren().getFirst()).setWrapText(true);
         for (Problema p : lista.subList(0, Math.min(PROBLEMAS_A_LA_VISTA, lista.size()))) {

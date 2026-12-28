@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-zzzzz";
+    static final String EDICION = "2026-12-27-zzzzzzz";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -37,8 +37,10 @@ final class Novedades {
                 "Cuentas los billetes y monedas del cajón y listo. La sede principal revisa si cuadra.");
         Novedad fondo = new Novedad("mdi2c-cash-multiple", "Di con cuánto empiezas",
                 "Al abrir tu turno escribes el dinero que hay para dar cambio. La siguiente vez ya sale escrito.");
+        Novedad guias = new Novedad("mdi2s-school-outline", "Guías: dime qué quieres hacer",
+                "Abajo, junto a «Atajos», o con Ctrl + G. Eliges qué quieres hacer, te lleva y te señala cada botón. También se imprimen.");
         if (rol == Rol.SUPERVISOR) {
-            return List.of(new Novedad("mdi2t-truck-check-outline", "Cuenta lo que recibes",
+            return List.of(guias, new Novedad("mdi2t-truck-check-outline", "Cuenta lo que recibes",
                     "En «Recepción» cada producto empieza sin contar: escribe cuánto llegó o pulsa «Llegó completo». Si unas llegaron dañadas y otras no llegaron, elige «Las dos cosas»."),
                     new Novedad("mdi2c-cash-clock", "Pagarle al almacén desde la caja",
                     "En «Efectivo» (F6) elige «Pago al almacén». Ahí ves cuánto debe la tienda y te da un comprobante."),
@@ -50,10 +52,13 @@ final class Novedades {
                             + "haces cortes."), entrar, buscar);
         }
         if (rol != Rol.ADMINISTRADOR) {
-            return List.of(fondo, corte, entrar, coma, buscar, deshacer);
+            return List.of(guias, fondo, corte, entrar, coma, buscar, deshacer);
         }
         // Pocas y que cambian el día: una lista larga nadie la lee. Lo demás está en «¿Cómo se usa?» de cada pantalla.
         return List.of(
+                guias,
+                new Novedad("mdi2m-microsoft-excel", "Cambia muchos precios de una vez",
+                        "En «Productos por sucursal», «Cambiar con Excel»: también mínimos y máximos. Antes de guardar ves qué cambia."),
                 new Novedad("mdi2t-truck-outline", "Lo que viene en camino va aparte",
                         "En «Productos por sucursal» ves lo que ya está en la tienda y, abajo, lo que todavía no llega."),
                 new Novedad("mdi2c-calendar-range", "Lo que quedó de temporada",

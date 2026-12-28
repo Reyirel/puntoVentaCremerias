@@ -52,9 +52,9 @@ public final class PasosTutorial {
             case ADMINISTRADOR -> pasosAdministrador(pasos);
         }
 
-        pasos.add(new Paso("Puedes volver a ver este tutorial",
-                "Cuando quieras repasar, abre el menú de tu cuenta (arriba a la derecha, donde está tu nombre) y elige "
-                        + "«Ver tutorial». Ahí también cambias el tema, las animaciones y el tamaño de la pantalla (o con Ctrl + y Ctrl −).",
+        pasos.add(new Paso("¿No sabes cómo hacer algo?",
+                "Pulsa «Guías» (abajo, o Ctrl + G), elige qué quieres hacer y te lleva paso a paso. Este tutorial lo "
+                        + "repites en el menú de tu cuenta, arriba a la derecha, con «Ver tutorial».",
                 Ilustraciones::volverAVer, id("menuUsuario")));
         return List.copyOf(pasos);
     }

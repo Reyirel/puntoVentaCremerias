@@ -96,6 +96,8 @@ public class DeSobraPagina extends Pagina {
     public void abrir(String seccion) {
         if ("temporada".equals(seccion)) {
             ver.setValor(Ver.TEMPORADA);
+        } else if ("maximo".equals(seccion)) {
+            ver.setValor(Ver.MAXIMO);
         }
     }
 

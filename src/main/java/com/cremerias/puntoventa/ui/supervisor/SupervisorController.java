@@ -106,6 +106,7 @@ public class SupervisorController implements ConMenuLateral {
         // El aviso de mínimos espera a que el panel esté en pantalla (al mostrarlo se limpian los avisos).
         Platform.runLater(this::actualizarContador);
         actualizarContador();
+        com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.navegarCon(this::ir);
         onCaja();
 
         // Con el menú completo, en una pantalla chica no se veían ni el importe ni el botón de quitar de la venta.
@@ -130,6 +131,19 @@ public class SupervisorController implements ConMenuLateral {
                 conteos.cancelar();
             }
         });
+    }
+
+    /** A dónde llevan las guías por tarea. */
+    private void ir(String clave) {
+        switch (clave) {
+            case "caja" -> onCaja();
+            case "cortes" -> onCortes();
+            case "recepcion" -> onRecepcion();
+            case "devoluciones" -> onDevoluciones();
+            case "productos" -> onProductos();
+            case "indicadores" -> onIndicadores();
+            default -> throw new IllegalArgumentException(clave);
+        }
     }
 
     private void onCaja() {

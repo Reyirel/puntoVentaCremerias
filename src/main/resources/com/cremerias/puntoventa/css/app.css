@@ -4674,3 +4674,7 @@ HBox:con-pendientes .accion-texto {
     -fx-icon-color: -acento-texto;
     -fx-fill: -acento-texto;
 }
+
+/* Guías por tarea: cuántos pasos tiene cada una, o si ya se vio */
+.guia-estado { -fx-font-size: 12.5px; -fx-text-fill: -texto-secundario; }
+.guia-estado.vista { -fx-text-fill: -exito; -fx-font-family: "Inter SemiBold"; }

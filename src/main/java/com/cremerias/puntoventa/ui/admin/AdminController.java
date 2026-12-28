@@ -79,6 +79,7 @@ public class AdminController implements ConMenuLateral {
     private void initialize() {
         contexto = new AdminContexto(navegador, navegador.contexto(), navegador.contexto().admin(), sesion.usuario(),
                 navegador.dialogos(), navegador.avisos(), this::recalcularAvisos, this::ir);
+        GuiaPantalla.navegarCon(this::ir);
 
         // Lo último es con qué otras palabras se encuentra cada pantalla en «Ir a…» (Ctrl+K).
         opcion("avisos", "Inicio", "mdi2h-home-outline", AvisosPagina::new,
@@ -176,6 +177,7 @@ public class AdminController implements ConMenuLateral {
         atajo("Elegir qué vende una sucursal", "productos-sucursal#asignar");
         atajo("Mínimos y máximos", "productos-sucursal#limites");
         atajo("Cambiar el precio en una sucursal", "productos-sucursal#precios");
+        atajo("Cambiar precios, mínimos y máximos con Excel", "productos-sucursal#excel");
         atajo("Nueva compra", "compras#nueva");
         atajo("Proveedores", "compras#proveedores");
         atajo("Inventario inicial: lo que ya tenía", "almacen#inicial");

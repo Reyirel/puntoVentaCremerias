@@ -221,6 +221,14 @@ public class ComisionesPagina extends Pagina {
                 e -> avances.error("No se pudo ver el avance.", AdminContexto.mensaje(e), this::verAvance));
     }
 
+    /** {@code "ganadas"}: en la pestaña «Comisiones ganadas». */
+    @Override
+    public void abrir(String seccion) {
+        if ("ganadas".equals(seccion)) {
+            pestanaGanadas.setSelected(true);
+        }
+    }
+
     @Override
     public void alMostrar() {
         if (pestanaAvance.isSelected()) {

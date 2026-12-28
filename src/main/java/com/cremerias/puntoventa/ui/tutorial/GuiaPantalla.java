@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.tutorial;
 
+import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.service.PreferenciasService;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
 
@@ -17,6 +18,11 @@ public final class GuiaPantalla {
     private static PreferenciasService preferencias;
     private static String usuarioId;
     private static String pantallaActual;
+    private static Rol rol;
+    /** Cómo se va a otra pantalla en este puesto; null si solo tiene la caja. */
+    private static java.util.function.Consumer<String> navegar;
+    /** Una guía por tarea va de pantalla en pantalla: cambiar de pantalla no la cierra. */
+    private static boolean enTarea;
     /** Mientras el recorrido de bienvenida está abierto no se encima otra guía. */
     private static boolean enEspera;
     /**
@@ -34,12 +40,15 @@ public final class GuiaPantalla {
     // ------------------------------------------------------------------ uso desde las pantallas
 
     /** Al iniciar sesión: a quién se le guardan las guías ya vistas y dónde se muestran. */
-    public static void configurar(Dialogos dialogos, PreferenciasService preferencias, String usuarioId) {
+    public static void configurar(Dialogos dialogos, PreferenciasService preferencias, String usuarioId, Rol rol) {
         RecorridoGuiado.cerrarActual();
         GuiaPantalla.claveRecorrido = null;
         GuiaPantalla.dialogos = dialogos;
         GuiaPantalla.preferencias = preferencias;
         GuiaPantalla.usuarioId = usuarioId;
+        GuiaPantalla.rol = rol;
+        GuiaPantalla.navegar = null;
+        GuiaPantalla.enTarea = false;
         GuiaPantalla.pantallaActual = null;
         GuiaPantalla.enEspera = false;
     }
@@ -78,7 +87,7 @@ public final class GuiaPantalla {
      */
     public static void entrar(String clave) {
         situar(clave);
-        if (dialogos == null || enEspera || GuiasPantallas.de(clave) == null) {
+        if (dialogos == null || enEspera || enTarea || GuiasPantallas.de(clave) == null) {
             return;
         }
         if (yaVista(clave)) {
@@ -96,7 +105,7 @@ public final class GuiaPantalla {
             }
             Dialogos d = dialogos;
             d.cuandoNoHayaAbiertos(() -> {
-                if (d != dialogos || enEspera || !clave.equals(pantallaActual) || yaVista(clave)) {
+                if (d != dialogos || enEspera || enTarea || !clave.equals(pantallaActual) || yaVista(clave)) {
                     return;
                 }
                 if (preferencias != null && usuarioId != null) {
@@ -114,7 +123,7 @@ public final class GuiaPantalla {
     public static void situar(String clave) {
         pantallaActual = clave;
         NUEVA.set(false);
-        if (!enEspera && RecorridoGuiado.activo() && !clave.equals(claveRecorrido)) {
+        if (!enEspera && !enTarea && RecorridoGuiado.activo() && !clave.equals(claveRecorrido)) {
             RecorridoGuiado.cerrarActual();
         }
     }
@@ -137,6 +146,43 @@ public final class GuiaPantalla {
     /** Si hay una guía para la pantalla en la que está (para el menú de la cuenta). */
     public static boolean hayGuiaActual() {
         return pantallaActual != null && GuiasPantallas.de(pantallaActual) != null;
+    }
+
+    // ------------------------------------------------------------------ guías por tarea
+
+    /** Lo pone el panel de cada puesto al abrirse. */
+    public static void navegarCon(java.util.function.Consumer<String> ir) {
+        navegar = ir;
+    }
+
+    /** «Guías»: la lista de lo que se puede hacer, para elegir una. */
+    public static void elegirTarea() {
+        if (dialogos == null || dialogos.hayAbierto()) {
+            return;
+        }
+        RecorridoGuiado.cerrarActual();
+        VentanaGuias.mostrar(dialogos, rol, t -> yaVista("tarea." + t.id()), GuiaPantalla::mostrarTarea);
+    }
+
+    private static void mostrarTarea(GuiasTareas.Tarea t) {
+        Dialogos d = dialogos;
+        String inicio = RecorridosTareas.inicio(t);
+        d.cuandoNoHayaAbiertos(() -> {
+            if (d != dialogos) {
+                return;
+            }
+            RecorridoGuiado.cerrarActual();
+            enTarea = true;
+            RecorridoGuiado.iniciar(d.raiz(), RecorridosTareas.de(t, rol, navegar), "Ver las guías",
+                    inicio == null ? "Entendido" : "Probarlo ahora", () -> enTarea = false, () -> {
+                        if (preferencias != null && usuarioId != null) {
+                            preferencias.guardarGuiaVista(usuarioId, "tarea." + t.id());
+                        }
+                        if (inicio != null && navegar != null) {
+                            navegar.accept(inicio);
+                        }
+                    }, GuiaPantalla::elegirTarea);
+        });
     }
 
     /** De qué pantalla es el recorrido guiado abierto (null si no hay). */

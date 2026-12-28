@@ -72,23 +72,32 @@ public class PrecioEnTiendaService {
         return database.enTransaccionInmediata(c -> {
             List<Sucursal> cambiadas = new ArrayList<>();
             for (Sucursal s : sucursales) {
-                List<String> hechos = new ArrayList<>();
-                for (Presentacion p : producto.presentaciones()) {
-                    Long nuevo = precios.get(p.id());
-                    TreeSet<Long> antes = nuevo == null ? new TreeSet<>() : cambiar(c, producto.id(), s.id(), p.id(), nuevo);
-                    if (!antes.isEmpty()) {
-                        hechos.add(p.nombreClaro() + " de " + String.join(" y ", antes.stream().map(Dinero::formatear).toList())
-                                + " a " + Dinero.formatear(nuevo));
-                    }
-                }
-                if (!hechos.isEmpty()) {
-                    bitacora.registrar(c, AccionBitacora.PRECIO_EN_TIENDA, quien, dispositivoId, "productos",
-                            producto.id(), producto.nombre() + " en " + s.nombre() + ": " + String.join(", ", hechos));
+                if (cambiar(c, producto, s, precios, quien)) {
                     cambiadas.add(s);
                 }
             }
             return cambiadas;
         });
+    }
+
+    /** Igual, dentro de la transacción de quien llama. @return si había algo que cambiar */
+    boolean cambiar(Connection c, ProductoCatalogo producto, Sucursal s, Map<String, Long> precios, Usuario quien)
+            throws SQLException {
+        List<String> hechos = new ArrayList<>();
+        for (Presentacion p : producto.presentaciones()) {
+            Long nuevo = precios.get(p.id());
+            TreeSet<Long> antes = nuevo == null ? new TreeSet<>() : cambiar(c, producto.id(), s.id(), p.id(), nuevo);
+            if (!antes.isEmpty()) {
+                hechos.add(p.nombreClaro() + " de " + String.join(" y ", antes.stream().map(Dinero::formatear).toList())
+                        + " a " + Dinero.formatear(nuevo));
+            }
+        }
+        if (hechos.isEmpty()) {
+            return false;
+        }
+        bitacora.registrar(c, AccionBitacora.PRECIO_EN_TIENDA, quien, dispositivoId, "productos",
+                producto.id(), producto.nombre() + " en " + s.nombre() + ": " + String.join(", ", hechos));
+        return true;
     }
 
     /** @return los precios que tenía y dejaron de valer; vacío si no había nada que cambiar. */

@@ -912,6 +912,14 @@ public class PreciosPagina extends Pagina {
 
     // ------------------------------------------------------------------ carga
 
+    /** {@code "promociones"}: en la pestaña «Promociones». */
+    @Override
+    public void abrir(String seccion) {
+        if ("promociones".equals(seccion)) {
+            pestanaPromociones.setSelected(true);
+        }
+    }
+
     @Override
     public void alMostrar() {
         cargar();

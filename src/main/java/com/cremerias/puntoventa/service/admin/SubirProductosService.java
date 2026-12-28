@@ -196,13 +196,13 @@ public class SubirProductosService {
         }
     }
 
-    private static String dato(List<String> fila, Map<String, Integer> donde, String columna) {
+    static String dato(List<String> fila, Map<String, Integer> donde, String columna) {
         Integer i = donde.get(columna);
         return i == null || i >= fila.size() ? "" : fila.get(i).strip();
     }
 
     /** Sin mayúsculas, acentos ni espacios de más: «Código de  Barras» y «codigo de barras» son lo mismo. */
-    private static String llave(String t) {
+    static String llave(String t) {
         return Normalizer.normalize(t, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
                 .replaceAll("\\s+", " ").strip();
     }

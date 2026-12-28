@@ -74,6 +74,25 @@ public class InicioController {
         boolean conF1 = esAdministrador();
         atajos.setTooltip(new javafx.scene.control.Tooltip(conF1 ? "Teclas que ahorran clics (F1)" : "Teclas que ahorran clics"));
         atajos.setOnAction(e -> mostrarAtajos());
+        javafx.scene.control.Button guias = new javafx.scene.control.Button("Guías", new FontIcon("mdi2s-school-outline"));
+        guias.getStyleClass().addAll("flat", "boton-barra-inferior");
+        guias.setFocusTraversable(false);
+        guias.setTooltip(new javafx.scene.control.Tooltip("Dime qué quieres hacer y te enseño cómo (Ctrl + G)"));
+        guias.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.elegirTarea());
+        javafx.event.EventHandler<javafx.scene.input.KeyEvent> conTecla = e -> {
+            if (e.isShortcutDown() && e.getCode() == javafx.scene.input.KeyCode.G) {
+                com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.elegirTarea();
+                e.consume();
+            }
+        };
+        barraInferior.sceneProperty().addListener((o, antes, ahora) -> {
+            if (antes != null) {
+                antes.removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, conTecla);
+            }
+            if (ahora != null) {
+                ahora.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, conTecla);
+            }
+        });
         javafx.scene.control.Label version = new javafx.scene.control.Label(
                 "Versión " + com.cremerias.puntoventa.util.VersionApp.actual());
         version.getStyleClass().add("barra-inferior-texto");
@@ -99,7 +118,7 @@ public class InicioController {
         nueva.getStyleClass().addAll("boton-barra-inferior", "version-nueva");
         nueva.setVisible(false);
         nueva.managedProperty().bind(nueva.visibleProperty());
-        barraInferior.getChildren().setAll(botonLetra(), atajos, espacio, nueva, version, separadorInferior(), hora);
+        barraInferior.getChildren().setAll(botonLetra(), atajos, guias, espacio, nueva, version, separadorInferior(), hora);
         revisarVersionNueva(nueva);
         // La ventana es la misma para todas las sesiones: el filtro se pone una sola vez y pregunta quién está
         // dentro al pulsar F1. Antes quedaba pegado tras una sesión de administrador y en la caja del supervisor
@@ -203,6 +222,7 @@ public class InicioController {
         tabla.setVgap(10);
         String[][] filas = admin ? new String[][] {
                 {"Ctrl + K", "Ir a cualquier pantalla, producto o persona escribiendo su nombre"},
+                {"Ctrl + G", "Guías: dime qué quieres hacer y te enseño cómo"},
                 {"Ctrl + F", "Buscar en la lista de la pantalla"},
                 {"Ctrl + Z", "Deshacer, cuando el aviso de abajo lo ofrece"},
                 {"Ctrl + C", "Copiar el nombre o folio del renglón elegido"},
@@ -212,12 +232,14 @@ public class InicioController {
                 {"F1", "Ver estos atajos"}}
                 : conMenu ? new String[][] {
                 {"Ctrl + K", "Ir a cualquier pantalla escribiendo su nombre"},
+                {"Ctrl + G", "Guías: dime qué quieres hacer y te enseño cómo"},
                 {"Enter", "Guardar la ventana abierta"},
                 {"Esc", "Cerrar la ventana abierta sin guardar"},
                 {"Las teclas F", "En la caja, cada botón dice su tecla"}}
                 : new String[][] {
                 {"Enter", "Agregar el producto escaneado o confirmar"},
                 {"Esc", "Cerrar la ventana abierta"},
+                {"Ctrl + G", "Guías: dime qué quieres hacer y te enseño cómo"},
                 {"Las teclas F", "Cada botón de la caja dice su tecla"}};
         for (int i = 0; i < filas.length; i++) {
             javafx.scene.control.Label tecla = new javafx.scene.control.Label(filas[i][0]);
@@ -281,7 +303,7 @@ public class InicioController {
         // Guías de cada pantalla: antes de cargar la vista, porque la primera pantalla ya las pide.
         boolean bienvenidaPendiente = !navegador.contexto().preferencias().tutorialVisto(sesion.usuario().id());
         com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.configurar(navegador.dialogos(),
-                navegador.contexto().preferencias(), sesion.usuario().id());
+                navegador.contexto().preferencias(), sesion.usuario().id(), rol);
         if (bienvenidaPendiente) {
             com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.esperarBienvenida();
         }
@@ -430,6 +452,9 @@ public class InicioController {
         MenuItem tutorial = new MenuItem("Ver tutorial", new FontIcon("mdi2s-school-outline"));
         tutorial.setOnAction(e -> mostrarTutorial(sesion, rol));
 
+        MenuItem guias = new MenuItem("Guías: ¿qué quieres hacer?", new FontIcon("mdi2m-map-marker-question-outline"));
+        guias.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.elegirTarea());
+
         MenuItem guia = new MenuItem("Cómo se usa esta pantalla", new FontIcon("mdi2h-help-circle-outline"));
         guia.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.mostrarActual());
 
@@ -440,7 +465,7 @@ public class InicioController {
         salir.getStyleClass().add("peligro");
         salir.setOnAction(e -> navegador.cerrarSesion());
 
-        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, guia, tutorial, novedades,
+        menuUsuario.getItems().setAll(info, new SeparatorMenuItem(), tema, movimiento, guias, guia, tutorial, novedades,
                 new SeparatorMenuItem(), salir);
         menuUsuario.setOnShowing(e -> {
             guia.setDisable(!com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.hayGuiaActual());

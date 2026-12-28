@@ -167,6 +167,8 @@ public final class GuiasPantallas {
                                     "Pulsa «Marcar varios», palomea los que quieras y abajo elige «Categoría» "
                                             + "o «Marca» para ponerles la misma a todos. Si te equivocas, pulsa "
                                             + "«Deshacer» en el aviso."),
+                            p("mdi2c-calendar-range", "De temporada, o si pierde peso",
+                                    "Al editarlo, en «Más opciones». De temporada: di desde y hasta cuándo; al terminar se deshabilita solo. «Sujeto a merma» descuenta los gramos que se pierden cada vez que se vende."),
                             p("mdi2h-history", "«Su historia»",
                                     "En el menú ⋯ de un producto, «Su historia» enseña todo lo que entró y "
                                             + "salió (compras, surtidos, ventas, ajustes), con cuánto había antes "
@@ -306,6 +308,8 @@ public final class GuiasPantallas {
                             p("mdi2q-qrcode", "Surtir y el QR para el chofer",
                                     "Al pulsar «Surtir» sale el ticket y un código QR que el chofer escanea con su "
                                             + "teléfono. Si se te pasó, búscalo aquí: está en el menú ⋯ de su renglón."),
+                            p("mdi2c-cash", "«De contado» o «Crédito»",
+                                    "De contado es que paga al recibir; a crédito, después. De las dos formas queda en «Lo que deben» desde que lo recibe hasta que confirmas su pago."),
                             p("mdi2g-gas-station-outline", "El costo del envío",
                               "Al surtir puedes anotar la gasolina o el flete. Se suma a lo que costó la mercancía, no a lo que debe la tienda. No lo anotes también en Gastos."),
                             p("mdi2s-storefront-outline", "La sucursal lo recibe",
@@ -383,6 +387,9 @@ public final class GuiasPantallas {
                                     "«Existencias» dice cuánto tiene cada una; en «Mínimos y máximos» los "
                                             + "cambias; «Precio y ganancia» y «Ventas y rotación» dicen a cuánto y "
                                             + "qué tanto se vende."),
+                            p("mdi2m-microsoft-excel", "Muchos de una vez: «Cambiar con Excel»",
+                                    "Baja la lista, escribe solo los precios, mínimos o máximos nuevos y súbela. Lo vacío no "
+                                            + "se toca, y antes de guardar ves qué va a cambiar."),
                             p("mdi2t-tag-outline", "Cambiar un precio",
                                     "Toca el producto y pulsa «Cambiar precio…». La caja lo cobra desde la "
                                             + "siguiente venta, también en lo que ya tenía."),
@@ -390,6 +397,8 @@ public final class GuiasPantallas {
                                     "Escribe o escanea un producto, o elige una sucursal o un estado "
                                             + "(agotados, en su mínimo, sin surtir…). Toca un renglón para ver su "
                                             + "detalle."),
+                            p("mdi2i-information-outline", "Qué dice cada letrero",
+                                    "«Aún sin surtir»: nunca le ha llegado. «Viene en camino»: ya salió, pero no se vende hasta que lo reciba. «Orden pendiente»: ya lo pidió. «En mínimo»: queda poco. «Agotado»: no hay."),
                             p("mdi2i-information-outline", "Las existencias se mueven solas",
                                     "Suben cuando la tienda recibe y bajan con cada venta; lo que viene en camino sale aparte. Si algo no "
                                             + "cuadra con lo que hay en el anaquel, corrígelo en Ajustes de "
@@ -428,6 +437,8 @@ public final class GuiasPantallas {
                                     "Elige la sucursal, agrega lo que regresa y di si viene en buen "
                                             + "estado. Lo bueno vuelve al almacén; lo dañado o caducado solo sale "
                                             + "de la sucursal."),
+                            p("mdi2c-cash-minus", "«Descontarle a la sucursal lo que devuelve»",
+                                    "Enciéndelo al registrar la devolución si esa mercancía ya no la va a pagar: baja lo que debe la tienda."),
                             p("mdi2a-account-outline", "Las de clientes se hacen en la caja",
                                     "Con el botón «Devolución» (F7) y el ticket del cliente. Aquí "
                                             + "aparecen con su folio, quién la hizo y por qué."),
@@ -456,7 +467,7 @@ public final class GuiasPantallas {
                                             + "Corrige lo que dice y pulsa «Reintentar»."),
                             p("mdi2s-storefront-outline", "«Entregas»",
                                     "Los surtidos a sucursales: si siguen en el almacén, van en camino o ya llegaron. Si al "
-                                            + "chofer no le cargaron todo, no sale hasta que pulses «Contestar». Si no lo pudo "
+                                            + "chofer no le cuadra su carga (hasta 20 g no cuentan), no sale hasta que pulses «Contestar». Si no lo pudo "
                                             + "entregar y ya lo trajo, pulsa «Ya regresó»."),
                             p("mdi2m-map-marker-path", "«Rutas»",
                                     "Da de alta cada ruta con su prefijo de folios y su camión. Con el celular de su renglón "
@@ -515,6 +526,8 @@ public final class GuiasPantallas {
                                             + "todo cuando se conecte."),
                             p("mdi2c-cloud-upload-outline", "Con pendientes",
                                     "Tiene ventas o cambios por subir. Si el número no baja, revisa su internet."),
+                            p("mdi2a-arrow-up-circle-outline", "Al poner una versión nueva",
+                                    "Instálala en todas las computadoras el mismo día, para que todas se entiendan."),
                             p("mdi2u-update", "Sin actualizar",
                                     "Tiene una versión vieja del sistema. Conviene instalarle la nueva.")))),
 
@@ -535,6 +548,8 @@ public final class GuiasPantallas {
                             p("mdi2c-cash-plus", "«Registrar abono»",
                                     "Si pagó de otra forma, como transferencia, elige la sucursal y escribe cuánto. Con «La mitad» o «Liquidar todo» se "
                                             + "llena solo."),
+                            p("mdi2f-file-document-outline", "«Notas pendientes»",
+                                    "Cada surtido sin pagar y cuántos días lleva. Lo que paga la tienda se va primero a la nota más vieja. Lo que mandaste «De contado» también sale aquí hasta que confirmes el pago."),
                             p("mdi2h-history", "Sus movimientos",
                                     "Toca una sucursal para ver cada surtido, abono y nota de crédito. Con «Excel» te llevas su "
                                             + "cuenta en un archivo.")))),
@@ -689,6 +704,8 @@ public final class GuiasPantallas {
                                     "Cómo va cada quien con su meta de hoy, de la semana o del mes, y cuánto le falta."),
                             p("mdi2c-calculator", "«Comisiones ganadas»",
                                     "En esa pestaña elige las fechas: solo sale cuánto le toca a cada empleado. Toca una para ver de qué tickets salió."),
+                            p("mdi2k-keyboard-return", "Si cancelan o devuelven",
+                                    "Esa venta deja de contar para la comisión. Si borras una comisión ya pagada, el pago se queda, pero ya no puede enseñar de qué ventas salió."),
                             p("mdi2c-cash-check", "«Marcar todo pagado»",
                                     "Cuando ya les pagaste. Esas comisiones quedan fijas, aunque después cambies la meta "
                                             + "o el premio. Las que están «En curso» se pagan al terminar.")))),
@@ -758,6 +775,8 @@ public final class GuiasPantallas {
                                     "Abre el envío ya llenado: de qué tienda sale, a cuál llega y cuánto. Revísalo y pulsa «Mandar»."),
                             p("mdi2h-help-circle-outline", "«Ninguna lo necesita»",
                                     "Todas tienen suficiente. Baja su precio o espera antes de volver a comprar."),
+                            p("mdi2c-calendar-plus", "«Vender unos días más»",
+                                    "La tienda lo puede volver a vender hasta el día que digas. Si está abajo de su mínimo, lo puede volver a pedir. «Dar de baja» cuenta como pérdida y baja tu ganancia."),
                             p("mdi2c-calendar-range", "«Quedó de temporada»",
                                     "Lo que no se vendió antes de que terminara. Véndelo unos días más, regrésalo al almacén o dalo de baja.")))),
 

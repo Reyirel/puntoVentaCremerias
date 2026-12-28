@@ -40,6 +40,7 @@ public class Administracion {
     private final CombustibleService combustible;
     private final ClaveSatService clavesSat;
     private final PaqueteService paquetes;
+    private final ListaExcelService listaExcel;
     private final ControlService control;
 
     public Administracion(Database database, PasswordHasher hasher, Clock reloj, String dispositivoId) {
@@ -76,6 +77,7 @@ public class Administracion {
         this.combustible = new CombustibleService(database, dispositivoId);
         this.clavesSat = new ClaveSatService(database);
         this.paquetes = new PaqueteService(database, dispositivoId, almacenId);
+        this.listaExcel = new ListaExcelService(database, sucursales, precioEnTienda, limites);
         this.reportes = new ReportesService(database, sucursales, gastos, nomina);
     }
 
@@ -144,6 +146,11 @@ public class Administracion {
 
     public SubirProductosService subirProductos() {
         return new SubirProductosService(productos, limites);
+    }
+
+    /** Precios, mínimos y máximos de muchos productos con una hoja de Excel. */
+    public ListaExcelService listaExcel() {
+        return listaExcel;
     }
 
     /** Cargas de gasolina de los camiones. */
