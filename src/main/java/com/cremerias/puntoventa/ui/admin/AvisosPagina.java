@@ -51,7 +51,8 @@ public class AvisosPagina extends Pagina {
                               int porAcabarse, int porCaducar,
                               List<com.cremerias.puntoventa.service.admin.ReportesService.PagoPendiente> pagos,
                               List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas,
-                              int pagosTienda, int canceladosQueLlegaron, int deTemporada) {
+                              int pagosTienda, int canceladosQueLlegaron, int deTemporada,
+                              List<AccesoService.Bloqueo> rechazados) {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
@@ -218,7 +219,8 @@ public class AvisosPagina extends Pagina {
                 com.cremerias.puntoventa.service.admin.EscritosDosFormas.buscar(a.admin().productos().listar()),
                 a.admin().credito().porConfirmar(a.admin().sucursales().tiendas(), a.usuario()).size(),
                 a.admin().recepciones().canceladosQueLlegaron().size(),
-                (int) a.admin().sobrantesTemporada().listar(a.usuario()).stream().map(s -> s.producto().id()).distinct().count()), p -> {
+                (int) a.admin().sobrantesTemporada().listar(a.usuario()).stream().map(s -> s.producto().id()).distinct().count(),
+                a.ctx().auth().accesos().rechazadosHoy()), p -> {
                     ultimos = p;
                     pintar(p);
                 },
@@ -230,7 +232,10 @@ public class AvisosPagina extends Pagina {
     private void pintar(Pendientes p) {
         List<Node> nodos = new ArrayList<>();
         if (!p.bloqueos().isEmpty()) {
-            nodos.add(seccionBloqueos(p.bloqueos()));
+            nodos.add(seccionBloqueos(p.bloqueos(), false));
+        }
+        if (!p.rechazados().isEmpty()) {
+            nodos.add(seccionBloqueos(p.rechazados(), true));
         }
         secciones.getChildren().setAll(nodos);
         tablaSinVenta.setDatos(p.sinVenta());
@@ -272,13 +277,7 @@ public class AvisosPagina extends Pagina {
         List<Tarea> t = new ArrayList<>();
         if (!p.bloqueos().isEmpty()) {
             t.add(new Tarea(Grupo.URGENTE, p.bloqueos().size(), palabra(p.bloqueos().size(), "persona quiere entrar fuera de su horario",
-                    "personas quieren entrar fuera de su horario"), "Dar acceso", () -> {
-                        if (p.bloqueos().size() == 1) {
-                            darAcceso(p.bloqueos().getFirst());
-                        } else {
-                            enfocar(secciones);
-                        }
-                    }));
+                    "personas quieren entrar fuera de su horario"), "Decidir", () -> enfocar(secciones)));
         }
         if (hoy.choferes() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.choferes(), palabra(hoy.choferes(),
@@ -536,13 +535,16 @@ public class AvisosPagina extends Pagina {
         return h;
     }
 
-    private Node seccionBloqueos(List<AccesoService.Bloqueo> bloqueos) {
+    /** @param rechazados a los que hoy se les dijo que no: quedan a la vista por si cambias de idea */
+    private Node seccionBloqueos(List<AccesoService.Bloqueo> bloqueos, boolean rechazados) {
         VBox lista = new VBox();
         for (AccesoService.Bloqueo b : bloqueos) {
             Label nombre = new Label(b.usuario());
             nombre.getStyleClass().add("tarea-titulo");
             Label detalle = new Label(b.sucursal() + " · " + b.motivo().descripcion() + " (" + b.detalle() + ") · "
-                    + Formatos.cuando(b.fecha()));
+                    + Formatos.cuando(b.fecha()) + (b.caja().isEmpty() ? "" : " · " + b.caja())
+                    + (b.turnoAbierto() ? " · Tiene su caja abierta, sin corte" : "")
+                    + (rechazados && !b.rechazo().isBlank() ? " · Le dijiste: «" + b.rechazo() + "»" : ""));
             detalle.getStyleClass().add("tarea-detalle");
             detalle.setWrapText(true);
             VBox textos = new VBox(2, nombre, detalle);
@@ -550,15 +552,29 @@ public class AvisosPagina extends Pagina {
             HBox.setHgrow(textos, Priority.ALWAYS);
             Button dar = Ui.boton("Dar acceso", "mdi2a-account-check-outline", "accent", "small");
             dar.setOnAction(e -> darAcceso(b));
-            HBox fila = new HBox(12, textos, dar);
+            HBox fila = new HBox(12, textos);
+            if (!rechazados) {
+                Button no = Ui.boton("No dejar entrar", "mdi2a-account-cancel-outline", "small");
+                no.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                no.setOnAction(e -> noDejarEntrar(b));
+                fila.getChildren().add(no);
+            }
+            dar.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            fila.getChildren().add(dar);
             fila.getStyleClass().add("tarea");
             fila.setAlignment(Pos.CENTER_LEFT);
             lista.getChildren().add(fila);
         }
+        if (rechazados) {
+            VBox panel = Ui.panel("Hoy no los dejaste entrar · " + bloqueos.size(),
+                    "Mañana pueden entrar a su hora. Si cambias de idea, pulsa «Dar acceso».", null, lista);
+            quitarRelleno(panel);
+            return panel;
+        }
         VBox panel = Ui.panel("Accesos bloqueados por horario · " + bloqueos.size(),
                 "El sistema no los dejó entrar porque intentaron fuera de su horario. Si está bien que trabajen, "
-                        + "pulsa «Dar acceso»: podrán entrar una vez. Si no, no hagas nada. "
-                        + "Solo tú puedes darlo.", null, lista);
+                        + "pulsa «Dar acceso»: podrán entrar una vez. Si no, pulsa "
+                        + "«No dejar entrar». Solo tú decides.", null, lista);
         quitarRelleno(panel);
         return panel;
     }
@@ -568,6 +584,28 @@ public class AvisosPagina extends Pagina {
         if (panel.getChildren().size() > 1 && panel.getChildren().get(1) instanceof VBox cuerpo) {
             cuerpo.setStyle("-fx-padding: 0 0 4 0;");
         }
+    }
+
+    private void noDejarEntrar(AccesoService.Bloqueo b) {
+        Dialogo d = new Dialogo("No dejar entrar a " + b.usuario(),
+                "Hoy no podrá entrar. Mañana entra a su hora, sin pedirte permiso.",
+                "mdi2a-account-cancel-outline", Dialogo.Tono.ACENTO);
+        TextField porque = new TextField();
+        porque.setId("rechazo-motivo");
+        porque.setPromptText("Ej. Hoy ya hay quien cubra el turno");
+        d.setContenido(com.cremerias.puntoventa.ui.componentes.Formulario.opcional("¿Por qué?", porque)
+                .ayuda("Lo va a leer cuando intente entrar."));
+        d.agregarBoton("Regresar", null, d::cerrar, "flat");
+        Runnable guardar = () -> a.guardar(d, "Listo: " + b.usuario() + " no entra hoy",
+                () -> a.ctx().auth().accesos().rechazar(b.id(), porque.getText(), a.usuario()), () -> {
+                    a.ctx().sincronizador().revisarAhora();
+                    alMostrar();
+                });
+        d.agregarBoton("No dejar entrar", null, guardar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(guardar);
+        d.setFocoInicial(porque);
+        a.dialogos().mostrar(d);
     }
 
     private void darAcceso(AccesoService.Bloqueo b) {

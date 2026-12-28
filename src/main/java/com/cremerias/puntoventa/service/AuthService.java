@@ -86,7 +86,10 @@ public class AuthService {
                 if (bloqueo.isPresent()) {
                     bitacora.registrar(c, usuarioTexto, usuario.id(), dispositivoId, false, "FUERA_DE_HORARIO");
                     return new ResultadoLogin.Rechazado(Motivo.FUERA_DE_HORARIO,
-                            "Acceso bloqueado: " + bloqueo.get().motivo().descripcion().toLowerCase()
+                            bloqueo.get().rechazo() != null
+                                    ? "Hoy no se autorizó tu entrada" + (bloqueo.get().rechazo().isBlank() ? "."
+                                    : ": " + bloqueo.get().rechazo()) + " Si tienes dudas, habla con la sede principal."
+                                    : "Acceso bloqueado: " + bloqueo.get().motivo().descripcion().toLowerCase()
                                     + ". Un administrador debe darte acceso desde su panel (folio "
                                     + bloqueo.get().folio() + "). Intenta de nuevo en cuanto te avisen.",
                             bloqueo.get().id());

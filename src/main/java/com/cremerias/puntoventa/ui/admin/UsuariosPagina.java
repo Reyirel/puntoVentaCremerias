@@ -1,6 +1,7 @@
 package com.cremerias.puntoventa.ui.admin;
 
 import atlantafx.base.controls.PasswordTextField;
+import com.cremerias.puntoventa.model.DiaEspecial;
 import com.cremerias.puntoventa.model.HorarioDia;
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Sucursal;
@@ -109,6 +110,8 @@ public class UsuariosPagina extends Pagina {
                 Accion.<UsuarioService.Fila>boton("mdi2p-pencil-outline", "Editar", f -> formulario(f.usuario())),
                 Accion.<UsuarioService.Fila>boton("mdi2c-clock-edit-outline", "Horario",
                         f -> DialogoHorario.mostrar(a, f.usuario(), this::cargar)),
+                Accion.<UsuarioService.Fila>menu("mdi2c-calendar-star", f -> "Días especiales…",
+                        f -> DialogoDiasEspeciales.mostrar(a, f.usuario(), this::cargar)).si(UsuarioService.Fila::tieneHorario),
                 Accion.<UsuarioService.Fila>menu("mdi2k-key-outline", f -> "Cambiar contraseña…", f -> password(f.usuario())),
                 Accion.<UsuarioService.Fila>menu("mdi2w-web", f -> "Cuenta para la página web…",
                         f -> DialogoCuentasApp.mostrar(a, f.usuario())),
@@ -244,7 +247,9 @@ public class UsuariosPagina extends Pagina {
         detalle.setAcciones(editar, verHorario, clave, app);
 
         if (u.rol() != Rol.ADMINISTRADOR) {
-            cargaDetalle.cargar(() -> a.ctx().auth().accesos().horario(u.id()), mapa -> llenarHorario(horario, mapa),
+            cargaDetalle.cargar(() -> new Tiempos(a.ctx().auth().accesos().horario(u.id()),
+                            a.ctx().auth().accesos().tolerancia(u.id()), a.ctx().auth().accesos().diasEspeciales(u.id(), a.usuario())),
+                    t -> llenarHorario(horario, t, u),
                     err -> horario.getChildren().set(1, Ui.texto("No se pudo cargar el horario.", "texto-error")));
         }
     }
@@ -274,7 +279,12 @@ public class UsuariosPagina extends Pagina {
         seccion.setManaged(true);
     }
 
-    private static void llenarHorario(VBox seccion, Map<DayOfWeek, HorarioDia> mapa) {
+    /** Su horario de siempre y lo que lo cambia. */
+    private record Tiempos(Map<DayOfWeek, HorarioDia> semana, int tolerancia, List<DiaEspecial> especiales) {
+    }
+
+    private void llenarHorario(VBox seccion, Tiempos t, Usuario u) {
+        Map<DayOfWeek, HorarioDia> mapa = t.semana();
         if (mapa.values().stream().noneMatch(HorarioDia::labora)) {
             seccion.getChildren().set(1, Ui.texto("Sin horario: puede entrar a cualquier hora.", "texto-secundario"));
             return;
@@ -288,6 +298,15 @@ public class UsuariosPagina extends Pagina {
         }
         VBox v = new VBox(4);
         v.getChildren().addAll(filas);
+        if (t.tolerancia() > 0) {
+            v.getChildren().add(PanelDetalle.dato("Tolerancia", Texto.plural(t.tolerancia(), "minuto", "minutos")));
+        }
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        long proximos = t.especiales().stream().filter(x -> !x.fecha().isBefore(hoy)).count();
+        Button especiales = Ui.secundario(proximos == 0 ? "Días especiales" : "Días especiales (" + proximos + ")",
+                "mdi2c-calendar-star");
+        especiales.setOnAction(x -> DialogoDiasEspeciales.mostrar(a, u, this::cargar));
+        v.getChildren().add(especiales);
         seccion.getChildren().set(1, v);
     }
 

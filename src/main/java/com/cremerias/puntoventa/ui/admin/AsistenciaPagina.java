@@ -173,7 +173,7 @@ public class AsistenciaPagina extends Pagina {
         detalle.setEtiquetas(Etiqueta.de(Texto.plural(p.vino(), "día", "días"), Etiqueta.Tono.NEUTRO));
         List<Node> filas = new ArrayList<>();
         for (Dia dia : p.dias().reversed()) {
-            filas.add(PanelDetalle.filaLista(Texto.capitalizar(DIA.format(dia.fecha())), horas(dia), null, etiqueta(dia)));
+            filas.add(PanelDetalle.filaLista(Texto.capitalizar(DIA.format(dia.fecha())), con(dia.nota(), horas(dia)), null, etiqueta(dia)));
         }
         VBox dias = PanelDetalle.seccion("Día por día", filas.isEmpty()
                 ? Ui.texto("No entró en estas fechas.", "texto-secundario") : PanelDetalle.lista(filas));
@@ -187,7 +187,15 @@ public class AsistenciaPagina extends Pagina {
         verHorario.setOnAction(e -> a.admin().usuarios().listar().stream().map(f -> f.usuario())
                 .filter(u -> u.id().equals(p.usuarioId())).findFirst()
                 .ifPresent(u -> DialogoHorario.mostrar(a, u, this::cargar)));
-        detalle.setAcciones(verHorario);
+        if (!p.conHorario()) {
+            detalle.setAcciones(verHorario);
+            return;
+        }
+        var especiales = Ui.secundario("Días especiales", "mdi2c-calendar-star");
+        especiales.setOnAction(e -> a.admin().usuarios().listar().stream().map(f -> f.usuario())
+                .filter(u -> u.id().equals(p.usuarioId())).findFirst()
+                .ifPresent(u -> DialogoDiasEspeciales.mostrar(a, u, this::cargar)));
+        detalle.setAcciones(verHorario, especiales);
     }
 
     private static Label etiqueta(Dia d) {
@@ -197,6 +205,10 @@ public class AsistenciaPagina extends Pagina {
             case A_TIEMPO -> Etiqueta.de(d.estado().nombre(), Etiqueta.Tono.EXITO);
             default -> Etiqueta.de(d.estado().nombre(), Etiqueta.Tono.NEUTRO);
         };
+    }
+
+    private static String con(String nota, String horas) {
+        return nota == null ? horas : horas.isEmpty() ? nota : horas + " · " + nota;
     }
 
     /** «8:05 a 16:00», y lo que haga falta aclarar. */

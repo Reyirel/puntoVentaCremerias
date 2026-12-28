@@ -5,7 +5,10 @@ import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.HorarioDia;
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Usuario;
+import com.cremerias.puntoventa.model.DiaEspecial;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
+import com.cremerias.puntoventa.repository.CalendarioRepository;
+import com.cremerias.puntoventa.repository.DispositivoRepository;
 import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
@@ -19,6 +22,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -35,14 +39,21 @@ public class AccesoService {
 
     private static final Logger log = LoggerFactory.getLogger(AccesoService.class);
 
+    /**
+     * @param caja         la computadora donde lo intentó
+     * @param turnoAbierto si dejó su turno de caja sin cerrar
+     * @param rechazo      null si nadie ha dicho que no; si no, por qué (puede ir vacío)
+     */
     public record Bloqueo(String id, String folio, String usuarioId, String usuario, String sucursalId,
-                          String sucursal, ReglasHorario.Motivo motivo, String detalle, Instant fecha) {
+                          String sucursal, ReglasHorario.Motivo motivo, String detalle, Instant fecha, String caja,
+                          boolean turnoAbierto, String rechazo) {
     }
 
     private final Database database;
     private final Clock reloj;
     private final String dispositivoId;
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    private final CalendarioRepository calendario = new CalendarioRepository();
 
     public AccesoService(Database database, Clock reloj, String dispositivoId) {
         this.database = database;
@@ -93,7 +104,15 @@ public class AccesoService {
 
     /** El mismo horario para varias personas: se guarda el de todas o el de ninguna. Devuelve el folio de la primera. */
     public String guardarHorario(List<Usuario> empleados, List<HorarioDia> semana, Usuario quien) {
+        return guardarHorario(empleados, semana, null, quien);
+    }
+
+    /** @param tolerancia minutos que se les perdonan al llegar; null para dejar los que ya tengan */
+    public String guardarHorario(List<Usuario> empleados, List<HorarioDia> semana, Integer tolerancia, Usuario quien) {
         Permisos.exigirAdministrador(quien, "cambiar horarios");
+        if (tolerancia != null && (tolerancia < 0 || tolerancia > 60)) {
+            throw new IllegalArgumentException("La tolerancia va de 0 a 60 minutos.");
+        }
         for (HorarioDia dia : semana) {
             String error = dia.validar();
             if (error != null) {
@@ -103,14 +122,15 @@ public class AccesoService {
         return database.enTransaccion(c -> {
             String folio = null;
             for (Usuario empleado : empleados) {
-                String suyo = guardarHorario(c, empleado, semana, quien);
+                String suyo = guardarHorario(c, empleado, semana, tolerancia, quien);
                 folio = folio == null ? suyo : folio;
             }
             return folio;
         });
     }
 
-    private String guardarHorario(Connection c, Usuario empleado, List<HorarioDia> semana, Usuario quien) throws SQLException {
+    private String guardarHorario(Connection c, Usuario empleado, List<HorarioDia> semana, Integer tolerancia, Usuario quien)
+            throws SQLException {
         String ahora = Tiempo.ahora();
         for (HorarioDia dia : semana) {
             try (PreparedStatement ps = c.prepareStatement("""
@@ -134,11 +154,102 @@ public class AccesoService {
                 ps.executeUpdate();
             }
         }
+        if (tolerancia != null) {
+            calendario.ponerTolerancia(c, empleado.id(), tolerancia, quien.id());
+        }
         long dias = semana.stream().filter(HorarioDia::labora).count();
         return bitacora.registrar(c, AccionBitacora.HORARIO_ACTUALIZADO, quien, dispositivoId, "usuarios",
                 empleado.id(), "Horario de " + empleado.nombreCompleto() + ": "
                         + (dias == 0 ? "sin horario, entra a cualquier hora"
-                        : EnPalabras.plural(dias, "día laborable", "días laborables")));
+                        : EnPalabras.plural(dias, "día laborable", "días laborables"))
+                        + (tolerancia == null || dias == 0 || tolerancia == 0 ? "" : ", " + tolerancia + " min de tolerancia"));
+    }
+
+    public int tolerancia(String empleadoId) {
+        return database.con(c -> calendario.tolerancia(c, empleadoId));
+    }
+
+    // ---------------------------------------------------------------------
+    // Días especiales
+    // ---------------------------------------------------------------------
+
+    /** Lo más que se puede marcar de una vez: unas vacaciones largas. */
+    private static final int MAXIMO_DE_DIAS = 62;
+
+    /** Los de hoy en adelante y los del último mes. */
+    public List<DiaEspecial> diasEspeciales(String empleadoId, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "ver los días especiales");
+        return database.con(c -> calendario.desde(c, empleadoId, LocalDate.now(reloj).minusDays(31)));
+    }
+
+    /**
+     * Esos días no trabaja, o trabaja otras horas. También sirve para un día que ya pasó: la falta deja de contar.
+     *
+     * @param horas null si no trabaja; si no, su entrada, su salida y su descanso (el día de la semana no importa)
+     */
+    public String guardarDiasEspeciales(List<Usuario> empleados, LocalDate desde, LocalDate hasta, HorarioDia horas,
+                                        String motivo, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "cambiar horarios");
+        if (desde == null || hasta == null || hasta.isBefore(desde)) {
+            throw new IllegalArgumentException("Revisa las fechas: la última no puede ser antes que la primera.");
+        }
+        if (hasta.isAfter(desde.plusDays(MAXIMO_DE_DIAS - 1))) {
+            throw new IllegalArgumentException("Son demasiados días de una vez: hazlo por partes, de dos meses o menos.");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("Escribe por qué, por ejemplo «Vacaciones».");
+        }
+        if (horas != null) {
+            String error = new HorarioDia(desde.getDayOfWeek(), true, horas.entrada(), horas.salida(), horas.descansoInicio(),
+                    horas.descansoFin()).validar();
+            if (error != null) {
+                throw new IllegalArgumentException(error);
+            }
+        }
+        return database.enTransaccion(c -> {
+            String folio = null;
+            for (Usuario empleado : empleados) {
+                if (!tieneHorario(c, empleado.id())) {
+                    throw new IllegalArgumentException(empleado.nombreCompleto()
+                            + " no tiene horario: puede entrar cualquier día. Ponle primero su horario.");
+                }
+                for (LocalDate d = desde; !d.isAfter(hasta); d = d.plusDays(1)) {
+                    calendario.poner(c, empleado.id(), d, horas == null ? HorarioDia.descanso(d.getDayOfWeek())
+                            : new HorarioDia(d.getDayOfWeek(), true, horas.entrada(), horas.salida(), horas.descansoInicio(),
+                            horas.descansoFin()), motivo.strip(), quien.id());
+                }
+                String suyo = bitacora.registrar(c, AccionBitacora.HORARIO_ACTUALIZADO, quien, dispositivoId, "usuarios",
+                        empleado.id(), empleado.nombreCompleto() + ": " + (horas == null ? "no trabaja"
+                                : "trabaja de " + horas.entrada() + " a " + horas.salida()) + " "
+                                + (desde.equals(hasta) ? "el " + desde : "del " + desde + " al " + hasta) + " (" + motivo.strip() + ")");
+                folio = folio == null ? suyo : folio;
+            }
+            return folio;
+        });
+    }
+
+    /** Esos días vuelven a su horario de siempre. */
+    public void quitarDiasEspeciales(List<DiaEspecial> dias, Usuario empleado, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "cambiar horarios");
+        if (dias.isEmpty()) {
+            return;
+        }
+        database.enTransaccion(c -> {
+            for (DiaEspecial dia : dias) {
+                calendario.quitar(c, dia.id(), quien.id());
+            }
+            LocalDate primero = dias.getFirst().fecha();
+            LocalDate ultimo = dias.getLast().fecha();
+            return bitacora.registrar(c, AccionBitacora.HORARIO_ACTUALIZADO, quien, dispositivoId, "usuarios", empleado.id(),
+                    empleado.nombreCompleto() + ": vuelve a su horario de siempre "
+                            + (primero.equals(ultimo) ? "el " + primero : "del " + primero + " al " + ultimo));
+        });
+    }
+
+    /** El horario de ese día: el especial si lo hay; si no, el de la semana. */
+    private HorarioDia delDia(Connection c, String usuarioId, LocalDate fecha) throws SQLException {
+        DiaEspecial especial = calendario.dia(c, usuarioId, fecha);
+        return especial != null ? especial.horario() : horario(c, usuarioId).get(fecha.getDayOfWeek());
     }
 
     // ---------------------------------------------------------------------
@@ -163,15 +274,17 @@ public class AccesoService {
             return Optional.empty();
         }
         vencerIntentos(c, usuario.id(), inicioDelDia);
+        vencerRechazos(c, usuario.id(), inicioDelDia);
         Optional<Bloqueo> pendiente = pendienteDe(c, usuario.id());
         if (pendiente.isPresent()) {
             return pendiente;
         }
-        HorarioDia hoy = horario(c, usuario.id()).get(ahora.getDayOfWeek());
+        HorarioDia hoy = delDia(c, usuario.id(), ahora.toLocalDate());
         boolean yaEntro = existe(c, "SELECT 1 FROM sesiones WHERE usuario_id = ? AND inicio >= ? LIMIT 1",
                 usuario.id(), inicioDelDia);
         LocalTime ultimaSalida = ultimaSalida(c, usuario.id(), inicioDelDia, ahora);
-        Optional<ReglasHorario.Motivo> motivo = ReglasHorario.alEntrar(hoy, ahora.toLocalTime(), yaEntro, ultimaSalida);
+        Optional<ReglasHorario.Motivo> motivo = ReglasHorario.alEntrar(hoy, ahora.toLocalTime(), yaEntro, ultimaSalida,
+                calendario.tolerancia(c, usuario.id()));
         if (motivo.isEmpty()) {
             return Optional.empty();
         }
@@ -189,7 +302,7 @@ public class AccesoService {
                 return Optional.empty();
             }
             ZonedDateTime ahora = ZonedDateTime.now(reloj);
-            HorarioDia hoy = horario(c, usuario.id()).get(ahora.getDayOfWeek());
+            HorarioDia hoy = delDia(c, usuario.id(), ahora.toLocalDate());
             return ReglasHorario.alSalir(hoy, ahora.toLocalTime()).map(m ->
                     m == ReglasHorario.Motivo.SALIDA_ANTES_DESCANSO ? hoy.descansoInicio() : hoy.salida());
         });
@@ -200,7 +313,7 @@ public class AccesoService {
             return Optional.empty();
         }
         ZonedDateTime ahora = ZonedDateTime.now(reloj);
-        HorarioDia hoy = horario(c, usuario.id()).get(ahora.getDayOfWeek());
+        HorarioDia hoy = delDia(c, usuario.id(), ahora.toLocalDate());
         Optional<ReglasHorario.Motivo> motivo = ReglasHorario.alSalir(hoy, ahora.toLocalTime());
         if (motivo.isEmpty()) {
             return Optional.empty();
@@ -229,7 +342,7 @@ public class AccesoService {
                 usuario.nombreCompleto() + ": " + motivo.descripcion() + " (" + detalle + ")", folio);
         log.warn("Acceso bloqueado {} para {}: {}", folio, usuario.usuario(), motivo);
         return new Bloqueo(id, folio, usuario.id(), usuario.nombreCompleto(), usuario.sucursalId(), null, motivo,
-                detalle, ahora);
+                detalle, ahora, "", false, null);
     }
 
     /**
@@ -246,6 +359,19 @@ public class AccesoService {
             ps.setString(2, ahora);
             ps.setString(3, usuarioId);
             ps.setString(4, Tiempo.formatear(inicioDelDia));
+            ps.executeUpdate();
+        }
+    }
+
+    /** Lo que se dijo que no vale para ese día: al siguiente entra a su hora, como siempre. */
+    private void vencerRechazos(Connection c, String usuarioId, Instant inicioDelDia) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE bloqueos_acceso SET estado = 'AUTORIZADO', autorizado_en = ?1, usado_en = ?1
+                WHERE usuario_id = ?2 AND estado = 'PENDIENTE'
+                  AND id IN (SELECT id FROM rechazos_acceso WHERE rechazado_en < ?3)""")) {
+            ps.setString(1, Tiempo.formatear(reloj.instant()));
+            ps.setString(2, usuarioId);
+            ps.setString(3, Tiempo.formatear(inicioDelDia));
             ps.executeUpdate();
         }
     }
@@ -276,7 +402,14 @@ public class AccesoService {
     // ---------------------------------------------------------------------
 
     public List<Bloqueo> pendientes() {
-        return database.con(c -> consultar(c, "WHERE b.estado = 'PENDIENTE'", null));
+        return database.con(c -> consultar(c, "WHERE b.estado = 'PENDIENTE' AND r.id IS NULL", null));
+    }
+
+    /** A los que hoy se les dijo que no: por si se cambia de idea. */
+    public List<Bloqueo> rechazadosHoy() {
+        ZonedDateTime ahora = ZonedDateTime.now(reloj);
+        String inicio = Tiempo.formatear(ahora.toLocalDate().atStartOfDay(ahora.getZone()).toInstant());
+        return database.con(c -> consultar(c, "WHERE b.estado = 'PENDIENTE' AND r.rechazado_en >= ?", inicio));
     }
 
     public int contarPendientes() {
@@ -285,7 +418,7 @@ public class AccesoService {
 
     /** Solo los de una sucursal (para que un supervisor apruebe desde su propio panel). */
     public List<Bloqueo> pendientesDeSucursal(String sucursalId) {
-        return database.con(c -> consultar(c, "WHERE b.estado = 'PENDIENTE' AND u.sucursal_id = ?", sucursalId));
+        return database.con(c -> consultar(c, "WHERE b.estado = 'PENDIENTE' AND r.id IS NULL AND u.sucursal_id = ?", sucursalId));
     }
 
     private Optional<Bloqueo> pendienteDe(Connection c, String usuarioId) throws SQLException {
@@ -324,13 +457,55 @@ public class AccesoService {
                         + " (bloqueo " + bloqueo.folio() + ")");
     }
 
+    /**
+     * Hoy no entra. Mañana puede entrar a su hora sin pedir nada. Si después se cambia de idea, {@link #autorizar} lo deja
+     * entrar igual.
+     *
+     * @param porque lo que va a leer la persona; puede ir vacío
+     */
+    public String rechazar(String bloqueoId, String porque, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "decidir quién entra fuera de horario");
+        String motivo = porque == null ? "" : porque.strip();
+        return database.enTransaccion(c -> {
+            Bloqueo bloqueo = consultar(c, "WHERE b.estado = 'PENDIENTE' AND b.id = ?", bloqueoId).stream().findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Este acceso ya se había resuelto."));
+            if (quien.id().equals(bloqueo.usuarioId())) {
+                throw new IllegalStateException("No puedes decidir sobre tu propio acceso.");
+            }
+            String ahora = Tiempo.formatear(reloj.instant());
+            try (PreparedStatement ps = c.prepareStatement("""
+                    INSERT INTO rechazos_acceso (id, motivo, rechazado_en, usuario_id, creado_en, actualizado_en)
+                    VALUES (?1, ?2, ?3, ?4, ?3, ?3)
+                    ON CONFLICT (id) DO UPDATE SET motivo = excluded.motivo, rechazado_en = excluded.rechazado_en,
+                        usuario_id = excluded.usuario_id, actualizado_en = excluded.actualizado_en""")) {
+                ps.setString(1, bloqueoId);
+                ps.setString(2, motivo);
+                ps.setString(3, ahora);
+                ps.setString(4, quien.id());
+                ps.executeUpdate();
+            }
+            return bitacora.registrar(c, AccionBitacora.ACCESO_RECHAZADO, quien, dispositivoId, "bloqueos_acceso", bloqueoId,
+                    quien.nombreCompleto() + " no autorizó el acceso de " + bloqueo.usuario() + " (bloqueo " + bloqueo.folio()
+                            + ")" + (motivo.isEmpty() ? "" : ": " + motivo));
+        });
+    }
+
+    /** Las demás cajas no están guardadas aquí: su nombre sale de su código, igual que en sus folios. */
+    private static String caja(String nombre, String dispositivoId) {
+        return !nombre.isEmpty() ? nombre : dispositivoId == null ? "" : DispositivoRepository.nombreCaja(dispositivoId);
+    }
+
     private List<Bloqueo> consultar(Connection c, String filtro, String parametro) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT b.id, b.folio, b.usuario_id, u.nombre_completo, u.sucursal_id, COALESCE(s.nombre, ''),
-                       b.motivo, b.detalle, b.fecha
+                       b.motivo, b.detalle, b.fecha, COALESCE(d.nombre, ''), b.dispositivo_id,
+                       EXISTS (SELECT 1 FROM turnos_caja t WHERE t.usuario_id = b.usuario_id AND t.estado = 'ABIERTO'),
+                       CASE WHEN r.id IS NULL THEN NULL ELSE COALESCE(r.motivo, '') END
                 FROM bloqueos_acceso b
                 JOIN usuarios u ON u.id = b.usuario_id
                 LEFT JOIN sucursales s ON s.id = u.sucursal_id
+                LEFT JOIN dispositivo d ON d.id = b.dispositivo_id
+                LEFT JOIN rechazos_acceso r ON r.id = b.id
                 """ + filtro + " ORDER BY b.fecha")) {
             if (parametro != null) {
                 ps.setString(1, parametro);
@@ -340,7 +515,8 @@ public class AccesoService {
                 while (rs.next()) {
                     lista.add(new Bloqueo(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                             rs.getString(5), rs.getString(6), ReglasHorario.Motivo.valueOf(rs.getString(7)),
-                            rs.getString(8), Tiempo.leer(rs.getString(9))));
+                            rs.getString(8), Tiempo.leer(rs.getString(9)), caja(rs.getString(10), rs.getString(11)),
+                            rs.getBoolean(12), rs.getString(13)));
                 }
                 return lista;
             }

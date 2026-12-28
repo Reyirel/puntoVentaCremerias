@@ -2,6 +2,8 @@ package com.cremerias.puntoventa.service.admin;
 
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.Usuario;
+import com.cremerias.puntoventa.model.DiaEspecial;
+import com.cremerias.puntoventa.repository.CalendarioRepository;
 import com.cremerias.puntoventa.service.Permisos;
 import com.cremerias.puntoventa.util.Tiempo;
 import java.sql.Connection;
@@ -31,6 +33,7 @@ public class AsistenciaService {
     public enum Estado {
         A_TIEMPO("A tiempo"), TARDE("Llegó tarde"), FALTO("Faltó"), NO_ENTRO("Llegó tarde y no entró"),
         DIA_EXTRA("Vino en su descanso"), SIN_HORARIO("Vino"), AUN_NO_LLEGA("Aún no llega"),
+        LIBRE("No le tocaba"),
         // Día festivo, tienda cerrada o caja que no ha mandado sus datos: no se le cuenta como falta a nadie.
         NADIE("Nadie entró ese día");
 
@@ -55,11 +58,12 @@ public class AsistenciaService {
 
     /**
      * @param salida       null si sigue dentro o si no se sabe (se apagó la caja)
-     * @param minutosTarde cuánto después de su entrada llegó
+     * @param minutosTarde cuánto después de su entrada llegó; 0 si fue dentro de su tolerancia
      * @param minutosAntes cuánto antes de su salida se fue
+     * @param nota         por qué fue un día especial («Vacaciones»); null si fue un día normal
      */
     public record Dia(LocalDate fecha, Estado estado, LocalTime llegada, LocalTime salida, boolean sigueDentro,
-                      long minutosTarde, long minutosAntes, List<Rato> fuera) {
+                      long minutosTarde, long minutosAntes, List<Rato> fuera, String nota) {
     }
 
     /** Un rato fuera en medio del día (salió a comer): cerró su sesión y volvió a entrar. */
@@ -105,6 +109,7 @@ public class AsistenciaService {
 
     private final Database database;
     private final Clock reloj;
+    private final CalendarioRepository calendario = new CalendarioRepository();
 
     public AsistenciaService(Database database, Clock reloj) {
         this.database = database;
@@ -135,6 +140,9 @@ public class AsistenciaService {
         Map<String, Map<LocalDate, List<Sesion>>> sesiones = sesiones(c, desde, hasta, zona);
         Map<String, Map<LocalDate, LocalTime>> intentos = llegadasBloqueadas(c, desde, hasta, zona);
 
+        Map<String, Integer> tolerancias = calendario.tolerancias(c);
+        Map<String, Map<LocalDate, DiaEspecial>> especiales = calendario.dias(c, desde, hasta);
+
         // Qué días hubo alguien en cada sucursal.
         Map<String, Set<LocalDate>> abierta = new HashMap<>();
         for (Empleado e : empleados) {
@@ -152,7 +160,11 @@ public class AsistenciaService {
             int tocaban = 0;
             List<Dia> dias = new ArrayList<>();
             for (LocalDate dia = desde; !dia.isAfter(hasta); dia = dia.plusDays(1)) {
-                Turno turno = horario.get(dia.getDayOfWeek().getValue());
+                // Sin horario de la semana los días especiales no aplican: puede entrar cuando sea.
+                DiaEspecial especial = horario.isEmpty() ? null : especiales.getOrDefault(e.id(), Map.of()).get(dia);
+                Turno turno = especial == null ? horario.get(dia.getDayOfWeek().getValue())
+                        : especial.horario().labora() ? new Turno(especial.horario().entrada(), especial.horario().salida()) : null;
+                String nota = especial == null ? null : especial.motivo();
                 if (turno != null) {
                     tocaban++;
                 }
@@ -162,14 +174,17 @@ public class AsistenciaService {
                 List<Sesion> delDia = sesiones.getOrDefault(e.id(), Map.of()).getOrDefault(dia, List.of());
                 LocalTime intento = intentos.getOrDefault(e.id(), Map.of()).get(dia);
                 if (!delDia.isEmpty()) {
-                    dias.add(vino(dia, delDia, intento, turno, !horario.isEmpty(), dia.equals(hoy), zona));
+                    dias.add(vino(dia, delDia, intento, turno, !horario.isEmpty(), dia.equals(hoy), zona,
+                            tolerancias.getOrDefault(e.id(), 0), nota));
                 } else if (turno != null && !dia.isBefore(e.alta())) {
                     Estado estado = dia.equals(hoy) ? Estado.AUN_NO_LLEGA
                             : intento != null ? Estado.NO_ENTRO
                             : abierta.get(String.valueOf(e.sucursalId())).contains(dia) ? Estado.FALTO : Estado.NADIE;
                     if (estado != Estado.AUN_NO_LLEGA || ahora.isAfter(turno.entrada())) {
-                        dias.add(new Dia(dia, estado, intento, null, false, 0, 0, List.of()));
+                        dias.add(new Dia(dia, estado, intento, null, false, 0, 0, List.of(), nota));
                     }
+                } else if (nota != null) {
+                    dias.add(new Dia(dia, Estado.LIBRE, null, null, false, 0, 0, List.of(), nota));
                 }
             }
             lista.add(new Persona(e.id(), e.nombre(), e.sucursalId(), e.sucursal(), !horario.isEmpty(), tocaban,
@@ -179,7 +194,7 @@ public class AsistenciaService {
     }
 
     private static Dia vino(LocalDate dia, List<Sesion> sesiones, LocalTime intento, Turno turno, boolean conHorario,
-                            boolean esHoy, ZoneId zona) {
+                            boolean esHoy, ZoneId zona, int tolerancia, String nota) {
         LocalTime llegada = hora(sesiones.getFirst().inicio(), zona);
         // Quien llega tarde espera a que lo autoricen: llegó cuando lo intentó, no cuando por fin entró.
         if (intento != null && intento.isBefore(llegada)) {
@@ -193,12 +208,17 @@ public class AsistenciaService {
         LocalTime salida = seSabe ? hora(ultima.fin(), zona) : null;
         List<Rato> fuera = fuera(sesiones, zona);
         if (turno == null) {
-            return new Dia(dia, conHorario ? Estado.DIA_EXTRA : Estado.SIN_HORARIO, llegada, salida, dentro, 0, 0, fuera);
+            return new Dia(dia, conHorario ? Estado.DIA_EXTRA : Estado.SIN_HORARIO, llegada, salida, dentro, 0, 0, fuera,
+                    nota);
         }
         long tarde = Math.max(0, ChronoUnit.MINUTES.between(turno.entrada(), llegada));
+        if (tarde <= tolerancia) {
+            tarde = 0;
+        }
         // Hoy todavía puede regresar (salió a comer).
         long antes = salida == null || esHoy ? 0 : Math.max(0, ChronoUnit.MINUTES.between(salida, turno.salida()));
-        return new Dia(dia, tarde > 0 ? Estado.TARDE : Estado.A_TIEMPO, llegada, salida, dentro, tarde, antes, fuera);
+        return new Dia(dia, tarde > 0 ? Estado.TARDE : Estado.A_TIEMPO, llegada, salida, dentro, tarde, antes, fuera,
+                nota);
     }
 
     /** Los ratos de 10 minutos o más entre que salió y volvió a entrar. Menos que eso es cambiar de usuario en la caja. */

@@ -412,7 +412,7 @@ class Bajada {
             // La caja guarda y compara fechas como texto, siempre en UTC con milisegundos.
             return Tiempo.formatear(OffsetDateTime.parse(texto).toInstant());
         }
-        if ("horarios".equals(tabla) && HORA.matcher(texto).matches()) {
+        if (("horarios".equals(tabla) || "dias_especiales".equals(tabla)) && HORA.matcher(texto).matches()) {
             return texto.substring(0, 5);
         }
         return texto;

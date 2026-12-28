@@ -3,11 +3,13 @@ package com.cremerias.puntoventa.ui.admin;
 import atlantafx.base.controls.MaskTextField;
 import com.cremerias.puntoventa.model.HorarioDia;
 import com.cremerias.puntoventa.model.Usuario;
+import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 
 import java.time.DayOfWeek;
@@ -107,10 +109,19 @@ final class DialogoHorario {
         Label avisoTodos = Ui.texto("Se cambia el horario que ya tengan.", "campo-ayuda");
         avisoTodos.visibleProperty().bind(paraTodos.selectedProperty());
         avisoTodos.managedProperty().bind(avisoTodos.visibleProperty());
+        TextField tolerancia = new TextField(String.valueOf(a.ctx().auth().accesos()
+                .tolerancia(tiene || deQuien == null ? empleado.id() : deQuien.id())));
+        tolerancia.setId("horario-tolerancia");
+        Campos.soloNumeros(tolerancia, 0);
+        tolerancia.setPrefColumnCount(4);
+        tolerancia.setMaxWidth(90);
+        tolerancia.setAlignment(Pos.CENTER_RIGHT);
+        var campoTolerancia = Ui.campo("Minutos de tolerancia", tolerancia)
+                .ayuda("Con 10, quien entra a las 9:00 puede llegar hasta las 9:10. Con 0 se bloquea desde el primer minuto.");
         if (companeros.isEmpty()) {
-            d.setContenido(grid, copiar, ayuda);
+            d.setContenido(grid, copiar, ayuda, campoTolerancia);
         } else {
-            d.setContenido(grid, copiar, ayuda, paraTodos, avisoTodos);
+            d.setContenido(grid, copiar, ayuda, campoTolerancia, paraTodos, avisoTodos);
         }
 
         Runnable guardar = () -> {
@@ -140,15 +151,21 @@ final class DialogoHorario {
                         : " Si puede entrar a cualquier hora, cierra esta ventana."));
                 return;
             }
+            int minutos = tolerancia.getText().isBlank() ? 0 : Integer.parseInt(tolerancia.getText());
+            if (minutos > 60) {
+                d.mostrarError("La tolerancia puede ser de 60 minutos o menos.");
+                tolerancia.requestFocus();
+                return;
+            }
             List<Usuario> quienes = new ArrayList<>(List.of(empleado));
             if (paraTodos.isSelected()) {
                 quienes.addAll(companeros);
             }
             a.guardar(d, quienes.size() == 1 ? "Horario guardado: " + empleado.nombreCompleto()
                             : "Horario guardado para " + quienes.size() + " personas",
-                    () -> a.ctx().auth().accesos().guardarHorario(quienes, semana, a.usuario()), alGuardar);
+                    () -> a.ctx().auth().accesos().guardarHorario(quienes, semana, minutos, a.usuario()), alGuardar);
         };
-        d.vigilarCambios(grid, paraTodos);
+        d.vigilarCambios(grid, tolerancia, paraTodos);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         if (tiene) {
             d.agregarBoton("Quitar horario", "mdi2c-clock-remove-outline", () -> a.guardar(d,
@@ -163,7 +180,7 @@ final class DialogoHorario {
         a.dialogos().mostrar(d);
     }
 
-    private static MaskTextField hora(LocalTime valor) {
+    static MaskTextField hora(LocalTime valor) {
         MaskTextField campo = new MaskTextField("29:59");
         campo.setText(valor == null ? "" : valor.toString());
         campo.setPrefColumnCount(5);
@@ -177,7 +194,7 @@ final class DialogoHorario {
         return campo;
     }
 
-    private static LocalTime leer(MaskTextField campo) {
+    static LocalTime leer(MaskTextField campo) {
         String t = campo.getText() == null ? "" : campo.getText().strip();
         if (t.isEmpty() || t.contains("_")) {
             return null;

@@ -74,6 +74,7 @@ public enum AccionBitacora {
 
     ACCESO_BLOQUEADO("ACC", "Acceso bloqueado por horario"),
     ACCESO_AUTORIZADO("ACC", "Acceso autorizado"),
+    ACCESO_RECHAZADO("ACC", "Acceso no autorizado"),
 
     CONFIGURACION("CFG", "Configuración cambiada");
 

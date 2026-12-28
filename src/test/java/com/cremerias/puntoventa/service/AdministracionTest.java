@@ -511,16 +511,16 @@ class AdministracionTest {
     void reglasDeHorario() {
         HorarioDia h = new HorarioDia(DayOfWeek.MONDAY, true, LocalTime.of(9, 0), LocalTime.of(17, 0),
                 LocalTime.of(13, 0), LocalTime.of(14, 0));
-        assertTrue(ReglasHorario.alEntrar(h, LocalTime.of(8, 30), false, null).isEmpty());
-        assertTrue(ReglasHorario.alEntrar(h, LocalTime.of(9, 0, 40), false, null).isEmpty());
-        assertEquals(ReglasHorario.Motivo.LLEGADA_TARDE, ReglasHorario.alEntrar(h, LocalTime.of(9, 1), false, null).orElseThrow());
-        assertTrue(ReglasHorario.alEntrar(h, LocalTime.of(12, 0), true, null).isEmpty());
+        assertTrue(ReglasHorario.alEntrar(h, LocalTime.of(8, 30), false, null, 0).isEmpty());
+        assertTrue(ReglasHorario.alEntrar(h, LocalTime.of(9, 0, 40), false, null, 0).isEmpty());
+        assertEquals(ReglasHorario.Motivo.LLEGADA_TARDE, ReglasHorario.alEntrar(h, LocalTime.of(9, 1), false, null, 0).orElseThrow());
+        assertTrue(ReglasHorario.alEntrar(h, LocalTime.of(12, 0), true, null, 0).isEmpty());
         assertEquals(ReglasHorario.Motivo.REGRESO_TARDE_DESCANSO,
-                ReglasHorario.alEntrar(h, LocalTime.of(14, 5), true, LocalTime.of(13, 2)).orElseThrow());
-        assertTrue(ReglasHorario.alEntrar(h, LocalTime.of(13, 55), true, LocalTime.of(13, 2)).isEmpty());
-        assertEquals(ReglasHorario.Motivo.DESPUES_DE_SALIDA, ReglasHorario.alEntrar(h, LocalTime.of(17, 1), true, null).orElseThrow());
+                ReglasHorario.alEntrar(h, LocalTime.of(14, 5), true, LocalTime.of(13, 2), 0).orElseThrow());
+        assertTrue(ReglasHorario.alEntrar(h, LocalTime.of(13, 55), true, LocalTime.of(13, 2), 0).isEmpty());
+        assertEquals(ReglasHorario.Motivo.DESPUES_DE_SALIDA, ReglasHorario.alEntrar(h, LocalTime.of(17, 1), true, null, 0).orElseThrow());
         assertEquals(ReglasHorario.Motivo.DIA_SIN_HORARIO,
-                ReglasHorario.alEntrar(HorarioDia.descanso(DayOfWeek.SUNDAY), LocalTime.of(10, 0), false, null).orElseThrow());
+                ReglasHorario.alEntrar(HorarioDia.descanso(DayOfWeek.SUNDAY), LocalTime.of(10, 0), false, null, 0).orElseThrow());
 
         assertEquals(ReglasHorario.Motivo.SALIDA_ANTES_DESCANSO, ReglasHorario.alSalir(h, LocalTime.of(12, 0)).orElseThrow());
         assertTrue(ReglasHorario.alSalir(h, LocalTime.of(13, 0)).isEmpty());

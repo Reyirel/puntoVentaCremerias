@@ -112,7 +112,8 @@ public final class GuiasPantallas {
                                             + "otro momento."),
                             p("mdi2a-account-lock-outline", "Alguien no pudo entrar",
                                     "Un empleado quiso entrar fuera de su horario. Si está bien que trabaje, "
-                                            + "pulsa «Dar acceso»: podrá entrar una vez. Si no, déjalo así."),
+                                            + "pulsa «Dar acceso»: podrá entrar una vez. Si no, «No dejar entrar»: hoy ya no entra y "
+                                            + "mañana entra a su hora."),
                             p("mdi2t-tag-off-outline", "Productos sin venta",
                                     "«Ver cuáles» te enseña los que llevan días sin venderse. «Cambiar cuándo "
                                             + "avisar» pone cuántos días esperar en cada sucursal."),
@@ -626,6 +627,10 @@ public final class GuiasPantallas {
                             p("mdi2c-clock-outline", "«Horario»",
                                     "Si le pones horario, solo puede entrar en esas horas. Si intenta fuera, te llega un "
                                             + "aviso para que decidas."),
+                            p("mdi2t-timer-sand", "«Minutos de tolerancia»",
+                              "Está en su horario. Con 10, quien entra a las 9:00 puede llegar hasta las 9:10 y no cuenta como tarde. Si pones 0, no se perdona ninguno."),
+                            p("mdi2c-calendar-star", "«Días especiales»",
+                              "En el menú ⋯ de su renglón: vacaciones, permisos, festivos u otras horas. Eliges desde y hasta qué día. Su horario de siempre no cambia."),
                             p("mdi2a-account-group-outline", "El mismo horario para todos",
                               "Al guardar un horario, marca «Poner el mismo horario a los demás de su sucursal». Reemplaza el que ya tenían."),
                             p("mdi2c-calculator-variant-outline", "Cómo va en la caja",
@@ -654,6 +659,8 @@ public final class GuiasPantallas {
                                     "Toca a una persona: ves a qué hora llegó y se fue cada día."),
                             p("mdi2c-clock-alert-outline", "Sin horario",
                                     "Si no tiene horario solo se sabe qué días vino, no si llegó tarde o faltó."),
+                            p("mdi2c-calendar-star", "Si no debía contar como falta",
+                              "Toca a la persona, pulsa «Días especiales» y marca ese día como «No trabaja», aunque ya haya pasado. La falta se quita."),
                             p("mdi2f-food-outline", "Salidas a comer",
                               "Si alguien cierra su sesión al salir y vuelve a entrar, en su detalle dice de qué hora a qué hora estuvo fuera."),
                             p("mdi2a-account-key-outline", "Cada quien con su usuario",

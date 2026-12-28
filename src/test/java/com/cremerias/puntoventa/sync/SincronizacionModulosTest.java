@@ -540,6 +540,59 @@ class SincronizacionModulosTest {
         b.admin.nomina().guardar(b.administrador, tienda, empleado, lunes, 150000, 0);
     }
 
+    /** La sede pone tolerancia, un día libre y dice que no: la caja de la tienda se entera de las tres cosas. */
+    @Test
+    void laToleranciaLosDiasEspecialesYElNoDejarEntrarLleganALaCajaDeLaTienda() throws Exception {
+        Caja sede = new Caja("a");
+        Caja tienda = new Caja("b");
+        sede.sincronizar(); // la primera vez se sabe qué tablas tiene la nube
+        tienda.sincronizar();
+        Usuario empleado = sede.cajero.usuario();
+        java.time.ZoneId zona = java.time.ZoneId.systemDefault();
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        java.util.function.BiFunction<Caja, String, com.cremerias.puntoventa.service.AccesoService> accesos = (caja, hora) ->
+                new com.cremerias.puntoventa.service.AccesoService(caja.db,
+                        Clock.fixed(hoy.atTime(java.time.LocalTime.parse(hora)).atZone(zona).toInstant(), zona), caja.dispositivo);
+        for (Caja caja : List.of(sede, tienda)) {
+            caja.db.con(c -> c.createStatement().executeUpdate("DELETE FROM sesiones"));
+        }
+        var semana = java.util.Arrays.stream(java.time.DayOfWeek.values()).map(d -> new com.cremerias.puntoventa.model.HorarioDia(d,
+                true, java.time.LocalTime.of(9, 0), java.time.LocalTime.of(17, 0), null, null)).toList();
+        accesos.apply(sede, "08:00").guardarHorario(List.of(empleado), semana, 10, sede.administrador);
+        accesos.apply(sede, "08:00").guardarDiasEspeciales(List.of(empleado), hoy.plusDays(1), hoy.plusDays(2),
+                new com.cremerias.puntoventa.model.HorarioDia(java.time.DayOfWeek.MONDAY, true, java.time.LocalTime.of(10, 30),
+                        java.time.LocalTime.of(14, 0), null, null), "Inventario", sede.administrador);
+        sede.sincronizar();
+        tienda.sincronizar();
+
+        var enTienda = accesos.apply(tienda, "09:20");
+        assertEquals(10, enTienda.tolerancia(empleado.id()));
+        var dias = enTienda.diasEspeciales(empleado.id(), tienda.administrador);
+        assertEquals(2, dias.size());
+        assertEquals(java.time.LocalTime.of(10, 30), dias.getFirst().horario().entrada());
+        var bloqueo = tienda.db.enTransaccion(c -> enTienda.verificarEntrada(c, empleado)).orElseThrow();
+        tienda.sincronizar();
+        sede.sincronizar();
+
+        var visto = accesos.apply(sede, "09:25").pendientes().getFirst();
+        assertEquals(DispositivoRepository.nombreCaja(tienda.dispositivo), visto.caja());
+        accesos.apply(sede, "09:25").rechazar(bloqueo.id(), "Hoy no", sede.administrador);
+        accesos.apply(sede, "09:25").quitarDiasEspeciales(dias, empleado, sede.administrador);
+        sede.sincronizar();
+        tienda.sincronizar();
+
+        assertEquals("Hoy no", tienda.db.enTransaccion(c -> enTienda.verificarEntrada(c, empleado)).orElseThrow().rechazo());
+        assertTrue(enTienda.diasEspeciales(empleado.id(), tienda.administrador).isEmpty());
+
+        // Si en la sede cambian de idea, el permiso manda.
+        accesos.apply(sede, "09:30").autorizar(bloqueo.id(), sede.administrador);
+        sede.sincronizar();
+        tienda.sincronizar();
+        assertTrue(tienda.db.enTransaccion(c -> enTienda.verificarEntrada(c, empleado)).isEmpty());
+        assertEquals(0, sede.contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL AND tabla IN "
+                + "('tolerancias_horario', 'dias_especiales', 'rechazos_acceso')"));
+    }
+
     @Test
     void loQuePideCaducidadYLoQueUnaTiendaDejoDeVenderLleganALasDemasCajas() throws Exception {
         Caja a = new Caja("uno");
@@ -589,7 +642,8 @@ class SincronizacionModulosTest {
                 "configuracion_general", "alertas_sucursal", "gastos", "nomina_semanal", "reglas_precio",
                 "escalas_precio", "proveedores", "devoluciones_venta", "surtido_encargados", "sobrantes_surtido",
                 "fotos_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "cargas_combustible",
-                "ruta_ventas", "pagos_personal", "productos_con_caducidad", "suspensiones_sucursal");
+                "ruta_ventas", "pagos_personal", "productos_con_caducidad", "suspensiones_sucursal",
+                "tolerancias_horario", "dias_especiales", "rechazos_acceso");
 
         private final Map<String, LinkedHashMap<String, ObjectNode>> tablas = new HashMap<>();
         private Instant reloj = Instant.now().minusSeconds(3600);

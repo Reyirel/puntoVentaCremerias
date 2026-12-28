@@ -46,9 +46,10 @@ public final class ReglasHorario {
      * @param horario          horario de hoy ({@code null} si no tiene)
      * @param yaEntroHoy       si ya inició sesión hoy
      * @param ultimaSalidaHoy  hora de su último cierre de sesión hoy ({@code null} si no ha salido)
+     * @param tolerancia       minutos que se le perdonan al llegar y al volver de comer (0 si no se le puso)
      */
     public static Optional<Motivo> alEntrar(HorarioDia horario, LocalTime ahora, boolean yaEntroHoy,
-                                            LocalTime ultimaSalidaHoy) {
+                                            LocalTime ultimaSalidaHoy, int tolerancia) {
         LocalTime t = ahora.truncatedTo(ChronoUnit.MINUTES);
         if (horario == null || !horario.labora()) {
             return Optional.of(Motivo.DIA_SIN_HORARIO);
@@ -56,17 +57,23 @@ public final class ReglasHorario {
         if (t.isAfter(horario.salida())) {
             return Optional.of(Motivo.DESPUES_DE_SALIDA);
         }
-        if (!yaEntroHoy && t.isAfter(horario.entrada())) {
+        if (!yaEntroHoy && t.isAfter(conTolerancia(horario.entrada(), tolerancia))) {
             return Optional.of(Motivo.LLEGADA_TARDE);
         }
         if (horario.tieneDescanso() && ultimaSalidaHoy != null) {
             LocalTime salida = ultimaSalidaHoy.truncatedTo(ChronoUnit.MINUTES);
             boolean salioADescansar = !salida.isBefore(horario.descansoInicio()) && !salida.isAfter(horario.descansoFin());
-            if (salioADescansar && t.isAfter(horario.descansoFin())) {
+            if (salioADescansar && t.isAfter(conTolerancia(horario.descansoFin(), tolerancia))) {
                 return Optional.of(Motivo.REGRESO_TARDE_DESCANSO);
             }
         }
         return Optional.empty();
+    }
+
+    /** Sin pasarse de la medianoche: ahí la hora volvería a empezar. */
+    private static LocalTime conTolerancia(LocalTime hora, int minutos) {
+        LocalTime limite = hora.plusMinutes(minutos);
+        return limite.isBefore(hora) ? LocalTime.of(23, 59) : limite;
     }
 
     public static Optional<Motivo> alSalir(HorarioDia horario, LocalTime ahora) {
