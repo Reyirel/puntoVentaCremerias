@@ -12,7 +12,7 @@
 #
 # Resultado:
 #     target/dist-prueba/app/Cremeria Prueba.app
-#     target/dist-prueba/dmg/Cremeria Prueba-1.0.0.dmg   (solo con --dmg)
+#     target/dist-prueba/dmg/Cremeria Prueba-<versión>.dmg   (solo con --dmg)
 #
 # Para empezar de cero, cierra la app y borra ~/.cremerias-pos-prueba.
 
@@ -22,7 +22,9 @@ raiz="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$raiz"
 
 nombre="Cremeria Prueba"
-version="1.0.0"
+# La del pom.xml: la primera <version> después del nombre del proyecto.
+version="$(sed -n '/<artifactId>puntoVentaCremerias</,/<version>/s/.*<version>\([0-9.]*\)<\/version>.*/\1/p' pom.xml | head -1)"
+[[ -n "$version" ]] || { echo "No se encontró la versión en pom.xml"; exit 1; }
 destino="target/dist-prueba"
 
 jpackage_bin="${JAVA_HOME:+$JAVA_HOME/bin/}jpackage"

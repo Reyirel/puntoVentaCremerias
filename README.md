@@ -4,7 +4,7 @@ Sistema de punto de venta de escritorio para una cremería con una o varias sucu
 **offline-first**: cada caja guarda todo en su propia base de datos local (SQLite) y, si se conecta,
 sincroniza con un proyecto de Supabase compartido entre todas las sucursales.
 
-**Versión actual: 1.0.0**
+**Versión:** la de [`pom.xml`](pom.xml). Sube sola cada vez que se arma el programa con `packaging/empaquetar.ps1`.
 
 ## Tecnología
 

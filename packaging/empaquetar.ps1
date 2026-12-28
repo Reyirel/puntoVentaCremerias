@@ -9,6 +9,11 @@ Uso:
 Version de prueba (-Prueba): no se conecta a la nube y guarda sus datos en %USERPROFILE%\.cremerias-pos-prueba,
 aparte de una caja de verdad. Se llama PuntoVentaCremerias-Prueba.
 
+Numero de version: sale de pom.xml. Cada vez que se arma una version normal sube solo el ultimo numero
+(1.1.0 -> 1.1.1), porque con el mismo numero Windows no actualiza y no se sabe que caja esta atrasada.
+Sube al repositorio el pom.xml que cambio, para que la siguiente entrega no repita el numero.
+La de prueba no lo cambia.
+
 Resultado:
     target\dist\image\PuntoVentaCremerias\   -> carpeta portable, copiar/zipear y correr PuntoVentaCremerias.exe
     target\dist\installer\                   -> instalador .exe (solo con -Instalador)
@@ -36,9 +41,28 @@ $nombre = if ($Prueba) { "PuntoVentaCremerias-Prueba" } else { "PuntoVentaCremer
 $opcionesJava = if ($Prueba) { @("--java-options", "-Dcremerias.soloLocal=true") } else { @() }
 Write-Host "Usando jpackage: $jpackage"
 
+# La primera <version> despues del nombre del proyecto; las demas son de las librerias.
+$pom = Join-Path $root "pom.xml"
+$pomAntes = [IO.File]::ReadAllText($pom)
+$busca = [regex]'(<artifactId>puntoVentaCremerias</artifactId>[\s\S]*?<version>)(\d+)\.(\d+)\.(\d+)(</version>)'
+$hallada = $busca.Match($pomAntes)
+if (-not $hallada.Success) { throw "pom.xml debe traer la version con tres numeros, por ejemplo 1.1.0" }
+$mayor = $hallada.Groups[2].Value; $medio = $hallada.Groups[3].Value; $ultimo = [int]$hallada.Groups[4].Value
+if (-not $Prueba) { $ultimo++ }
+$version = "$mayor.$medio.$ultimo"
+if (-not $Prueba) {
+    $pomNuevo = $busca.Replace($pomAntes, ('${1}' + $version + '${5}'), 1)
+    [IO.File]::WriteAllText($pom, $pomNuevo, (New-Object Text.UTF8Encoding $false))
+}
+Write-Host "Version: $version"
+
 Write-Host "`n== Compilando (sin pruebas) =="
 & .\mvnw.cmd -q clean package "-Dmaven.test.skip=true"
-if ($LASTEXITCODE -ne 0) { throw "Fallo la compilacion" }
+if ($LASTEXITCODE -ne 0) {
+    # No se armo nada: el numero no se gasta.
+    if (-not $Prueba) { [IO.File]::WriteAllText($pom, $pomAntes, (New-Object Text.UTF8Encoding $false)) }
+    throw "Fallo la compilacion"
+}
 
 Write-Host "`n== Reuniendo dependencias =="
 Remove-Item -Recurse -Force "target\app-input" -ErrorAction SilentlyContinue
@@ -60,7 +84,7 @@ Remove-Item -Recurse -Force "target\dist\image" -ErrorAction SilentlyContinue
     --main-jar $appJar.Name `
     --main-class "com.cremerias.puntoventa.Launcher" `
     --icon "packaging\icon.ico" `
-    --app-version "1.0.0" `
+    --app-version $version `
     --vendor "Cremerias Chinos" `
     --description "Punto de venta Cremerias Chinos"
 if ($LASTEXITCODE -ne 0) { throw "Fallo jpackage (app-image)" }
@@ -80,7 +104,7 @@ if ($Instalador) {
         --main-jar $appJar.Name `
         --main-class "com.cremerias.puntoventa.Launcher" `
         --icon "packaging\icon.ico" `
-        --app-version "1.0.0" `
+        --app-version $version `
         --vendor "Cremerias Chinos" `
         --description "Punto de venta Cremerias Chinos" `
         --win-shortcut `
@@ -88,4 +112,9 @@ if ($Instalador) {
         --win-dir-chooser
     if ($LASTEXITCODE -ne 0) { throw "Fallo jpackage (instalador). Esta instalado WiX Toolset?" }
     Write-Host "`nListo: target\dist\installer\"
+}
+
+if (-not $Prueba) {
+    Write-Host "`nEsta es la version $version. Falta subir pom.xml al repositorio con ese numero."
+    Write-Host "Cuando este instalada en la sede, avisa a las demas en: Estado de las cajas > Avisar de version nueva."
 }

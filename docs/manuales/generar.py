@@ -9,6 +9,8 @@ import argparse, html, pathlib, re, subprocess, tempfile
 AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = AQUI.parents[1]
 GUIAS = RAIZ / 'src/main/java/com/cremerias/puntoventa/ui/tutorial/GuiasPantallas.java'
+VERSION = re.search(r'<artifactId>puntoVentaCremerias</artifactId>.*?<version>([^<]+)', (RAIZ / 'pom.xml').read_text(encoding='utf-8'),
+                    re.S).group(1)
 NAVEGADORES = [r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
                r'C:\Program Files\Google\Chrome\Application\chrome.exe']
 
@@ -111,7 +113,7 @@ ADMIN = [('Para empezar el día', [('avisos', 'm_avisos')]),
                         ('limites', None)]),
          ('Ventas y dinero', [('ventas', 'm_ventas'), ('devoluciones', None), ('cortes', 'm_cortes'), ('gastos', 'm_gastos'),
                               ('nomina', None), ('comisiones', None), ('pago', None), ('indicadores', 'm_indicadores'),
-                              ('comparar', None), ('cierre', None), ('mayoreo', None)]),
+                              ('comparar', None), ('quien-gana', None), ('cierre', None), ('mayoreo', None)]),
          ('Configuración', [('sucursales', 'm_sucursales'), ('usuarios', 'm_usuarios'), ('asistencia', None),
                             ('cajas', None), ('historial', 'm_historial')])]
 
@@ -120,8 +122,8 @@ def documento(titulo, para, cuerpo, sucursal, clase=''):
     e = html.escape
     return ('<!doctype html><html lang="es"><meta charset="utf-8"><title>%s</title><style>%s</style><body class="%s">'
             '<div class="portada"><div class="marca">Punto de venta Cremería</div><h1>%s</h1><p>%s</p>%s'
-            '<p class="pie">Diciembre de 2026 · Versión 1.0.0<br>Las fotos usan datos de ejemplo.</p></div>%s</body></html>') % (
-        e(titulo), CSS, clase, e(titulo), e(para), '<p><b>Sucursal %s</b></p>' % e(sucursal) if sucursal else '', cuerpo)
+            '<p class="pie">Diciembre de 2026 · Versión %s<br>Las fotos usan datos de ejemplo.</p></div>%s</body></html>') % (
+        e(titulo), CSS, clase, e(titulo), e(para), '<p><b>Sucursal %s</b></p>' % e(sucursal) if sucursal else '', VERSION, cuerpo)
 
 
 def pdf(nombre, contenido):

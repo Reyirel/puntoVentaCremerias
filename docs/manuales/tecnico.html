@@ -36,7 +36,7 @@
 <tr><td>Cajero</td><td>Vende y hace su propio corte. Cancelar una venta cobrada pide autorización</td></tr></table>
 
 <h2>4. Instalar una computadora</h2>
-<ol><li>Con el código en una computadora con JDK 21, genera el programa:<pre>powershell -ExecutionPolicy Bypass -File packaging\empaquetar.ps1</pre>Agrega <code>-Instalador</code> para obtener el instalador <code>.exe</code> (necesita WiX Toolset).</li>
+<ol><li>Con el código en una computadora con JDK 21, genera el programa:<pre>powershell -ExecutionPolicy Bypass -File packaging\empaquetar.ps1</pre>Agrega <code>-Instalador</code> para obtener el instalador <code>.exe</code> (necesita WiX Toolset). Cada vez sube solo el número de versión en <code>pom.xml</code>: sube ese cambio al repositorio.</li>
 <li>El resultado queda en <code>target\dist\</code>. La computadora de la tienda no necesita tener Java.</li>
 <li>Ábrelo e ingresa con un administrador. La primera vez se conecta sola a la nube.</li>
 <li>Prueba el lector, la impresora y la báscula con una venta pequeña. Después cancélala.</li></ol>
@@ -46,7 +46,7 @@
 <ol><li>Aplica primero en la nube los archivos nuevos de <code>supabase/migrations</code>, en orden. Una caja vieja sigue funcionando con la nube nueva.</li>
 <li>Pide a las tiendas que reciban los surtidos que tengan pendientes: lo que no se ha recibido no se puede vender.</li>
 <li>Instala la versión nueva, una tienda a la vez. La base local se actualiza sola al abrir, y antes se guarda una copia.</li>
-<li>Revisa en «Estado de las cajas» que todas digan la versión nueva y no tengan cambios sin subir.</li></ol>
+<li>Revisa en «Estado de las cajas» que todas digan la versión nueva y no tengan cambios sin subir. Con «Avisar de versión nueva», las que falten lo ven junto a su versión.</li></ol>
 <p class="nota">Nunca cambies un archivo de <code>src/main/resources/db/migration</code> que ya se haya instalado: agrega uno nuevo con el número siguiente.</p>
 
 <h2>6. Dónde están los datos y los respaldos</h2>
@@ -57,11 +57,11 @@
 <tr><td><code>…\logs</code></td><td>Registro de errores</td></tr>
 <tr><td><code>…\supabase.properties</code></td><td>Conexión con la nube. <b>Contiene claves: no se comparte</b></td></tr></table>
 <h3>Recuperar un respaldo</h3>
-<ol><li>Cierra el sistema.</li>
-<li>Copia toda la carpeta <code>.cremerias-pos</code> a otro lugar, por si hay que regresar.</li>
-<li>Quita <code>cremerias.db</code> y, si existen, <code>cremerias.db-wal</code> y <code>cremerias.db-shm</code>.</li>
-<li>Copia el respaldo elegido y ponle el nombre <code>cremerias.db</code>.</li>
-<li>Abre el sistema y revisa las últimas ventas. Lo hecho después de ese respaldo y que no se subió a la nube no estará.</li></ol>
+<ol><li>Abre el sistema. Si el archivo está dañado, él mismo lo dice.</li>
+<li>Elige «Usar el último respaldo». El archivo dañado se guarda en <code>respaldos</code>, por si se puede rescatar.</li>
+<li>La caja dice de qué día y hora quedó. Con internet, espera a que diga «En línea».</li>
+<li>Compara los tickets de después de esa hora con las ventas. Lo que no se subió a la nube no estará.</li></ol>
+<p class="nota">No copies a mano un respaldo encima de <code>cremerias.db</code>: se repetirían folios y la nube rechazaría esas ventas. El botón del sistema los salta; por eso los números brincan de 1,000 en 1,000.</p>
 
 <h2>7. Cómo se comparten los datos</h2>
 <ul><li>Cada cambio se anota en la tabla <code>sync_outbox</code> en el mismo momento en que se guarda.</li>
