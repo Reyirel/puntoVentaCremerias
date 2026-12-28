@@ -67,6 +67,7 @@ public class OrdenService {
             throw new IllegalArgumentException("Escribe el motivo del rechazo.");
         }
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             ordenes.resolver(c, orden.id(), "RECHAZADA", quien.id(), motivo.strip(), null);
             return bitacora.registrar(c, AccionBitacora.ORDEN_RECHAZADA, quien, dispositivoId,
                     "ordenes_reabastecimiento", orden.id(), "Orden " + orden.folio() + " de " + orden.sucursal()

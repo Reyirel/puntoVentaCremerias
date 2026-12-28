@@ -111,6 +111,7 @@ public class AlmacenService {
             throw new IllegalArgumentException("El costo no puede ser negativo.");
         }
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             new com.cremerias.puntoventa.repository.CaducidadRepository().exigirFecha(c, producto.id(), producto.nombre(), null);
             String folio = bitacora.siguienteFolio(c, AccionBitacora.ENTRADA_ALMACEN.prefijo(), dispositivoId);
             String lote = lotes.insertar(c, folio, producto.id(), almacenId, "ENTRADA", null, cantidad, costoUnitario,
@@ -138,6 +139,7 @@ public class AlmacenService {
             throw new IllegalArgumentException("Escribe el motivo de la merma.");
         }
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             List<SalidaLote> salidas = salidaPeps(c, producto, ubicacion.id(), cantidad);
             long costo = salidas.stream().mapToLong(SalidaLote::costoCentavos).sum();
             String folio = bitacora.siguienteFolio(c, AccionBitacora.MERMA.prefijo(), dispositivoId);

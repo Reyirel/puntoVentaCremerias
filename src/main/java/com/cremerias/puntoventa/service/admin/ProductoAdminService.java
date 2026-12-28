@@ -85,6 +85,7 @@ public class ProductoAdminService {
         validar(capturado);
         Datos d = conMermaEnPresentaciones(capturado);
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             String clave = d.clave() == null || d.clave().isBlank() ? null : d.clave().strip();
             var claveUsada = productos.usoDeClave(c, clave, d.id() == null ? "" : d.id());
             if (claveUsada.isPresent()) {
@@ -215,6 +216,7 @@ public class ProductoAdminService {
     public String cambiarActivo(ProductoCatalogo producto, boolean activo, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "habilitar o deshabilitar productos");
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             productos.cambiarActivo(c, producto.id(), activo);
             return bitacora.registrar(c, activo ? AccionBitacora.PRODUCTO_HABILITADO : AccionBitacora.PRODUCTO_DESHABILITADO,
                     quien, dispositivoId, "productos", producto.id(), producto.nombre());
@@ -252,6 +254,7 @@ public class ProductoAdminService {
     public void regresarCategorias(List<Antes> antes, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             for (Antes x : antes) {
                 String catId = x.valor() == null || x.valor().isBlank() ? null : productos.categoria(c, x.valor());
                 actualizar(c, "UPDATE productos SET categoria_id = ?, actualizado_en = ? WHERE id = ?", catId, x.id());
@@ -267,6 +270,7 @@ public class ProductoAdminService {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         String nueva = marca == null || marca.isBlank() ? null : marca.strip();
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             List<Antes> antes = new java.util.ArrayList<>();
             for (ProductoCatalogo p : lista) {
                 antes.add(new Antes(p.id(), p.nombre(), p.marca()));
@@ -281,6 +285,7 @@ public class ProductoAdminService {
     public void regresarMarcas(List<Antes> antes, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
         database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             for (Antes x : antes) {
                 actualizar(c, "UPDATE productos SET marca = ?, actualizado_en = ? WHERE id = ?", x.valor(), x.id());
                 bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", x.id(),
@@ -296,6 +301,7 @@ public class ProductoAdminService {
     public List<String> cambiarActivo(List<ProductoCatalogo> lista, boolean activo, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "habilitar o deshabilitar productos");
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             List<String> cambiados = new java.util.ArrayList<>();
             for (ProductoCatalogo p : lista) {
                 if (p.activo() == activo) {
@@ -313,6 +319,7 @@ public class ProductoAdminService {
     public void regresarActivo(List<String> ids, boolean activoAntes, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "habilitar o deshabilitar productos");
         database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             for (String id : ids) {
                 productos.cambiarActivo(c, id, activoAntes);
                 bitacora.registrar(c, activoAntes ? AccionBitacora.PRODUCTO_HABILITADO
@@ -341,6 +348,7 @@ public class ProductoAdminService {
         validarTemporada(nueva);
         boolean activo = nueva.vigente(LocalDate.now(reloj));
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             productos.guardarTemporada(c, producto.id(), nueva);
             productos.cambiarActivo(c, producto.id(), activo);
             return bitacora.registrar(c, AccionBitacora.PRODUCTO_HABILITADO, quien, dispositivoId, "productos",
@@ -439,6 +447,7 @@ public class ProductoAdminService {
     public String eliminar(ProductoCatalogo producto, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "eliminar productos");
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             if (yaSeUso(c, producto.id())) {
                 throw new IllegalStateException(producto.nombre() + " ya tuvo compras o ventas: mejor deshabilítalo, "
                         + "así deja de venderse y conserva su historia.");

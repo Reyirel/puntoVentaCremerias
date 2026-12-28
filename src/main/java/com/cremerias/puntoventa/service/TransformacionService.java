@@ -111,6 +111,7 @@ public class TransformacionService {
             }
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Optional<String> ya = folio(c, id);
             if (ya.isPresent()) {
                 return ya.get();

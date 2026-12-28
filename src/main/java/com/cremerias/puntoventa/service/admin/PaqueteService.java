@@ -122,6 +122,7 @@ public class PaqueteService {
             }
         }
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             String[] paquete = producto(c, paqueteId);
             if (!"PZA".equals(paquete[1])) {
                 throw new IllegalArgumentException(paquete[0] + " se vende por kilo. Un paquete se vende por pieza.");
@@ -169,6 +170,7 @@ public class PaqueteService {
     public void quitar(Usuario quien, String paqueteId) {
         Permisos.exigirAdministrador(quien, "cambiar los paquetes");
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             quitar(c, paqueteId, quien);
             bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", paqueteId,
                     producto(c, paqueteId)[0] + " ya no se arma con otros productos");
@@ -197,6 +199,7 @@ public class PaqueteService {
             throw new IllegalArgumentException("Escribe cuántos vas a armar.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Optional<String> ya = CompraService.folioDe(c, "paquetes_armados", id);
             if (ya.isPresent()) {
                 return ya.get();

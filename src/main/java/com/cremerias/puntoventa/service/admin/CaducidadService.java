@@ -83,6 +83,7 @@ public class CaducidadService {
     public void pedirSiempre(Usuario quien, String productoId, boolean pedir) {
         Permisos.exigirAdministrador(quien, "decidir qué lleva fecha de caducidad");
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             caducidades.pedirSiempre(c, productoId, pedir, quien.id());
             return null;
         });
@@ -92,6 +93,7 @@ public class CaducidadService {
     public void poner(Usuario quien, String loteId, LocalDate caduca) {
         Permisos.exigirAdministrador(quien, "anotar cuándo caduca");
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             if (caduca == null) {
                 try (PreparedStatement ps = c.prepareStatement("""
                         SELECT p.id, p.nombre FROM lotes l JOIN productos p ON p.id = l.producto_id WHERE l.id = ?""")) {

@@ -91,6 +91,7 @@ public class AlertaService {
             return;
         }
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             // El renglón lo crea la migración; cambiarlo es lo que lo manda a la nube.
             try (PreparedStatement ps = c.prepareStatement("UPDATE configuracion_general SET valor = ?, actualizado_en = ? WHERE clave = ?")) {
                 ps.setString(1, lista.stream().map(Aviso::name).collect(Collectors.joining(",")));
@@ -123,6 +124,7 @@ public class AlertaService {
             throw new IllegalArgumentException("Los días deben estar entre 1 y 365.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             try (PreparedStatement ps = c.prepareStatement("""
                     INSERT INTO alertas_sucursal (sucursal_id, dias_sin_venta, actualizado_en) VALUES (?, ?, ?)
                     ON CONFLICT (sucursal_id) DO UPDATE SET

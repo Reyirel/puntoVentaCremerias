@@ -80,6 +80,7 @@ public class CombustibleService {
         validar(g, listar(quien));
         boolean nueva = g.id() == null;
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             String folio = bitacora.siguienteFolio(c, AccionBitacora.COMBUSTIBLE.prefijo(), dispositivoId);
             String id = nueva ? Ids.nuevo() : g.id();
             String ahora = Tiempo.ahora();
@@ -123,6 +124,7 @@ public class CombustibleService {
     private String marcar(Carga g, Usuario quien, boolean eliminada) {
         Permisos.exigirAdministrador(quien, "anotar combustible");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE cargas_combustible SET eliminado_en = ?, actualizado_en = ? WHERE id = ?")) {
                 String ahora = Tiempo.ahora();

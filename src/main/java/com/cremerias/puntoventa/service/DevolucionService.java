@@ -334,6 +334,7 @@ public class DevolucionService {
             Permisos.exigirVigente(c, usuario);
             Permisos.exigirAlcance(usuario, venta.sucursalId(), "registrar devoluciones");
             Permisos.exigirAutorizador(autorizador, venta.sucursalId(), "registrar una devolución");
+            Permisos.exigirAutorizadorVigente(c, autorizador);
             if (venta.cancelada()) {
                 throw new IllegalStateException("La venta " + venta.folio() + " está cancelada: no hay nada que devolver.");
             }

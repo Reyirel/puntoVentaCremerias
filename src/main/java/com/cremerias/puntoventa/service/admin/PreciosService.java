@@ -101,6 +101,7 @@ public class PreciosService {
         Permisos.exigirAdministrador(quien, "cambiar márgenes y precios");
         validar(d);
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             ReglaPrecio anterior = d.id() == null ? null : precios.regla(c, d.id())
                     .orElseThrow(() -> new IllegalArgumentException("Esa ganancia ya no existe."));
             String id = anterior == null ? Ids.nuevo() : anterior.id();
@@ -138,6 +139,7 @@ public class PreciosService {
     public String desactivarRegla(ReglaPrecio regla, Usuario quien) {
         Permisos.exigirAdministrador(quien, "cambiar márgenes y precios");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             precios.desactivarRegla(c, regla.id());
             return bitacora.registrar(c, AccionBitacora.REGLA_PRECIO_DESACTIVADA, quien, dispositivoId, "reglas_precio",
                     regla.id(), "Ganancia " + regla.folio() + " desactivada: " + regla.canal().nombre() + " "
@@ -316,6 +318,7 @@ public class PreciosService {
         Permisos.exigirAdministrador(quien, "cambiar precios de mayoreo");
         validar(d);
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             if (d.presentacionId() != null && !presentacionDe(c, d.presentacionId(), d.productoId())) {
                 throw new IllegalArgumentException("La presentación no es de ese producto.");
             }
@@ -345,6 +348,7 @@ public class PreciosService {
     public String desactivarEscala(Escala escala, Usuario quien) {
         Permisos.exigirAdministrador(quien, "cambiar precios de mayoreo");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             precios.desactivarEscala(c, escala.id());
             return bitacora.registrar(c, AccionBitacora.ESCALA_PRECIO_DESACTIVADA, quien, dispositivoId,
                     "escalas_precio", escala.id(), (escala.esPromocion() ? "" : "Escala " + escala.folio()

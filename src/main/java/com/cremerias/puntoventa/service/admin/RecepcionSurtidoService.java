@@ -281,7 +281,10 @@ public class RecepcionSurtidoService {
     /** Además de lo enviado, lo que llegó de más o no venía (la sede decide qué se hace) y las fotos. */
     public String recibir(String recepcionId, String surtidoId, List<LineaRecibida> lineas, String notas,
                           List<LlegadaSurtidoService.DeMas> deMas, List<String> fotos, Usuario quien) {
-        return database.enTransaccion(c -> recibir(c, recepcionId, surtidoId, lineas, notas, deMas, fotos, quien));
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            return recibir(c, recepcionId, surtidoId, lineas, notas, deMas, fotos, quien);
+        });
     }
 
     String recibir(Connection c, String recepcionId, String surtidoId, List<LineaRecibida> lineas, String notas,
@@ -535,6 +538,7 @@ public class RecepcionSurtidoService {
             throw new IllegalArgumentException("Elige qué pasó con la diferencia.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Optional<String> ya = folio(c, "aclaraciones_surtido", aclaracionId);
             if (ya.isPresent()) {
                 return ya.get();
@@ -615,6 +619,7 @@ public class RecepcionSurtidoService {
         Permisos.exigirAdministrador(quien, "cancelar surtidos");
         String motivoLimpio = Permisos.exigirTexto(motivo, "Escribe el motivo de la cancelación.");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Optional<String> ya = folio(c, "cancelaciones_surtido", cancelacionId);
             if (ya.isPresent()) {
                 return ya.get();

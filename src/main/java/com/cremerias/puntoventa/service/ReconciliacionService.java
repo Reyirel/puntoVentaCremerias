@@ -86,6 +86,7 @@ public class ReconciliacionService {
     public String reacomodarLotes(String sucursalId, String productoId, Usuario quien) {
         Permisos.exigirAdministrador(quien, "reacomodar lotes");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             List<LoteRepository.Lote> suyos = lotes.deProducto(c, productoId, sucursalId);
             BigDecimal faltante = suyos.stream().map(LoteRepository.Lote::existencia).filter(e -> e.signum() < 0)
                     .reduce(BigDecimal.ZERO, BigDecimal::add).negate();

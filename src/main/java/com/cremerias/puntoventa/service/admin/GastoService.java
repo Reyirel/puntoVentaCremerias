@@ -153,6 +153,7 @@ public class GastoService {
         validar(g);
         boolean nuevo = g.id() == null;
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             // La bitácora exige un folio único por registro; el del gasto solo se asigna al crearlo y ya no cambia.
             String folioBitacora = bitacora.siguienteFolio(c, AccionBitacora.GASTO_CREADO.prefijo(), dispositivoId);
             Gasto aGuardar = nuevo ? new Gasto(Ids.nuevo(), folioBitacora, g.sucursalId(), g.fecha(), g.categoria(),
@@ -170,6 +171,7 @@ public class GastoService {
     public String eliminar(Gasto g, Usuario quien) {
         validarAdmin(quien);
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             gastos.eliminar(c, g.id());
             return bitacora.registrar(c, AccionBitacora.GASTO_ELIMINADO, quien, dispositivoId, "gastos", g.id(),
                     descripcion(g));
@@ -180,6 +182,7 @@ public class GastoService {
     public String restaurar(Gasto g, Usuario quien) {
         validarAdmin(quien);
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             gastos.restaurar(c, g.id());
             return bitacora.registrar(c, AccionBitacora.GASTO_EDITADO, quien, dispositivoId, "gastos", g.id(),
                     "Se deshizo la eliminación: " + descripcion(g));

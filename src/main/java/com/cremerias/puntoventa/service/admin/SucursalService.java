@@ -135,6 +135,7 @@ public class SucursalService {
             throw new IllegalArgumentException("El almacén no se surte a sí mismo.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE sucursales SET canal_precio = ?, actualizado_en = ? WHERE id = ?")) {
                 ps.setString(1, canal.name());
@@ -159,6 +160,7 @@ public class SucursalService {
             throw new IllegalArgumentException("El código debe tener de 2 a 12 letras o números, sin espacios.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT nombre, eliminado_en FROM sucursales WHERE codigo = ? COLLATE NOCASE AND id <> ?")) {
                 ps.setString(1, cod);
@@ -207,6 +209,7 @@ public class SucursalService {
     public String cambiarActivo(Sucursal sucursal, boolean activo, Usuario quien) {
         Permisos.exigirAdministrador(quien, "activar o desactivar sucursales");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             if (!activo) {
                 validarSinCajasAbiertas(c, sucursal);
             }
@@ -226,6 +229,7 @@ public class SucursalService {
     public String eliminar(Sucursal sucursal, Usuario quien) {
         Permisos.exigirAdministrador(quien, "eliminar sucursales");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             validarSinCajasAbiertas(c, sucursal);
             // Lo que tenga o deba se perdería de vista: primero se regresa y se liquida.
             if (CreditoService.saldo(c, sucursal.id()) > 0) {

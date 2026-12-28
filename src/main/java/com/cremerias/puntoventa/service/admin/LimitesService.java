@@ -248,7 +248,10 @@ public class LimitesService {
     }
 
     public Guardado guardar(Sucursal sucursal, List<Cambio> cambios, Usuario quien) {
-        return database.enTransaccion(c -> guardar(c, sucursal, cambios, quien));
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            return guardar(c, sucursal, cambios, quien);
+        });
     }
 
     /** Igual, dentro de la transacción de quien llama. */
@@ -285,6 +288,7 @@ public class LimitesService {
         }
         nuevos.forEach(c -> validar(c.producto().nombre(), c.minimo(), c.maximo()));
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Set<String> yaEran = asignados(c, sucursal.id());
             Set<String> suspendidos = suspensiones.deSucursal(c, sucursal.id());
             int asignados = 0;
@@ -330,6 +334,7 @@ public class LimitesService {
             validar(cambio.sucursal().nombre(), cambio.minimo(), cambio.maximo());
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             exigirSinCambios(c, cambios.stream().map(x -> new Vigilado(x.sucursal().id(), x.sucursal().nombre(),
                     x.sucursal().id(), producto, x.minimo(), x.maximo(), x.antes())).toList());
             int ordenes = 0;

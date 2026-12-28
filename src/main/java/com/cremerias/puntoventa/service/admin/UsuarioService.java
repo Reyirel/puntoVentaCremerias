@@ -164,6 +164,7 @@ public class UsuarioService {
             throw new IllegalStateException("No puedes eliminar tu propio usuario.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             exigirQueSePuedaQuitar(c, usuario, quien);
             String ahora = Tiempo.ahora();
             // Se libera el nombre de usuario para que pueda volver a usarse; el id conserva el historial.

@@ -412,6 +412,7 @@ public class IndicadoresService {
             throw new IllegalArgumentException("La meta de ganancia debe estar entre 0 y 100%.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             indicadores.guardarMeta(c, sucursalId, anio, mes, metaCentavos, kilosGramos, articulosTicket, utilidadPct);
             return bitacora.registrar(c, AccionBitacora.META_MENSUAL_ACTUALIZADA, quien, dispositivoId,
                     "metas_sucursal", sucursalId, "Meta de " + EnPalabras.mes(anio, mes) + ": " + Dinero.formatear(metaCentavos));

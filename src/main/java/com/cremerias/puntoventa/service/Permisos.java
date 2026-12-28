@@ -74,6 +74,14 @@ public final class Permisos {
         }
     }
 
+    /** Quien autoriza también tiene que seguir activo y en el mismo puesto al momento de guardar. */
+    public static void exigirAutorizadorVigente(Connection c, Usuario autorizador) throws SQLException {
+        if (!vigente(c, autorizador)) {
+            throw new IllegalStateException(
+                    "Quien autorizó ya no está activo o cambió de puesto. Pide a otra persona que autorice.");
+        }
+    }
+
     /** Texto obligatorio (motivo de una cancelación, devolución, ajuste…). */
     public static String exigirTexto(String texto, String mensaje) {
         if (texto == null || texto.isBlank()) {

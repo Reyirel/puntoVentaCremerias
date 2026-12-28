@@ -121,6 +121,7 @@ public class AjusteService {
             throw new IllegalArgumentException("Explica el ajuste en la nota.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Optional<String> ya = folio(c, ajusteId);
             if (ya.isPresent()) {
                 return ya.get();

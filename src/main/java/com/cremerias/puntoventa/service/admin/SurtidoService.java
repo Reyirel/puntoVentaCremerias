@@ -440,6 +440,7 @@ public class SurtidoService {
         Permisos.exigirAdministrador(quien, "surtir sucursales");
         String surtidoId = Ids.nuevo();
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             registrar(c, surtidoId, sucursal, formaPago, lineas, notas, quien, ordenIds, Map.of(), Map.of(), envioCentavos,
                     true);
             LlegadaSurtidoService.guardarEncargados(c, surtidoId, encargados, quien);

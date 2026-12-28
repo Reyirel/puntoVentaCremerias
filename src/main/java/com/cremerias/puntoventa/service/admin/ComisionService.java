@@ -408,6 +408,7 @@ public class ComisionService {
         validar(r);
         exigirSinRepetir(r);
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             String ahora = Tiempo.ahora();
             boolean nueva = r.id() == null;
             String id = nueva ? Ids.nuevo() : r.id();
@@ -538,6 +539,7 @@ public class ComisionService {
     public String eliminar(Regla r, Usuario quien) {
         Permisos.exigirAdministrador(quien, "eliminar reglas de comisión");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             String ahora = Tiempo.ahora();
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE " + tabla(r) + " SET eliminado_en = ?, activo = 0, actualizado_en = ? WHERE id = ?")) {
@@ -555,6 +557,7 @@ public class ComisionService {
     public String restaurar(Regla r, Usuario quien) {
         Permisos.exigirAdministrador(quien, "recuperar comisiones");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE " + tabla(r) + " SET eliminado_en = NULL, activo = ?, actualizado_en = ? WHERE id = ?")) {
                 ps.setInt(1, r.activo() ? 1 : 0);
@@ -900,6 +903,7 @@ public class ComisionService {
             }
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             String folio = null;
             for (Ganada g : ganadas) {
                 pagos.pagarBono(c, g.usuarioId(), g.regla().id(), g.nombre(), g.condicion(), g.periodo(), g.inicio(), g.fin(),
@@ -916,6 +920,7 @@ public class ComisionService {
     public String quitarPagado(List<Ganada> ganadas, Usuario quien) {
         Permisos.exigirAdministrador(quien, "quitar lo pagado");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             String folio = null;
             for (Bono b : pagos.bonos(c, ganadas.stream().map(Ganada::inicio).min(LocalDate::compareTo).orElseThrow(),
                     ganadas.stream().map(Ganada::fin).max(LocalDate::compareTo).orElseThrow())) {

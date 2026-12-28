@@ -40,6 +40,7 @@ public class ClaveSatService {
         Permisos.exigirAdministrador(quien, "cambiar la clave del SAT");
         String clave = validar(escrita);
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             if (!java.util.Objects.equals(clave, buscar(c, productoId).orElse(null))) {
                 poner(c, productoId, clave, quien.id());
             }

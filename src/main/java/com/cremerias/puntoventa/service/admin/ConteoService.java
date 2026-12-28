@@ -130,11 +130,14 @@ public class ConteoService {
     /** Anota que se contó un producto, cuadre o no: así no vuelve a tocar mañana. */
     public void anotar(Sucursal lugar, ProductoCatalogo producto, BigDecimal contado, BigDecimal diferencia, Usuario quien) {
         Permisos.exigirAdministrador(quien, "contar el inventario");
-        database.enTransaccion(c -> bitacora.registrar(c, AccionBitacora.CONTEO, quien, dispositivoId, entidad(lugar.id()),
-                producto.id(), producto.nombre() + " en " + lugar.nombre() + ": se contaron "
-                        + Cantidades.formatear(producto.unidad(), contado) + (diferencia.signum() == 0 ? ", cuadra"
-                        : (diferencia.signum() > 0 ? ", sobran " : ", faltan ")
-                        + Cantidades.formatear(producto.unidad(), diferencia.abs()))));
+        database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            return bitacora.registrar(c, AccionBitacora.CONTEO, quien, dispositivoId, entidad(lugar.id()),
+                    producto.id(), producto.nombre() + " en " + lugar.nombre() + ": se contaron "
+                            + Cantidades.formatear(producto.unidad(), contado) + (diferencia.signum() == 0 ? ", cuadra"
+                            : (diferencia.signum() > 0 ? ", sobran " : ", faltan ")
+                            + Cantidades.formatear(producto.unidad(), diferencia.abs())));
+        });
     }
 
     private interface Fila {

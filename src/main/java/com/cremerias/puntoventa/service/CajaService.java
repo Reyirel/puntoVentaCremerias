@@ -76,6 +76,9 @@ public class CajaService {
         String folio = database.enTransaccion(c -> {
             turnos.exigirAbierto(c, turno.id());
             Permisos.exigirVigente(c, usuario);
+            if (autorizador != null) {
+                Permisos.exigirAutorizadorVigente(c, autorizador);
+            }
             if (tipo == TipoMovimiento.RETIRO) {
                 long disponible = turnos.resumen(c, turno).efectivoEsperado();
                 if (monto > disponible) {
@@ -110,6 +113,7 @@ public class CajaService {
             throw new IllegalStateException("El fondo lo anota quien abrió el turno.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             turnos.exigirAbierto(c, turno.id());
             if (!turnos.anotarFondo(c, turno.id(), fondo)) {
                 throw new IllegalStateException("El fondo de este turno ya estaba anotado.");

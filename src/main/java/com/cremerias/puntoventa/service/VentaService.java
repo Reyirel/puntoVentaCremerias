@@ -714,6 +714,7 @@ public class VentaService {
         Permisos.exigirAutorizador(autorizador, turno.sucursalId(), "cancelar una venta");
         database.enTransaccion(c -> {
             Permisos.exigirVigente(c, usuario);
+            Permisos.exigirAutorizadorVigente(c, autorizador);
             VentaRepository.DatosCancelacion datos = ventas.datosCancelacion(c, ventaId)
                     .orElseThrow(() -> new IllegalArgumentException("No existe la venta."));
             if (datos.cancelada()) {

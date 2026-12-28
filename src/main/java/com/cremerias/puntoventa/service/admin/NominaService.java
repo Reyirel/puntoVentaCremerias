@@ -89,6 +89,7 @@ public class NominaService {
                     + " en una semana: revisa que no sobre un cero.");
         }
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             Optional<Nomina> antes = nomina.buscar(c, sucursalId, usuarioId, semanaInicio);
             if (antes.isPresent() && antes.get().pagada()) {
                 throw new IllegalStateException("La semana de " + antes.get().usuario()
@@ -107,6 +108,7 @@ public class NominaService {
         validarAdmin(quien);
         LocalDate hoy = LocalDate.now();
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             String folio = null;
             for (Nomina n : semanas) {
                 Nomina actual = nomina.buscar(c, n.sucursalId(), n.usuarioId(), n.semanaInicio()).orElseThrow(() ->
@@ -138,6 +140,7 @@ public class NominaService {
     public String quitarPagado(Usuario quien, List<Nomina> semanas) {
         validarAdmin(quien);
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             String folio = null;
             for (Nomina n : semanas) {
                 if (pagos.quitarSueldo(c, n.sucursalId(), n.usuarioId(), n.semanaInicio())) {

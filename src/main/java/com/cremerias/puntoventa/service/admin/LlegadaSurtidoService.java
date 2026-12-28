@@ -107,6 +107,7 @@ public class LlegadaSurtidoService {
     public void guardarEncargados(String surtidoId, Encargados encargados, Usuario quien) {
         Permisos.exigirAdministrador(quien, "anotar quién preparó y quién llevó un surtido");
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             guardarEncargados(c, surtidoId, encargados, quien);
             return null;
         });
@@ -282,6 +283,7 @@ public class LlegadaSurtidoService {
             SurtidoService.validar(sucursal, lineas);
         }
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM sobrantes_surtido WHERE id = ? AND decision IS NULL")) {
                 ps.setString(1, x.id());
                 try (ResultSet rs = ps.executeQuery()) {

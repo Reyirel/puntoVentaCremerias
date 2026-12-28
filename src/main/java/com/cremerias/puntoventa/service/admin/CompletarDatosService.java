@@ -98,6 +98,7 @@ public class CompletarDatosService {
             throw new IllegalArgumentException(p.nombre() + " no tiene presentaciones: ábrelo en Productos.");
         }
         database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             var usado = productos.usoDeCodigo(c, limpio, p.presentacionId());
             if (usado.isPresent()) {
                 throw new IllegalArgumentException("Ese código ya lo tiene " + usado.get() + ".");
@@ -118,6 +119,7 @@ public class CompletarDatosService {
             throw new IllegalArgumentException("Elige la categoría.");
         }
         database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             String id = productos.categoria(c, categoria);
             actualizar(c, "UPDATE productos SET categoria_id = ?, actualizado_en = ? WHERE id = ?", id, p.productoId());
             return bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos",

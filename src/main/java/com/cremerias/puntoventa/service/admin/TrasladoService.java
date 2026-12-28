@@ -91,6 +91,7 @@ public class TrasladoService {
         }
         SurtidoService.validar(destino, entran);
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Optional<String> ya = CompraService.folioDe(c, "surtidos", id);
             if (ya.isPresent()) {
                 return ya.get();

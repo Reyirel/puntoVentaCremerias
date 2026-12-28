@@ -208,6 +208,7 @@ public class CreditoService {
             throw new IllegalArgumentException("El abono debe ser mayor a cero.");
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             // Escrito a mano, un abono mayor a la deuda casi siempre es un cero de más.
             long saldo = saldo(c, sucursal.id());
             if (monto > saldo) {
@@ -328,6 +329,7 @@ public class CreditoService {
     public Abono confirmar(PagoPorConfirmar pago, boolean aunqueNoDeba, Usuario quien) {
         Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             exigirSinConfirmar(c, pago);
             long saldo = saldo(c, pago.sucursal().id());
             // Pagó antes de confirmar lo que viene en camino: le queda a favor y se descuenta al recibirlo.
@@ -344,6 +346,7 @@ public class CreditoService {
     public String descartar(PagoPorConfirmar pago, Usuario quien) {
         Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             exigirSinConfirmar(c, pago);
             return bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_caja",
                     pago.movimientoId(), pago.sucursal().nombre() + ": el pago de " + Dinero.formatear(pago.montoCentavos())

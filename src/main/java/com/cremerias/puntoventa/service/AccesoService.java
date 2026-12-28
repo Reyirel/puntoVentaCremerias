@@ -120,6 +120,7 @@ public class AccesoService {
             }
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             String folio = null;
             for (Usuario empleado : empleados) {
                 String suyo = guardarHorario(c, empleado, semana, tolerancia, quien);
@@ -207,6 +208,7 @@ public class AccesoService {
             }
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             String folio = null;
             for (Usuario empleado : empleados) {
                 if (!tieneHorario(c, empleado.id())) {
@@ -235,6 +237,7 @@ public class AccesoService {
             return;
         }
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             for (DiaEspecial dia : dias) {
                 calendario.quitar(c, dia.id(), quien.id());
             }
@@ -430,7 +433,10 @@ public class AccesoService {
      * Da el permiso para que el empleado entre. Solo lo da un administrador. Devuelve el folio de la autorización.
      */
     public String autorizar(String bloqueoId, Usuario autorizador) {
-        return database.enTransaccion(c -> autorizar(c, bloqueoId, autorizador));
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, autorizador);
+            return autorizar(c, bloqueoId, autorizador);
+        });
     }
 
     public String autorizar(Connection c, String bloqueoId, Usuario autorizador) throws SQLException {
@@ -467,6 +473,7 @@ public class AccesoService {
         Permisos.exigirAdministrador(quien, "decidir quién entra fuera de horario");
         String motivo = porque == null ? "" : porque.strip();
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Bloqueo bloqueo = consultar(c, "WHERE b.estado = 'PENDIENTE' AND b.id = ?", bloqueoId).stream().findFirst()
                     .orElseThrow(() -> new IllegalStateException("Este acceso ya se había resuelto."));
             if (quien.id().equals(bloqueo.usuarioId())) {

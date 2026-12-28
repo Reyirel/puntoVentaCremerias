@@ -201,6 +201,7 @@ public class CompraService {
         Permisos.exigirAdministrador(quien, "administrar proveedores");
         String nom = Permisos.exigirTexto(nombre, "Escribe el nombre del proveedor.");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT 1 FROM proveedores WHERE nombre = ? COLLATE NOCASE AND eliminado_en IS NULL AND id <> ?""")) {
                 ps.setString(1, nom);
@@ -242,6 +243,7 @@ public class CompraService {
     public String cambiarActivoProveedor(Proveedor proveedor, boolean activo, Usuario quien) {
         Permisos.exigirAdministrador(quien, "administrar proveedores");
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE proveedores SET activo = ?, actualizado_en = ? WHERE id = ?")) {
                 ps.setInt(1, activo ? 1 : 0);
@@ -280,6 +282,7 @@ public class CompraService {
             validar(l);
         }
         database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             if (existe(c, "compras", compraId)) {
                 return null; // Ya se registró (doble clic o reintento): no se repite.
             }
@@ -713,6 +716,7 @@ public class CompraService {
             }
         }
         return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
             Optional<String> yaRegistrada = folioDe(c, "devoluciones_proveedor", devolucionId);
             if (yaRegistrada.isPresent()) {
                 return yaRegistrada.get();

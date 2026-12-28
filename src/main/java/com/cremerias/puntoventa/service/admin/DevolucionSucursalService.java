@@ -79,7 +79,10 @@ public class DevolucionSucursalService {
                 throw new IllegalArgumentException("Indica cuánto regresa de " + l.producto().nombre() + " y en qué estado.");
             }
         }
-        return database.enTransaccion(c -> registrar(c, id, sucursal, lineas, motivoLimpio, acreditar, quien));
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            return registrar(c, id, sucursal, lineas, motivoLimpio, acreditar, quien);
+        });
     }
 
     /** Lo mismo dentro de una transacción ya abierta (el envío de una tienda a otra). */
