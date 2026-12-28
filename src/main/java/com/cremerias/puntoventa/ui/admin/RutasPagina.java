@@ -174,6 +174,13 @@ public class RutasPagina extends Pagina {
         }
     }
 
+    @Override
+    public void abrir(String seccion) {
+        if ("entregas".equals(seccion)) {
+            vista.setValor(Vista.PEDIDOS);
+        }
+    }
+
     private void cargarVista(Vista v) {
         switch (v) {
             case JORNADAS -> jornadas.cargar();
@@ -703,7 +710,9 @@ public class RutasPagina extends Pagina {
             tabla.texto("Lo lleva", p -> p.ruta() == null ? "Aún en el almacén" : p.ruta()).flexible(140);
             tabla.etiqueta("Estado", Pedido::estado, v -> v, v -> v.contains("diferencias") ? Etiqueta.Tono.PELIGRO
                     : v.startsWith("Recibido") ? Etiqueta.Tono.EXITO
-                    : v.startsWith("En camino") ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(190);
+                    : v.startsWith("En camino") ? Etiqueta.Tono.INFO
+                    : v.startsWith("En el almacén") ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.AVISO).ancho(200);
+            tabla.nodo("", this::boton).ancho(150).minimo(150);
             tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", "No hay pedidos a sucursales.",
                     "Cuando el almacén surta una sucursal desde la caja, aparecerá aquí."));
             tabla.setSinResultados(EstadoVacio.sinResultados("Ningún pedido coincide.", barra::limpiar));
@@ -723,7 +732,10 @@ public class RutasPagina extends Pagina {
             carga.cargar(() -> RutasDatos.pedidos(nube(), d), lista -> {
                 tabla.setDatos(lista);
                 enAlmacen.setValor(lista.stream().filter(p -> p.ruta() == null && p.recibido() == null).count());
-                enCamino.setValor(lista.stream().filter(p -> p.ruta() != null && p.recibido() == null).count());
+                long esperan = lista.stream().filter(Pedido::esperaPermiso).count();
+                enCamino.setValor(lista.stream().filter(p -> p.ruta() != null && p.recibido() == null).count())
+                        .setTono(esperan > 0 ? Etiqueta.Tono.AVISO : null)
+                        .setContexto(esperan > 0 ? Texto.plural(esperan, "espera", "esperan") + " tu permiso" : null);
                 recibidos.setValor(lista.stream().filter(p -> p.recibido() != null).count());
                 long dif = lista.stream().filter(Pedido::conDiferencia).count();
                 conDiferencias.setValor(dif).setTono(dif > 0 ? Etiqueta.Tono.PELIGRO : null)
@@ -736,6 +748,80 @@ public class RutasPagina extends Pagina {
             String t = barra.busqueda();
             tabla.setFiltro(p -> Texto.contiene(t, p.folio(), p.sucursal(), p.ruta()));
             barra.setResultados(Texto.plural(tabla.mostrados(), "pedido", "pedidos"));
+        }
+
+        /** Solo lo que toca hacer con ese pedido; si no hay nada, no sale botón. */
+        private Node boton(Pedido p) {
+            Button b;
+            if (p.esperaPermiso()) {
+                b = Ui.boton("Contestar", "mdi2t-truck-check-outline", "accent", "small");
+                b.setOnAction(e -> contestar(p));
+            } else if (p.loTraeDeRegreso()) {
+                b = Ui.boton("Ya regresó", "mdi2k-keyboard-return", "small");
+                b.setOnAction(e -> SurtidosPagina.cancelar(a, p.id(), p.folio(), p.sucursal(),
+                        "Regresó al almacén: " + p.noSeEntrego().toLowerCase(), this::cargar));
+            } else if (p.carga() != null && !p.carga().distinto().isEmpty()) {
+                b = Ui.boton("Ver qué lleva", "mdi2e-eye-outline", "flat", "small");
+                b.setOnAction(e -> verCarga(p));
+            } else {
+                return new HBox();
+            }
+            HBox caja = new HBox(b);
+            caja.setAlignment(Pos.CENTER_RIGHT);
+            return caja;
+        }
+
+        /** El chofer no sale con diferencias hasta que aquí se le diga que sí. */
+        private void contestar(Pedido p) {
+            Dialogo d = new Dialogo("¿Sale así?", p.folio() + " · " + p.sucursal() + " · " + p.carga().chofer(),
+                    "mdi2t-truck-check-outline", Dialogo.Tono.ADVERTENCIA);
+            d.setPrefWidth(560);
+            TextField nota = new TextField();
+            nota.setPromptText("Ej. Falta uno, búscalo en el refrigerador");
+            d.setContenido(loDistinto(p.carga()), Formulario.nota("mdi2i-information-outline",
+                            "Si sale así, lo que no lleva se queda en el almacén. Cuando la tienda reciba, lo aclaras en «Surtir sucursales».",
+                            "info"), Formulario.opcional("Dile algo al chofer", nota));
+            d.agregarBoton("Cerrar", null, d::cancelar, "flat");
+            d.separarBotones();
+            d.agregarBoton("Que la cuente otra vez", null, () -> decidir(d, p, false, nota.getText()));
+            Button si = d.agregarBoton("Que salga así", "mdi2c-check", () -> decidir(d, p, true, nota.getText()), "accent");
+            d.setAlCancelar(d::cerrar);
+            d.setFocoInicial(si);
+            d.vigilarCambios(nota);
+            a.dialogos().mostrar(d);
+        }
+
+        private void decidir(Dialogo d, Pedido p, boolean si, String nota) {
+            ConexionNube.guardar(a, d, s -> {
+                RutasDatos.decidirCarga(s, p.carga().id(), si, nota == null || nota.isBlank() ? null : nota.strip());
+                return true;
+            }, r -> {
+                d.cerrar();
+                a.avisos().exito(si ? "Listo: el chofer ya puede salir con " + p.folio() + "."
+                        : "Listo: el chofer la cuenta otra vez.");
+                cargar();
+            });
+        }
+
+        private void verCarga(Pedido p) {
+            Dialogo d = new Dialogo("Lo que lleva distinto", p.folio() + " · " + p.sucursal() + " · " + p.carga().chofer(),
+                    "mdi2t-truck-outline", Dialogo.Tono.INFO);
+            d.setPrefWidth(520);
+            d.setContenido(loDistinto(p.carga()));
+            Button cerrar = d.agregarBoton("Cerrar", null, d::cerrar, "accent");
+            d.setAlCancelar(d::cerrar);
+            d.setFocoInicial(cerrar);
+            a.dialogos().mostrar(d);
+        }
+
+        private static VBox loDistinto(RutasDatos.Carga carga) {
+            VBox lista = new VBox(6);
+            for (RutasDatos.VaDistinto v : carga.distinto()) {
+                Label renglon = Ui.texto(v.texto(), "campo-etiqueta");
+                renglon.setWrapText(true);
+                lista.getChildren().add(renglon);
+            }
+            return lista;
         }
     }
 

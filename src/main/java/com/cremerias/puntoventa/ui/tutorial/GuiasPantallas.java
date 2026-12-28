@@ -455,7 +455,9 @@ public final class GuiasPantallas {
                                     "Si un teléfono mandó algo que la nube no pudo registrar, aparece aquí con qué hacer. "
                                             + "Corrige lo que dice y pulsa «Reintentar»."),
                             p("mdi2s-storefront-outline", "«Entregas»",
-                                    "Los surtidos a sucursales: si siguen en el almacén, van en camino o ya llegaron completos."),
+                                    "Los surtidos a sucursales: si siguen en el almacén, van en camino o ya llegaron. Si al "
+                                            + "chofer no le cargaron todo, no sale hasta que pulses «Contestar». Si no lo pudo "
+                                            + "entregar y ya lo trajo, pulsa «Ya regresó»."),
                             p("mdi2m-map-marker-path", "«Rutas»",
                                     "Da de alta cada ruta con su prefijo de folios y su camión. Con el celular de su renglón "
                                             + "le pones correo y contraseña a la app, o das de baja un teléfono perdido."),

@@ -109,13 +109,53 @@ final class RutasDatos {
     record Envio(String id, String tipo, Instant creado, Instant recibido, String error, int intentos, String ruta) {
     }
 
+    /** Un producto que va distinto de lo autorizado: lleva menos, o ya caducó. */
+    record VaDistinto(String producto, String unidad, String pedida, String cargada, String motivo, boolean caducado) {
+        String texto() {
+            return producto + ": lleva " + cantidadMerma(cargada, unidad) + " de " + cantidadMerma(pedida, unidad)
+                    + (motivo == null ? "" : " · " + motivo) + (caducado ? " · Ya caducó" : "");
+        }
+    }
+
+    /** Lo que contó el chofer antes de salir. */
+    record Carga(String id, String estado, String chofer, String nota, List<VaDistinto> distinto) {
+        boolean esperaPermiso() {
+            return "POR_AUTORIZAR".equals(estado);
+        }
+    }
+
+    /**
+     * @param conRevision la nube ya sabe de la revisión de la carga
+     * @param noSeEntrego por qué no se pudo dejar la última vez; nulo si no ha pasado
+     */
     record Pedido(String id, String folio, Instant fecha, String sucursal, int productos, String ruta,
-                  Instant recibido, boolean conDiferencia, String notas) {
+                  Instant recibido, boolean conDiferencia, String notas, boolean conRevision, Carga carga,
+                  String noSeEntrego) {
+        boolean esperaPermiso() {
+            return recibido == null && ruta != null && carga != null && carga.esperaPermiso();
+        }
+
+        boolean loTraeDeRegreso() {
+            return recibido == null && ruta != null && noSeEntrego != null;
+        }
+
         String estado() {
             if (recibido != null) {
                 return conDiferencia ? "Recibido con diferencias" : "Recibido";
             }
-            return ruta == null ? "En el almacén" : "En camino";
+            if (ruta == null) {
+                return "En el almacén";
+            }
+            if (loTraeDeRegreso()) {
+                return "No se entregó";
+            }
+            if (esperaPermiso()) {
+                return "Espera tu permiso";
+            }
+            if (carga != null && "RECHAZADA".equals(carga.estado())) {
+                return "La está contando otra vez";
+            }
+            return conRevision && carga == null ? "Sin revisar la carga" : "En camino";
         }
     }
 
@@ -316,11 +356,51 @@ final class RutasDatos {
             return lista;
         }
         for (JsonNode f : r) {
-            lista.add(new Pedido(texto(f, "id"), texto(f, "folio"), instante(f, "fecha"), texto(f, "sucursal"),
-                    entero(f, "productos"), texto(f, "ruta"), instante(f, "recibido_en"), si(f, "con_diferencia"),
-                    texto(f, "notas")));
+            lista.add(pedido(f));
         }
+        // Primero el que tiene a un chofer esperando respuesta.
+        lista.sort(Comparator.comparing(p -> !p.esperaPermiso()));
         return lista;
+    }
+
+    static Pedido pedido(JsonNode f) {
+        JsonNode c = f.path("carga");
+        Carga carga = null;
+        if (c.isObject()) {
+            List<VaDistinto> distinto = new ArrayList<>();
+            for (JsonNode d : c.path("diferencias")) {
+                distinto.add(vaDistinto(d));
+            }
+            carga = new Carga(texto(c, "id"), texto(c, "estado"), texto(c, "chofer"), texto(c, "nota"), distinto);
+        }
+        return new Pedido(texto(f, "id"), texto(f, "folio"), instante(f, "fecha"), texto(f, "sucursal"),
+                entero(f, "productos"), texto(f, "ruta"), instante(f, "recibido_en"), si(f, "con_diferencia"),
+                texto(f, "notas"), f.has("carga"), carga, texto(f, "fallo", "motivo"));
+    }
+
+    private static VaDistinto vaDistinto(JsonNode d) {
+        return new VaDistinto(texto(d, "nombre"), texto(d, "unidad"), texto(d, "pedida"), texto(d, "cargada"),
+                texto(d, "motivo"), si(d, "caducado"));
+    }
+
+    /** Qué anotó el chofer de ese producto al salir; nulo si no lo llevó un chofer o no lo revisó. */
+    static String loQueCargo(Nube nube, String surtidoId, String producto) throws IOException, ErrorNube {
+        for (JsonNode f : nube.consultar("ruta_cargas?select=renglones&estado=neq.REEMPLAZADA&surtido_id=eq." + surtidoId)) {
+            for (JsonNode d : f.path("renglones")) {
+                if (producto.equals(texto(d, "nombre"))) {
+                    VaDistinto v = vaDistinto(d);
+                    return new BigDecimal(v.cargada()).compareTo(new BigDecimal(v.pedida())) >= 0
+                            ? "Al salir, el chofer anotó que iba completo."
+                            : "Al salir, el chofer anotó: " + v.texto() + ".";
+                }
+            }
+        }
+        return null;
+    }
+
+    static void decidirCarga(NubeAdmin s, String cargaId, boolean autorizar, String nota) throws IOException, ErrorNube {
+        s.rpc("ruta_decidir_carga", JSON.createObjectNode().put("p_carga_id", cargaId).put("p_autorizar", autorizar)
+                .put("p_nota", nota));
     }
 
     static List<Personal> personal(Nube nube) throws IOException, ErrorNube {
@@ -463,6 +543,8 @@ final class RutasDatos {
             case "MERMA" -> "Merma";
             case "CHEQUEO" -> "Chequeo";
             case "JORNADA_INICIO", "INICIO" -> "Salida del camión";
+            case "CARGA_PEDIDO" -> "Revisión de la carga";
+            case "PEDIDO_NO_ENTREGADO" -> "Pedido no entregado";
             case "JORNADA_CIERRE", "CIERRE" -> "Cierre del día";
             case "UBICACIONES" -> "Ubicaciones";
             case "TICKET" -> "Ticket";

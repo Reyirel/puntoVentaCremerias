@@ -448,13 +448,19 @@ public class SurtidosPagina extends Pagina {
 
     // ------------------------------------------------------------------ cancelar, diferencias y devoluciones
 
-    /** Cancela un surtido que la sucursal no ha recibido ni tocado: todo regresa a los lotes del almacén. */
     private void cancelar(SurtidoService.Resumen s) {
-        Dialogo d = new Dialogo("Cancelar el surtido " + s.folio(), s.sucursal() + " · " + Dinero.formatear(s.costoCentavos()),
+        cancelar(a, s.id(), s.folio(), s.sucursal() + " · " + Dinero.formatear(s.costoCentavos()), null, this::cargar);
+    }
+
+    /** Cancela un surtido que la sucursal no ha recibido ni tocado: todo regresa a los lotes del almacén. */
+    static void cancelar(AdminContexto a, String surtidoId, String folio, String detalle, String motivoPropuesto,
+                         Runnable despues) {
+        Dialogo d = new Dialogo("Cancelar el surtido " + folio, detalle,
                 "mdi2c-cancel", Dialogo.Tono.PELIGRO);
         d.setPrefWidth(540);
         TextField motivo = new TextField();
         motivo.setPromptText("Ej. Se capturó a la sucursal equivocada");
+        motivo.setText(motivoPropuesto);
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
         d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa a "
@@ -469,14 +475,14 @@ public class SurtidosPagina extends Pagina {
             String texto = motivo.getText();
             // La tienda lo puede estar recibiendo en este momento: el primero que lo aparta en la nube se queda con él.
             d.enviar(() -> {
-                a.admin().recepciones().revisarCancelacion(s.id(), a.usuario());
-                var apartado = a.ctx().sincronizador().apartar(com.cremerias.puntoventa.sync.Apartados.RECEPCION_SURTIDO, s.id());
+                a.admin().recepciones().revisarCancelacion(surtidoId, a.usuario());
+                var apartado = a.ctx().sincronizador().apartar(com.cremerias.puntoventa.sync.Apartados.RECEPCION_SURTIDO, surtidoId);
                 return apartado.puedeRegistrar() || apartado.estado() == com.cremerias.puntoventa.sync.Apartados.Apartado.Estado.SIN_COMPROBAR
-                        && a.admin().recepciones().sinSubir(s.id()) ? null : apartado;
+                        && a.admin().recepciones().sinSubir(surtidoId) ? null : apartado;
             }, apartado -> {
                 if (apartado == null) {
-                    a.guardar(d, "Surtido " + s.folio() + " cancelado",
-                            () -> a.admin().recepciones().cancelar(cancelacionId, s.id(), texto, a.usuario()), this::cargar);
+                    a.guardar(d, "Surtido " + folio + " cancelado",
+                            () -> a.admin().recepciones().cancelar(cancelacionId, surtidoId, texto, a.usuario()), despues);
                 } else if (apartado.estado() == com.cremerias.puntoventa.sync.Apartados.Apartado.Estado.DE_OTRA_CAJA) {
                     d.mostrarError("La tienda ya lo recibió o lo está recibiendo (" + apartado.otraCaja()
                             + "). En unos segundos se actualiza la lista; para regresar mercancía registra una devolución.");
@@ -662,7 +668,14 @@ public class SurtidosPagina extends Pagina {
         bloquePaga.managedProperty().bind(bloquePaga.visibleProperty());
         TextField nota = new TextField();
         nota.setPromptText(danado ? "Ej. Se rompió la caja en el camino" : "Ej. Se quedó en la camioneta");
-        d.setContenido(Formulario.campo("¿Qué pasó?", new VBox(6, decision, ayuda)), bloquePaga,
+        // Si lo llevó un chofer, ayuda saber qué contó al salir. Sin internet no sale nada.
+        Label chofer = Ui.texto("", "campo-ayuda");
+        chofer.setWrapText(true);
+        chofer.visibleProperty().bind(chofer.textProperty().isNotEmpty());
+        chofer.managedProperty().bind(chofer.visibleProperty());
+        Cargador.ejecutar(() -> RutasDatos.loQueCargo(a.ctx().sincronizador().nube(), dif.surtidoId(), dif.producto()),
+                x -> chofer.setText(x == null ? "" : x), e -> { });
+        d.setContenido(chofer, Formulario.campo("¿Qué pasó?", new VBox(6, decision, ayuda)), bloquePaga,
                 com.cremerias.puntoventa.ui.componentes.FotosSurtido.botonVer(a.ctx(), a.dialogos(), a.usuario(),
                         dif.surtidoId(), dif.surtidoFolio()),
                 Formulario.opcional("Nota", nota));

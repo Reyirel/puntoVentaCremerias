@@ -55,9 +55,9 @@ public class AvisosPagina extends Pagina {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
-    private record Hoy(int cortes, long faltante, int cajas, int envios, int sinCerrar) {
+    private record Hoy(int cortes, long faltante, int cajas, int envios, int sinCerrar, int choferes) {
         boolean vacio() {
-            return cortes <= 0 && cajas <= 0 && envios <= 0;
+            return cortes <= 0 && cajas <= 0 && envios <= 0 && choferes <= 0;
         }
     }
 
@@ -70,7 +70,7 @@ public class AvisosPagina extends Pagina {
     private VBox panelSinVenta;
     private TablaDatos<SinVentaService.SinVenta> tablaSinVenta;
     private Pendientes ultimos;
-    private Hoy hoy = new Hoy(0, 0, 0, 0, 0);
+    private Hoy hoy = new Hoy(0, 0, 0, 0, 0, 0);
 
     public AvisosPagina(AdminContexto a) {
         super(a);
@@ -201,7 +201,7 @@ public class AvisosPagina extends Pagina {
             hoy = h;
             pintarPorHacer();
         }, e -> {
-            hoy = new Hoy(0, 0, 0, 0, 0);
+            hoy = new Hoy(0, 0, 0, 0, 0, 0);
             pintarPorHacer();
         });
         carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
@@ -278,6 +278,11 @@ public class AvisosPagina extends Pagina {
                             enfocar(secciones);
                         }
                     }));
+        }
+        if (hoy.choferes() > 0) {
+            t.add(new Tarea(Grupo.URGENTE, hoy.choferes(), palabra(hoy.choferes(),
+                    "chofer espera tu permiso: su carga no va completa", "pedidos esperan tu permiso: su carga no va completa"),
+                    "Contestar", () -> a.irA().accept("rutas#entregas")));
         }
         if (hoy.cortes() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.cortes(), palabra(hoy.cortes(), "corte no cuadró hoy", "cortes no cuadraron hoy")
@@ -501,7 +506,14 @@ public class AvisosPagina extends Pagina {
         } catch (Exception e) {
             // La nube aún no tiene rutas o no hay internet.
         }
-        return new Hoy(cortes, faltante, cajas, envios, sinCerrar);
+        int choferes = -1;
+        try {
+            choferes = (int) RutasDatos.pedidos(a.ctx().sincronizador().nube(), 7).stream()
+                    .filter(RutasDatos.Pedido::esperaPermiso).count();
+        } catch (Exception e) {
+            // Igual: sin nube no se sabe.
+        }
+        return new Hoy(cortes, faltante, cajas, envios, sinCerrar, choferes);
     }
 
     private Node todoAlDia() {

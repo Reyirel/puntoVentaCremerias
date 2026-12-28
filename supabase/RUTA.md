@@ -154,3 +154,15 @@ El APK se publica desde el panel web, **Descarga choferes** (solo administrador)
 
 - La carga del camión es un **surtido** desde la caja del almacén y lo que regresa al cerrar, una **devolución de sucursal**: los dos siguen en la caja de escritorio.
 - No escribe directo en ninguna tabla de ruta (la API no lo permite): todo pasa por `ruta_subir`.
+
+## El chofer cuenta su carga (migración 20261229090000)
+
+Al escanear el QR de un pedido, el teléfono pide contar cada producto (escaneando, con «Completo» o poniendo el peso).
+
+- `ruta_subir` acepta dos envíos más, que también se guardan sin señal:
+  - `CARGA_PEDIDO`: `{id, surtido_id, usuario_id, fecha, renglones: [{detalle_id, cargada, motivo?}]}`. Más de lo autorizado se rechaza; menos necesita motivo. Completo queda `COMPLETA`; si algo falta o ya caducó, `POR_AUTORIZAR`.
+  - `PEDIDO_NO_ENTREGADO`: `{id, surtido_id, usuario_id, motivo, fecha}`. El pedido sigue a nombre del camión.
+- `ruta_decidir_carga(p_carga_id, p_autorizar, p_nota)`: contesta el administrador, desde la caja o el panel.
+- `ruta_pedidos_por_entregar` y `ruta_pedidos_panel` traen además `carga` y `fallo`. Sin la migración esos campos no vienen y las apps trabajan como antes.
+- No mueve inventario: lo que faltó se descuenta cuando la tienda recibe; lo que regresa entra al cancelar el surtido.
+- En el teléfono, hasta 20 g de diferencia en lo pesado cuenta como completo.
