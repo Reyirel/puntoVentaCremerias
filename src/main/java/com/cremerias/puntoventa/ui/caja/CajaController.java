@@ -135,6 +135,8 @@ public class CajaController {
     private final PauseTransition esperaBusqueda = new PauseTransition(Duration.millis(140));
     private final EventHandler<KeyEvent> filtroTeclas = this::teclas;
     private final EventHandler<KeyEvent> filtroEscritura = this::escritura;
+    private final com.cremerias.puntoventa.ui.componentes.LecturaSuelta lector =
+            new com.cremerias.puntoventa.ui.componentes.LecturaSuelta();
 
     private Timeline animacionTotal;
     private Turno turno;
@@ -785,6 +787,7 @@ public class CajaController {
             return;
         }
         String caracter = e.getCharacter();
+        lector.tecla(caracter, System.nanoTime() / 1_000_000);
         boolean campoVacio = campoBusqueda.getText() == null || campoBusqueda.getText().isEmpty();
         if (campoVacio && ("+".equals(caracter) || "-".equals(caracter))) {
             e.consume();
@@ -817,6 +820,7 @@ public class CajaController {
     }
 
     private void procesarCaptura() {
+        String codigo = lector.tomar(System.nanoTime() / 1_000_000);
         if (!cajaAbierta()) {
             return;
         }
@@ -839,6 +843,13 @@ public class CajaController {
                 campoBusqueda.clear();
                 return;
             }
+        }
+
+        // Un nombre a medias que se quedó en la búsqueda no debe echar a perder el escaneo.
+        String soloCodigo = com.cremerias.puntoventa.ui.componentes.LecturaSuelta.sinLoAnterior(texto, codigo);
+        if (!soloCodigo.equals(texto)) {
+            texto = soloCodigo;
+            campoBusqueda.setText(texto);
         }
 
         Optional<CatalogoService.Escaneo> escaneo = ctx.catalogo().resolverCodigo(texto);
@@ -967,6 +978,8 @@ public class CajaController {
         }
         BigDecimal cantidadFinal = cantidad != null ? cantidad : multiplicadorPendiente;
         if (cantidadFinal == null && producto.unidad().esGranel()) {
+            // Si se cancela el peso, lo que se escribió no se debe juntar con lo siguiente.
+            campoBusqueda.clear();
             ocultarResultados();
             DialogoCantidad.mostrar(dialogos, producto, null, c -> confirmarAgregado(producto, c));
             return;

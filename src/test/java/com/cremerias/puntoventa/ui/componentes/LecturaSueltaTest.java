@@ -43,4 +43,13 @@ class LecturaSueltaTest {
         assertFalse(lectura.tecla("\r", 3015));
         assertEquals("7501234000079", lectura.tomar(escribir("01234000079", 3020, 10)));
     }
+
+    @Test
+    void unNombreAMediasNoEchaAPerderElEscaneo() {
+        String codigo = "7501234000116";
+        assertEquals(codigo, LecturaSuelta.sinLoAnterior("oaxaca" + codigo, codigo));
+        assertEquals(codigo, LecturaSuelta.sinLoAnterior(codigo, codigo));
+        assertEquals("oaxaca", LecturaSuelta.sinLoAnterior("oaxaca", null), "lo que teclea una persona queda igual");
+        assertEquals("panela", LecturaSuelta.sinLoAnterior("panela", "panela"), "escribir rápido un nombre no es un código");
+    }
 }
