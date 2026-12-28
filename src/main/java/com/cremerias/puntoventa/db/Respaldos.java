@@ -19,18 +19,21 @@ import java.util.stream.Stream;
 
 /**
  * Copias de seguridad automáticas de la base local, para no depender solo de la nube.
- * Se crea una al iniciar si la última tiene más de un día y se conservan las más recientes.
+ * Se crea una al iniciar si la última tiene más de un día y se conservan las más recientes y una por semana.
  */
 public class Respaldos {
 
     private static final Logger log = LoggerFactory.getLogger(Respaldos.class);
     private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     private static final Duration FRECUENCIA = Duration.ofHours(24);
-    private static final int MAXIMO = 15;
+    /** Copias completas en el mismo disco: las de estos días y una por semana del último mes. */
+    private static final int RECIENTES = 7;
+    private static final int SEMANAS = 4;
     private static final long SALTO_FOLIOS = 1000;
 
     private final Database database;
     private final Path carpeta;
+    private volatile Exception falla;
 
     public Respaldos(Database database, Path carpeta) {
         this.database = database;
@@ -48,9 +51,13 @@ public class Respaldos {
                     return;
                 }
             }
+            // También antes: con el disco lleno, quitar las que sobran es lo que hace lugar.
+            depurar();
             respaldar();
             depurar();
+            falla = null;
         } catch (Exception e) {
+            falla = e;
             // Un respaldo fallido no debe impedir que la caja opere.
             log.warn("No se pudo crear el respaldo automático", e);
         }
@@ -76,9 +83,42 @@ public class Respaldos {
             Files.move(parcial, destino);
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo guardar el respaldo", e);
+        } finally {
+            try {
+                // Una copia a medias también ocupa lugar.
+                Files.deleteIfExists(parcial);
+            } catch (IOException e) {
+                log.warn("No se pudo quitar la copia a medias", e);
+            }
         }
         log.info("Respaldo creado en {}", destino);
         return destino;
+    }
+
+    /** Cuándo se hizo el último respaldo, o vacío si no hay ninguno. */
+    public java.util.Optional<Instant> ultimo() {
+        try {
+            List<Path> existentes = deVerdad();
+            return existentes.isEmpty() ? java.util.Optional.empty()
+                    : java.util.Optional.of(Files.getLastModifiedTime(existentes.getFirst()).toInstant());
+        } catch (IOException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    /** Por qué no se ha podido respaldar y qué hacer, para quien administra. */
+    public String causa() {
+        try {
+            if (falla != null && estaDanada(falla)) {
+                return "Su archivo de datos está dañado: cierra la caja, vuelve a abrirla y usa el último respaldo.";
+            }
+            if (Files.getFileStore(carpeta).getUsableSpace() < Files.size(database.archivo()) * 11 / 10) {
+                return "Su disco está casi lleno: borra lo que ya no sirva en esa computadora.";
+            }
+        } catch (IOException e) {
+            log.warn("No se pudo ver cuánto lugar queda para los respaldos", e);
+        }
+        return "Pide a quien instala el sistema que revise esa computadora.";
     }
 
     /** Antes de actualizar la base se guarda una copia aunque haya otra de hoy: es la que sirve si algo sale mal. */
@@ -226,8 +266,15 @@ public class Respaldos {
 
     private void depurar() throws IOException {
         List<Path> existentes = deVerdad();
-        for (Path viejo : existentes.subList(Math.min(MAXIMO, existentes.size()), existentes.size())) {
-            Files.deleteIfExists(viejo);
+        java.util.Set<java.time.LocalDate> semanas = new java.util.HashSet<>();
+        for (Path viejo : existentes.subList(Math.min(RECIENTES, existentes.size()), existentes.size())) {
+            java.time.LocalDate lunes = java.time.LocalDate.parse(viejo.getFileName().toString().substring(10, 18),
+                            DateTimeFormatter.BASIC_ISO_DATE)
+                    .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+            // Vienen de la más nueva a la más vieja: de cada semana se queda la última.
+            if (semanas.size() >= SEMANAS || !semanas.add(lunes)) {
+                Files.deleteIfExists(viejo);
+            }
         }
     }
 }

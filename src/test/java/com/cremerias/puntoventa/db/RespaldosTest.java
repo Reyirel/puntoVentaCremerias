@@ -134,6 +134,50 @@ class RespaldosTest {
         assertTrue(archivos().stream().anyMatch(p -> p.getFileName().toString().startsWith("danada_")));
     }
 
+    @Test
+    void guardaLosUltimosSieteYUnoPorSemanaDelMes() throws IOException {
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        // Uno al día durante 60 días, con la limpieza de cada día.
+        for (int hace = 60; hace >= 1; hace--) {
+            Path p = carpeta.resolve("respaldos/cremerias_" + hoy.minusDays(hace).format(
+                    java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "_080000.db");
+            Files.write(p, new byte[] {1});
+            Files.setLastModifiedTime(p, FileTime.from(Instant.now().minus(Duration.ofDays(hace))));
+            if (hace == 1) {
+                respaldos.respaldarSiCorresponde();
+            } else if (hace % 5 == 0) {
+                respaldos.respaldarAntesDeActualizar();
+                Files.delete(archivos().stream().filter(x -> x.getFileName().toString().contains(hoy.format(
+                        java.time.format.DateTimeFormatter.BASIC_ISO_DATE))).findFirst().orElseThrow());
+            }
+        }
+        List<java.time.LocalDate> quedan = archivos().stream().map(p -> java.time.LocalDate.parse(
+                p.getFileName().toString().substring(10, 18), java.time.format.DateTimeFormatter.BASIC_ISO_DATE)).toList().reversed();
+        assertEquals(11, quedan.size(), quedan.toString());
+        for (int i = 0; i < 7; i++) {
+            assertEquals(hoy.minusDays(i), quedan.get(i), "Los de esta semana están todos");
+        }
+        assertEquals(4, quedan.subList(7, 11).stream().map(d -> d.with(java.time.temporal.TemporalAdjusters
+                .previousOrSame(java.time.DayOfWeek.MONDAY))).distinct().count(), "Uno por semana: " + quedan);
+        assertTrue(quedan.getLast().isBefore(hoy.minusDays(20)), "Alcanza para casi un mes: " + quedan);
+    }
+
+    @Test
+    void siNoSePuedeRespaldarSeSabe() throws IOException {
+        assertTrue(respaldos.ultimo().isEmpty());
+        // En lugar de la carpeta hay un archivo: no se puede escribir ahí.
+        Files.delete(carpeta.resolve("respaldos"));
+        Files.writeString(carpeta.resolve("respaldos"), "x");
+        respaldos.respaldarSiCorresponde();
+        assertTrue(respaldos.ultimo().isEmpty());
+        assertFalse(respaldos.causa().isBlank());
+        Files.delete(carpeta.resolve("respaldos"));
+        Files.createDirectories(carpeta.resolve("respaldos"));
+        respaldos.respaldarSiCorresponde();
+        assertTrue(respaldos.ultimo().isPresent());
+        assertEquals(1, archivos().size(), "Sin copias a medias");
+    }
+
     private static long folio(Path base, String clave) {
         return new Database(base).enTransaccion(c ->
                 new com.cremerias.puntoventa.repository.ContadorRepository().siguiente(c, clave));

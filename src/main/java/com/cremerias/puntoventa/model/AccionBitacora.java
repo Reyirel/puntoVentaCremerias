@@ -76,6 +76,9 @@ public enum AccionBitacora {
     ACCESO_AUTORIZADO("ACC", "Acceso autorizado"),
     ACCESO_RECHAZADO("ACC", "Acceso no autorizado"),
 
+    RESPALDO_FALLIDO("RSP", "Caja sin respaldo"),
+    RESPALDO_HECHO("RSP", "Respaldo al corriente"),
+
     CONFIGURACION("CFG", "Configuración cambiada");
 
     private final String prefijo;

@@ -25,6 +25,7 @@ public class Administracion {
     private final GastoService gastos;
     private final NominaService nomina;
     private final AlertaService alertas;
+    private final AvisoRespaldosService avisoRespaldos;
     private final BitacoraService bitacora;
     private final PuestaEnMarchaService puestaEnMarcha;
     private final CompletarDatosService completar;
@@ -62,6 +63,7 @@ public class Administracion {
         this.gastos = new GastoService(database, dispositivoId);
         this.nomina = new NominaService(database, dispositivoId);
         this.alertas = new AlertaService(database, reloj, dispositivoId);
+        this.avisoRespaldos = new AvisoRespaldosService(database, reloj, dispositivoId);
         this.bitacora = new BitacoraService(database);
         this.puestaEnMarcha = new PuestaEnMarchaService(database);
         this.completar = new CompletarDatosService(database, dispositivoId);
@@ -227,6 +229,10 @@ public class Administracion {
 
     public NominaService nomina() {
         return nomina;
+    }
+
+    public AvisoRespaldosService avisoRespaldos() {
+        return avisoRespaldos;
     }
 
     public AlertaService alertas() {

@@ -54,7 +54,8 @@ public class AvisosPagina extends Pagina {
                               List<com.cremerias.puntoventa.service.admin.ReportesService.PagoPendiente> pagos,
                               List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas,
                               int pagosTienda, int canceladosQueLlegaron, int deTemporada,
-                              List<AccesoService.Bloqueo> rechazados, java.util.Set<Aviso> apagados) {
+                              List<AccesoService.Bloqueo> rechazados, java.util.Set<Aviso> apagados,
+                              List<com.cremerias.puntoventa.service.admin.AvisoRespaldosService.SinRespaldo> sinRespaldo) {
         boolean ve(Aviso x) {
             return !apagados.contains(x);
         }
@@ -231,7 +232,8 @@ public class AvisosPagina extends Pagina {
                 a.admin().credito().porConfirmar(a.admin().sucursales().tiendas(), a.usuario()).size(),
                 a.admin().recepciones().canceladosQueLlegaron().size(),
                 (int) a.admin().sobrantesTemporada().listar(a.usuario()).stream().map(s -> s.producto().id()).distinct().count(),
-                a.ctx().auth().accesos().rechazadosHoy(), a.admin().alertas().apagados()), p -> {
+                a.ctx().auth().accesos().rechazadosHoy(), a.admin().alertas().apagados(),
+                a.admin().avisoRespaldos().pendientes()), p -> {
                     ultimos = p;
                     pintar(p);
                 },
@@ -342,6 +344,11 @@ public class AvisosPagina extends Pagina {
             t.add(new Tarea(Grupo.URGENTE, hoy.cajas(), palabra(hoy.cajas(), "caja sin conexión o con errores",
                     "cajas sin conexión o con errores"), "Ver cajas", () -> a.irA().accept("cajas")));
         }
+        if (!p.sinRespaldo().isEmpty()) {
+            t.add(new Tarea(Grupo.URGENTE, p.sinRespaldo().size(), palabra(p.sinRespaldo().size(),
+                    "caja lleva días sin guardar su respaldo", "cajas llevan días sin guardar su respaldo"), "Ver qué hacer",
+                    () -> verSinRespaldo(p.sinRespaldo())));
+        }
         if (hoy.envios() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.envios(), palabra(hoy.envios(), "venta de un camión no se pudo registrar",
                     "ventas de los camiones no se pudieron registrar"), "Revisar", () -> a.irA().accept("rutas")));
@@ -426,6 +433,28 @@ public class AvisosPagina extends Pagina {
             columnas.add(columna);
         }
         tarjetas.getChildren().setAll(columnas);
+    }
+
+    private void verSinRespaldo(List<com.cremerias.puntoventa.service.admin.AvisoRespaldosService.SinRespaldo> cajas) {
+        Dialogo d = new Dialogo("Cajas sin respaldo", "El respaldo es la copia que se usa si una computadora se daña",
+                "mdi2c-content-save-alert-outline", Dialogo.Tono.ADVERTENCIA);
+        d.setPrefWidth(560);
+        VBox lista = new VBox(14);
+        for (var x : cajas) {
+            Label caja = new Label((x.sucursal() == null ? "" : x.sucursal() + " · ") + x.caja());
+            caja.getStyleClass().add("celda-principal");
+            Label detalle = new Label(x.detalle());
+            detalle.getStyleClass().add("dialogo-texto");
+            detalle.setWrapText(true);
+            lista.getChildren().add(new VBox(2, caja, detalle));
+        }
+        Label nota = new Label("Se puede seguir vendiendo. El aviso se quita solo cuando esa caja vuelva a guardar su respaldo.");
+        nota.getStyleClass().add("texto-secundario");
+        nota.setWrapText(true);
+        d.setContenido(lista, nota);
+        d.agregarBoton("Entendido", null, d::cerrar, "accent");
+        d.setAlConfirmar(d::cerrar);
+        a.dialogos().mostrar(d);
     }
 
     /** Solo la palabra, en singular o plural: el número ya va grande en la tarjeta. */

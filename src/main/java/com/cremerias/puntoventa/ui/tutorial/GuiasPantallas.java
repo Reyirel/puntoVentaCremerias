@@ -109,6 +109,8 @@ public final class GuiasPantallas {
                                             + "El botón dice cuántos están apagados."),
                             p("mdi2c-cash-lock", "Cajas sin su corte",
                               "Si una caja sigue abierta desde otro día, sale en «Atiende primero». Toca «Ver cuáles» y pulsa «Hacer corte» en esa caja."),
+                            p("mdi2c-content-save-alert-outline", "Cajas sin respaldo",
+                              "Cada caja guarda una copia al día. Si lleva 3 días sin poder, sale aquí. Toca «Ver qué hacer»: dice cuál es y por qué."),
                             p("mdi2b-barcode-scan", "Productos sin código o sin categoría",
                                     "Se completan ahí mismo, uno tras otro: escaneas el código (o eliges la "
                                             + "categoría), Enter, y aparece el siguiente. «Saltar este» lo deja para "

@@ -213,7 +213,12 @@ public final class AppContext implements AutoCloseable {
         AppContext nuevo = new AppContext(database, auth, new PreferenciasService(database), sincronizador, catalogo,
                 new CajaService(database, dispositivoId), administracion, porConectar);
         // Muchas cajas nunca se apagan: el respaldo diario no puede depender de que alguien abra el programa.
-        nuevo.respaldoDiario.scheduleWithFixedDelay(respaldos::respaldarSiCorresponde, 1, 1, TimeUnit.HOURS);
+        Runnable avisar = () -> administracion.avisoRespaldos().revisar(respaldos.ultimo(), respaldos.causa());
+        nuevo.respaldoDiario.schedule(avisar, 1, TimeUnit.MINUTES);
+        nuevo.respaldoDiario.scheduleWithFixedDelay(() -> {
+            respaldos.respaldarSiCorresponde();
+            avisar.run();
+        }, 1, 1, TimeUnit.HOURS);
         return nuevo;
     }
 

@@ -75,6 +75,7 @@ public class HistorialPagina extends Pagina {
         TIPOS.put("PGO", "Pagos a empleados");
         TIPOS.put("COM", "Comisiones");
         TIPOS.put("MET", "Metas de venta");
+        TIPOS.put("RSP", "Respaldos");
         TIPOS.put("CFG", "Configuración");
     }
 
