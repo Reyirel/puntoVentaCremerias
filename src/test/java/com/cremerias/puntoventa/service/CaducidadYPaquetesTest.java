@@ -68,6 +68,62 @@ class CaducidadYPaquetesTest extends EscenarioBase {
         assertThrows(RuntimeException.class, () -> admin.caducidades().listar(supervisor));
     }
 
+    /** Pasó el tiempo: la entrada que caducaba mañana ya caducó. */
+    private void yaCaduco(String producto) {
+        Entrada e = de(producto, almacen.id()).stream().filter(x -> hoy.plusDays(1).equals(x.caduca())).findFirst().orElseThrow();
+        admin.caducidades().poner(administrador, e.loteId(), hoy.minusDays(1));
+    }
+
+    private void convertir(ProductoCatalogo origen, String cantidad, ProductoCatalogo destino, String piezas) {
+        new TransformacionService(db, dispositivo).registrar(Ids.nuevo(), almacen, origen, new BigDecimal(cantidad), destino,
+                new BigDecimal(piezas), new BigDecimal("0.250"), null, null, administrador);
+    }
+
+    @Test
+    void ajustarPorCaducidadSacaLoCaducadoYNoLoBueno() {
+        vaciarAlmacen();
+        comprar(LECHE, "10", 2000, hoy.plusDays(20), null);
+        comprar(LECHE, "5", 3000, hoy.plusDays(1), null);
+        yaCaduco(LECHE);
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        AjusteService ajustes = new AjusteService(db, dispositivo);
+
+        ajustes.registrar(Ids.nuevo(), almacen, leche, AjusteService.Motivo.CADUCIDAD, new BigDecimal("-5"), null, null, null,
+                administrador);
+        List<Entrada> queda = de(LECHE, almacen.id());
+        assertEquals(1, queda.size());
+        mismo("10", queda.getFirst().cantidad());
+        assertEquals(hoy.plusDays(20), queda.getFirst().caduca(), "lo bueno se queda");
+        assertEquals(-15000, ajustes.listar(almacen.id(), hoy, hoy, administrador).getFirst().costoCentavos(), "cuesta lo que costó lo caducado");
+
+        // Sin nada caducado (o sin fecha anotada) también se puede.
+        ajustes.registrar(Ids.nuevo(), almacen, leche, AjusteService.Motivo.CADUCIDAD, new BigDecimal("-2"), null, null, null,
+                administrador);
+        mismo("8", de(LECHE, almacen.id()).getFirst().cantidad());
+    }
+
+    @Test
+    void convertirNoUsaLoCaducado() {
+        vaciarAlmacen();
+        comprar(QUESO, "1", 10000, hoy.plusDays(1), null);
+        yaCaduco(QUESO);
+        comprar(QUESO, "9", 12000, hoy.plusDays(15), null);
+        ProductoCatalogo queso = catalogoAdmin(QUESO);
+        ProductoCatalogo paquete = catalogoAdmin(REFRESCO);
+
+        convertir(queso, "5", paquete, "20");
+        Entrada nuevo = de(REFRESCO, almacen.id()).getFirst();
+        mismo("20", nuevo.cantidad());
+        assertEquals(hoy.plusDays(15), nuevo.caduca(), "lo nuevo no nace caducado");
+        assertEquals(60000, nuevo.costoCentavos());
+        mismo("5", existencia(queso.id(), almacen.id()));
+
+        // Quedan 4 kg buenos y 1 caducado: 5 no alcanzan, y se dice por qué.
+        var error = assertThrows(IllegalStateException.class, () -> convertir(queso, "5", paquete, "20"));
+        assertTrue(error.getMessage().contains("Lo que ya caducó ("), error.getMessage());
+        mismo("5", existencia(queso.id(), almacen.id()));
+    }
+
     @Test
     void laClaveDelSatLlegaDeLaFacturaSinCambiarLaQueYaEstaba() {
         String leche = catalogoAdmin(LECHE).id();

@@ -36,13 +36,15 @@ public final class Peps {
     public static List<Salida> salida(Connection c, String productoId, String nombre, Unidad unidad, String ubicacionId,
                                       BigDecimal cantidad, String loteId) throws SQLException {
         // Lo que viene en camino todavía no está ahí: no puede faltar, salir ni regresarse.
-        return salida(LOTES.enPiso(c, productoId, ubicacionId), nombre, unidad, cantidad, loteId);
+        return salida(LOTES.enPiso(c, productoId, ubicacionId), nombre, unidad, cantidad, loteId, BigDecimal.ZERO);
     }
 
     /** Lo mismo, sin tomar lo que ya caducó (lo que se va a vender o a mandar a una tienda). */
     public static List<Salida> salidaVigente(Connection c, String productoId, String nombre, Unidad unidad,
                                              String ubicacionId, BigDecimal cantidad) throws SQLException {
-        return salida(LOTES.paraVender(c, productoId, ubicacionId), nombre, unidad, cantidad, null);
+        List<LoteRepository.Lote> vigentes = LOTES.paraVender(c, productoId, ubicacionId);
+        BigDecimal caducado = suma(LOTES.enPiso(c, productoId, ubicacionId)).subtract(suma(vigentes));
+        return salida(vigentes, nombre, unidad, cantidad, null, caducado);
     }
 
     /** Lo mismo, empezando por lo que ya caducó (lo que se saca justo por eso). */
@@ -54,11 +56,16 @@ public final class Peps {
             (caduco(c, lote.id()) ? primero : despues).add(lote);
         }
         primero.addAll(despues);
-        return salida(primero, nombre, unidad, cantidad, null);
+        return salida(primero, nombre, unidad, cantidad, null, BigDecimal.ZERO);
     }
 
+    private static BigDecimal suma(List<LoteRepository.Lote> lotes) {
+        return lotes.stream().map(l -> l.existencia().max(BigDecimal.ZERO)).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** @param caducado lo que está ahí pero no se puede tomar: se dice, para que cuadre con el inventario */
     private static List<Salida> salida(List<LoteRepository.Lote> lotes, String nombre, Unidad unidad, BigDecimal cantidad,
-                                       String loteId) {
+                                       String loteId, BigDecimal caducado) {
         if (loteId != null) {
             lotes = lotes.stream().filter(l -> l.id().equals(loteId)).toList();
             if (lotes.isEmpty()) {
@@ -82,7 +89,9 @@ public final class Peps {
         }
         if (restante.signum() > 0) {
             throw new IllegalStateException("No hay suficiente " + nombre + ": hay "
-                    + Cantidades.formatear(unidad, disponible.setScale(3, RoundingMode.HALF_UP)) + ".");
+                    + Cantidades.formatear(unidad, disponible.setScale(3, RoundingMode.HALF_UP))
+                    + (caducado.signum() > 0 ? ". Lo que ya caducó (" + Cantidades.formatear(unidad,
+                    caducado.setScale(3, RoundingMode.HALF_UP)) + ") no cuenta" : "") + ".");
         }
         return salidas;
     }

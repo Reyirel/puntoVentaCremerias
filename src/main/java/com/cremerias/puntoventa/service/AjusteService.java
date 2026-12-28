@@ -132,8 +132,13 @@ public class AjusteService {
             long costo;
             if (normal.signum() < 0) {
                 costo = 0;
-                for (Peps.Salida s : Peps.salida(c, producto.id(), producto.nombre(), producto.unidad(), ubicacion.id(),
-                        normal.negate(), loteId)) {
+                // Si se saca por caducado y no se eligió lote, sale primero lo que de verdad caducó.
+                List<Peps.Salida> salidas = motivo == Motivo.CADUCIDAD && loteId == null
+                        ? Peps.salidaCaducadoPrimero(c, producto.id(), producto.nombre(), producto.unidad(), ubicacion.id(),
+                                normal.negate())
+                        : Peps.salida(c, producto.id(), producto.nombre(), producto.unidad(), ubicacion.id(),
+                                normal.negate(), loteId);
+                for (Peps.Salida s : salidas) {
                     inventario.registrar(c, producto.id(), ubicacion.id(), s.lote().id(), "AJUSTE", s.cantidad().negate(),
                             ajusteId, quien.id(), motivo.nombre());
                     costo -= s.costoCentavos();

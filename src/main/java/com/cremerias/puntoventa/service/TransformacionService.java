@@ -117,8 +117,9 @@ public class TransformacionService {
             }
             String folio = bitacora.siguienteFolio(c, AccionBitacora.TRANSFORMACION.prefijo(), dispositivoId);
             long costo = 0;
-            List<Peps.Salida> salidas = Peps.salida(c, origen.id(), origen.nombre(), origen.unidad(), ubicacion.id(),
-                    consumido, null);
+            // Sin lo caducado: si no, lo nuevo nacería caducado y no se podría vender.
+            List<Peps.Salida> salidas = Peps.salidaVigente(c, origen.id(), origen.nombre(), origen.unidad(), ubicacion.id(),
+                    consumido);
             for (Peps.Salida s : salidas) {
                 inventario.registrar(c, origen.id(), ubicacion.id(), s.lote().id(), "TRANSFORMACION_SALIDA",
                         s.cantidad().negate(), id, quien.id(), "Transformación " + folio);
