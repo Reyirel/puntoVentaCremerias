@@ -608,8 +608,10 @@ public class PreciosPagina extends Pagina {
         escalas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         escalas.setClave(Escala::id);
         escalas.dosLineas("Producto", e -> nombreProducto(e.productoId()), this::presentacionEscala).flexible(190);
-        escalas.cantidad("Desde", Escala::cantidadMinima, e -> unidad(e.productoId())).ancho(92)
-                .ayuda("Cantidad mínima de la venta, en unidades del producto (una caja de 12 cuenta 12 piezas).");
+        escalas.dosLineas("Desde", e -> e.porImporte() ? Dinero.formatear(e.importeMinimoCentavos())
+                        : Cantidades.formatear(unidad(e.productoId()), e.cantidadMinima()),
+                e -> e.porImporte() ? "de compra" : null).ancho(112)
+                .ayuda("Cuánto debe llevar de ese producto en la misma venta: cantidad (una caja de 12 cuenta 12 piezas) o dinero.");
         escalas.texto("Precio", PreciosService::valor).ancho(160);
         escalas.dosLineas("Sucursal", e -> e.sucursalId() == null || !sucursales.containsKey(e.sucursalId())
                 ? donde(e.sucursalId()) : sucursales.get(e.sucursalId()).nombre(), e -> e.sucursalId() == null
@@ -672,7 +674,7 @@ public class PreciosPagina extends Pagina {
 
     private void formularioEscala() {
         Dialogo d = new Dialogo("Nuevo precio de mayoreo",
-                "A partir de una cantidad en la misma venta, el producto se cobra con descuento o a un precio fijo.",
+                "Si el cliente lleva bastante de un producto, se le cobra con descuento o a un precio fijo.",
                 "mdi2s-sale-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(600);
         ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(catalogo.stream().filter(ProductoCatalogo::activo).toList());
@@ -692,6 +694,17 @@ public class PreciosPagina extends Pagina {
         Formulario.Campo campoMinima = Formulario.campo("Desde (cantidad en la venta)",
                         Formulario.conUnidad(minima, unidadMinima))
                 .ayuda("Se cuenta en unidades del producto: una caja de 12 cuenta como 12 piezas.");
+        Segmentado<Boolean> porImporte = new Segmentado<Boolean>().opcion(false, "Por cantidad").opcion(true, "Por importe");
+        CampoDinero importeMinimo = new CampoDinero().normal();
+        importeMinimo.setPromptText("Ej. 500");
+        Formulario.Campo campoImporte = Formulario.campo("Desde (compra de este producto)", importeMinimo)
+                .ayuda("Se suma a precio normal todo lo que lleve de este producto. Lo demás de la venta no cuenta.");
+        campoMinima.managedProperty().bind(campoMinima.visibleProperty());
+        campoImporte.managedProperty().bind(campoImporte.visibleProperty());
+        campoMinima.visibleProperty().bind(campoImporte.visibleProperty().not());
+        campoImporte.setVisible(false);
+        porImporte.valorProperty().addListener((o, x, y) -> campoImporte.setVisible(Boolean.TRUE.equals(y)));
+        importeMinimo.textProperty().addListener((o, x, y) -> campoImporte.setError(null));
         Segmentado<Escala.Tipo> tipo = new Segmentado<Escala.Tipo>()
                 .opcion(Escala.Tipo.DESCUENTO_PCT, "Descuento %").opcion(Escala.Tipo.PRECIO_FIJO, "Precio fijo");
         TextField descuento = new TextField();
@@ -735,7 +748,7 @@ public class PreciosPagina extends Pagina {
                         .filter(e -> e.productoId().equals(p.id()) && e.activo()).toList();
                 existentes.setText(suyas.isEmpty() ? "Este producto aún no tiene precios de mayoreo."
                         : "Ya tiene: " + suyas.stream().map(e -> e.nivel().nombre() + " desde "
-                                + Cantidades.formatear(p.unidad(), e.cantidadMinima()) + " (" + presentacionEscala(e)
+                                + PreciosService.desde(e, p.unidad()) + " (" + presentacionEscala(e)
                                 + ", " + PreciosService.valor(e) + ")").collect(Collectors.joining("; ")) + ".");
             } else {
                 existentes.setText("");
@@ -757,7 +770,8 @@ public class PreciosPagina extends Pagina {
         presentacion.valueProperty().addListener((o, x, y) -> campoPresentacion.setError(null));
 
         d.setContenido(
-                Formulario.seccion(null, null, campoProducto, existentes, campoPresentacion, campoMinima),
+                Formulario.seccion(null, null, campoProducto, existentes, campoPresentacion,
+                        Formulario.campo("¿Cuándo es mayoreo?", porImporte), campoMinima, campoImporte),
                 Formulario.seccionSeparada("Precio", "Si el precio con mayoreo saliera mayor que el de menudeo, se "
                         + "cobra el de menudeo.", tipo, campoDescuento, campoPrecio),
                 Formulario.seccionSeparada("Dónde y cuándo", null, Formulario.campo("Sucursal", sucursal),
@@ -770,10 +784,13 @@ public class PreciosPagina extends Pagina {
                 campoProducto.setError(SelectorProducto.falta(producto));
                 valido = false;
             }
-            Optional<BigDecimal> cantidad = p == null ? Optional.empty() : Cantidades.desdeCaptura(p.unidad(), minima.getText())
+            boolean conImporte = Boolean.TRUE.equals(porImporte.getValor());
+            Optional<BigDecimal> cantidad = conImporte ? Optional.of(importeMinimo.centavosOCero()).filter(c -> c > 0)
+                    .map(Escala::desdeImporte) : p == null ? Optional.empty() : Cantidades.desdeCaptura(p.unidad(), minima.getText())
                     .filter(c -> c.signum() > 0);
             if (p != null && cantidad.isEmpty()) {
-                campoMinima.setError("Escribe desde qué cantidad aplica.");
+                (conImporte ? campoImporte : campoMinima).setError(conImporte ? "Escribe desde qué importe aplica."
+                        : "Escribe desde qué cantidad aplica.");
                 valido = false;
             }
             Optional<BigDecimal> pct = decimal(descuento.getText());
@@ -813,7 +830,7 @@ public class PreciosPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(producto);
-        d.vigilarCambios(producto, presentacion, minima, tipo, descuento, precio, sucursal, desde, hasta, conFin);
+        d.vigilarCambios(producto, presentacion, porImporte, minima, importeMinimo, tipo, descuento, precio, sucursal, desde, hasta, conFin);
         a.dialogos().mostrar(d);
     }
 

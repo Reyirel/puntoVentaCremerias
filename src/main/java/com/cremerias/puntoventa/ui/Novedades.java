@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-zzzzzzzzz";
+    static final String EDICION = "2026-12-27-zzzzzzzzzz";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -57,6 +57,8 @@ final class Novedades {
         // Pocas y que cambian el día: una lista larga nadie la lee. Lo demás está en «¿Cómo se usa?» de cada pantalla.
         return List.of(
                 guias,
+                new Novedad("mdi2c-cash-plus", "Mayoreo según lo que compran",
+                        "En «Cambiar precios», pestaña «Mayoreo», elige «Por importe»: el precio baja desde cierta compra en pesos."),
                 new Novedad("mdi2c-calendar-range", "Comisiones con fecha",
                         "En «Comisiones», enciende «Vale solo en unas fechas»: empieza y termina sola."),
                 new Novedad("mdi2t-tag-edit-outline", "Otro precio a la tienda, solo esta vez",
@@ -74,7 +76,7 @@ final class Novedades {
                 new Novedad("mdi2c-cash-clock", "La tienda debe solo lo que recibió",
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
                 new Novedad("mdi2t-truck-check-outline", "El chofer cuenta su carga",
-                        "Si algo falta no sale hasta que le contestes en «Rutas y camiones», pestaña «Entregas»."),
+                        "Lo de las tiendas y también lo que lleva para vender. Si algo falta no sale hasta que le contestes en «Rutas y camiones», pestaña «Entregas»."),
                 new Novedad("mdi2s-scale-balance", "Quién gana",
                         "En «Indicadores», pestaña «Quién gana»: cuánto es del almacén, de cada tienda y de cada ruta."),
                 new Novedad("mdi2p-package-down", "Carga lo que ya tenías",

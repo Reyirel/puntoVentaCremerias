@@ -323,6 +323,68 @@ class PreciosYMayoreoTest extends EscenarioBase {
         assertEquals(Escala.Nivel.MENUDEO, carrito.lineas().getFirst().getNivel());
     }
 
+    private void porImporte(String producto, String presentacion, long desdeCentavos, String pct) {
+        escala(producto, presentacion, Escala.Nivel.MAYOREO, Escala.desdeImporte(desdeCentavos).toPlainString(),
+                Escala.Tipo.DESCUENTO_PCT, pct, null);
+    }
+
+    @Test
+    void elMayoreoPorImporteEmpiezaAlLlegarAlDineroYNoAntes() {
+        String refresco = "Refresco de cola 600 ml"; // $20
+        porImporte(refresco, null, 10000, "10");
+        assertEquals(8000, carritoCon(refresco, "4").total());
+        assertEquals(9000, carritoCon(refresco, "5").total()); // justo $100
+        Turno turno = caja.abrir(cajero, 0);
+        Ticket ticket = vender(turno, articulo(refresco), "5");
+        assertEquals(9000, ticket.totalCentavos());
+        assertEquals(Escala.Nivel.MAYOREO, ticket.renglones().getFirst().nivel());
+        Escala guardada = precios().escalas().getFirst();
+        assertEquals(10000L, guardada.importeMinimoCentavos());
+        assertEquals("$100.00 de compra", PreciosService.desde(guardada, com.cremerias.puntoventa.model.Unidad.PZA));
+        // Una caja sin actualizar lo lee como una cantidad y nunca la alcanza: cobra el precio normal.
+        assertNull(com.cremerias.puntoventa.model.Escalas.aplicable(List.of(guardada), HOY, new BigDecimal("99999999")));
+    }
+
+    @Test
+    void elImporteSumaTodoLoDelMismoProductoAPrecioNormalYNadaMas() {
+        porImporte("Leche entera 1 L", null, 40000, "5"); // caja $320 + 3 piezas de $28 = $404
+        assertEquals(32000, carritoCon("Leche entera 1 L · Caja 12 pzas", "1").total());
+        Carrito carrito = new Carrito();
+        carrito.agregar(articulo("Leche entera 1 L · Caja 12 pzas"), BigDecimal.ONE);
+        carrito.agregar(articulo("Refresco de cola 600 ml"), new BigDecimal("10"));
+        assertEquals(32000 + 20000, carrito.total()); // el refresco no cuenta para la leche
+        carrito.agregar(articulo("Leche entera 1 L"), new BigDecimal("3"));
+        assertEquals(30400 + 7980 + 20000, carrito.total());
+        Turno turno = caja.abrir(cajero, 0);
+        assertEquals(carrito.total(), vender(turno, carrito.lineas().stream()
+                .map(l -> new VentaService.Renglon(l.producto(), l.getCantidad())).toList()).totalCentavos());
+        // Al quitar las piezas ya no llega.
+        carrito.quitar(carrito.lineas().getLast());
+        assertEquals(52000, carrito.total());
+    }
+
+    @Test
+    void porCantidadYPorImporteConvivenYGanaElMasBarato() {
+        String refresco = "Refresco de cola 600 ml";
+        escala(refresco, null, Escala.Nivel.MAYOREO, "6", Escala.Tipo.DESCUENTO_PCT, "10", null);
+        porImporte(refresco, null, 20000, "15");
+        assertEquals(10800, carritoCon(refresco, "6").total());  // solo llega por cantidad
+        assertEquals(17000, carritoCon(refresco, "10").total()); // llega por las dos: 15 %, no 25 %
+        // Dos por importe para lo mismo no.
+        assertThrows(IllegalArgumentException.class, () -> porImporte(refresco, null, 30000, "20"));
+        assertThrows(IllegalArgumentException.class, () -> porImporte("Queso Oaxaca", null, Escala.IMPORTE_MAXIMO + 1, "5"));
+    }
+
+    @Test
+    void elImporteTambienValeParaLoQueSePesa() {
+        porImporte("Queso Oaxaca", null, 30000, "10");
+        long kilo = articulo("Queso Oaxaca").precioCentavos();
+        BigDecimal poco = new BigDecimal(29999).divide(new BigDecimal(kilo), 2, java.math.RoundingMode.DOWN);
+        BigDecimal justo = new BigDecimal(30000).divide(new BigDecimal(kilo), 3, java.math.RoundingMode.UP);
+        assertEquals(Escala.Nivel.MENUDEO, carritoCon("Queso Oaxaca", poco.toPlainString()).lineas().getFirst().getNivel());
+        assertEquals(Escala.Nivel.MAYOREO, carritoCon("Queso Oaxaca", justo.toPlainString()).lineas().getFirst().getNivel());
+    }
+
     private void promocion(String producto, String pct, Long precio, LocalDate desde, LocalDate hasta) {
         ProductoCatalogo p = catalogoAdmin(producto);
         precios().guardarEscala(PreciosService.DatosEscala.promocion(p.id(), precio == null ? null

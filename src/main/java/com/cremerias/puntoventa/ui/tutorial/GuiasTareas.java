@@ -266,7 +266,7 @@ public final class GuiasTareas {
                     en("rutas", "Rutas", "La ruta y su camión", "En «Rutas» y «Vehículos» los das de alta. Arriba te dice qué falta para que salga el primero."),
                     en("distribuidores", "Agregar chofer o encargado", "El chofer", "Con su nombre, su ruta y su PIN de 4 números para entrar en el teléfono."),
                     en("surtidos", "Nuevo surtido", "Su carga", "Se la mandas con un surtido, igual que a una tienda, eligiendo la ruta."),
-                    en("rutas", "Entregas", "Si no le cuadra", "El chofer cuenta su carga antes de salir. Si algo falta, aquí te sale «Contestar».")),
+                    en("rutas", "Entregas", "Si no le cuadra", "El chofer cuenta en su teléfono lo de vender y lo de las tiendas. Si algo falta, aquí te sale «Contestar».")),
             // ---------------------------------------------------------------- para todos
             tarea("sin-internet", "mdi2w-wifi-off", "Trabajar sin internet",
                     "Se vende igual; lo guardado se manda después.", Set.of(Rol.values()),

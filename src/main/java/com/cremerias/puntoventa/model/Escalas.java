@@ -15,6 +15,9 @@ import java.util.List;
  * de 12 y 3 piezas suman 15 piezas. Si hay escalas de distinta especificidad para un artículo, se
  * usan solo las del grupo más específico (presentación + sucursal &gt; presentación &gt; sucursal &gt;
  * todo el producto).
+ *
+ * <p>El mayoreo también puede empezar al comprar cierto dinero del producto, contado a precio normal. Si se llega por
+ * cantidad y por importe, se cobra el que salga más barato, nunca los dos.
  */
 public final class Escalas {
 
@@ -64,9 +67,21 @@ public final class Escalas {
         return delProducto.stream().filter(e -> e.cubre(presentacionId, sucursalId)).toList();
     }
 
+    /** Los mayoreos que alcanza lo que lleva el cliente del producto: por cantidad y por importe (a precio normal). */
+    public static List<Escala> alcanzadas(List<Escala> delArticulo, LocalDate dia, BigDecimal totalBase, long totalLista) {
+        List<Escala> porImporte = delArticulo.stream().filter(e -> !e.esPromocion() && e.porImporte() && e.vigenteEn(dia)).toList();
+        int masEspecifica = porImporte.stream().mapToInt(Escala::especificidad).max().orElse(0);
+        return java.util.stream.Stream.of(java.util.Optional.ofNullable(aplicable(delArticulo, dia, totalBase)),
+                        porImporte.stream().filter(e -> e.especificidad() == masEspecifica)
+                                .filter(e -> totalLista >= e.importeMinimoCentavos())
+                                .max(Comparator.comparing(Escala::cantidadMinima)))
+                .flatMap(java.util.Optional::stream).toList();
+    }
+
     /** Escala que corresponde a la cantidad base total del producto, o {@code null} (menudeo). */
     public static Escala aplicable(List<Escala> delArticulo, LocalDate dia, BigDecimal totalBase) {
-        List<Escala> vigentes = delArticulo.stream().filter(e -> !e.esPromocion() && e.vigenteEn(dia)).toList();
+        List<Escala> vigentes = delArticulo.stream().filter(e -> !e.esPromocion() && !e.porImporte()
+                && e.vigenteEn(dia)).toList();
         if (vigentes.isEmpty() || totalBase == null) {
             return null;
         }
@@ -87,9 +102,16 @@ public final class Escalas {
     }
 
     /** Como {@link #conCajas(long, PrecioCaja.Resultado, BigDecimal, Escala)}, contando la promoción: gana lo más barato. */
-    public static Aplicacion conCajas(long importeLista, PrecioCaja.Resultado caja, BigDecimal cantidad, Escala escala,
-                                      Escala promocion) {
-        Aplicacion normal = conCajas(importeLista, caja, cantidad, escala);
+    public static Aplicacion conCajas(long importeLista, PrecioCaja.Resultado caja, BigDecimal cantidad,
+                                      List<Escala> alcanzadas, Escala promocion) {
+        Aplicacion normal = conCajas(importeLista, caja, cantidad, (Escala) null);
+        for (Escala e : alcanzadas) {
+            Aplicacion otra = conCajas(importeLista, caja, cantidad, e);
+            // Si empatan, se queda el mayoreo que ya estaba (primero el de cantidad) y no el precio de caja.
+            if (otra.importe() < normal.importe() || otra.importe() == normal.importe() && normal.escala() == null) {
+                normal = otra;
+            }
+        }
         Aplicacion enPromocion = aplicar(importeLista, cantidad, promocion);
         return enPromocion.escala() != null && enPromocion.importe() <= normal.importe() ? enPromocion : normal;
     }

@@ -244,16 +244,26 @@ public class VentaService {
             List<Tarifa.Cotizacion> cotizaciones = new ArrayList<>();
             List<Escalas.Cobro> cobros = new ArrayList<>();
             BigDecimal articulos = BigDecimal.ZERO;
+            Map<String, Long> totalesLista = new HashMap<>();
             for (Renglon r : renglones) {
                 Producto p = r.producto();
-                List<LoteRepository.Lote> lotesProducto = lotesPorProducto.computeIfAbsent(p.productoId(),
-                        id -> consultarLotes(c, id, sucursalId));
-                PreciosLote.Tramos tramos = PreciosLote.de(lotesProducto, precios, p.id());
+                PreciosLote.Tramos tramos = PreciosLote.de(lotesPorProducto.computeIfAbsent(p.productoId(),
+                        id -> consultarLotes(c, id, sucursalId)), precios, p.id());
                 if (tramos == null) {
                     throw new IllegalStateException(p.nombre() + " no tiene precio en esta sucursal.");
                 }
+                Tarifa.Cotizacion cot = Tarifa.cotizar(tramos.tramos(), tramos.extra(), p.factor(), consumido,
+                        p.unidad().normalizar(r.cantidad()));
+                cotizaciones.add(cot);
+                totalesLista.merge(p.productoId(), cot.totalCentavos(), Long::sum);
+            }
+            for (int i = 0; i < renglones.size(); i++) {
+                Renglon r = renglones.get(i);
+                Producto p = r.producto();
+                List<LoteRepository.Lote> lotesProducto = lotesPorProducto.get(p.productoId());
+                PreciosLote.Tramos tramos = PreciosLote.de(lotesProducto, precios, p.id());
                 BigDecimal cantidad = p.unidad().normalizar(r.cantidad());
-                Tarifa.Cotizacion cot = Tarifa.cotizar(tramos.tramos(), tramos.extra(), p.factor(), consumido, cantidad);
+                Tarifa.Cotizacion cot = cotizaciones.get(i);
                 // Precio de caja automático con los precios de la base, igual que en el carrito.
                 List<PrecioCaja.Caja> cajas = cajasDe(c, p, lotesProducto, precios);
                 Map<String, Long> precioPieza = new HashMap<>();
@@ -263,10 +273,10 @@ public class VentaService {
                         : PrecioCaja.aplicar(p.factor(), precioPieza, cajas, cot.partes(), cot.totalCentavos());
                 List<Escala> suyas = Escalas.deArticulo(escalas.getOrDefault(p.productoId(), List.of()), p.id(),
                         sucursalId);
-                Escala escala = Escalas.aplicable(suyas, hoy, totalesBase.get(p.productoId()));
-                Escalas.Aplicacion aplicacion = Escalas.conCajas(cot.totalCentavos(), caja, cantidad, escala,
+                List<Escala> alcanzadas = Escalas.alcanzadas(suyas, hoy, totalesBase.get(p.productoId()),
+                        totalesLista.get(p.productoId()));
+                Escalas.Aplicacion aplicacion = Escalas.conCajas(cot.totalCentavos(), caja, cantidad, alcanzadas,
                         Escalas.promocion(suyas, hoy));
-                cotizaciones.add(cot);
                 cobros.add(new Escalas.Cobro(p.productoId(), cajas.isEmpty() ? null : new PrecioCaja.Renglon(p.factor(),
                         precioPieza, cajas, cot.partes(), aplicacion.importe()), aplicacion, caja.detalle()));
                 articulos = articulos.add(p.unidad().esGranel() ? BigDecimal.ONE : r.cantidad());

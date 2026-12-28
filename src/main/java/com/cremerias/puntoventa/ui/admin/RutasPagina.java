@@ -705,22 +705,22 @@ public class RutasPagina extends Pagina {
             tabla = new TablaDatos<>(Diseno.Densidad.AMPLIA);
             tabla.setClave(Pedido::id);
             tabla.dosLineas("Pedido", Pedido::folio, p -> fechaHora(p.fecha())).ancho(170);
-            tabla.dosLineas("Sucursal", Pedido::sucursal, p -> Texto.plural(p.productos(), "producto", "productos"))
+            tabla.dosLineas("Para", Pedido::para, p -> Texto.plural(p.productos(), "producto", "productos"))
                     .flexible(160);
             tabla.texto("Lo lleva", p -> p.ruta() == null ? "Aún en el almacén" : p.ruta()).flexible(140);
             tabla.etiqueta("Estado", Pedido::estado, v -> v, v -> v.contains("diferencias") ? Etiqueta.Tono.PELIGRO
-                    : v.startsWith("Recibido") ? Etiqueta.Tono.EXITO
+                    : v.startsWith("Recibido") || v.startsWith("Ya la") ? Etiqueta.Tono.EXITO
                     : v.startsWith("En camino") ? Etiqueta.Tono.INFO
                     : v.startsWith("En el almacén") ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.AVISO).ancho(200);
             tabla.nodo("", this::boton).ancho(150).minimo(150);
-            tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", "No hay pedidos a sucursales.",
-                    "Cuando el almacén surta una sucursal desde la caja, aparecerá aquí."));
+            tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", "No hay entregas.",
+                    "Cuando el almacén surta una sucursal o un camión desde la caja, aparecerá aquí."));
             tabla.setSinResultados(EstadoVacio.sinResultados("Ningún pedido coincide.", barra::limpiar));
             VBox panel = Ui.panelTabla(barra, tabla);
             VBox.setVgrow(panel, Priority.ALWAYS);
             nodo = new VBox(Diseno.ESPACIO_M,
-                    Formulario.nota("mdi2i-information-outline", "Pedidos que preparó el almacén para las sucursales: "
-                            + "qué camión los lleva (el chofer escanea su QR) y si la sucursal ya los recibió.", "info"),
+                    Formulario.nota("mdi2i-information-outline", "Lo que preparó el almacén para las sucursales y "
+                            + "para vender en los camiones: quién lo lleva, si el chofer ya lo contó y si la sucursal ya lo recibió.", "info"),
                     resumen, panel);
             return nodo;
         }
@@ -746,8 +746,8 @@ public class RutasPagina extends Pagina {
 
         private void filtrar() {
             String t = barra.busqueda();
-            tabla.setFiltro(p -> Texto.contiene(t, p.folio(), p.sucursal(), p.ruta()));
-            barra.setResultados(Texto.plural(tabla.mostrados(), "pedido", "pedidos"));
+            tabla.setFiltro(p -> Texto.contiene(t, p.folio(), p.para(), p.ruta()));
+            barra.setResultados(Texto.plural(tabla.mostrados(), "entrega", "entregas"));
         }
 
         /** Solo lo que toca hacer con ese pedido; si no hay nada, no sale botón. */
@@ -773,13 +773,14 @@ public class RutasPagina extends Pagina {
 
         /** El chofer no sale con diferencias hasta que aquí se le diga que sí. */
         private void contestar(Pedido p) {
-            Dialogo d = new Dialogo("¿Sale así?", p.folio() + " · " + p.sucursal() + " · " + p.carga().chofer(),
+            Dialogo d = new Dialogo("¿Sale así?", p.folio() + " · " + p.para() + " · " + p.carga().chofer(),
                     "mdi2t-truck-check-outline", Dialogo.Tono.ADVERTENCIA);
             d.setPrefWidth(560);
             TextField nota = new TextField();
             nota.setPromptText("Ej. Falta uno, búscalo en el refrigerador");
             d.setContenido(loDistinto(p.carga()), Formulario.nota("mdi2i-information-outline",
-                            "Si sale así, lo que no lleva se queda en el almacén. Cuando la tienda reciba, lo aclaras en «Surtir sucursales».",
+                            p.paraVender() ? "Si sale así, al camión solo se le cuenta lo que lleva. Lo que falta lo aclaras en «Surtir sucursales»."
+                                    : "Si sale así, lo que no lleva se queda en el almacén. Cuando la tienda reciba, lo aclaras en «Surtir sucursales».",
                             "info"), Formulario.opcional("Dile algo al chofer", nota));
             d.agregarBoton("Cerrar", null, d::cancelar, "flat");
             d.separarBotones();
@@ -804,7 +805,7 @@ public class RutasPagina extends Pagina {
         }
 
         private void verCarga(Pedido p) {
-            Dialogo d = new Dialogo("Lo que lleva distinto", p.folio() + " · " + p.sucursal() + " · " + p.carga().chofer(),
+            Dialogo d = new Dialogo("Lo que lleva distinto", p.folio() + " · " + p.para() + " · " + p.carga().chofer(),
                     "mdi2t-truck-outline", Dialogo.Tono.INFO);
             d.setPrefWidth(520);
             d.setContenido(loDistinto(p.carga()));

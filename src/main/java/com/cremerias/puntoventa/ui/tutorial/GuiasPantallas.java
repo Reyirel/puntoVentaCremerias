@@ -200,7 +200,10 @@ public final class GuiasPantallas {
                                             + "solo; en todas las sucursales o en una, y desde la fecha que digas."),
                             p("mdi2p-package-variant-closed", "«Mayoreo»",
                                     "Para cobrar más barato cuando compran mucho: en esa pestaña, «Nuevo precio de "
-                                            + "mayoreo» pide desde qué cantidad aplica, el precio y hasta qué fecha."),
+                                            + "mayoreo» pide desde cuándo aplica, el precio y hasta qué fecha."),
+                            p("mdi2c-cash-multiple", "«Por cantidad» o «Por importe»",
+                                    "Por cantidad: desde 6 piezas. Por importe: desde $500 de ese producto, a precio normal. "
+                                            + "Puedes poner los dos: la caja cobra el que salga más barato, nunca los dos."),
                             p("mdi2t-tag-heart-outline", "«Promociones»",
                                     "Baja el precio de un producto por unos días. La caja lo cobra sola y al terminar vuelve "
                                             + "a su precio normal."),
@@ -469,8 +472,8 @@ public final class GuiasPantallas {
                                     "Si un teléfono mandó algo que la nube no pudo registrar, aparece aquí con qué hacer. "
                                             + "Corrige lo que dice y pulsa «Reintentar»."),
                             p("mdi2s-storefront-outline", "«Entregas»",
-                                    "Los surtidos a sucursales: si siguen en el almacén, van en camino o ya llegaron. Si al "
-                                            + "chofer no le cuadra su carga (hasta 20 g no cuentan), no sale hasta que pulses «Contestar». Si no lo pudo "
+                                    "Lo que va a cada sucursal y lo que cada camión lleva para vender. Si al chofer no le "
+                                            + "cuadra (hasta 20 g no cuentan), no sale hasta que pulses «Contestar». Si no lo pudo "
                                             + "entregar y ya lo trajo, pulsa «Ya regresó»."),
                             p("mdi2m-map-marker-path", "«Rutas»",
                                     "Da de alta cada ruta con su prefijo de folios y su camión. Con el celular de su renglón "

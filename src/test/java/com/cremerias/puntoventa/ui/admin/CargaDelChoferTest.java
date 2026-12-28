@@ -56,4 +56,17 @@ class CargaDelChoferTest {
         assertEquals("No se entregó", p.estado());
         assertEquals("Estaba cerrado", p.noSeEntrego());
     }
+
+    @Test
+    void loQueLlevaParaVenderLoRecibeElChoferAlContarlo() throws Exception {
+        String vender = RUTA + ",\"para_vender\":true";
+        RutasDatos.Pedido sin = pedido(vender + ",\"carga\":null,\"fallo\":null");
+        assertEquals("Falta que la cuente", sin.estado());
+        assertEquals("Para vender en el camión", sin.para());
+        assertEquals("Espera tu permiso", pedido(vender + carga("POR_AUTORIZAR", "")).estado());
+        String contada = vender + carga("AUTORIZADA", "") + ",\"recibido_en\":\"2026-12-27T10:00:00+00:00\"";
+        assertEquals("Ya la contó", pedido(contada).estado());
+        assertEquals("Contada con diferencias", pedido(contada + ",\"con_diferencia\":true").estado());
+        assertEquals("Centro", pedido(RUTA).para());
+    }
 }

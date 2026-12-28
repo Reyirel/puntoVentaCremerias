@@ -166,3 +166,12 @@ Al escanear el QR de un pedido, el teléfono pide contar cada producto (escanean
 - `ruta_pedidos_por_entregar` y `ruta_pedidos_panel` traen además `carga` y `fallo`. Sin la migración esos campos no vienen y las apps trabajan como antes.
 - No mueve inventario: lo que faltó se descuenta cuando la tienda recibe; lo que regresa entra al cancelar el surtido.
 - En el teléfono, hasta 20 g de diferencia en lo pesado cuenta como completo.
+
+## El chofer cuenta lo que lleva para vender (migración 20270102090000)
+
+La carga del camión se cuenta igual que un pedido, con el mismo envío `CARGA_PEDIDO`.
+
+- `ruta_carga_para_vender(p_dias)`: las cargas del propio camión, con la misma forma que los pedidos y `para_vender: true`. Lo ya contado sigue saliendo 24 horas.
+- Contarla es recibirla: completa, o cuando el administrador dice que sí, queda la recepción a nombre del chofer y se le cobra al camión solo lo que recibió.
+- Lo que faltó sale del camión y aparece en la caja, en «Lo que no cuadró».
+- Sin la migración, el teléfono enseña solo la lista de lo que mandó el almacén, como antes.

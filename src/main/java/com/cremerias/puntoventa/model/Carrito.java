@@ -104,7 +104,7 @@ public class Carrito {
     /**
      * Recalcula importes: los renglones consumen los lotes en orden, como se guardará la venta, y
      * el nivel de mayoreo se decide con la cantidad total de cada producto en la venta (en unidades
-     * base: una caja de 12 cuenta 12 piezas). Es el mismo cálculo que hace {@code VentaService}.
+     * base: una caja de 12 cuenta 12 piezas) o con lo que suma a precio normal. Es el mismo cálculo que hace {@code VentaService}.
      */
     private void recalcular() {
         long suma = 0;
@@ -117,16 +117,23 @@ public class Carrito {
         java.util.Map<String, BigDecimal> consumido = new java.util.HashMap<>();
         List<Tarifa.Cotizacion> cotizaciones = new java.util.ArrayList<>();
         List<Escalas.Cobro> cobros = new java.util.ArrayList<>();
+        java.util.Map<String, Long> totalesLista = new java.util.HashMap<>();
         for (LineaVenta linea : lineas) {
+            Tarifa.Cotizacion cot = linea.producto().cotizar(consumido, linea.getCantidad());
+            cotizaciones.add(cot);
+            totalesLista.merge(linea.producto().productoId(), cot.totalCentavos(), Long::sum);
+        }
+        for (int i = 0; i < lineas.size(); i++) {
+            LineaVenta linea = lineas.get(i);
             Producto p = linea.producto();
-            Tarifa.Cotizacion cot = p.cotizar(consumido, linea.getCantidad());
+            Tarifa.Cotizacion cot = cotizaciones.get(i);
             long lista = cot.totalCentavos();
             // Piezas sueltas que juntan una caja se cobran a precio de caja (si conviene).
             PrecioCaja.Resultado caja = PrecioCaja.aplicar(p, cot.partes(), lista);
-            Escala escala = Escalas.aplicable(p.escalas(), hoy, totalesBase.get(p.productoId()));
-            Escalas.Aplicacion aplicacion = Escalas.conCajas(lista, caja, linea.getCantidad(), escala,
+            List<Escala> alcanzadas = Escalas.alcanzadas(p.escalas(), hoy, totalesBase.get(p.productoId()),
+                    totalesLista.get(p.productoId()));
+            Escalas.Aplicacion aplicacion = Escalas.conCajas(lista, caja, linea.getCantidad(), alcanzadas,
                     Escalas.promocion(p.escalas(), hoy));
-            cotizaciones.add(cot);
             cobros.add(new Escalas.Cobro(p.productoId(), PrecioCaja.paraJuntar(p, cot.partes(), aplicacion.importe()),
                     aplicacion, caja.detalle()));
         }

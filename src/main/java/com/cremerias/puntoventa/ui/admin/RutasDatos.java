@@ -127,10 +127,11 @@ final class RutasDatos {
     /**
      * @param conRevision la nube ya sabe de la revisión de la carga
      * @param noSeEntrego por qué no se pudo dejar la última vez; nulo si no ha pasado
+     * @param paraVender  no va a una tienda: es lo que el camión lleva para vender
      */
     record Pedido(String id, String folio, Instant fecha, String sucursal, int productos, String ruta,
                   Instant recibido, boolean conDiferencia, String notas, boolean conRevision, Carga carga,
-                  String noSeEntrego) {
+                  String noSeEntrego, boolean paraVender) {
         boolean esperaPermiso() {
             return recibido == null && ruta != null && carga != null && carga.esperaPermiso();
         }
@@ -139,7 +140,14 @@ final class RutasDatos {
             return recibido == null && ruta != null && noSeEntrego != null;
         }
 
+        String para() {
+            return paraVender ? "Para vender en el camión" : sucursal;
+        }
+
         String estado() {
+            if (paraVender && recibido != null) {
+                return conDiferencia ? "Contada con diferencias" : "Ya la contó";
+            }
             if (recibido != null) {
                 return conDiferencia ? "Recibido con diferencias" : "Recibido";
             }
@@ -154,6 +162,9 @@ final class RutasDatos {
             }
             if (carga != null && "RECHAZADA".equals(carga.estado())) {
                 return "La está contando otra vez";
+            }
+            if (paraVender) {
+                return "Falta que la cuente";
             }
             return conRevision && carga == null ? "Sin revisar la carga" : "En camino";
         }
@@ -375,7 +386,7 @@ final class RutasDatos {
         }
         return new Pedido(texto(f, "id"), texto(f, "folio"), instante(f, "fecha"), texto(f, "sucursal"),
                 entero(f, "productos"), texto(f, "ruta"), instante(f, "recibido_en"), si(f, "con_diferencia"),
-                texto(f, "notas"), f.has("carga"), carga, texto(f, "fallo", "motivo"));
+                texto(f, "notas"), f.has("carga"), carga, texto(f, "fallo", "motivo"), si(f, "para_vender"));
     }
 
     private static VaDistinto vaDistinto(JsonNode d) {

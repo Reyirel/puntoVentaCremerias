@@ -336,7 +336,7 @@ public class PreciosService {
             bitacora.registrar(c, AccionBitacora.ESCALA_PRECIO_GUARDADA, quien, dispositivoId, "escalas_precio",
                     nueva.id(), producto.nombre() + ": " + (nueva.esPromocion() ? "promoción del " + EnPalabras.fecha(d.desde())
                             + " al " + EnPalabras.fecha(d.hasta()) : d.nivel().nombre() + " desde "
-                            + Cantidades.formatear(producto.unidad(), d.cantidadMinima())) + " · " + valor(nueva),
+                            + desde(nueva, producto.unidad())) + " · " + valor(nueva),
                     folio);
             return folio;
         });
@@ -362,9 +362,12 @@ public class PreciosService {
                 throw new IllegalArgumentException("Ese producto ya tiene una promoción en esos días (hasta el "
                         + EnPalabras.fecha(otra.vigenteHasta()) + "). Termínala primero.");
             }
-            if (otra.nivel() == nueva.nivel()) {
-                throw new IllegalArgumentException("Ya hay una escala de " + nueva.nivel().nombre().toLowerCase()
+            if (otra.nivel() == nueva.nivel() && otra.porImporte() == nueva.porImporte()) {
+                throw new IllegalArgumentException("Ya hay una escala de " + nueva.nivel().nombre().toLowerCase() + (nueva.porImporte() ? " por importe" : " por cantidad")
                         + " para ese alcance y fechas (folio " + otra.folio() + "). Desactívala primero.");
+            }
+            if (otra.porImporte() != nueva.porImporte()) {
+                continue; // cantidad y dinero no se comparan: en la caja gana el más barato
             }
             Escala mayoreo = nueva.nivel() == Escala.Nivel.MAYOREO ? nueva : otra;
             Escala superMayoreo = nueva.nivel() == Escala.Nivel.SUPER_MAYOREO ? nueva : otra;
@@ -421,6 +424,8 @@ public class PreciosService {
             if (d.hasta() == null || d.hasta().isBefore(LocalDate.now())) {
                 throw new IllegalArgumentException("Una promoción necesita su último día, de hoy en adelante.");
             }
+        } else if (Escala.importeMinimo(d.cantidadMinima()) instanceof Long importe && importe > Escala.IMPORTE_MAXIMO) {
+            throw new IllegalArgumentException("Ese importe es demasiado grande. Revísalo.");
         } else if (d.cantidadMinima().compareTo(Escala.DESDE_LA_PRIMERA) <= 0) {
             throw new IllegalArgumentException("Para bajar el precio desde la primera pieza usa una promoción.");
         }
@@ -480,6 +485,12 @@ public class PreciosService {
     public static String vigencia(ReglaPrecio r) {
         return "desde el " + EnPalabras.fecha(r.vigenteDesde())
                 + (r.vigenteHasta() == null ? "" : " hasta el " + EnPalabras.fecha(r.vigenteHasta()));
+    }
+
+    /** «6 pzas» o «$500.00 de compra». */
+    public static String desde(Escala e, com.cremerias.puntoventa.model.Unidad unidad) {
+        return e.porImporte() ? Dinero.formatear(e.importeMinimoCentavos()) + " de compra"
+                : Cantidades.formatear(unidad, e.cantidadMinima());
     }
 
     public static String valor(Escala e) {
