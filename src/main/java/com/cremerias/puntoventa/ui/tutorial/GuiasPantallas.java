@@ -177,7 +177,7 @@ public final class GuiasPantallas {
                                             + "o «Marca» para ponerles la misma a todos. Si te equivocas, pulsa "
                                             + "«Deshacer» en el aviso."),
                             p("mdi2c-calendar-range", "De temporada, o si pierde peso",
-                                    "Al editarlo, en «Más opciones». De temporada: di desde y hasta cuándo; al terminar se deshabilita solo. «Sujeto a merma» descuenta los gramos que se pierden cada vez que se vende."),
+                                    "Al editarlo, en «Más opciones». De temporada: di desde y hasta cuándo: se vende, se pide y se deshabilita solo. Antes de que empiece ya lo puedes comprar y surtir. «Sujeto a merma» descuenta los gramos que se pierden cada vez que se vende."),
                             p("mdi2h-history", "«Su historia»",
                                     "En el menú ⋯ de un producto, «Su historia» enseña todo lo que entró y "
                                             + "salió (compras, surtidos, ventas, ajustes), con cuánto había antes "

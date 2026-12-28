@@ -40,9 +40,9 @@ public final class LecturaCodigo {
     private LecturaCodigo() {
     }
 
-    /** Al vender, recibir o surtir: lo deshabilitado no se reconoce. */
+    /** Al recibir o surtir: lo deshabilitado no se reconoce; lo de una temporada que viene, sí. */
     public static Optional<Lectura> interpretar(String texto, List<ProductoCatalogo> productos) {
-        return buscar(texto, productos.stream().filter(ProductoCatalogo::activo).toList());
+        return buscar(texto, productos.stream().filter(ProductoCatalogo::sePuedeSurtir).toList());
     }
 
     /** Al contar: también lo deshabilitado que quedó en el estante, si ningún activo tiene ese código. */

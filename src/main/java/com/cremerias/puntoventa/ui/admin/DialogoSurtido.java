@@ -240,7 +240,7 @@ final class DialogoSurtido {
      */
     static void loComprado(AdminContexto a, Map<String, BigDecimal> comprado, Runnable alTerminar) {
         Cargador.ejecutar(() -> a.admin().almacen().existencias().stream()
-                .filter(e -> comprado.containsKey(e.producto().id()) && e.producto().activo() && e.existencia().signum() > 0)
+                .filter(e -> comprado.containsKey(e.producto().id()) && e.producto().sePuedeSurtir() && e.existencia().signum() > 0)
                 .toList(), hay -> {
             List<Sucursal> destinos = a.admin().sucursales().activas();
             boolean unica = destinos.size() == 1;
@@ -270,7 +270,7 @@ final class DialogoSurtido {
         String sucursalId = ordenes.getFirst().sucursalId();
         Cargador.ejecutar(() -> {
             Map<String, ProductoCatalogo> activos = new HashMap<>();
-            a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).forEach(p -> activos.put(p.id(), p));
+            a.admin().productos().listar().stream().filter(ProductoCatalogo::sePuedeSurtir).forEach(p -> activos.put(p.id(), p));
             Map<String, BigDecimal> enAlmacen = new HashMap<>();
             for (OrdenRepository.Orden o : ordenes) {
                 enAlmacen.put(o.productoId(), a.admin().almacen().paraSurtir(o.productoId()));
@@ -372,7 +372,7 @@ final class DialogoSurtido {
      */
     static void repetir(AdminContexto a, SurtidoService.Resumen anterior, Runnable alTerminar) {
         java.util.Map<String, ProductoCatalogo> activos = new java.util.HashMap<>();
-        a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).forEach(p -> activos.put(p.id(), p));
+        a.admin().productos().listar().stream().filter(ProductoCatalogo::sePuedeSurtir).forEach(p -> activos.put(p.id(), p));
         List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> iniciales = new ArrayList<>();
         int fuera = 0;
         for (SurtidoService.CantidadSurtida c : a.admin().surtidos().cantidades(anterior.id())) {
@@ -429,7 +429,7 @@ final class DialogoSurtido {
         Formulario.Campo campoPago = Formulario.campo("Forma de pago", pago);
         campoPago.setMaxWidth(Region.USE_PREF_SIZE);
 
-        List<ProductoCatalogo> productos = a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList();
+        List<ProductoCatalogo> productos = a.admin().productos().listar().stream().filter(ProductoCatalogo::sePuedeSurtir).toList();
         ComboBox<ProductoCatalogo> selector = SelectorProducto.crear(productos);
         selector.setPrefWidth(380);
         selector.setId("surtido-producto");

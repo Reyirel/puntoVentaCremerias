@@ -1,6 +1,7 @@
 package com.cremerias.puntoventa.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -33,6 +34,16 @@ public record ProductoCatalogo(
      */
     public BigDecimal gramajeNeto() {
         return gramajeGramos == null ? BigDecimal.ZERO : gramajeGramos;
+    }
+
+    /** De temporada y todavía no empieza: no se vende ni se pide solo, pero ya se puede comprar y mandar a las tiendas. */
+    public boolean porEmpezar(LocalDate hoy) {
+        return !activo && disponibilidad == Disponibilidad.TEMPORADA && temporada != null && hoy.isBefore(temporada.desde());
+    }
+
+    /** Si se puede comprar y surtir: lo que se vende y lo de una temporada que viene. */
+    public boolean sePuedeSurtir() {
+        return activo || porEmpezar(LocalDate.now());
     }
 
     public Presentacion principal() {

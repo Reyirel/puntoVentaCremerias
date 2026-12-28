@@ -347,7 +347,9 @@ public class ProductosPagina extends Pagina {
     private Node estado(ProductoCatalogo p) {
         FlowPane f = new FlowPane(4, 4);
         f.setAlignment(Pos.CENTER_LEFT);
-        f.getChildren().add(p.activo() ? Etiqueta.de("Activo", Etiqueta.Tono.EXITO) : Etiqueta.de("Deshabilitado", Etiqueta.Tono.NEUTRO));
+        f.getChildren().add(p.activo() ? Etiqueta.de("Activo", Etiqueta.Tono.EXITO)
+                : p.porEmpezar(LocalDate.now()) ? Etiqueta.de("Empieza el " + FECHA.format(p.temporada().desde()), Etiqueta.Tono.INFO)
+                : Etiqueta.de("Deshabilitado", Etiqueta.Tono.NEUTRO));
         if (p.disponibilidad() != Disponibilidad.REGULAR) {
             Label tipo = Etiqueta.simple(p.disponibilidad() == Disponibilidad.TEMPORADA ? "Temporada" : "Edición especial",
                     p.disponibilidad() == Disponibilidad.TEMPORADA ? Etiqueta.Tono.INFO : Etiqueta.Tono.ACENTO);
@@ -389,7 +391,9 @@ public class ProductosPagina extends Pagina {
     private void mostrarDetalle(ProductoCatalogo p) {
         detalle.setTitulo(p.nombre(), marcaCategoria(p));
         List<Node> etiquetas = new ArrayList<>();
-        etiquetas.add(p.activo() ? Etiqueta.de("Activo", Etiqueta.Tono.EXITO) : Etiqueta.de("Deshabilitado", Etiqueta.Tono.NEUTRO));
+        etiquetas.add(p.activo() ? Etiqueta.de("Activo", Etiqueta.Tono.EXITO)
+                : p.porEmpezar(LocalDate.now()) ? Etiqueta.de("Empieza el " + FECHA.format(p.temporada().desde()), Etiqueta.Tono.INFO)
+                : Etiqueta.de("Deshabilitado", Etiqueta.Tono.NEUTRO));
         if (p.disponibilidad() != Disponibilidad.REGULAR) {
             etiquetas.add(Etiqueta.simple(p.disponibilidad().nombre(),
                     p.disponibilidad() == Disponibilidad.TEMPORADA ? Etiqueta.Tono.INFO : Etiqueta.Tono.ACENTO));

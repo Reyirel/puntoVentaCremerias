@@ -237,6 +237,16 @@ public class LimitesService {
         });
     }
 
+    /**
+     * Revisa todos los mínimos de una tienda sin que nadie haya vendido nada: algo caducó en la noche o empezó una
+     * temporada. Se puede repetir: lo que ya está pedido no se pide otra vez.
+     *
+     * @return cuántos pedidos nuevos salieron
+     */
+    public int revisarMinimos(String sucursalId) {
+        return database.enTransaccion(c -> reabastecimiento.revisarSucursal(c, sucursalId, null, dispositivoId));
+    }
+
     public Guardado guardar(Sucursal sucursal, List<Cambio> cambios, Usuario quien) {
         return database.enTransaccion(c -> guardar(c, sucursal, cambios, quien));
     }

@@ -78,7 +78,7 @@ public class OrdenRepository {
         }
     }
 
-    /** Lo último que pidió se rechazó y desde entonces ni ha salido nada ni se cambió su mínimo: no se vuelve a pedir. */
+    /** Lo último que pidió se rechazó y desde entonces ni ha salido nada, ni se cambió su mínimo, ni empezó otra temporada: no se vuelve a pedir. */
     public boolean sigueRechazado(Connection c, String sucursalId, String productoId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT o.estado = 'RECHAZADA'
@@ -86,6 +86,8 @@ public class OrdenRepository {
                                    AND l.producto_id = o.producto_id AND l.actualizado_en >= o.resuelto_en)
                    AND NOT EXISTS (SELECT 1 FROM movimientos_inventario m WHERE m.producto_id = o.producto_id
                                    AND m.sucursal_id = o.sucursal_id AND m.cantidad < 0 AND m.fecha >= o.resuelto_en)
+                   AND NOT EXISTS (SELECT 1 FROM productos p WHERE p.id = o.producto_id AND p.disponibilidad = 'TEMPORADA'
+                                   AND p.temporada_desde > date(o.resuelto_en, 'localtime'))
                 FROM ordenes_reabastecimiento o WHERE o.sucursal_id = ? AND o.producto_id = ?
                 ORDER BY o.creado_en DESC, o.rowid DESC LIMIT 1""")) {
             ps.setString(1, sucursalId);

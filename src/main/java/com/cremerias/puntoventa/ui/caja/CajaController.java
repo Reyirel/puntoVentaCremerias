@@ -171,6 +171,7 @@ public class CajaController {
     @FXML private Label avisoOfertarTitulo;
 
     /** Revisa cada 30 s los productos que llevan su plazo sin venderse (solo con la caja en pantalla). */
+    private volatile Long diaRevisadoEn;
     private final Timeline revisionSinVenta = new Timeline(new KeyFrame(Duration.seconds(30), e -> revisarSinVenta()));
     private List<SinVentaService.SinVenta> sinVenta = List.of();
     private final com.cremerias.puntoventa.ui.componentes.Cargador cargaSinVenta = new com.cremerias.puntoventa.ui.componentes.Cargador();
@@ -1940,8 +1941,31 @@ public class CajaController {
         if (sucursal == null) {
             return;
         }
-        cargaSinVenta.cargar(() -> ctx.sinVenta().pendientes(sesion.usuario().rol(), sucursal), this::mostrarSinVenta,
+        cargaSinVenta.cargar(() -> {
+            revisarElDia(sucursal);
+            return ctx.sinVenta().pendientes(sesion.usuario().rol(), sucursal);
+        }, this::mostrarSinVenta,
                 e -> log.warn("No se pudieron revisar los productos sin venta", e));
+    }
+
+    /**
+     * Al abrir la caja y cada hora: empieza o termina las temporadas y pide lo que llegó a su mínimo sin que se vendiera
+     * nada (caducó en la noche, o la temporada empezó con la tienda en cero).
+     */
+    private void revisarElDia(String sucursal) {
+        long ahora = System.nanoTime();
+        if (diaRevisadoEn != null && ahora - diaRevisadoEn < java.util.concurrent.TimeUnit.HOURS.toNanos(1)) {
+            return;
+        }
+        diaRevisadoEn = ahora;
+        try {
+            if (ctx.admin().productos().revisarTemporadas() > 0) {
+                Platform.runLater(() -> ctx.catalogo().recargar());
+            }
+            ctx.admin().limites().revisarMinimos(sucursal);
+        } catch (RuntimeException e) {
+            log.warn("No se pudieron revisar las temporadas y los mínimos", e);
+        }
     }
 
     /** Pone la tarjeta al día y resalta los que acaban de cumplir su plazo. */

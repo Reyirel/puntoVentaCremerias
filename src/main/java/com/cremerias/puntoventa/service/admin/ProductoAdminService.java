@@ -114,7 +114,7 @@ public class ProductoAdminService {
             boolean nuevo = d.id() == null;
             String id = nuevo ? idSiEsNuevo : d.id();
             BigDecimal gramaje = d.gramajeGramos();
-            boolean eraDeTemporada = !nuevo && hay(c, "SELECT 1 FROM productos WHERE id = ? AND disponibilidad = 'TEMPORADA'", id);
+            LocalDate empezaba = nuevo ? null : empiezaTemporada(c, id);
             if (nuevo) {
                 productos.insertar(c, id, d.nombre().strip(), categoriaId, marca, clave, codigoInventario, d.unidad(),
                         d.sujetoMerma(), d.disponibilidad(), gramaje, BigDecimal.ZERO);
@@ -126,8 +126,10 @@ public class ProductoAdminService {
             Temporada temporada = d.disponibilidad() == Disponibilidad.TEMPORADA ? d.temporada() : null;
             productos.guardarTemporada(c, id, temporada);
             if (temporada != null) {
-                productos.cambiarActivo(c, id, temporada.vigente(LocalDate.now(reloj)));
-            } else if (eraDeTemporada) {
+                // Lo que alguien deshabilitó a mano se queda así aunque se le cambie otra cosa.
+                productos.cambiarActivo(c, id, temporada.vigente(LocalDate.now(reloj))
+                        && !loApagoAlguien(c, id, temporada.desde()));
+            } else if (empezaba != null && !loApagoAlguien(c, id, empezaba)) {
                 // Dejó de ser de temporada: ya se vende siempre. Al editar uno deshabilitado a mano, se queda así.
                 productos.cambiarActivo(c, id, true);
             }
@@ -361,6 +363,17 @@ public class ProductoAdminService {
             }
             return cambios;
         });
+    }
+
+    /** Cuándo empieza su temporada guardada, o {@code null} si no es de temporada. */
+    private static LocalDate empiezaTemporada(java.sql.Connection c, String id) throws java.sql.SQLException {
+        try (java.sql.PreparedStatement ps = c.prepareStatement(
+                "SELECT temporada_desde FROM productos WHERE id = ? AND disponibilidad = 'TEMPORADA'")) {
+            ps.setString(1, id);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getString(1) != null ? LocalDate.parse(rs.getString(1)) : null;
+            }
+        }
     }
 
     /** Lo deshabilitó una persona en plena temporada: se queda así hasta que alguien lo habilite o empiece otra. */

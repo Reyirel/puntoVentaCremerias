@@ -373,7 +373,7 @@ public class CompraService {
             throw new IllegalArgumentException("Elige el producto de cada línea.");
         }
         String nombre = l.producto().nombre();
-        if (!l.producto().activo()) {
+        if (!l.producto().sePuedeSurtir()) {
             throw new IllegalArgumentException(nombre + " no está activo.");
         }
         if (l.presentacion() != null && !l.presentacion().productoId().equals(l.producto().id())) {

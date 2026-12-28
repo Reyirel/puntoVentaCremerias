@@ -223,7 +223,7 @@ final class DialogoCompra {
         HBox cabecera = Formulario.fila(campoProveedor, Formulario.opcional("Nota o factura", documento),
                 Formulario.campo("Fecha de la nota", fechaDocumento));
 
-        List<ProductoCatalogo> productos = a.admin().productos().listar().stream().filter(ProductoCatalogo::activo).toList();
+        List<ProductoCatalogo> productos = a.admin().productos().listar().stream().filter(ProductoCatalogo::sePuedeSurtir).toList();
         ComboBox<ProductoCatalogo> selector = SelectorProducto.crear(productos);
         selector.setPrefWidth(380);
         selector.setId("compra-producto");
@@ -444,7 +444,7 @@ final class DialogoCompra {
             // Lo que se escribió sin encontrarlo ya es su nombre (o su código de barras).
             DialogoProducto.nuevoSinSalir(a, selector.getValue() == null ? selector.getEditor().getText() : null, () -> {
                 List<ProductoCatalogo> yaEstaban = SelectorProducto.todos(selector);
-                a.admin().productos().listar().stream().filter(ProductoCatalogo::activo)
+                a.admin().productos().listar().stream().filter(ProductoCatalogo::sePuedeSurtir)
                         .filter(n -> yaEstaban.stream().noneMatch(v -> v.id().equals(n.id())))
                         .findFirst().ifPresent(n -> SelectorProducto.agregarYElegir(selector, n));
             });
@@ -800,7 +800,7 @@ final class DialogoCompra {
             }
         });
         nuevo.setOnAction(e -> DialogoProducto.nuevoSinSalir(a, c.descripcion(), () ->
-                a.admin().productos().listar().stream().filter(ProductoCatalogo::activo)
+                a.admin().productos().listar().stream().filter(ProductoCatalogo::sePuedeSurtir)
                         .filter(n -> productos.stream().noneMatch(v -> v.id().equals(n.id()))).findFirst().ifPresent(n -> {
                             productos.add(n);
                             alDecidir.accept(n, fila);

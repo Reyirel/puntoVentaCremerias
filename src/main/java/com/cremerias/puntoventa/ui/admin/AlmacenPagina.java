@@ -53,7 +53,7 @@ public class AlmacenPagina extends Pagina {
     /** Lo que se señala en la columna de estado (solo excepciones; lo normal va sin etiqueta). */
     private enum Situacion {
         AGOTADO("Agotado", Etiqueta.Tono.PELIGRO), DESHABILITADO("Deshabilitado", Etiqueta.Tono.NEUTRO),
-        NORMAL("Con existencia", Etiqueta.Tono.NEUTRO);
+        POR_EMPEZAR("Por empezar", Etiqueta.Tono.INFO), NORMAL("Con existencia", Etiqueta.Tono.NEUTRO);
 
         final String texto;
         final Etiqueta.Tono tono;
@@ -143,7 +143,7 @@ public class AlmacenPagina extends Pagina {
                 s -> s == Situacion.NORMAL ? null : s.texto, s -> s.tono).ancho(130);
         var columnaAcciones = tabla.acciones(
                 Accion.<AlmacenService.Existencia>boton("mdi2c-cart-arrow-down", "Comprar este producto",
-                        e -> DialogoCompra.abrir(a, e.producto(), this::cargar)).si(e -> e.producto().activo()),
+                        e -> DialogoCompra.abrir(a, e.producto(), this::cargar)).si(e -> e.producto().sePuedeSurtir()),
                 Accion.<AlmacenService.Existencia>boton("mdi2l-layers-outline", "Ver entradas", e -> lotes(e.producto())),
                 Accion.<AlmacenService.Existencia>menu("mdi2c-clipboard-edit-outline", e -> "Ajustar existencia",
                         e -> ajustar(e.producto())));
@@ -264,7 +264,7 @@ public class AlmacenPagina extends Pagina {
 
     private Situacion situacion(AlmacenService.Existencia e) {
         if (!e.producto().activo()) {
-            return Situacion.DESHABILITADO;
+            return e.producto().porEmpezar(java.time.LocalDate.now()) ? Situacion.POR_EMPEZAR : Situacion.DESHABILITADO;
         }
         return e.existencia().signum() <= 0 ? Situacion.AGOTADO : Situacion.NORMAL;
     }
@@ -313,7 +313,7 @@ public class AlmacenPagina extends Pagina {
 
         Button compra = Ui.principal("Comprar este producto", "mdi2c-cart-arrow-down");
         compra.setOnAction(x -> DialogoCompra.abrir(a, p, this::cargar));
-        compra.setDisable(!p.activo());
+        compra.setDisable(!p.sePuedeSurtir());
         Button verLotes = Ui.secundario("Ver entradas", "mdi2l-layers-outline");
         verLotes.setOnAction(x -> lotes(p));
         Button ajuste = Ui.boton("Ajustar", "mdi2c-clipboard-edit-outline", "flat");

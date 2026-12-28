@@ -21,6 +21,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -289,7 +290,8 @@ public final class SelectorProducto {
             }
             nombre.setText(p.nombre());
             String d = Stream.of(p.categoria(), p.clave() == null ? null : "Clave " + p.clave(),
-                            p.unidad() == Unidad.KG ? "a granel" : null)
+                            p.unidad() == Unidad.KG ? "a granel" : null,
+                            p.porEmpezar(LocalDate.now()) ? "empieza el " + Formatos.FECHA_CORTA.format(p.temporada().desde()) : null)
                     .filter(v -> v != null && !v.isBlank())
                     .collect(Collectors.joining(" · "));
             detalle.setText(d);
