@@ -100,6 +100,49 @@ public class PagoPersonalRepository {
         }
     }
 
+    /**
+     * Las comisiones ya pagadas de los periodos que terminaron en esas fechas, como en «Comisiones ganadas». Cuentan en la
+     * tienda de la comisión; si es de todas, en la que más vendió esa persona en el periodo, o en la suya.
+     */
+    public long comisionesPagadas(Connection c, String sucursalId, LocalDate desde, LocalDate hasta) throws SQLException {
+        String zona = java.time.ZoneId.systemDefault().getId();
+        long suma = 0;
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT p.usuario_id, p.periodo_inicio, p.periodo_fin, p.importe_centavos,
+                       COALESCE(r.sucursal_id, g.sucursal_id), u.sucursal_id
+                FROM pagos_personal p JOIN usuarios u ON u.id = p.usuario_id
+                LEFT JOIN reglas_comision r ON r.id = p.regla_id
+                LEFT JOIN comisiones_ganancia g ON g.id = p.regla_id
+                WHERE p.tipo = 'BONO' AND p.eliminado_en IS NULL AND p.periodo_fin >= ? AND p.periodo_fin <= ?""");
+             PreparedStatement vendio = c.prepareStatement("""
+                SELECT sucursal_id FROM ventas WHERE usuario_id = ? AND estado = 'COMPLETADA' AND fecha >= ? AND fecha < ?
+                GROUP BY sucursal_id ORDER BY SUM(total_centavos) DESC, sucursal_id LIMIT 1""")) {
+            ps.setString(1, desde.toString());
+            ps.setString(2, hasta.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String tienda = rs.getString(5);
+                    if (tienda == null) {
+                        vendio.setString(1, rs.getString(1));
+                        vendio.setString(2, medianoche(rs.getString(2), 0, zona));
+                        vendio.setString(3, medianoche(rs.getString(3), 1, zona));
+                        try (ResultSet v = vendio.executeQuery()) {
+                            tienda = v.next() ? v.getString(1) : rs.getString(6);
+                        }
+                    }
+                    if (sucursalId.equals(tienda)) {
+                        suma += rs.getLong(4);
+                    }
+                }
+            }
+        }
+        return suma;
+    }
+
+    private static String medianoche(String dia, int mas, String zona) {
+        return Tiempo.formatear(LocalDate.parse(dia).plusDays(mas).atStartOfDay(java.time.ZoneId.of(zona)).toInstant());
+    }
+
     /** Los bonos pagados cuyas fechas tocan ese rango. */
     public List<Bono> bonos(Connection c, LocalDate desde, LocalDate hasta) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""

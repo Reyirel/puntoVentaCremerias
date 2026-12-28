@@ -232,7 +232,7 @@ public final class GuiasTareas {
                     "Lo que queda después de pagar todo.", ADMIN,
                     "Si no anotas gastos y sueldos, va a parecer que ganaste más de lo que de verdad te queda.",
                     "Vendiste $100,000, la mercancía costó $70,000 y pagaste $20,000 de renta y sueldos: te quedan $10,000.",
-                    en("indicadores", "Lo que te queda", "Lo que te queda", "La venta, menos lo que costó, los gastos, los sueldos y lo que se perdió."),
+                    en("indicadores", "Lo que te queda", "Lo que te queda", "La venta, menos lo que costó, los gastos, los sueldos, las comisiones pagadas y lo que se perdió."),
                     en("quien-gana", "@tabla", "Quién lo ganó", "Cuánto es del almacén, de cada tienda y de cada ruta."),
                     en("comparar", "@tabla", "Mejor o peor que antes", "Contra el mes pasado o el año pasado, en dinero y en kilos."),
                     en("cierre", "@tabla", "Si va a alcanzar", "Calcula cómo va a terminar el mes si se sigue vendiendo igual.")),

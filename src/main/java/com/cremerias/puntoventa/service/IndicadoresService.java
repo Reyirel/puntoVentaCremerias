@@ -108,8 +108,8 @@ public class IndicadoresService {
     public record KpisResumen(List<Kpi> kpis, Optional<Double> avanceTotalPonderado) {
     }
 
-    /** Utilidad neta del periodo: bruta menos gastos, nómina y mermas valuadas al costo. Solo ADMINISTRADOR. */
-    public record UtilidadResumen(long gastosCentavos, long nominaCentavos, long mermasCentavos, long utilidadNeta,
+    /** Utilidad neta del periodo: bruta menos gastos, nómina, comisiones ya pagadas y mermas valuadas al costo. Solo ADMINISTRADOR. */
+    public record UtilidadResumen(long gastosCentavos, long nominaCentavos, long comisionesCentavos, long mermasCentavos, long utilidadNeta,
                                   double margenNetoPct) {
     }
 
@@ -131,6 +131,8 @@ public class IndicadoresService {
     private final Database database;
     private final String dispositivoId;
     private final IndicadoresRepository indicadores = new IndicadoresRepository();
+    private final com.cremerias.puntoventa.repository.PagoPersonalRepository pagos =
+            new com.cremerias.puntoventa.repository.PagoPersonalRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
     private final GastoService gastoService;
     private final NominaService nominaService;
@@ -320,7 +322,7 @@ public class IndicadoresService {
     }
 
     /**
-     * Utilidad neta del periodo: utilidad bruta − gastos − nómina − mermas (valuadas al costo PEPS,
+     * Utilidad neta del periodo: utilidad bruta − gastos − nómina − comisiones pagadas − mermas (valuadas al costo PEPS,
      * igual que el costo de venta). Solo el administrador: gastos y nómina son suyos en exclusiva.
      */
     public UtilidadResumen calcularUtilidad(Usuario quien, String sucursalId, LocalDate desde, LocalDate hasta) {
@@ -332,10 +334,11 @@ public class IndicadoresService {
 
         long gastosCentavos = gastoService.totalPeriodo(quien, sucursalId, desde, hasta);
         long nominaCentavos = nominaService.totalPeriodo(quien, sucursalId, desde, hasta);
+        long comisionesCentavos = database.con(c -> pagos.comisionesPagadas(c, sucursalId, desde, hasta));
         long mermasCentavos = database.con(c -> indicadores.mermasCentavos(c, sucursalId, periodo.inicio(), periodo.fin()));
-        long utilidadNeta = r.utilidadBruta() - gastosCentavos - nominaCentavos - mermasCentavos;
+        long utilidadNeta = r.utilidadBruta() - gastosCentavos - nominaCentavos - comisionesCentavos - mermasCentavos;
         double margenNetoPct = r.ventaNeta() == 0 ? 0 : utilidadNeta * 100.0 / r.ventaNeta();
-        return new UtilidadResumen(gastosCentavos, nominaCentavos, mermasCentavos, utilidadNeta, margenNetoPct);
+        return new UtilidadResumen(gastosCentavos, nominaCentavos, comisionesCentavos, mermasCentavos, utilidadNeta, margenNetoPct);
     }
 
     /**

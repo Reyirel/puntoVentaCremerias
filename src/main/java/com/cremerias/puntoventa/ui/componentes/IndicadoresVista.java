@@ -427,9 +427,15 @@ public class IndicadoresVista {
             grupoUtilidad.agregar("bruta", "Ganancia de lo vendido");
             grupoUtilidad.agregar("gastos", "Gastos del periodo");
             grupoUtilidad.agregar("nomina", "Nómina del periodo");
+            grupoUtilidad.agregar("comisiones", "Comisiones ya pagadas");
             grupoUtilidad.agregar("mermas", "Pérdidas (merma, caducado, dañado y faltante)");
-            grupoUtilidad.agregar("neta", "Lo que te queda (ya con gastos)");
+            grupoUtilidad.agregar("neta", "Lo que te queda");
             grupoUtilidad.agregar("margen", "Lo que te queda en %");
+            Label parcial = new Label("Solo resta lo que ya está anotado. Si falta capturar la renta, la luz o los sueldos, o pagar "
+                    + "comisiones, de verdad te queda menos.");
+            parcial.getStyleClass().add("campo-ayuda");
+            parcial.setWrapText(true);
+            grupoUtilidad.extra(parcial);
             grid.add(grupoUtilidad, 0, 1);
             grid.add(grupoInventario, 1, 1);
         }
@@ -474,7 +480,8 @@ public class IndicadoresVista {
         tablaConsolidado.dinero("Costo", IndicadoresService.ConsolidadoFila::costoVenta).ancho(120);
         tablaConsolidado.dinero("Ganancia", IndicadoresService.ConsolidadoFila::utilidadBruta).ancho(130);
         tablaConsolidado.dinero("Gastos", IndicadoresService.ConsolidadoFila::gastosCentavos).ancho(120);
-        tablaConsolidado.dinero("Te queda", IndicadoresService.ConsolidadoFila::utilidadNeta).ancho(130);
+        tablaConsolidado.dinero("Te queda", IndicadoresService.ConsolidadoFila::utilidadNeta).ancho(130)
+                .ayuda("La ganancia, menos gastos, nómina, comisiones ya pagadas y pérdidas.");
         tablaConsolidado.formato("Meta venta", f -> f.cumplimientoPct().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
                 .numero().ancho(110).ayuda("Avance de la meta de venta del mes (solo si el periodo es un mes).");
         tablaConsolidado.formato("Avance total", f -> f.avanceTotalPonderado().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
@@ -657,6 +664,7 @@ public class IndicadoresVista {
             grupoUtilidad.valor("bruta", Dinero.formatear(r.utilidadBruta()));
             grupoUtilidad.valor("gastos", "−" + Dinero.formatear(u.gastosCentavos()));
             grupoUtilidad.valor("nomina", "−" + Dinero.formatear(u.nominaCentavos()));
+            grupoUtilidad.valor("comisiones", "−" + Dinero.formatear(u.comisionesCentavos()));
             grupoUtilidad.valor("mermas", "−" + Dinero.formatear(u.mermasCentavos()));
             grupoUtilidad.valor("neta", Dinero.formatear(u.utilidadNeta()));
             grupoUtilidad.valor("margen", sinVentas ? "—" : porcentaje(u.margenNetoPct()));

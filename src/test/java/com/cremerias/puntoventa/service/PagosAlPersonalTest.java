@@ -111,6 +111,30 @@ class PagosAlPersonalTest extends EscenarioBase {
         assertEquals(40000, total);
     }
 
+    private long queda(String sucursalId, LocalDate desde, LocalDate hasta) {
+        return new IndicadoresService(db, dispositivo, admin.gastos(), admin.nomina(), admin.credito())
+                .calcularUtilidad(administrador, sucursalId, desde, hasta).utilidadNeta();
+    }
+
+    @Test
+    void loPagadoDeComisionesSeRestaDeLoQueQueda() {
+        long antes = queda(matriz.id(), lunes, domingo);
+        long enOtra = queda(almacen.id(), lunes, domingo);
+        regla(null, 1000, 50000, Periodo.SEMANAL);
+        assertEquals(antes, queda(matriz.id(), lunes, domingo), "todavía no se paga");
+        // Aunque después la cambien de tienda, cuenta donde vendió.
+        db.con(c -> c.createStatement().executeUpdate("UPDATE usuarios SET sucursal_id = '" + almacen.id() + "' WHERE id = '"
+                + cajero.usuario().id() + "'"));
+        admin.comisiones().pagar(semana(), administrador);
+        assertEquals(antes - 50000, queda(matriz.id(), lunes, domingo));
+        assertEquals(enOtra, queda(almacen.id(), lunes, domingo));
+        assertEquals(0, queda(matriz.id(), domingo.plusDays(1), domingo.plusDays(7)), "se cuenta en la semana que se ganó");
+        admin.comisiones().eliminar(laRegla(), administrador);
+        assertEquals(antes - 50000, queda(matriz.id(), lunes, domingo), "aunque borren la comisión");
+        admin.comisiones().quitarPagado(semana(), administrador);
+        assertEquals(antes, queda(matriz.id(), lunes, domingo));
+    }
+
     @Test
     void loQueVaCorriendoNoSePagaYSoloElAdministradorPaga() {
         db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '"

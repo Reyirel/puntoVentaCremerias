@@ -765,7 +765,7 @@ public final class GuiasPantallas {
                                             + "semana» para verlos de un clic. Al principio eliges qué sucursal ver."),
                             p("mdi2c-chart-line", "Las tarjetas de arriba",
                                     "Cuánto se vendió, cuánto se ganó (la venta menos lo que costó) y cómo vas contra la "
-                                            + "meta. Más abajo, «Lo que te queda» ya descuenta gastos, nómina y lo que se perdió (merma, caducado, dañado y faltante)."),
+                                            + "meta. Más abajo, «Lo que te queda» ya descuenta gastos, nómina, comisiones pagadas y lo que se perdió (merma, caducado, dañado y faltante)."),
                             p("mdi2t-target", "Pon la meta del mes",
                                     "Pulsa «Capturar meta» y escribe cuánto quieres vender. También puedes poner meta de "
                                             + "kilos, de artículos por ticket y de ganancia."),
