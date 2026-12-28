@@ -202,6 +202,7 @@ public final class RecorridosGuiados {
             Map.entry("comisiones", Map.of(
                     "Crear una comisión", Destino.ver(boton("Nueva comisión")),
                     "«Por ganancia»", Destino.ver(boton("Nueva comisión")),
+                    "«Cuánto les falta»", Destino.ver(texto("Cuánto les falta")),
                     "«Comisiones ganadas»", Destino.ver(texto("Comisiones ganadas")))),
             Map.entry("historial", Map.of(
                     "Busca", Destino.ver(indicacion("Buscar")),

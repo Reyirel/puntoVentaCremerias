@@ -24,7 +24,39 @@ public final class Escalas {
     public record Aplicacion(Escala.Nivel nivel, Escala escala, long importeLista, long importe) {
     }
 
+    /**
+     * Un renglón ya con su precio, listo para ver si junto con otros del mismo producto completa una caja.
+     *
+     * @param junta   nulo si no puede juntarse (a granel o con merma)
+     * @param detalle cómo se aplicó el precio de caja, o nulo
+     */
+    public record Cobro(String productoId, PrecioCaja.Renglon junta, Aplicacion aplicacion, String detalle) {
+    }
+
     private Escalas() {
+    }
+
+    /** Los mismos renglones, con precio de caja en los que juntos completan una y así salen más baratos. */
+    public static List<Cobro> juntando(List<Cobro> cobros) {
+        List<Cobro> lista = new java.util.ArrayList<>(cobros);
+        java.util.Map<String, List<Integer>> porProducto = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < cobros.size(); i++) {
+            if (cobros.get(i).junta() != null) {
+                porProducto.computeIfAbsent(cobros.get(i).productoId(), k -> new java.util.ArrayList<>()).add(i);
+            }
+        }
+        for (List<Integer> suyos : porProducto.values()) {
+            PrecioCaja.Junto junto = PrecioCaja.juntar(suyos.stream().map(i -> cobros.get(i).junta()).toList());
+            for (int k = 0; junto != null && k < suyos.size(); k++) {
+                Long importe = junto.importes().get(k);
+                if (importe != null) {
+                    Cobro c = cobros.get(suyos.get(k));
+                    lista.set(suyos.get(k), new Cobro(c.productoId(), c.junta(), new Aplicacion(Escala.Nivel.MENUDEO, null,
+                            c.aplicacion().importeLista(), importe), junto.detalle()));
+                }
+            }
+        }
+        return lista;
     }
 
     /** Escalas del producto que cubren esta presentación y sucursal. */

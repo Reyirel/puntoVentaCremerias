@@ -51,12 +51,22 @@ public final class PrecioCaja {
         if (pieza.unidad().esGranel() || pieza.mermaPct().signum() > 0 || pieza.cajas().isEmpty() || partes.isEmpty()) {
             return new Resultado(importe, null);
         }
-        Map<String, Long> precioPieza = new java.util.HashMap<>();
-        pieza.tramos().forEach(t -> precioPieza.put(t.loteId(), t.precioCentavos()));
-        if (pieza.tramoExtra() != null) {
-            precioPieza.putIfAbsent(pieza.tramoExtra().loteId(), pieza.tramoExtra().precioCentavos());
+        return aplicar(pieza.factor(), precios(pieza), pieza.cajas(), partes, importe);
+    }
+
+    private static Map<String, Long> precios(Producto p) {
+        Map<String, Long> precios = new java.util.HashMap<>();
+        p.tramos().forEach(t -> precios.put(t.loteId(), t.precioCentavos()));
+        if (p.tramoExtra() != null) {
+            precios.putIfAbsent(p.tramoExtra().loteId(), p.tramoExtra().precioCentavos());
         }
-        return aplicar(pieza.factor(), precioPieza, pieza.cajas(), partes, importe);
+        return precios;
+    }
+
+    /** El renglón listo para {@link #juntar}, o nulo si a granel, con merma o sin una caja más grande. */
+    static Renglon paraJuntar(Producto p, List<Tarifa.Parte> partes, long importe) {
+        return p.unidad().esGranel() || p.mermaPct().signum() > 0 || p.cajas().isEmpty() ? null
+                : new Renglon(p.factor(), precios(p), p.cajas(), partes, importe);
     }
 
     /** Cálculo puro: separa las cajas completas (de la más grande a la más chica) y cobra cada parte. */
@@ -126,6 +136,164 @@ public final class PrecioCaja {
     private static long cobrar(BigDecimal base, BigDecimal factor, long precio) {
         return base.divide(factor, 10, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(precio))
                 .setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    /**
+     * Un renglón por pieza de un producto, para juntarlo con los demás de la misma venta.
+     *
+     * @param factor        unidades base de su presentación (pieza = 1, paquete de 5 = 5)
+     * @param precioPorLote precio de su presentación en cada lote
+     * @param cajas         presentaciones mayores que la suya
+     * @param importe       lo que se cobraría sin juntarlo (con su mayoreo, promoción o caja propia)
+     */
+    public record Renglon(BigDecimal factor, Map<String, Long> precioPorLote, List<Caja> cajas,
+                          List<Tarifa.Parte> partes, long importe) {
+
+        private BigDecimal base() {
+            return partes.stream().map(Tarifa.Parte::cantidadBase).reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+    }
+
+    /** Lo que se cobra en cada renglón (nulo en el que no puso nada para la caja) y cómo se juntó. */
+    public record Junto(List<Long> importes, String detalle) {
+    }
+
+    /** Lo que un renglón pone para una caja. */
+    private record Aporte(Caja caja, BigDecimal base) {
+    }
+
+    /**
+     * Cinco sueltas y un paquete de 5 también hacen una caja de 10. Solo aplica si todo junto sale más barato que
+     * cobrar cada renglón por su lado; el descuento se reparte entre ellos, así que ninguno sube.
+     *
+     * @return nulo si no conviene o no se junta ninguna caja
+     */
+    public static Junto juntar(List<Renglon> renglones) {
+        if (renglones.size() < 2) {
+            return null;
+        }
+        // Dos maneras de llenar la caja: primero con los paquetes o primero con las sueltas. Se cobra la más barata.
+        Junto a = juntar(renglones, Comparator.comparing(i -> renglones.get(i).factor().negate()));
+        Junto b = juntar(renglones, Comparator.comparing(i -> renglones.get(i).factor()));
+        return a == null ? b : b == null || total(a, renglones) <= total(b, renglones) ? a : b;
+    }
+
+    private static long total(Junto junto, List<Renglon> renglones) {
+        long suma = 0;
+        for (int i = 0; i < renglones.size(); i++) {
+            Long importe = junto.importes().get(i);
+            suma += importe == null ? renglones.get(i).importe() : importe;
+        }
+        return suma;
+    }
+
+    private static Junto juntar(List<Renglon> renglones, Comparator<Integer> orden) {
+        Map<String, Caja> porId = new java.util.HashMap<>();
+        renglones.forEach(r -> r.cajas().forEach(c -> porId.putIfAbsent(c.presentacionId(), c)));
+        List<Caja> cajas = porId.values().stream()
+                .sorted(Comparator.comparing(Caja::factor).reversed().thenComparing(Caja::presentacionId)).toList();
+        BigDecimal[] queda = renglones.stream().map(Renglon::base).toArray(BigDecimal[]::new);
+        List<List<Aporte>> aportes = new ArrayList<>();
+        renglones.forEach(r -> aportes.add(new ArrayList<>()));
+        StringBuilder detalle = new StringBuilder();
+        for (Caja caja : cajas) {
+            List<Integer> menores = java.util.stream.IntStream.range(0, renglones.size()).boxed()
+                    .filter(i -> renglones.get(i).factor().compareTo(caja.factor()) < 0).sorted(orden).toList();
+            BigDecimal[] pone = new BigDecimal[renglones.size()];
+            java.util.Arrays.fill(pone, BigDecimal.ZERO);
+            BigDecimal deEsta = BigDecimal.ZERO;
+            while (llenar(caja, menores, renglones, queda, pone)) {
+                deEsta = deEsta.add(caja.factor());
+            }
+            if (deEsta.signum() > 0) {
+                menores.stream().filter(i -> pone[i].signum() > 0).forEach(i -> aportes.get(i).add(new Aporte(caja, pone[i])));
+                detalle.append(detalle.isEmpty() ? "" : " + ").append(Cantidades.entero(deEsta)).append(" pzas a precio de ")
+                        .append(caja.nombre());
+            }
+        }
+        long antes = 0;
+        int juntos = 0;
+        BigDecimal exacto = BigDecimal.ZERO;
+        for (int i = 0; i < renglones.size(); i++) {
+            if (aportes.get(i).isEmpty()) {
+                continue;
+            }
+            BigDecimal suyo = cobrar(renglones.get(i), aportes.get(i));
+            if (suyo == null) {
+                return null; // falta un precio en ese lote
+            }
+            juntos++;
+            antes += renglones.get(i).importe();
+            exacto = exacto.add(suyo);
+        }
+        long total = exacto.setScale(0, RoundingMode.HALF_UP).longValueExact();
+        if (juntos < 2 || total >= antes) {
+            return null;
+        }
+        // Se reparte según lo que costaba cada renglón; los centavos se redondean sobre lo acumulado para que cuadre.
+        List<Long> importes = new ArrayList<>();
+        long acumulado = 0;
+        long cobrado = 0;
+        for (int i = 0; i < renglones.size(); i++) {
+            if (aportes.get(i).isEmpty()) {
+                importes.add(null);
+                continue;
+            }
+            acumulado += renglones.get(i).importe();
+            long hasta = BigDecimal.valueOf(total).multiply(BigDecimal.valueOf(acumulado))
+                    .divide(BigDecimal.valueOf(antes), 0, RoundingMode.HALF_UP).longValueExact();
+            importes.add(hasta - cobrado);
+            cobrado = hasta;
+        }
+        return new Junto(java.util.Collections.unmodifiableList(importes), "Juntando los renglones: " + detalle);
+    }
+
+    /** Llena una caja más con unidades completas de cada renglón; si no se completa exacta, no toma nada. */
+    private static boolean llenar(Caja caja, List<Integer> menores, List<Renglon> renglones, BigDecimal[] queda,
+                                  BigDecimal[] pone) {
+        BigDecimal falta = caja.factor();
+        BigDecimal[] toma = new BigDecimal[queda.length];
+        for (int i : menores) {
+            BigDecimal factor = renglones.get(i).factor();
+            toma[i] = falta.min(queda[i]).divide(factor, 0, RoundingMode.DOWN).multiply(factor);
+            falta = falta.subtract(toma[i]);
+        }
+        if (falta.signum() != 0) {
+            return false;
+        }
+        for (int i : menores) {
+            queda[i] = queda[i].subtract(toma[i]);
+            pone[i] = pone[i].add(toma[i]);
+        }
+        return true;
+    }
+
+    /** Lo que cuesta un renglón sin redondear: lo que puso a precio de caja y el resto a su precio, lote por lote. */
+    private static BigDecimal cobrar(Renglon r, List<Aporte> aportes) {
+        BigDecimal suma = BigDecimal.ZERO;
+        int i = 0;
+        BigDecimal pendiente = aportes.getFirst().base();
+        for (Tarifa.Parte parte : r.partes()) {
+            BigDecimal porCobrar = parte.cantidadBase();
+            while (porCobrar.signum() > 0) {
+                Caja caja = i < aportes.size() ? aportes.get(i).caja() : null;
+                Long precio = (caja == null ? r.precioPorLote() : caja.precioPorLote()).get(parte.loteId());
+                if (precio == null) {
+                    return null;
+                }
+                BigDecimal toma = caja == null ? porCobrar : porCobrar.min(pendiente);
+                suma = suma.add(toma.multiply(BigDecimal.valueOf(precio))
+                        .divide(caja == null ? r.factor() : caja.factor(), 10, RoundingMode.HALF_UP));
+                porCobrar = porCobrar.subtract(toma);
+                if (caja != null) {
+                    pendiente = pendiente.subtract(toma);
+                    if (pendiente.signum() <= 0 && ++i < aportes.size()) {
+                        pendiente = aportes.get(i).base();
+                    }
+                }
+            }
+        }
+        return suma;
     }
 
     /** Formato corto de una cantidad entera de piezas. */

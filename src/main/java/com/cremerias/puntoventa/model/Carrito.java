@@ -115,6 +115,8 @@ public class Carrito {
         }
         java.time.LocalDate hoy = java.time.LocalDate.now();
         java.util.Map<String, BigDecimal> consumido = new java.util.HashMap<>();
+        List<Tarifa.Cotizacion> cotizaciones = new java.util.ArrayList<>();
+        List<Escalas.Cobro> cobros = new java.util.ArrayList<>();
         for (LineaVenta linea : lineas) {
             Producto p = linea.producto();
             Tarifa.Cotizacion cot = p.cotizar(consumido, linea.getCantidad());
@@ -122,8 +124,17 @@ public class Carrito {
             // Piezas sueltas que juntan una caja se cobran a precio de caja (si conviene).
             PrecioCaja.Resultado caja = PrecioCaja.aplicar(p, cot.partes(), lista);
             Escala escala = Escalas.aplicable(p.escalas(), hoy, totalesBase.get(p.productoId()));
-            linea.aplicar(Escalas.conCajas(lista, caja, linea.getCantidad(), escala, Escalas.promocion(p.escalas(), hoy)),
-                    caja.detalle(), porPrecio(p, cot));
+            Escalas.Aplicacion aplicacion = Escalas.conCajas(lista, caja, linea.getCantidad(), escala,
+                    Escalas.promocion(p.escalas(), hoy));
+            cotizaciones.add(cot);
+            cobros.add(new Escalas.Cobro(p.productoId(), PrecioCaja.paraJuntar(p, cot.partes(), aplicacion.importe()),
+                    aplicacion, caja.detalle()));
+        }
+        cobros = Escalas.juntando(cobros);
+        for (int i = 0; i < cobros.size(); i++) {
+            LineaVenta linea = lineas.get(i);
+            Producto p = linea.producto();
+            linea.aplicar(cobros.get(i).aplicacion(), cobros.get(i).detalle(), porPrecio(p, cotizaciones.get(i)));
             suma += linea.getImporte();
             piezas = piezas.add(p.unidad().esGranel() ? BigDecimal.ONE : linea.getCantidad());
         }

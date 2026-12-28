@@ -207,21 +207,25 @@ public class BarraHerramientas extends VBox {
     }
 
     private void exportarAhora() {
-        Avisos avisos = Avisos.de(this).orElse(null);
-        if (tablaExportar == null || !tablaExportar.exportable()) {
+        exportar(this, tablaExportar, nombreExportar);
+    }
+
+    /** Lo mismo que el botón «Excel» de la barra, para una tabla que no tiene barra. */
+    public static void exportar(Node desde, TablaDatos<?> tabla, String nombre) {
+        Avisos avisos = Avisos.de(desde).orElse(null);
+        if (tabla == null || !tabla.exportable()) {
             if (avisos != null) {
                 avisos.info("No hay filas para exportar con estos filtros.");
             }
             return;
         }
-        String nombre = nombreExportar;
-        List<List<String>> filas = tablaExportar.paraExcel();
-        String que = nombre + " · " + Texto.plural(tablaExportar.mostrados(), "fila", "filas");
+        List<List<String>> filas = tabla.paraExcel();
+        String que = nombre + " · " + Texto.plural(tabla.mostrados(), "fila", "filas");
         Cargador.ejecutar(() -> {
             java.nio.file.Path archivo = ArchivoListo.nuevo(nombre, "xlsx");
             com.cremerias.puntoventa.util.HojaExcel.escribir(archivo, nombre, filas);
             return archivo;
-        }, archivo -> Dialogos.de(this).ifPresent(d -> ArchivoListo.mostrar(d, archivo, que)), e -> {
+        }, archivo -> Dialogos.de(desde).ifPresent(d -> ArchivoListo.mostrar(d, archivo, que)), e -> {
             if (avisos != null) {
                 avisos.error("No se pudo guardar el archivo. Revisa que haya espacio en la computadora.");
             }

@@ -496,6 +496,10 @@ final class DialogoSurtido {
         // Resumen del dinero
         Label totalCosto = Ui.texto("$0.00", "surtido-total");
         Label totalInterno = Ui.texto("", "surtido-detalle");
+        Label ganaAlmacen = Ui.texto("", "surtido-saldo");
+        ganaAlmacen.setWrapText(true);
+        ganaAlmacen.managedProperty().bind(ganaAlmacen.visibleProperty());
+        ganaAlmacen.setVisible(false);
         Label totalVenta = Ui.texto("$0.00", "surtido-valor");
         Label numProductos = Ui.texto("Sin productos", "surtido-detalle");
         Label saldoActual = Ui.texto("", "surtido-detalle");
@@ -507,7 +511,7 @@ final class DialogoSurtido {
         deContado.managedProperty().bind(deContado.visibleProperty());
         bloqueCredito.getChildren().add(deContado);
         VBox resumen = new VBox(8,
-                Ui.texto("Lo que costó lo que se envía", "surtido-etiqueta"), totalCosto, totalInterno,
+                Ui.texto("Lo que costó lo que se envía", "surtido-etiqueta"), totalCosto, totalInterno, ganaAlmacen,
                 new Separator(),
                 Ui.texto("Valor a precio de venta", "surtido-etiqueta"), totalVenta, numProductos, resumenCarga, bloqueCredito);
         resumen.getStyleClass().add("surtido-resumen");
@@ -654,6 +658,10 @@ final class DialogoSurtido {
                 totalCosto.setText(Dinero.formatear(costo));
                 totalInterno.setText(s == null ? "" : interno == costo ? "Se le cobra a la sucursal lo que costó, al recibirlo"
                         : "Se le cobra a la sucursal " + Dinero.formatear(interno) + " al recibirlo (precio interno)");
+                // Si falta mercancía, el costo está incompleto y la ganancia saldría de más.
+                boolean todoAlcanza = copia.stream().allMatch(l -> l.costeo != null && l.costeo.suficiente());
+                ganaAlmacen.setVisible(s != null && costo > 0 && interno != costo && todoAlcanza);
+                ganaAlmacen.setText(ganancia(interno - costo, costo));
                 if (c.saldo() != null) {
                     saldoActual.setText("Hoy: " + Dinero.saldo(c.saldo()));
                     // El crédito se carga a precio interno (costo más el margen del canal), no al costo.
@@ -1457,5 +1465,13 @@ final class DialogoSurtido {
 
     private static String entradas(int n) {
         return n == 1 ? "1 entrada" : n + " entradas";
+    }
+
+    /** «El almacén gana $200.00 (20 % sobre lo que costó)». */
+    static String ganancia(long gana, long costo) {
+        return "El almacén " + (gana > 0 ? "gana " : "pierde ") + Dinero.formatear(Math.abs(gana)) + " ("
+                + BigDecimal.valueOf(Math.abs(gana)).multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(costo), 1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+                + " % sobre lo que costó)";
     }
 }

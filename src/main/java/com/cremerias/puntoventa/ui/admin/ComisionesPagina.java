@@ -54,6 +54,10 @@ public class ComisionesPagina extends Pagina {
     private Pestanas pestanas;
     private ToggleButton pestanaReglas;
     private ToggleButton pestanaGanadas;
+    private ToggleButton pestanaAvance;
+    private TablaDatos<ComisionService.Avance> avances;
+    private VBox vistaAvance;
+    private final com.cremerias.puntoventa.ui.componentes.Cargador cargaAvance = new com.cremerias.puntoventa.ui.componentes.Cargador();
     private BarraHerramientas barraReglas;
     private TablaDatos<ComisionService.Regla> reglas;
     private TablaDatos<ComisionService.Ganada> ganadas;
@@ -87,6 +91,7 @@ public class ComisionesPagina extends Pagina {
                 "Premios por llegar a una meta, por cada cantidad vendida o por lo que se gana.", nueva);
         pestanas = new Pestanas();
         pestanaReglas = pestanas.agregar("Cómo se calculan");
+        pestanaAvance = pestanas.agregar("Cuánto les falta");
         pestanaGanadas = pestanas.agregar("Comisiones ganadas");
 
         barraReglas = new BarraHerramientas();
@@ -161,9 +166,15 @@ public class ComisionesPagina extends Pagina {
         VBox.setVgrow(panelGanadas, javafx.scene.layout.Priority.ALWAYS);
         vistaGanadas = new VBox(Diseno.ESPACIO_L, totales, panelGanadas);
 
+        vistaAvance = construirAvance();
+
         zona = new StackPane(vistaReglas);
         pestanas.seleccionProperty().addListener((o, x, y) -> {
-            zona.getChildren().setAll(pestanaReglas.isSelected() ? vistaReglas : vistaGanadas);
+            zona.getChildren().setAll(pestanaReglas.isSelected() ? vistaReglas
+                    : pestanaAvance.isSelected() ? vistaAvance : vistaGanadas);
+            if (pestanaAvance.isSelected()) {
+                verAvance();
+            }
             if (pestanaGanadas.isSelected()) {
                 calcular();
             }
@@ -172,8 +183,47 @@ public class ComisionesPagina extends Pagina {
         return Ui.ajustable(pagina, zona, 320);
     }
 
+    private VBox construirAvance() {
+        BarraHerramientas barra = new BarraHerramientas();
+        barra.agregar(Ui.texto("Las metas de hoy, de esta semana y de este mes, con lo vendido hasta ahora.", "campo-ayuda"));
+        avances = new TablaDatos<>(Diseno.Densidad.AMPLIA);
+        barra.exportar(avances, "Avance de las metas");
+        avances.texto("Empleado", ComisionService.Avance::usuario).flexible(160);
+        avances.dosLineas("Meta", x -> x.regla().nombre(), x -> x.regla().descripcion()).flexible(230);
+        avances.texto("Periodo", ComisionService.Avance::periodo).ancho(190);
+        avances.texto("Lleva", ComisionService.Avance::lleva).ancho(118);
+        avances.texto("Le falta", x -> x.cumplida() ? "Ya la cumplió" : x.falta()).ancho(124).clase("columna-fuerte");
+        avances.nodo("Avance", x -> {
+            javafx.scene.control.ProgressBar progreso = new javafx.scene.control.ProgressBar(x.parte());
+            progreso.setPrefWidth(90);
+            int porciento = porciento(x);
+            progreso.setAccessibleText(porciento + " %");
+            HBox fila = new HBox(8, progreso, Ui.texto(porciento + " %", "celda-secundaria"));
+            fila.setAlignment(Pos.CENTER_LEFT);
+            return fila;
+        }).ancho(156).minimo(156).orden(java.util.Comparator.comparingDouble(ComisionService.Avance::parte))
+                .exportar(x -> porciento(x) + " %");
+        avances.setVacio(new EstadoVacio("mdi2t-target", "No hay metas activas.",
+                "Crea una con «Nueva comisión» y elige «Meta de venta» o «Meta de producto»."));
+        return Ui.panelTabla(barra, avances);
+    }
+
+    /** Hacia abajo: 99.6 % todavía no es la meta. */
+    private static int porciento(ComisionService.Avance x) {
+        return (int) Math.floor(x.parte() * 100);
+    }
+
+    private void verAvance() {
+        avances.cargando("Viendo cómo van…");
+        cargaAvance.cargar(() -> a.admin().comisiones().avances(a.usuario()), avances::setDatos,
+                e -> avances.error("No se pudo ver el avance.", AdminContexto.mensaje(e), this::verAvance));
+    }
+
     @Override
     public void alMostrar() {
+        if (pestanaAvance.isSelected()) {
+            verAvance();
+        }
         reglas.cargando("Cargando comisiones…");
         carga.cargar(() -> a.admin().comisiones().reglas(), lista -> {
             reglas.setDatos(lista);

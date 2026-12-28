@@ -179,6 +179,18 @@ public class ComisionService {
         }
     }
 
+    /**
+     * Cómo va una persona con una meta en el periodo que corre hoy.
+     *
+     * @param falta nulo si ya la cumplió
+     * @param parte de 0 a 1, para la barra
+     */
+    public record Avance(String usuario, Regla regla, String periodo, String lleva, String falta, double parte) {
+        public boolean cumplida() {
+            return falta == null;
+        }
+    }
+
     /** Lo que dejó y lo que se le pagó a una persona en un mes. */
     public record Pago(String usuarioId, String nombre, long vendio, long ganancia, long sueldo, long comision) {
         public long total() {
@@ -485,6 +497,73 @@ public class ComisionService {
         return lista;
     }
 
+    /** Las metas activas de cada quien en el día, la semana o el mes que corre, también de quien aún no vende nada. */
+    public List<Avance> avances(Usuario quien) {
+        Permisos.exigirAdministrador(quien, "ver el avance de los bonos");
+        LocalDate hoy = hoy();
+        List<Regla> metas = reglas().stream().filter(r -> r.activo()
+                && (r.tipo() == Tipo.META_TOTAL || r.tipo() == Tipo.META_CANTIDAD)).toList();
+        if (metas.isEmpty()) {
+            return List.of();
+        }
+        LocalDate desde = metas.stream().map(r -> inicio(r.periodo(), hoy)).min(LocalDate::compareTo).orElse(hoy);
+        List<Venta> ventas = ventas(desde, hoy, false);
+        record Persona(String id, String nombre, String sucursalId) { }
+        List<Persona> venden = database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT id, nombre_completo, sucursal_id FROM usuarios "
+                    + "WHERE activo = 1 AND eliminado_en IS NULL AND rol IN ('CAJERO', 'SUPERVISOR')");
+                 ResultSet rs = ps.executeQuery()) {
+                List<Persona> lista = new ArrayList<>();
+                while (rs.next()) {
+                    lista.add(new Persona(rs.getString(1), rs.getString(2), rs.getString(3)));
+                }
+                return lista;
+            }
+        });
+        List<Avance> avances = new ArrayList<>();
+        for (Regla r : metas) {
+            Map<String, String> quienes = new LinkedHashMap<>();
+            venden.stream().filter(p -> r.usuarioId() == null || r.usuarioId().equals(p.id()))
+                    .filter(p -> r.sucursalId() == null || r.sucursalId().equals(p.sucursalId()))
+                    .forEach(p -> quienes.put(p.id(), p.nombre()));
+            List<Venta> suyas = ventas.stream().filter(v -> cuenta(r, v) && !v.dia().isBefore(inicio(r.periodo(), hoy))).toList();
+            suyas.forEach(v -> quienes.putIfAbsent(v.usuarioId(), v.usuario()));
+            quienes.forEach((id, nombre) -> avances.add(avance(nombre, r, hoy,
+                    suyas.stream().filter(v -> v.usuarioId().equals(id)).toList())));
+        }
+        // Primero quien está más cerca; lo ya cumplido, al final.
+        avances.sort(java.util.Comparator.comparing(Avance::cumplida)
+                .thenComparing(java.util.Comparator.comparingDouble(Avance::parte).reversed()).thenComparing(Avance::usuario));
+        return avances;
+    }
+
+    private static Avance avance(String usuario, Regla r, LocalDate hoy, List<Venta> ventas) {
+        boolean dinero = r.tipo() == Tipo.META_TOTAL;
+        BigDecimal lleva = dinero ? BigDecimal.valueOf(ventas.stream().mapToLong(Venta::total).sum()) : cantidad(r, ventas);
+        BigDecimal meta = dinero ? BigDecimal.valueOf(r.importeMetaCentavos()) : r.cantidadMeta();
+        BigDecimal falta = meta.subtract(lleva);
+        java.util.function.Function<BigDecimal, String> decir = x -> dinero ? Dinero.formatear(x.longValue()) : enSuMedida(r, x);
+        return new Avance(usuario, r, periodo(r.periodo(), hoy), decir.apply(lleva), falta.signum() <= 0 ? null : decir.apply(falta),
+                meta.signum() <= 0 ? 1 : Math.clamp(lleva.doubleValue() / meta.doubleValue(), 0, 1));
+    }
+
+    private static boolean cuenta(Regla regla, Venta v) {
+        return (regla.usuarioId() == null || regla.usuarioId().equals(v.usuarioId()))
+                && (regla.sucursalId() == null || regla.sucursalId().equals(v.sucursalId()));
+    }
+
+    /** Los gramos son los que tenía el producto al venderse, no los de hoy. */
+    private static BigDecimal cantidad(Regla regla, List<Venta> ventas) {
+        return regla.productoId() == null
+                ? ventas.stream().flatMap(v -> v.gramos().values().stream()).reduce(BigDecimal.ZERO, BigDecimal::add)
+                : ventas.stream().map(v -> (regla.medida() == Medida.GRAMOS ? v.gramos() : v.cantidades())
+                        .getOrDefault(regla.productoId(), BigDecimal.ZERO)).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static String enSuMedida(Regla regla, BigDecimal cantidad) {
+        return regla.medida() == Medida.GRAMOS ? Masa.formatear(cantidad) : Cantidades.formatear(regla.unidad(), cantidad);
+    }
+
     /** Marca pagados esos bonos: se quedan en ese importe pase lo que pase después con la regla. */
     public String pagar(List<Ganada> ganadas, Usuario quien) {
         Permisos.exigirAdministrador(quien, "marcar bonos como pagados");
@@ -554,10 +633,7 @@ public class ComisionService {
             // empleado → periodo → ventas. Una semana o un mes partidos se cuentan completos, donde terminan.
             Map<String, Map<String, List<Venta>>> grupos = new LinkedHashMap<>();
             for (Venta v : ventas) {
-                if (regla.usuarioId() != null && !regla.usuarioId().equals(v.usuarioId())) {
-                    continue;
-                }
-                if (regla.sucursalId() != null && !regla.sucursalId().equals(v.sucursalId())) {
+                if (!cuenta(regla, v)) {
                     continue;
                 }
                 if (!tocaPagar(regla.periodo(), v.dia(), desde, hasta, hoy)) {
@@ -588,19 +664,12 @@ public class ComisionService {
                             }
                         }
                         case META_CANTIDAD, POR_CANTIDAD -> {
-                            // Los gramos son los que tenía el producto al venderse, no los de hoy.
-                            BigDecimal cantidad = regla.productoId() == null
-                                    ? lista.stream().flatMap(v -> v.gramos().values().stream())
-                                            .reduce(BigDecimal.ZERO, BigDecimal::add)
-                                    : lista.stream().map(v -> (regla.medida() == Medida.GRAMOS ? v.gramos() : v.cantidades())
-                                            .getOrDefault(regla.productoId(), BigDecimal.ZERO))
-                                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                            BigDecimal cantidad = cantidad(regla, lista);
                             long veces = regla.tipo() == Tipo.META_CANTIDAD
                                     ? (cantidad.compareTo(regla.cantidadMeta()) >= 0 ? 1 : 0)
                                     : cantidad.divide(regla.cantidadMeta(), 0, RoundingMode.DOWN).longValue();
                             if (veces > 0) {
-                                ganadas.add(Ganada.de(una, regla, regla.medida() == Medida.GRAMOS
-                                        ? Masa.formatear(cantidad) : Cantidades.formatear(regla.unidad(), cantidad),
+                                ganadas.add(Ganada.de(una, regla, enSuMedida(regla, cantidad),
                                         veces * regla.comisionCentavos()));
                             }
                         }

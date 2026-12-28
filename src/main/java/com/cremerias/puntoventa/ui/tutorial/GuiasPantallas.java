@@ -536,7 +536,8 @@ public final class GuiasPantallas {
                                     "Si pagó de otra forma, como transferencia, elige la sucursal y escribe cuánto. Con «La mitad» o «Liquidar todo» se "
                                             + "llena solo."),
                             p("mdi2h-history", "Sus movimientos",
-                                    "Toca una sucursal para ver cada surtido, abono y nota de crédito.")))),
+                                    "Toca una sucursal para ver cada surtido, abono y nota de crédito. Con «Excel» te llevas su "
+                                            + "cuenta en un archivo.")))),
 
             Map.entry("gastos", new Guia("Gastos",
                     "Aquí anotas lo que se paga en cada sucursal: renta, luz, sueldos extra, transporte. Se "
@@ -684,6 +685,8 @@ public final class GuiasPantallas {
                             p("mdi2p-percent-outline", "«Por ganancia»",
                                     "Un porcentaje de lo que se gana (precio menos costo) en todo lo que vende o en una "
                                             + "sola categoría, por ejemplo quesos."),
+                            p("mdi2t-target", "«Cuánto les falta»",
+                                    "Cómo va cada quien con su meta de hoy, de la semana o del mes, y cuánto le falta."),
                             p("mdi2c-calculator", "«Comisiones ganadas»",
                                     "En esa pestaña elige las fechas: solo sale cuánto le toca a cada empleado."),
                             p("mdi2c-cash-check", "«Marcar todo pagado»",
