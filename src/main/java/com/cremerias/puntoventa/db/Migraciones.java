@@ -64,7 +64,8 @@ public class Migraciones {
             "V30__gramos_vendidos.sql",
             "V31__version_en_la_nube.sql",
             "V32__ventas_de_ruta.sql",
-            "V33__pagos_al_personal.sql"
+            "V33__pagos_al_personal.sql",
+            "V34__caducidad_obligatoria_y_suspender.sql"
     );
 
     /**

@@ -40,21 +40,22 @@ public class InventarioSucursalService {
 
     /**
      * @param surtido si ya le llegó alguna vez; un producto recién asignado no está agotado: está por surtirse
+     * @param suspendido la tienda lo dejó de vender: se ve mientras le quede mercancía, y ya no se pide
      */
     public record Fila(ProductoCatalogo producto, BigDecimal existencia, BigDecimal minimo, BigDecimal maximo,
-                       List<Precio> precios, boolean surtido) {
+                       List<Precio> precios, boolean surtido, boolean suspendido) {
 
         public boolean agotado() {
-            return surtido && existencia.signum() <= 0;
+            return surtido && !suspendido && existencia.signum() <= 0;
         }
 
         public boolean enMinimo() {
-            return producto.activo() && surtido && !agotado() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
+            return producto.activo() && !suspendido && surtido && !agotado() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
         }
 
         /** Con mínimo y máximo, ya llegó a su mínimo o se agotó. */
         public boolean porReabastecer() {
-            return producto.activo() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
+            return producto.activo() && !suspendido && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
         }
     }
 
@@ -93,11 +94,14 @@ public class InventarioSucursalService {
             Map<String, BigDecimal[]> limites = limites(c, sucursalId);
             Map<String, BigDecimal> existencias = existencias(c, sucursalId);
 
+            java.util.Set<String> suspendidos = new com.cremerias.puntoventa.repository.SuspensionRepository()
+                    .deSucursal(c, sucursalId);
             List<Fila> filas = new ArrayList<>();
             for (ProductoCatalogo p : productos.listar(c)) {
                 List<LoteRepository.Lote> suyos = lotesPorProducto.get(p.id());
-                // Uno deshabilitado se sigue viendo mientras le quede mercancía: si no, se perdería de vista.
-                if (p.activo() ? suyos == null && !limites.containsKey(p.id())
+                // Uno deshabilitado, o que la tienda dejó de vender, se sigue viendo mientras le quede mercancía: si no, se perdería de vista.
+                boolean suspendido = suspendidos.contains(p.id());
+                if (p.activo() && !suspendido ? suyos == null && !limites.containsKey(p.id())
                         : existencias.getOrDefault(p.id(), BigDecimal.ZERO).signum() <= 0) {
                     continue;
                 }
@@ -111,7 +115,7 @@ public class InventarioSucursalService {
                 }
                 BigDecimal[] l = limites.getOrDefault(p.id(), new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
                 filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3)), l[0], l[1],
-                        List.copyOf(preciosProducto), suyos != null));
+                        List.copyOf(preciosProducto), suyos != null, suspendido));
             }
             return filas;
         });
@@ -141,6 +145,8 @@ public class InventarioSucursalService {
                     WHERE l.sucursal_id = ? AND l.maximo > 0 AND COALESCE(e.existencia, 0) <= l.minimo
                       AND EXISTS (SELECT 1 FROM lotes x
                                   WHERE x.sucursal_id = l.sucursal_id AND x.producto_id = l.producto_id)
+                      AND NOT """ + " " + com.cremerias.puntoventa.repository.SuspensionRepository.SUSPENDIDO + """
+
                     ORDER BY COALESCE(e.existencia, 0) > 0, p.nombre""")) {
                 ps.setString(1, sucursalId);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -191,7 +197,7 @@ public class InventarioSucursalService {
             Map<String, Long> valorPorProducto = new HashMap<>();
             for (LoteRepository.Lote l : lotes.deSucursal(c, sucursal.id())) {
                 valorPorProducto.merge(l.productoId(),
-                        Math.round(l.existencia().doubleValue() * l.costoUnitarioCentavos()), Long::sum);
+                        l.valor(), Long::sum);
             }
             Map<String, VentaProducto> vendido = vendidoPorProducto(c, sucursal.id(), inicio, fin);
             Map<String, Long> costoVendido = costoVendidoPorProducto(c, sucursal.id(), inicio, fin);
@@ -281,19 +287,19 @@ public class InventarioSucursalService {
     private static Map<String, Long> costoVendidoPorProducto(Connection c, String sucursalId, Instant desde,
                                                              Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT x.producto_id, SUM(x.costo), MIN(x.con_costo) FROM (
-                    SELECT m.producto_id, ROUND(-m.cantidad * l.costo_unitario_centavos) AS costo,
+                SELECT x.producto_id, ROUND(SUM(x.costo)), MIN(x.con_costo) FROM (
+                    SELECT m.producto_id, -m.cantidad * l.costo_exacto AS costo,
                            l.costo_unitario_centavos > 0 AS con_costo
                     FROM ventas v
                     JOIN movimientos_inventario m ON m.referencia_id = v.id AND m.tipo = 'VENTA'
-                    JOIN lotes l ON l.id = m.lote_id
+                    JOIN v_lotes l ON l.id = m.lote_id
                     WHERE v.sucursal_id = ?1 AND v.estado = 'COMPLETADA' AND v.fecha >= ?2 AND v.fecha < ?3
                     UNION ALL
-                    SELECT m.producto_id, ROUND(-m.cantidad * l.costo_unitario_centavos), 1
+                    SELECT m.producto_id, -m.cantidad * l.costo_exacto, 1
                     FROM ventas v
                     JOIN devoluciones_venta d ON d.venta_id = v.id
                     JOIN movimientos_inventario m ON m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'
-                    JOIN lotes l ON l.id = m.lote_id
+                    JOIN v_lotes l ON l.id = m.lote_id
                     WHERE v.sucursal_id = ?1 AND v.estado = 'COMPLETADA' AND v.fecha >= ?2 AND v.fecha < ?3
                 ) x GROUP BY x.producto_id""")) {
             ps.setString(1, sucursalId);

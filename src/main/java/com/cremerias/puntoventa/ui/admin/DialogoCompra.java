@@ -69,6 +69,8 @@ final class DialogoCompra {
         /** «Subió 12 %»: se ve al escribirlo, para acordarse de revisar el precio de venta. */
         final Label cambioCosto = new Label();
         final DatePicker caduca = new DatePicker();
+        /** Este producto no entra sin fecha. */
+        boolean pideCaducidad;
         /** La del renglón de la factura, si se leyó de ahí. */
         String claveSat;
         /** Lo que puso la factura en este renglón; null si no vino de una. */
@@ -332,6 +334,7 @@ final class DialogoCompra {
 
         java.util.function.BiFunction<ProductoCatalogo, Presentacion, Linea> agregarLinea = (p, pr) -> {
             Linea l = new Linea(p, pr);
+            l.pideCaducidad = a.admin().caducidades().obligatorios().contains(p.id());
             for (TextField campo : List.of(l.pagada, l.bonificada)) {
                 Campos.soloNumeros(campo, l.porPeso() ? 3 : 0);
                 campo.setPrefColumnCount(5);
@@ -619,6 +622,11 @@ final class DialogoCompra {
                 }
             }
             for (Linea l : llegaron) {
+                if (l.pideCaducidad && l.caduca.getValue() == null) {
+                    d.mostrarError("Falta cuándo caduca " + l.producto.nombre() + ".");
+                    l.caduca.requestFocus();
+                    return;
+                }
                 if (l.caduca.getValue() != null && l.caduca.getValue().isBefore(LocalDate.now())) {
                     d.mostrarError(l.producto.nombre() + ": esa fecha ya pasó. Revisa cuándo caduca.");
                     l.caduca.requestFocus();
@@ -815,15 +823,15 @@ final class DialogoCompra {
         return "Entran " + Cantidades.formatear(u, recibida) + " a " + Dinero.formatear(costoPor(importe, recibida)) + sufijo;
     }
 
-    /** La fecha es opcional: no ocupa lugar hasta que se pide. */
+    /** Si la fecha es opcional no ocupa lugar hasta que se pide; si el producto siempre la lleva, ya sale a la vista. */
     private static Node caducidad(Linea l, Dialogo d) {
         l.caduca.setEditable(false);
-        l.caduca.setPromptText("Fecha");
-        l.caduca.setPrefWidth(170);
+        l.caduca.setPromptText(l.pideCaducidad ? "¿Cuándo caduca?" : "Fecha");
+        l.caduca.setPrefWidth(200);
         l.caduca.setAccessibleText("Cuándo caduca " + l.producto.nombre());
         javafx.scene.control.Hyperlink anotar = new javafx.scene.control.Hyperlink("Anotar caducidad");
         anotar.setAccessibleText("Anotar caducidad de " + l.producto.nombre());
-        VBox caja = new VBox(l.caduca.getValue() == null ? anotar : l.caduca);
+        VBox caja = new VBox(l.caduca.getValue() == null && !l.pideCaducidad ? anotar : l.caduca);
         anotar.setOnAction(e -> {
             caja.getChildren().setAll(l.caduca);
             d.marcarCambios();

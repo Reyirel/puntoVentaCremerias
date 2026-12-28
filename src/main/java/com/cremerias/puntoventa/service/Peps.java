@@ -3,7 +3,6 @@ package com.cremerias.puntoventa.service;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.util.Cantidades;
-import com.cremerias.puntoventa.util.Dinero;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -78,7 +77,7 @@ public final class Peps {
                 continue;
             }
             BigDecimal toma = lote.existencia().min(restante);
-            salidas.add(new Salida(lote, toma, Dinero.importe(lote.costoUnitarioCentavos(), toma)));
+            salidas.add(new Salida(lote, toma, lote.costoDe(toma)));
             restante = restante.subtract(toma);
         }
         if (restante.signum() > 0) {

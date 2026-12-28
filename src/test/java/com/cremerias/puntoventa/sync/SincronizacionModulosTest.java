@@ -540,6 +540,34 @@ class SincronizacionModulosTest {
         b.admin.nomina().guardar(b.administrador, tienda, empleado, lunes, 150000, 0);
     }
 
+    @Test
+    void loQuePideCaducidadYLoQueUnaTiendaDejoDeVenderLleganALasDemasCajas() throws Exception {
+        Caja a = new Caja("uno");
+        a.sincronizar();
+        Caja b = new Caja("dos");
+        b.sincronizar();
+        var producto = a.admin.productos().listar().getFirst();
+        var tienda = a.admin.sucursales().tiendas().getFirst();
+        a.admin.caducidades().pedirSiempre(a.administrador, producto.id(), true);
+        a.admin.limites().guardarEnSucursales(producto, List.of(), List.of(tienda), a.administrador);
+        b.admin.limites().guardarEnSucursales(producto, List.of(), List.of(tienda), b.administrador); // las dos a la vez
+        a.sincronizar();
+        b.sincronizar();
+        a.sincronizar();
+        assertEquals(1, a.contar("SELECT COUNT(*) FROM suspensiones_sucursal"));
+        assertEquals(1, b.contar("SELECT COUNT(*) FROM suspensiones_sucursal WHERE suspendido_en IS NOT NULL"));
+        assertTrue(b.admin.caducidades().obligatorios().contains(producto.id()));
+
+        b.admin.caducidades().pedirSiempre(b.administrador, producto.id(), false);
+        b.admin.limites().asignar(tienda, List.of(new com.cremerias.puntoventa.service.admin.LimitesService.Cambio(producto,
+                java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO)), b.administrador);
+        b.sincronizar();
+        a.sincronizar();
+        assertEquals(0, a.contar("SELECT COUNT(*) FROM suspensiones_sucursal WHERE suspendido_en IS NOT NULL"));
+        assertTrue(a.admin.caducidades().obligatorios().isEmpty());
+        assertEquals(0, a.contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL AND tabla = 'suspensiones_sucursal'"));
+    }
+
     private void enLaNube(String tabla, String fila) throws Exception {
         ObjectNode cambio = JSON.createObjectNode().put("tabla", tabla);
         cambio.set("fila", JSON.readTree(fila));
@@ -561,7 +589,7 @@ class SincronizacionModulosTest {
                 "configuracion_general", "alertas_sucursal", "gastos", "nomina_semanal", "reglas_precio",
                 "escalas_precio", "proveedores", "devoluciones_venta", "surtido_encargados", "sobrantes_surtido",
                 "fotos_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "cargas_combustible",
-                "ruta_ventas", "pagos_personal");
+                "ruta_ventas", "pagos_personal", "productos_con_caducidad", "suspensiones_sucursal");
 
         private final Map<String, LinkedHashMap<String, ObjectNode>> tablas = new HashMap<>();
         private Instant reloj = Instant.now().minusSeconds(3600);

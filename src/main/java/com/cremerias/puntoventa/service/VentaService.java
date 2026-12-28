@@ -213,6 +213,13 @@ public class VentaService {
         long total = database.enTransaccion(c -> {
             turnos.exigirAbierto(c, turno.id());
             Permisos.exigirVigente(c, usuario);
+            Set<String> suspendidos = new com.cremerias.puntoventa.repository.SuspensionRepository().deSucursal(c, sucursalId);
+            for (Renglon r : renglones) {
+                if (suspendidos.contains(r.producto().productoId())) {
+                    throw new IllegalStateException(r.producto().nombre() + ": la sede principal decidió que esta tienda ya "
+                            + "no lo venda. Quítalo para cobrar lo demás.");
+                }
+            }
             // Se vuelven a leer los lotes: el precio y la existencia salen de la base, no de la pantalla.
             Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
             Map<String, List<LoteRepository.Lote>> lotesPorProducto = new HashMap<>();
@@ -381,7 +388,7 @@ public class VentaService {
                 continue;
             }
             BigDecimal toma = disponible.min(restante);
-            long importe = Dinero.importe(lote.costoUnitarioCentavos(), toma);
+            long importe = lote.costoDe(toma, consumido.getOrDefault(lote.id(), BigDecimal.ZERO));
             partes.add(new Tarifa.Parte(lote.id(), toma, importe));
             costo += importe;
             consumido.merge(lote.id(), toma, BigDecimal::add);
@@ -524,18 +531,18 @@ public class VentaService {
                         JOIN ventas v ON v.id = d.venta_id AND v.estado = 'COMPLETADA'
                         WHERE d.fecha >= ?1 AND d.fecha < ?2 AND (?3 IS NULL OR d.sucursal_id = ?3)
                     ), costos AS (
-                        SELECT t.id, SUM(ROUND(-m.cantidad * l.costo_unitario_centavos)) AS costo
+                        SELECT t.id, SUM(-m.cantidad * l.costo_exacto) AS costo
                         FROM (SELECT id FROM vendidas UNION SELECT venta_id FROM devueltas) t
                         JOIN movimientos_inventario m ON m.referencia_id = t.id AND m.tipo = 'VENTA'
-                        JOIN lotes l ON l.id = m.lote_id
+                        JOIN v_lotes l ON l.id = m.lote_id
                         GROUP BY t.id HAVING MIN(l.costo_unitario_centavos) > 0
                     )
-                    SELECT COALESCE((SELECT SUM(v.total_centavos - k.costo) FROM vendidas v JOIN costos k ON k.id = v.id), 0)
+                    SELECT ROUND(COALESCE((SELECT SUM(v.total_centavos - k.costo) FROM vendidas v JOIN costos k ON k.id = v.id), 0)
                          - COALESCE((SELECT SUM(d.reembolso_centavos - COALESCE((
-                                         SELECT SUM(ROUND(m.cantidad * l.costo_unitario_centavos))
-                                         FROM movimientos_inventario m JOIN lotes l ON l.id = m.lote_id
+                                         SELECT SUM(m.cantidad * l.costo_exacto)
+                                         FROM movimientos_inventario m JOIN v_lotes l ON l.id = m.lote_id
                                          WHERE m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'), 0))
-                                     FROM devueltas d JOIN costos k ON k.id = d.venta_id), 0)""")) {
+                                     FROM devueltas d JOIN costos k ON k.id = d.venta_id), 0))""")) {
                 ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
                 ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
                 ps.setString(3, sucursalId);
@@ -599,19 +606,19 @@ public class VentaService {
     private static Map<String, Long> costoPorVenta(Connection c, String desde, String hasta) throws SQLException {
         Map<String, Long> costos = new HashMap<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT x.venta_id, SUM(x.costo), MIN(x.con_costo) FROM (
-                    SELECT v.id AS venta_id, ROUND(-m.cantidad * l.costo_unitario_centavos) AS costo,
+                SELECT x.venta_id, ROUND(SUM(x.costo)), MIN(x.con_costo) FROM (
+                    SELECT v.id AS venta_id, -m.cantidad * l.costo_exacto AS costo,
                            l.costo_unitario_centavos > 0 AS con_costo
                     FROM ventas v
                     JOIN movimientos_inventario m ON m.referencia_id = v.id AND m.tipo = 'VENTA'
-                    JOIN lotes l ON l.id = m.lote_id
+                    JOIN v_lotes l ON l.id = m.lote_id
                     WHERE v.fecha >= ?1 AND v.fecha < ?2
                     UNION ALL
-                    SELECT v.id, ROUND(-m.cantidad * l.costo_unitario_centavos), 1
+                    SELECT v.id, -m.cantidad * l.costo_exacto, 1
                     FROM ventas v
                     JOIN devoluciones_venta d ON d.venta_id = v.id
                     JOIN movimientos_inventario m ON m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'
-                    JOIN lotes l ON l.id = m.lote_id
+                    JOIN v_lotes l ON l.id = m.lote_id
                     WHERE v.fecha >= ?1 AND v.fecha < ?2
                 ) x GROUP BY x.venta_id""")) {
             ps.setString(1, desde);

@@ -177,6 +177,7 @@ public class InventarioInicialService {
 
     private void cargar(Connection c, String folio, Sucursal lugar, Linea l, Usuario quien) throws SQLException {
         String producto = l.producto().id();
+        caducidades.exigirFecha(c, producto, l.producto().nombre(), l.caduca());
         String lote = id("lote", lugar.id(), producto);
         String ahora = Tiempo.ahora();
         BigDecimal cantidad = l.producto().unidad().normalizar(l.cantidad());

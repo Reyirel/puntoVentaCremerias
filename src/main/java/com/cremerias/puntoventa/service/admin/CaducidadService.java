@@ -47,8 +47,8 @@ public class CaducidadService {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT l.id, l.folio, p.id, p.nombre, p.unidad, s.id, s.nombre, e.existencia,
-                           l.costo_unitario_centavos, l.fecha_ingreso, k.caduca_el
-                    FROM lotes l
+                           ROUND(e.existencia * l.costo_exacto), l.fecha_ingreso, k.caduca_el
+                    FROM v_lotes l
                     JOIN v_existencias_lote e ON e.lote_id = l.id
                     JOIN productos p ON p.id = l.producto_id
                     JOIN sucursales s ON s.id = l.sucursal_id
@@ -62,7 +62,7 @@ public class CaducidadService {
                     String caduca = rs.getString(11);
                     lista.add(new Entrada(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                             Unidad.valueOf(rs.getString(5)), rs.getString(6), rs.getString(7), cantidad,
-                            Dinero.importe(rs.getLong(9), cantidad), Tiempo.leer(rs.getString(10)),
+                            rs.getLong(9), Tiempo.leer(rs.getString(10)),
                             caduca == null ? null : LocalDate.parse(caduca)));
                 }
                 return lista;
@@ -75,10 +75,35 @@ public class CaducidadService {
         return (int) listar(quien).stream().filter(e -> e.caduca() != null && !e.caduca().isAfter(hoy.plusDays(dias))).count();
     }
 
+    /** Los productos que no entran sin fecha de caducidad. */
+    public java.util.Set<String> obligatorios() {
+        return database.con(caducidades::obligatorios);
+    }
+
+    public void pedirSiempre(Usuario quien, String productoId, boolean pedir) {
+        Permisos.exigirAdministrador(quien, "decidir qué lleva fecha de caducidad");
+        database.enTransaccion(c -> {
+            caducidades.pedirSiempre(c, productoId, pedir, quien.id());
+            return null;
+        });
+    }
+
     /** @param caduca {@code null} para quitarle la fecha */
     public void poner(Usuario quien, String loteId, LocalDate caduca) {
         Permisos.exigirAdministrador(quien, "anotar cuándo caduca");
         database.enTransaccion(c -> {
+            if (caduca == null) {
+                try (PreparedStatement ps = c.prepareStatement("""
+                        SELECT p.id, p.nombre FROM lotes l JOIN productos p ON p.id = l.producto_id WHERE l.id = ?""")) {
+                    ps.setString(1, loteId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next() && caducidades.obligatorios(c).contains(rs.getString(1))) {
+                            throw new IllegalArgumentException(rs.getString(2) + " siempre lleva fecha: cámbiala, pero no se "
+                                    + "puede quitar.");
+                        }
+                    }
+                }
+            }
             caducidades.poner(c, loteId, caduca, quien.id());
             return null;
         });

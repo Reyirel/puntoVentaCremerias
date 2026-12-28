@@ -217,6 +217,7 @@ public class PaqueteService {
             long costoUnitario = BigDecimal.valueOf(costo).divide(piezas, 0, RoundingMode.HALF_UP).longValueExact();
             String lote = lotes.insertar(c, folio, paqueteId, almacenId, "ENTRADA", id, piezas, costoUnitario, quien.id());
             caducidades.heredar(c, lote, id, null, quien.id());
+            caducidades.exigirHeredada(c, lote, paqueteId, paquete.nombre());
             inventario.registrar(c, paqueteId, almacenId, lote, "TRANSFORMACION_ENTRADA", piezas, id, quien.id(),
                     "Armado " + folio);
             try (PreparedStatement ps = c.prepareStatement("""

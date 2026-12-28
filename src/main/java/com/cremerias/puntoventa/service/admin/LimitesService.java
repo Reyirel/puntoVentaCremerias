@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.ProductoRepository;
+import com.cremerias.puntoventa.repository.SuspensionRepository;
 import com.cremerias.puntoventa.service.ReabastecimientoAutomatico;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
@@ -52,7 +53,12 @@ public class LimitesService {
 
     /** Un producto visto desde cada sucursal: si ya es suyo, cuánto tiene y con qué mínimo y máximo. */
     public record EnSucursal(Sucursal sucursal, boolean asignado, BigDecimal existencia, BigDecimal minimo,
-                             BigDecimal maximo) {
+                             BigDecimal maximo, boolean suspendido) {
+
+        /** Es suyo y no lo ha dejado de vender. */
+        public boolean loVende() {
+            return asignado && !suspendido;
+        }
     }
 
     /** Mínimo y máximo de un producto en una de sus sucursales. */
@@ -63,6 +69,7 @@ public class LimitesService {
     private final String dispositivoId;
     private final ProductoRepository productos = new ProductoRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    private final SuspensionRepository suspensiones = new SuspensionRepository();
     private final ReabastecimientoAutomatico reabastecimiento = new ReabastecimientoAutomatico();
 
     public LimitesService(Database database, String dispositivoId) {
@@ -73,6 +80,7 @@ public class LimitesService {
     public List<Fila> listar(String sucursalId) {
         return database.con(c -> {
             Set<String> asignados = asignados(c, sucursalId);
+            asignados.removeAll(suspensiones.deSucursal(c, sucursalId));
             Map<String, BigDecimal[]> limites = new HashMap<>();
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT producto_id, minimo, maximo FROM limites_sucursal WHERE sucursal_id = ?")) {
@@ -96,10 +104,11 @@ public class LimitesService {
         });
     }
 
-    /** Productos activos que todavía no son de la sucursal, para elegir cuáles va a vender. */
+    /** Productos activos que la sucursal no vende (nunca los tuvo o los dejó de vender), para elegir cuáles va a vender. */
     public List<PorAsignar> porAsignar(String sucursalId) {
         return database.con(c -> {
             Set<String> asignados = asignados(c, sucursalId);
+            asignados.removeAll(suspensiones.deSucursal(c, sucursalId));
             Map<String, BigDecimal> enAlmacen = new HashMap<>();
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT e.producto_id, e.existencia FROM v_existencias e
@@ -122,6 +131,7 @@ public class LimitesService {
     /** El mismo producto en cada sucursal activa: las que ya lo venden y las que todavía no. */
     public List<EnSucursal> enSucursales(String productoId) {
         return database.con(c -> {
+            Set<String> suspendidas = suspensiones.deProducto(c, productoId);
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT s.id, s.codigo, s.nombre, s.direccion, s.telefono, s.activo, s.es_almacen,
                            l.id IS NOT NULL OR EXISTS (SELECT 1 FROM lotes x
@@ -142,7 +152,7 @@ public class LimitesService {
                         lista.add(new EnSucursal(new Sucursal(rs.getString(1), rs.getString(2), rs.getString(3),
                                 rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getBoolean(7)),
                                 rs.getBoolean(8), decimal(rs.getDouble(9)), decimal(rs.getDouble(10)),
-                                decimal(rs.getDouble(11))));
+                                decimal(rs.getDouble(11)), suspendidas.contains(rs.getString(1))));
                     }
                     return lista;
                 }
@@ -206,9 +216,14 @@ public class LimitesService {
         nuevos.forEach(c -> validar(c.producto().nombre(), c.minimo(), c.maximo()));
         return database.enTransaccion(c -> {
             Set<String> yaEran = asignados(c, sucursal.id());
+            Set<String> suspendidos = suspensiones.deSucursal(c, sucursal.id());
             int asignados = 0;
             for (Cambio nuevo : nuevos) {
-                if (yaEran.add(nuevo.producto().id())) {
+                boolean vuelve = suspendidos.remove(nuevo.producto().id());
+                if (vuelve) {
+                    suspensiones.reanudar(c, sucursal.id(), nuevo.producto().id(), quien.id());
+                }
+                if (yaEran.add(nuevo.producto().id()) || vuelve) {
                     escribir(c, sucursal.id(), nuevo.producto().id(), nuevo.minimo(), nuevo.maximo());
                     asignados++;
                 }
@@ -225,8 +240,17 @@ public class LimitesService {
 
     /** Dónde se vende un producto: lo asigna (o cambia su mínimo y máximo) en varias sucursales a la vez. */
     public Guardado guardarEnSucursales(ProductoCatalogo producto, List<CambioSucursal> cambios, Usuario quien) {
+        return guardarEnSucursales(producto, cambios, List.of(), quien);
+    }
+
+    /**
+     * @param dejan tiendas que ya no lo van a vender. Lo que les queda sigue en su inventario y conservan su mínimo y su
+     *              máximo, por si después lo vuelven a vender
+     */
+    public Guardado guardarEnSucursales(ProductoCatalogo producto, List<CambioSucursal> cambios, List<Sucursal> dejan,
+                                        Usuario quien) {
         Permisos.exigirAdministrador(quien, "asignar productos a una sucursal");
-        if (cambios.isEmpty()) {
+        if (cambios.isEmpty() && dejan.isEmpty()) {
             throw new IllegalArgumentException("Marca al menos una sucursal.");
         }
         for (CambioSucursal cambio : cambios) {
@@ -239,6 +263,7 @@ public class LimitesService {
             int ordenes = 0;
             List<String> nombres = new ArrayList<>();
             for (CambioSucursal cambio : cambios) {
+                suspensiones.reanudar(c, cambio.sucursal().id(), producto.id(), quien.id());
                 escribir(c, cambio.sucursal().id(), producto.id(), cambio.minimo(), cambio.maximo());
                 dejarDePedir(c, cambio.sucursal().id(), producto.id(), cambio.maximo(), quien);
                 nombres.add(cambio.sucursal().nombre());
@@ -246,8 +271,16 @@ public class LimitesService {
                     ordenes++;
                 }
             }
+            for (Sucursal s : dejan) {
+                suspensiones.suspender(c, s.id(), producto.id(), quien.id());
+                new com.cremerias.puntoventa.repository.OrdenRepository().cerrarDe(c, s.id(), producto.id(), quien.id(),
+                        "La tienda dejó de venderlo");
+            }
+            String cambiados = nombres.isEmpty() ? "" : " en " + String.join(", ", nombres);
+            String dejados = dejan.isEmpty() ? "" : (nombres.isEmpty() ? "" : " ·") + " ya no se vende en "
+                    + String.join(", ", dejan.stream().map(Sucursal::nombre).toList());
             String folio = bitacora.registrar(c, AccionBitacora.LIMITES_ACTUALIZADOS, quien, dispositivoId,
-                    "limites_sucursal", producto.id(), producto.nombre() + " en " + String.join(", ", nombres));
+                    "limites_sucursal", producto.id(), producto.nombre() + cambiados + dejados);
             return new Guardado(folio, ordenes);
         });
     }

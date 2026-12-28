@@ -394,10 +394,10 @@ public class DevolucionService {
      */
     private long regresarALotes(Connection c, VentaDevolvible venta, String productoId, BigDecimal base, boolean vendible,
                                 String devolucionId, Usuario usuario, String motivo) throws SQLException {
-        List<Object[]> salidas = new ArrayList<>(); // {loteId, cantidad, costoUnitario}
+        List<Object[]> salidas = new ArrayList<>(); // {loteId, cantidad, costo exacto por unidad}
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT m.lote_id, -m.cantidad, l.costo_unitario_centavos
-                FROM movimientos_inventario m JOIN lotes l ON l.id = m.lote_id
+                SELECT m.lote_id, -m.cantidad, l.costo_exacto
+                FROM movimientos_inventario m JOIN v_lotes l ON l.id = m.lote_id
                 WHERE m.referencia_id = ? AND m.tipo = 'VENTA' AND m.producto_id = ?
                 ORDER BY m.rowid""")) {
             ps.setString(1, venta.ventaId());
@@ -405,7 +405,8 @@ public class DevolucionService {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     // Dos renglones del mismo producto pueden salir del mismo lote: se cuentan juntos.
-                    Object[] otra = new Object[]{rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)), rs.getLong(3)};
+                    Object[] otra = new Object[]{rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)),
+                            BigDecimal.valueOf(rs.getDouble(3))};
                     salidas.stream().filter(s -> s[0].equals(otra[0])).findFirst().ifPresentOrElse(
                             s -> s[1] = ((BigDecimal) s[1]).add((BigDecimal) otra[1]), () -> salidas.add(otra));
                 }
@@ -427,17 +428,18 @@ public class DevolucionService {
         }
         BigDecimal restante = base;
         long costo = 0;
-        long ultimoCosto = 0;
+        BigDecimal ultimoCosto = BigDecimal.ZERO;
         for (int i = salidas.size() - 1; i >= 0 && restante.signum() > 0; i--) {
             String lote = (String) salidas.get(i)[0];
             BigDecimal libre = ((BigDecimal) salidas.get(i)[1]).subtract(yaRegreso.getOrDefault(lote, BigDecimal.ZERO));
-            long costoUnitario = (long) salidas.get(i)[2];
+            BigDecimal costoUnitario = (BigDecimal) salidas.get(i)[2];
             ultimoCosto = costoUnitario;
             if (libre.signum() <= 0) {
                 continue;
             }
             BigDecimal toma = libre.min(restante);
-            costo += Dinero.importe(costoUnitario, toma);
+            // Lo que queda por regresar antes menos lo que queda después: regresar todo suma lo mismo que salió.
+            costo += alCentavo(costoUnitario.multiply(libre)) - alCentavo(costoUnitario.multiply(libre.subtract(toma)));
             if (vendible) {
                 inventario.registrar(c, productoId, venta.sucursalId(), lote, "DEVOLUCION_CLIENTE", toma, devolucionId,
                         usuario.id(), motivo);
@@ -450,9 +452,13 @@ public class DevolucionService {
                 throw new IllegalStateException("No se encontró de qué lotes salió lo que se devuelve de la venta "
                         + venta.folio() + ".");
             }
-            costo += Dinero.importe(ultimoCosto, restante);
+            costo += alCentavo(ultimoCosto.multiply(restante));
         }
         return costo;
+    }
+
+    private static long alCentavo(BigDecimal centavos) {
+        return centavos.setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
     }
 
     /** Liga un cambio con la venta de la mercancía que se llevó el cliente. */

@@ -583,7 +583,10 @@ public class ProductosSucursalPagina extends Pagina {
                     Formatos.FECHA.format(t.desde()) + " – " + Formatos.FECHA.format(t.fin())
                             + (t.repite() ? " (se repite " + t.describirRepeticion() + ")" : ""))));
         }
-        if (!f.fila().surtido()) {
+        if (f.fila().suspendido()) {
+            secciones.add(0, Ui.texto(f.sucursal().nombre() + " ya no lo vende. Regresa al almacén lo que le queda o mándalo a "
+                    + "otra tienda. Para que lo vuelva a vender, márcala en «Mínimo y máximo…».", "campo-ayuda"));
+        } else if (!f.fila().surtido()) {
             secciones.add(1, Ui.texto("Ya está asignado a " + f.sucursal().nombre() + ", pero todavía no le ha llegado: "
                     + "la caja lo podrá vender cuando lo surtas.", "campo-ayuda"));
         }
@@ -591,7 +594,7 @@ public class ProductosSucursalPagina extends Pagina {
         Button surtir = Ui.principal("Surtir…", "mdi2t-truck-delivery-outline");
         surtir.setOnAction(e -> DialogoSurtido.deProducto(a, f.sucursal(), p, f.fila().maximo().signum() == 0
                 ? BigDecimal.ZERO : f.fila().maximo().subtract(f.fila().existencia()), this::cargar));
-        surtir.setDisable(!f.sucursal().activo());
+        surtir.setDisable(!f.sucursal().activo() || f.fila().suspendido());
         Button ajustarLimites = Ui.secundario("Mínimo y máximo…", "mdi2t-tune-vertical");
         ajustarLimites.setOnAction(e -> DialogoDondeSeVende.mostrar(a, p, this::cargar));
         detalle.setAcciones(surtir, ajustarLimites);

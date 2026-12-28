@@ -60,6 +60,8 @@ public final class DialogoCambiosSinSubir {
             Map.entry("sobrantes_surtido", new String[] {"producto que llegó de más", "productos que llegaron de más"}),
             Map.entry("fotos_surtido", new String[] {"foto de un surtido", "fotos de surtidos"}),
             Map.entry("caducidades_lote", new String[] {"fecha de caducidad", "fechas de caducidad"}),
+            Map.entry("productos_con_caducidad", new String[] {"producto que pide caducidad", "productos que piden caducidad"}),
+            Map.entry("suspensiones_sucursal", new String[] {"producto que una tienda dejó de vender", "productos que una tienda dejó de vender"}),
             Map.entry("claves_sat", new String[] {"clave del SAT", "claves del SAT"}),
             Map.entry("componentes_paquete", new String[] {"producto de un paquete", "productos de paquetes"}),
             Map.entry("paquetes_armados", new String[] {"paquete armado", "paquetes armados"}),

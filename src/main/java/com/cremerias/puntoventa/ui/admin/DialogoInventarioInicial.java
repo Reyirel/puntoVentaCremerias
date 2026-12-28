@@ -188,6 +188,8 @@ final class DialogoInventarioInicial {
                     : c == null ? "Escribe cuánto hay."
                     : costo.centavosOCero() <= 0 ? "Escribe cuánto costó."
                     : nuevos.containsValue(0L) ? "Escribe a cuánto se vende."
+                    : caduca.getValue() == null && a.admin().caducidades().obligatorios().contains(p.id())
+                    ? "Falta cuándo caduca " + p.nombre() + "."
                     : caduca.getValue() != null && caduca.getValue().isBefore(LocalDate.now()) ? "Esa fecha ya pasó. Revisa cuándo caduca."
                     : null;
             if (problema == null) {

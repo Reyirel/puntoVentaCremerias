@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-zzz";
+    static final String EDICION = "2026-12-27-zzzz";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -70,8 +70,10 @@ final class Novedades {
                         "Te dice qué precio sería con tu ganancia y lo pones con un botón. Tú decides."),
                 new Novedad("mdi2t-tag-heart-outline", "Promociones por unos días",
                         "En «Cambiar precios», pestaña «Promociones». Al terminar, el precio normal vuelve solo."),
-                new Novedad("mdi2c-calendar-clock", "Que nada se eche a perder",
-                        "En «Nueva compra» anota cuándo caduca. Inicio te avisa 7 días antes."),
+                new Novedad("mdi2c-calendar-clock", "Que nada entre sin caducidad",
+                        "Edita el producto y en «Más opciones» enciende «Pedir siempre la fecha de caducidad»."),
+                new Novedad("mdi2s-storefront-outline", "Deja de vender algo en una sola tienda",
+                        "En «Productos», «¿Dónde se vende?»: desmarca la tienda. Las demás lo siguen vendiendo."),
                 new Novedad("mdi2a-account-clock-outline", "Quién llegó tarde, faltó o salió a comer",
                         "En «Usuarios y horarios», pestaña «Entradas y retardos»: toca a alguien para ver sus días."),
                 new Novedad("mdi2c-calendar-check-outline", "¿Va a alcanzar este mes?",

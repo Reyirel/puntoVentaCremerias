@@ -50,6 +50,7 @@ public class CatalogoService {
     private volatile Map<String, Producto> porClave = Map.of();
     private volatile Map<String, Producto> porCodigoInventario = Map.of();
     private volatile Map<String, Producto> porId = Map.of();
+    private volatile java.util.Set<String> suspendidos = java.util.Set.of();
     private volatile Map<String, LoteRepository.Detenido> detenidos = Map.of();
 
     public CatalogoService(Database database, String sucursalId) {
@@ -69,6 +70,9 @@ public class CatalogoService {
 
     /** Por qué no alcanza un producto que sí está en la tienda o viene en camino; vacío si de verdad se acabó. */
     public String porQueNoSeVende(String productoId) {
+        if (suspendidos.contains(productoId)) {
+            return " La sede principal decidió que esta tienda ya no lo venda.";
+        }
         LoteRepository.Detenido d = detenidos.get(productoId);
         if (d == null) {
             return "";
@@ -120,6 +124,10 @@ public class CatalogoService {
         lotesPorProducto.forEach((productoId, suyos) -> existencias.put(productoId, suyos.stream()
                 .map(LoteRepository.Lote::existencia).reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(3, RoundingMode.HALF_UP)));
+        // Lo que esta tienda dejó de vender sigue en la búsqueda, sin nada para vender: así la caja dice por qué.
+        suspendidos = java.util.Set.copyOf(new com.cremerias.puntoventa.repository.SuspensionRepository()
+                .deSucursal(c, sucursalId));
+        suspendidos.forEach(existencias::remove);
         // Escalas de mayoreo que pueden aplicar en la sucursal, por producto.
         Map<String, List<Escala>> escalasPorProducto = new HashMap<>();
         for (Escala e : preciosRepo.escalasDeSucursal(c, sucursalId)) {
@@ -239,7 +247,7 @@ public class CatalogoService {
             return lista;
         });
         // Cada artículo de la caja es una presentación. Solo lo que hoy está en el catálogo de la sucursal.
-        return ids.stream().map(porId::get).filter(java.util.Objects::nonNull).limit(limite).toList();
+        return ids.stream().map(porId::get).filter(p -> p != null && !suspendidos.contains(p.productoId())).limit(limite).toList();
     }
 
     public Optional<Producto> porId(String id) {

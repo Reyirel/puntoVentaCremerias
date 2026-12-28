@@ -33,6 +33,12 @@ Las migraciones están en [`migrations/`](migrations/) y se aplican en orden:
 | `…20261226190000_llegada_de_surtidos` | Tablas `surtido_encargados`, `sobrantes_surtido` y `fotos_surtido`, y la función `ver_fotos_surtido`. Solo agrega; las fotos suben, pero las cajas no las bajan: se piden al abrirlas |
 | `…20261226210000_caducidad_sat_y_paquetes` | Tablas `caducidades_lote`, `claves_sat`, `componentes_paquete` y `paquetes_armados`. Solo agrega; las cajas funcionan antes y después de aplicarla |
 | `…20261226230000_combustible_por_camion` | Tabla `cargas_combustible`: gasolina de cada camión. Solo agrega; las cajas funcionan antes y después de aplicarla |
+| `…20261227120000_no_pisar_lo_nuevo` | Un cambio viejo no pisa a uno más nuevo |
+| `…20261227160000_cerrar_acceso_de_cajas` | Qué puede consultar cada cuenta |
+| `…20261227200000_reglas_de_escritura` | Quién escribe la operación, fechas del futuro y bajas que no reviven |
+| `…20261228090000_pagos_al_personal` | Tabla `pagos_personal`: semanas de sueldo y bonos ya pagados. Solo agrega |
+| `…20261229090000_carga_del_chofer` | Tablas `ruta_cargas` y `ruta_entregas_fallidas`: el chofer cuenta su carga antes de salir |
+| `…20261230090000_caducidad_obligatoria_y_suspender` | Tablas `productos_con_caducidad` (no entran sin fecha) y `suspensiones_sucursal` (lo que una tienda dejó de vender). Solo agrega; las cajas funcionan antes y después de aplicarla. |
 
 Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLite, `src/main/resources/db/migration`), para que la sincronización sea directa. Convenciones:
 

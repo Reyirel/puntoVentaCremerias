@@ -687,7 +687,7 @@ public class ComisionService {
     private static void ponerGanancias(Connection c, Map<String, Venta> ventas, LocalDate desde, LocalDate hasta,
                                        ZoneId zona) throws java.sql.SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT x.venta_id, COALESCE(p.categoria_id, ''), SUM(x.importe) - SUM(x.costo)
+                SELECT x.venta_id, COALESCE(p.categoria_id, ''), ROUND(SUM(x.importe) - SUM(x.costo))
                 FROM (
                     SELECT y.venta_id, y.producto_id, SUM(y.importe) AS importe, SUM(y.costo) AS costo FROM (
                         SELECT v.id AS venta_id, d.producto_id, d.importe_centavos AS importe, 0 AS costo,
@@ -702,16 +702,16 @@ public class ComisionService {
                         JOIN devolucion_venta_detalle e ON e.devolucion_id = d.id
                         WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
                         UNION ALL
-                        SELECT v.id, m.producto_id, 0, ROUND(-m.cantidad * COALESCE(l.costo_unitario_centavos, 0)),
+                        SELECT v.id, m.producto_id, 0, -m.cantidad * COALESCE(l.costo_exacto, 0),
                                COALESCE(l.costo_unitario_centavos, 0) > 0
                         FROM ventas v JOIN movimientos_inventario m ON m.referencia_id = v.id AND m.tipo = 'VENTA'
-                        LEFT JOIN lotes l ON l.id = m.lote_id
+                        LEFT JOIN v_lotes l ON l.id = m.lote_id
                         WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
                         UNION ALL
-                        SELECT v.id, m.producto_id, 0, ROUND(-m.cantidad * COALESCE(l.costo_unitario_centavos, 0)), NULL
+                        SELECT v.id, m.producto_id, 0, -m.cantidad * COALESCE(l.costo_exacto, 0), NULL
                         FROM ventas v JOIN devoluciones_venta d ON d.venta_id = v.id
                         JOIN movimientos_inventario m ON m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'
-                        LEFT JOIN lotes l ON l.id = m.lote_id
+                        LEFT JOIN v_lotes l ON l.id = m.lote_id
                         WHERE v.fecha >= ?1 AND v.fecha < ?2 AND v.estado = 'COMPLETADA'
                     ) y GROUP BY y.venta_id, y.producto_id
                     HAVING MIN(y.con_costo) = 1

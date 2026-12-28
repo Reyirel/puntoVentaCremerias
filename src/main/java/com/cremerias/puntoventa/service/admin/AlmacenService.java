@@ -72,7 +72,7 @@ public class AlmacenService {
                             costoActual = l.costoUnitarioCentavos();
                         }
                         conExistencia++;
-                        valor += Dinero.importe(l.costoUnitarioCentavos(), l.existencia());
+                        valor += l.valor();
                     }
                 }
                 lista.add(new Existencia(p, existencia, conExistencia, costoActual, valor));
@@ -111,6 +111,7 @@ public class AlmacenService {
             throw new IllegalArgumentException("El costo no puede ser negativo.");
         }
         return database.enTransaccion(c -> {
+            new com.cremerias.puntoventa.repository.CaducidadRepository().exigirFecha(c, producto.id(), producto.nombre(), null);
             String folio = bitacora.siguienteFolio(c, AccionBitacora.ENTRADA_ALMACEN.prefijo(), dispositivoId);
             String lote = lotes.insertar(c, folio, producto.id(), almacenId, "ENTRADA", null, cantidad, costoUnitario,
                     quien.id());
@@ -208,7 +209,7 @@ public class AlmacenService {
                 continue;
             }
             BigDecimal toma = lote.existencia().min(restante);
-            salidas.add(new SalidaLote(lote, toma, Dinero.importe(lote.costoUnitarioCentavos(), toma)));
+            salidas.add(new SalidaLote(lote, toma, lote.costoDe(toma)));
             restante = restante.subtract(toma);
         }
         if (restante.signum() > 0) {

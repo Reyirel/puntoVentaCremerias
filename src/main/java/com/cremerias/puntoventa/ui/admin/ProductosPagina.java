@@ -465,8 +465,11 @@ public class ProductosPagina extends Pagina {
 
     /** Las sucursales que lo venden, con lo que tienen y su mínimo y máximo, y el botón para cambiarlo. */
     private Node dondeSeVende(ProductoCatalogo p, List<LimitesService.EnSucursal> lista) {
-        List<LimitesService.EnSucursal> venden = lista.stream().filter(LimitesService.EnSucursal::asignado).toList();
+        List<LimitesService.EnSucursal> venden = lista.stream().filter(LimitesService.EnSucursal::loVende).toList();
         List<String> faltan = lista.stream().filter(x -> !x.asignado()).map(x -> x.sucursal().nombre()).toList();
+        List<String> dejaron = lista.stream().filter(LimitesService.EnSucursal::suspendido).map(x -> x.sucursal().nombre()
+                + (x.existencia().signum() > 0 ? " (le quedan " + Cantidades.formatear(p.unidad(), x.existencia()) + ")" : ""))
+                .toList();
         VBox v = new VBox(10);
         if (venden.isEmpty()) {
             v.getChildren().add(Ui.texto(lista.isEmpty() ? "Todavía no hay sucursales."
@@ -480,6 +483,9 @@ public class ProductosPagina extends Pagina {
             if (!faltan.isEmpty()) {
                 v.getChildren().add(Ui.texto("No lo venden: " + String.join(", ", faltan) + ".", "campo-ayuda"));
             }
+        }
+        if (!dejaron.isEmpty()) {
+            v.getChildren().add(Ui.texto("Ya no lo venden: " + String.join(", ", dejaron) + ".", "campo-ayuda"));
         }
         if (!lista.isEmpty()) {
             Button cambiar = Ui.boton(venden.isEmpty() ? "Elegir sucursales" : "Cambiar sucursales, mínimos y máximos",

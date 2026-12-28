@@ -139,11 +139,11 @@ public class IndicadoresRepository {
      */
     public long costoVenta(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(SUM(ROUND(-mi.cantidad * COALESCE(l.costo_unitario_centavos,
+                SELECT COALESCE(ROUND(SUM(-mi.cantidad * COALESCE(l.costo_exacto,
                            (SELECT x.costo_unitario_centavos FROM lotes x WHERE x.producto_id = mi.producto_id
                             AND x.sucursal_id = mi.sucursal_id ORDER BY x.fecha_ingreso DESC LIMIT 1), 0))), 0)
                 FROM movimientos_inventario mi
-                LEFT JOIN lotes l ON l.id = mi.lote_id
+                LEFT JOIN v_lotes l ON l.id = mi.lote_id
                 JOIN v_ventas v ON v.id = mi.referencia_id
                 WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA'
                   AND v.fecha >= ? AND v.fecha < ?""")) {
@@ -154,8 +154,8 @@ public class IndicadoresRepository {
                 rs.next();
                 // Lo que un cliente devolvió en buen estado regresó al inventario: ya no es costo de lo vendido.
                 return rs.getLong(1) - suma(c, """
-                        SELECT COALESCE(SUM(ROUND(mi.cantidad * l.costo_unitario_centavos)), 0)
-                        FROM movimientos_inventario mi JOIN lotes l ON l.id = mi.lote_id
+                        SELECT COALESCE(ROUND(SUM(mi.cantidad * l.costo_exacto)), 0)
+                        FROM movimientos_inventario mi JOIN v_lotes l ON l.id = mi.lote_id
                         WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND mi.sucursal_id = ? AND mi.fecha >= ? AND mi.fecha < ?""",
                         sucursalId, Tiempo.formatear(desde), Tiempo.formatear(hastaExclusivo));
             }
@@ -183,11 +183,11 @@ public class IndicadoresRepository {
                     WHERE sucursal_id = ? AND fecha >= ? AND fecha < ? AND motivo IN ('FALTANTE', 'SOBRANTE')
                     GROUP BY producto_id)""", sucursalId, d, h)
                 + suma(c, """
-                SELECT COALESCE(SUM(ROUND(a.cantidad * l.costo_unitario_centavos)), 0)
+                SELECT COALESCE(ROUND(SUM(a.cantidad * l.costo_exacto)), 0)
                 FROM aclaraciones_surtido a
                 JOIN recepcion_surtido_detalle x ON x.id = a.recepcion_detalle_id
                 JOIN recepciones_surtido r ON r.id = x.recepcion_id
-                JOIN lotes l ON l.id = x.lote_id
+                JOIN v_lotes l ON l.id = x.lote_id
                 WHERE r.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ? AND a.decision = 'PERDIDA'""", sucursalId, d, h)
                 + suma(c, """
                 SELECT COALESCE(SUM(x.costo_centavos), 0)
@@ -243,9 +243,9 @@ public class IndicadoresRepository {
                 + " WHERE k.referencia_id = a.id AND k.tipo = 'CARGO') OR (a.nota_credito_centavos = 0 AND EXISTS ("
                 + "SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = r.surtido_id AND k.tipo = 'CARGO'"
                 + " AND k.referencia_id = r.surtido_id)) THEN a.cantidad * g.margen"
-                + " ELSE -a.cantidad * l.costo_unitario_centavos END), 0)) AS INTEGER)"
+                + " ELSE -a.cantidad * l.costo_exacto END), 0)) AS INTEGER)"
                 + " FROM aclaraciones_surtido a JOIN recepcion_surtido_detalle x ON x.id = a.recepcion_detalle_id"
-                + " JOIN recepciones_surtido r ON r.id = x.recepcion_id JOIN lotes l ON l.id = x.lote_id " + MARGEN + """
+                + " JOIN recepciones_surtido r ON r.id = x.recepcion_id JOIN v_lotes l ON l.id = x.lote_id " + MARGEN + """
                  l.id
                 WHERE a.decision = 'PERDIDA' AND r.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ?""", sucursalId, d, h);
         long aceptado = suma(c, """
@@ -282,9 +282,9 @@ public class IndicadoresRepository {
      */
     public long valorInventarioAntesDe(Connection c, String sucursalId, Instant corte) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(SUM(ROUND(mi.cantidad * l.costo_unitario_centavos)), 0)
+                SELECT COALESCE(ROUND(SUM(mi.cantidad * l.costo_exacto)), 0)
                 FROM movimientos_inventario mi
-                JOIN lotes l ON l.id = mi.lote_id
+                JOIN v_lotes l ON l.id = mi.lote_id
                 WHERE mi.sucursal_id = ? AND mi.fecha < ?""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, Tiempo.formatear(corte));

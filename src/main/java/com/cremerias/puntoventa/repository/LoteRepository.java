@@ -4,6 +4,7 @@ import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -19,13 +20,33 @@ public class LoteRepository {
 
     public record Lote(String id, String folio, String productoId, String sucursalId, String origen,
                        BigDecimal cantidadInicial, BigDecimal existencia, long costoUnitarioCentavos,
-                       Instant fechaIngreso) {
+                       Instant fechaIngreso, BigDecimal costoExacto) {
+
+        /** Lo que cuesta lo que queda, al centavo. */
+        public long valor() {
+            return valorDe(existencia);
+        }
+
+        /** Lo que cuesta sacar esa cantidad. Lo último que sale se lleva los centavos que faltaban: todo suma lo pagado. */
+        public long costoDe(BigDecimal cantidad) {
+            return costoDe(cantidad, BigDecimal.ZERO);
+        }
+
+        /** Lo mismo, cuando en este movimiento ya se había tomado una parte. */
+        public long costoDe(BigDecimal cantidad, BigDecimal yaTomado) {
+            BigDecimal habia = existencia.subtract(yaTomado);
+            return valorDe(habia) - valorDe(habia.subtract(cantidad));
+        }
+
+        private long valorDe(BigDecimal cantidad) {
+            return costoExacto.multiply(cantidad).setScale(0, RoundingMode.HALF_UP).longValueExact();
+        }
     }
 
     private static final String SELECT = """
             SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
-                   COALESCE(e.existencia, 0) AS existencia, l.costo_unitario_centavos, l.fecha_ingreso
-            FROM lotes l
+                   COALESCE(e.existencia, 0) AS existencia, l.costo_unitario_centavos, l.fecha_ingreso, l.costo_exacto
+            FROM v_lotes l
             LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
             """;
     /** Un surtido que la sucursal todavía no recibe: la mercancía va en camino. */
@@ -37,16 +58,16 @@ public class LoteRepository {
     private static final String EN_PISO = """
             SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
                    CASE WHEN %s THEN 0 ELSE COALESCE(e.existencia, 0) END AS existencia,
-                   l.costo_unitario_centavos, l.fecha_ingreso
-            FROM lotes l
+                   l.costo_unitario_centavos, l.fecha_ingreso, l.costo_exacto
+            FROM v_lotes l
             LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
             """.formatted(EN_CAMINO);
     private static final String PARA_VENDER = """
             SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
                    CASE WHEN EXISTS (SELECT 1 FROM caducidades_lote k WHERE k.id = l.id AND k.caduca_el < ?) THEN 0
                         WHEN %s THEN 0 ELSE COALESCE(e.existencia, 0) END AS existencia,
-                   l.costo_unitario_centavos, l.fecha_ingreso
-            FROM lotes l
+                   l.costo_unitario_centavos, l.fecha_ingreso, l.costo_exacto
+            FROM v_lotes l
             LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
             """.formatted(EN_CAMINO);
     /** Primero en entrar, primero en salir. */
@@ -224,7 +245,8 @@ public class LoteRepository {
                             rs.getString("sucursal_id"), rs.getString("origen"),
                             ProductoRepository.decimal(rs, "cantidad_inicial"),
                             ProductoRepository.decimal(rs, "existencia"), rs.getLong("costo_unitario_centavos"),
-                            Tiempo.leer(rs.getString("fecha_ingreso"))));
+                            Tiempo.leer(rs.getString("fecha_ingreso")),
+                            BigDecimal.valueOf(rs.getDouble("costo_exacto"))));
                 }
                 return lista;
             }

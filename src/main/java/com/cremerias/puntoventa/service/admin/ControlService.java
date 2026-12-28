@@ -100,14 +100,14 @@ public class ControlService {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT d.id, r.fecha, s.nombre, t.folio, p.nombre, p.unidad, d.diferencia,
-                           CASE WHEN d.motivo = 'DANADO' THEN 'DANADO' ELSE 'FALTO' END, l.costo_unitario_centavos,
+                           CASE WHEN d.motivo = 'DANADO' THEN 'DANADO' ELSE 'FALTO' END, ROUND(d.diferencia * l.costo_exacto),
                            e.preparo, e.llevo, u.nombre_completo, a.decision
                     FROM recepcion_surtido_detalle d
                     JOIN recepciones_surtido r ON r.id = d.recepcion_id
                     JOIN surtidos t ON t.id = r.surtido_id
                     JOIN sucursales s ON s.id = t.sucursal_id
                     JOIN productos p ON p.id = d.producto_id
-                    JOIN lotes l ON l.id = d.lote_id
+                    JOIN v_lotes l ON l.id = d.lote_id
                     JOIN usuarios u ON u.id = r.usuario_id
                     LEFT JOIN surtido_encargados e ON e.id = t.id
                     LEFT JOIN aclaraciones_surtido a ON a.recepcion_detalle_id = d.id
@@ -132,7 +132,7 @@ public class ControlService {
                         BigDecimal cantidad = cantidad(rs, 7);
                         lista.add(new NoCuadro(rs.getString(1), Tiempo.leer(rs.getString(2)), rs.getString(3), rs.getString(4),
                                 rs.getString(5), Unidad.valueOf(rs.getString(6)), cantidad, Que.valueOf(rs.getString(8)),
-                                Dinero.importe(rs.getLong(9), cantidad), rs.getString(10), rs.getString(11), rs.getString(12),
+                                rs.getLong(9), rs.getString(10), rs.getString(11), rs.getString(12),
                                 decision(rs.getString(13))));
                     }
                     return lista;

@@ -485,7 +485,7 @@ public class RecepcionSurtidoService {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT d.id, t.id, t.folio, t.sucursal_id, s.nombre, p.nombre, p.unidad, d.diferencia,
-                           l.costo_unitario_centavos,
+                           ROUND(d.diferencia * l.costo_exacto),
                            COALESCE(sd.importe_interno_centavos, sd.costo_total_centavos) AS interno, sd.cantidad,
                            EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = t.id AND k.tipo = 'CARGO'
                                    AND k.referencia_id = t.id),
@@ -495,7 +495,7 @@ public class RecepcionSurtidoService {
                     JOIN surtidos t ON t.id = r.surtido_id
                     JOIN sucursales s ON s.id = t.sucursal_id
                     JOIN productos p ON p.id = d.producto_id
-                    JOIN lotes l ON l.id = d.lote_id
+                    JOIN v_lotes l ON l.id = d.lote_id
                     JOIN surtido_detalle sd ON sd.id = d.surtido_detalle_id
                     LEFT JOIN aclaraciones_surtido a ON a.recepcion_detalle_id = d.id
                     WHERE d.diferencia > 0 AND (? = 0 OR a.id IS NULL)
@@ -506,7 +506,7 @@ public class RecepcionSurtidoService {
                     while (rs.next()) {
                         Unidad unidad = Unidad.valueOf(rs.getString(7));
                         BigDecimal cantidad = unidad.normalizar(BigDecimal.valueOf(rs.getDouble(8)));
-                        long costo = Dinero.importe(rs.getLong(9), cantidad);
+                        long costo = rs.getLong(9);
                         long interno = proporcion(rs.getLong("interno"), cantidad, BigDecimal.valueOf(rs.getDouble(11)));
                         String decision = rs.getString(13);
                         lista.add(new Diferencia(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),

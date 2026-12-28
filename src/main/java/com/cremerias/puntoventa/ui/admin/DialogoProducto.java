@@ -265,6 +265,11 @@ final class DialogoProducto {
         ayudaMerma.managedProperty().bind(ayudaMerma.visibleProperty());
         VBox seccionMerma = Formulario.seccionSeparada("Merma", null, merma, ayudaMerma);
 
+        ToggleSwitch pideCaducidad = new ToggleSwitch("Pedir siempre la fecha de caducidad");
+        pideCaducidad.setSelected(conBase && a.admin().caducidades().obligatorios().contains(base.id()));
+        VBox seccionCaducidad = Formulario.seccionSeparada("Caducidad", null, pideCaducidad,
+                Ui.texto("Al comprarlo no se podrá registrar sin decir cuándo caduca.", "campo-ayuda"));
+
         GridPane generales = new GridPane(12, 14);
         for (int i = 0; i < 3; i++) {
             ColumnConstraints tercio = new ColumnConstraints();
@@ -303,17 +308,17 @@ final class DialogoProducto {
                         Formulario.fila(Formulario.campo("Clave corta", clave),
                                 Formulario.campo("Código de inventario", codigoInventario),
                                 Formulario.campo("¿Cuándo se vende?", disponibilidad)), campoSat),
-                seccionTemporada, seccionMerma, seccionAviso);
+                seccionCaducidad, seccionTemporada, seccionMerma, seccionAviso);
         boolean kiloDistinto = unidad.getValor() == Unidad.KG && gramaje.gramos().map(g -> g.compareTo(UN_KILO) != 0).orElse(false);
         boolean abiertas = !clave.getText().isBlank() || !codigoInventario.getText().isBlank() || merma.isSelected()
                 || avisoActual != null || disponibilidad.getValue() != Disponibilidad.REGULAR
-                || kiloDistinto;
+                || kiloDistinto || pideCaducidad.isSelected();
         masOpciones.setVisible(abiertas);
         masOpciones.setManaged(abiertas);
         Button verMas = Ui.boton("", abiertas ? "mdi2c-chevron-up" : "mdi2c-chevron-down", "flat");
         Runnable textoVerMas = () -> verMas.setText(masOpciones.isVisible()
                 ? "Ocultar más opciones"
-                : "Más opciones: clave, código de inventario, temporada, merma y avisos");
+                : "Más opciones: clave, caducidad, temporada, merma y avisos");
         textoVerMas.run();
         verMas.setOnAction(x -> {
             boolean ver = !masOpciones.isVisible();
@@ -369,6 +374,7 @@ final class DialogoProducto {
                     () -> {
                         String folio = a.admin().productos().guardar(datos, id, a.usuario());
                         a.admin().clavesSat().guardar(a.usuario(), id, claveSat.getText());
+                        a.admin().caducidades().pedirSiempre(a.usuario(), id, pideCaducidad.isSelected());
                         return folio;
                     }, () -> {
                         alGuardar.run();
@@ -413,7 +419,7 @@ final class DialogoProducto {
                 }
             });
         }
-        d.vigilarCambios(nombre, categoria, marca, clave, codigoInventario, claveSat, unidad, disponibilidad, merma, gramaje,
+        d.vigilarCambios(nombre, categoria, marca, clave, codigoInventario, claveSat, unidad, disponibilidad, merma, pideCaducidad, gramaje,
                 avisar, plazo, unidadPlazo, avisarAdmin, avisarSupervisor, avisarCaja, desdeTemporada,
                 hastaTemporada, repetirTemporada, plazoTemporada, unidadTemporada, presentaciones.nodo());
         a.dialogos().mostrar(d);

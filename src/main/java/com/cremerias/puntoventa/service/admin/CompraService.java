@@ -326,6 +326,7 @@ public class CompraService {
 
     private void registrarLinea(Connection c, String compraId, String folio, int renglon, Linea l,
                                 Usuario quien) throws SQLException {
+        caducidades.exigirFecha(c, l.producto().id(), l.producto().nombre(), l.caduca());
         Unidad unidad = l.producto().unidad();
         BigDecimal pagadaBase = unidad.normalizar(l.cantidadPagada().multiply(l.factor()));
         BigDecimal bonificadaBase = unidad.normalizar(l.cantidadBonificada().multiply(l.factor()));
@@ -811,7 +812,7 @@ public class CompraService {
                 continue;
             }
             BigDecimal toma = lote.existencia().min(restante);
-            salidas.add(new AlmacenService.SalidaLote(lote, toma, Dinero.importe(lote.costoUnitarioCentavos(), toma)));
+            salidas.add(new AlmacenService.SalidaLote(lote, toma, lote.costoDe(toma)));
             restante = restante.subtract(toma);
         }
         if (restante.signum() > 0) {

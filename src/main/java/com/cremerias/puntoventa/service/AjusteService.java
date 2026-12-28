@@ -148,7 +148,7 @@ public class AjusteService {
                                 : ": primero hay que surtirle el producto.")));
                 inventario.registrar(c, producto.id(), ubicacion.id(), lote.id(), "AJUSTE", normal, ajusteId, quien.id(),
                         motivo.nombre());
-                costo = Dinero.importe(lote.costoUnitarioCentavos(), normal);
+                costo = -lote.costoDe(normal.negate());
             }
             try (PreparedStatement ps = c.prepareStatement("""
                     INSERT INTO ajustes_inventario (id, folio, sucursal_id, producto_id, motivo, cantidad, costo_centavos,

@@ -26,6 +26,8 @@ public class ReabastecimientoAutomatico {
 
     private final OrdenRepository ordenes = new OrdenRepository();
     private final LoteRepository lotes = new LoteRepository();
+    private final com.cremerias.puntoventa.repository.SuspensionRepository suspensiones =
+            new com.cremerias.puntoventa.repository.SuspensionRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
 
     /** @return el folio de la orden generada, o {@code null} si no hizo falta. */
@@ -46,7 +48,7 @@ public class ReabastecimientoAutomatico {
         if (limite.isEmpty() || limite.get().maximo().signum() <= 0) {
             return null;
         }
-        if (!seVendeHoy(c, productoId)) {
+        if (!seVendeHoy(c, productoId) || suspensiones.suspendido(c, sucursalId, productoId)) {
             return null;
         }
         BigDecimal existencia = lotes.existenciaVigente(c, productoId, sucursalId);

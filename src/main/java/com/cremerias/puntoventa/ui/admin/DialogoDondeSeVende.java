@@ -48,8 +48,7 @@ final class DialogoDondeSeVende {
             this.dato = dato;
             casilla = new CheckBox(Formatos.sucursal(dato.sucursal()));
             casilla.setWrapText(true);
-            casilla.setSelected(dato.asignado());
-            casilla.setDisable(dato.asignado());
+            casilla.setSelected(dato.loVende());
             minimo = campo(p, dato.asignado() ? dato.minimo() : null, "Mínimo en " + dato.sucursal().nombre());
             maximo = campo(p, dato.asignado() ? dato.maximo() : null, "Máximo en " + dato.sucursal().nombre());
             // Escribirle un número es decir que sí se vende ahí.
@@ -107,12 +106,12 @@ final class DialogoDondeSeVende {
         ProductoCatalogo p = datos.producto();
         Dialogo d = new Dialogo(recien ? "¿Dónde se va a vender?" : "¿Dónde se vende?", p.nombre()
                 + (recien ? " · ya están marcadas todas: quita las que no lo vendan y guarda."
-                : " · marca las sucursales que lo venden."),
+                : " · marca las sucursales que lo venden y desmarca la que ya no."),
                 "mdi2s-storefront-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(720);
         String unidad = p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kilos" : "piezas";
         List<Fila> filas = datos.sucursales().stream().map(x -> new Fila(x, p)).toList();
-        boolean unicaSinMarcar = filas.size() == 1 && !filas.getFirst().dato.asignado();
+        boolean unicaSinMarcar = filas.size() == 1 && !filas.getFirst().dato.loVende();
         if (unicaSinMarcar) {
             filas.getFirst().casilla.setSelected(true); // no hay otra que elegir
         }
@@ -135,9 +134,14 @@ final class DialogoDondeSeVende {
         }
         int r = 1;
         for (Fila f : filas) {
-            Label tiene = Ui.texto(f.dato.asignado() ? Cantidades.formatear(p.unidad(), f.dato.existencia())
-                    : "Todavía no lo vende", "celda-secundaria");
+            Label tiene = Ui.texto(f.dato.loVende() ? Cantidades.formatear(p.unidad(), f.dato.existencia())
+                    : f.dato.asignado() ? "Ya no lo vende" + (f.dato.existencia().signum() > 0 ? " · quedan "
+                    + Cantidades.formatear(p.unidad(), f.dato.existencia()) : "") : "Todavía no lo vende", "celda-secundaria");
             tiene.setMinWidth(Region.USE_PREF_SIZE);
+            if (f.dato.loVende()) {
+                String ahora = tiene.getText();
+                f.casilla.selectedProperty().addListener((o, x, si) -> tiene.setText(si ? ahora : "Dejará de venderlo"));
+            }
             grid.addRow(r++, f.casilla, tiene, Formulario.conUnidad(f.minimo, p.unidad()),
                     Formulario.conUnidad(f.maximo, p.unidad()));
         }
@@ -147,7 +151,7 @@ final class DialogoDondeSeVende {
             contenido.add(Ui.texto("Hay " + Cantidades.formatear(p.unidad(), datos.enAlmacen())
                     + " en el almacén para surtir.", "campo-ayuda"));
         }
-        List<Fila> libres = filas.stream().filter(f -> !f.dato.asignado()).toList();
+        List<Fila> libres = filas.stream().filter(f -> !f.dato.loVende()).toList();
         if (libres.size() > 1) {
             CheckBox todas = new CheckBox("Todas las sucursales");
             todas.setOnAction(e -> {
@@ -179,7 +183,7 @@ final class DialogoDondeSeVende {
         }
         contenido.add(Ui.texto("Mínimo y máximo no son obligatorios: los puedes poner después. Al llegar al mínimo, la sucursal pide sola lo que le falta para el máximo. Con el máximo "
                 + "en 0 lo vende, pero no lo pide sola." + (libres.size() < filas.size()
-                ? " Las que ya lo venden aparecen marcadas." : ""), "campo-ayuda"));
+                ? " Las que ya lo venden aparecen marcadas: desmarca una para que deje de venderlo. Lo que le quede sigue en su inventario." : ""), "campo-ayuda"));
         d.setContenido(contenido.toArray(Node[]::new));
 
         Runnable guardar = () -> guardar(a, d, p, filas, datos.enAlmacen(), alTerminar);
@@ -196,8 +200,12 @@ final class DialogoDondeSeVende {
                                 Runnable alTerminar) {
         List<LimitesService.CambioSucursal> cambios = new ArrayList<>();
         List<Sucursal> nuevas = new ArrayList<>();
+        List<Fila> dejan = new ArrayList<>();
         for (Fila f : filas) {
             if (!f.casilla.isSelected()) {
+                if (f.dato.loVende()) {
+                    dejan.add(f);
+                }
                 continue;
             }
             BigDecimal minimo = Cantidades.desdeCaptura(p.unidad(), f.minimo.getText()).orElse(BigDecimal.ZERO);
@@ -208,14 +216,14 @@ final class DialogoDondeSeVende {
                 d.mostrarError(f.dato.sucursal().nombre() + ": el máximo debe ser mayor o igual al mínimo.");
                 return;
             }
-            if (!f.dato.asignado()) {
+            if (!f.dato.loVende()) {
                 nuevas.add(f.dato.sucursal());
             } else if (minimo.compareTo(f.dato.minimo()) == 0 && maximo.compareTo(f.dato.maximo()) == 0) {
                 continue; // ya lo vende y no cambió nada
             }
             cambios.add(new LimitesService.CambioSucursal(f.dato.sucursal(), minimo, maximo));
         }
-        if (cambios.isEmpty()) {
+        if (cambios.isEmpty() && dejan.isEmpty()) {
             if (filas.stream().anyMatch(f -> f.dato.asignado())) {
                 d.cerrar();
             } else {
@@ -223,8 +231,23 @@ final class DialogoDondeSeVende {
             }
             return;
         }
-        d.enviar(() -> a.admin().limites().guardarEnSucursales(p, cambios, a.usuario()), g -> {
+        d.enviar(() -> a.admin().limites().guardarEnSucursales(p, cambios,
+                dejan.stream().map(f -> f.dato.sucursal()).toList(), a.usuario()), g -> {
             d.cerrar();
+            if (!dejan.isEmpty()) {
+                List<String> conMercancia = dejan.stream().filter(f -> f.dato.existencia().signum() > 0)
+                        .map(f -> f.dato.sucursal().nombre() + " (" + Cantidades.formatear(p.unidad(), f.dato.existencia()) + ")")
+                        .toList();
+                a.avisos().exito(p.nombre() + " ya no se vende en "
+                        + String.join(", ", dejan.stream().map(f -> f.dato.sucursal().nombre()).toList())
+                        + (conMercancia.isEmpty() ? "" : ". Todavía queda en " + String.join(", ", conMercancia)
+                        + ": regrésalo al almacén o mándalo a otra tienda"));
+                a.refrescarContadores().run();
+                alTerminar.run();
+                if (cambios.isEmpty()) {
+                    return;
+                }
+            }
             a.avisos().exito((nuevas.isEmpty() ? p.nombre() + ": mínimos y máximos actualizados en "
                     + Texto.plural(cambios.size(), "sucursal", "sucursales")
                     : p.nombre() + " ya se puede surtir a " + (nuevas.size() == 1 ? nuevas.getFirst().nombre()

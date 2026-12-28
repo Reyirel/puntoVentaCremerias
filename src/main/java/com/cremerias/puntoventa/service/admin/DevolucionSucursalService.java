@@ -107,8 +107,7 @@ public class DevolucionSucursalService {
             for (Peps.Salida s : salidas) {
                 inventario.registrar(c, l.producto().id(), sucursal.id(), s.lote().id(), "DEVOLUCION_SUCURSAL_SALIDA",
                         s.cantidad().negate(), id, quien.id(), motivoLimpio);
-                costo += Dinero.importe(SurtidoService.costoSinEnvio(c, s.lote().id(), s.lote().costoUnitarioCentavos()),
-                        s.cantidad());
+                costo += SurtidoService.costoSinEnvio(c, s.lote(), s.cantidad());
                 long cobrado = interno(c, s);
                 internoTotal += cobrado;
                 importes.merge(l.producto().id(), cobrado, Long::sum);

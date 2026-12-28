@@ -164,7 +164,7 @@ public class SurtidoService {
             // Lo que entró sin costo (regalado o sin capturar) bajaría el precio de todo lo demás.
             if (l.existencia().signum() > 0 && l.costoUnitarioCentavos() > 0) {
                 hay = hay.add(l.existencia());
-                valor = valor.add(l.existencia().multiply(BigDecimal.valueOf(l.costoUnitarioCentavos())));
+                valor = valor.add(l.existencia().multiply(l.costoExacto()));
             }
         }
         return hay.signum() == 0 ? 0 : valor.multiply(cantidad).divide(hay, 0, RoundingMode.HALF_UP).longValue();
@@ -196,7 +196,7 @@ public class SurtidoService {
                 disponible = disponible.add(lote.existencia());
                 if (restante.signum() > 0) {
                     BigDecimal toma = lote.existencia().min(restante);
-                    long parte = Dinero.importe(lote.costoUnitarioCentavos(), toma);
+                    long parte = lote.costoDe(toma);
                     salidas.add(new AlmacenService.SalidaLote(lote, toma, parte));
                     costo += parte;
                     restante = restante.subtract(toma);
@@ -468,6 +468,14 @@ public class SurtidoService {
     private void registrar(Connection c, String surtidoId, Sucursal sucursal, FormaPago formaPago, List<Linea> lineas,
                            String notas, Usuario quien, List<String> ordenIds, Map<String, String> lotesFijos,
                            Map<String, Long> importes, long envioCentavos, boolean seCobra) throws SQLException {
+        java.util.Set<String> suspendidos = new com.cremerias.puntoventa.repository.SuspensionRepository()
+                .deSucursal(c, sucursal.id());
+        for (Linea l : lineas) {
+            if (suspendidos.contains(l.producto().id())) {
+                throw new IllegalStateException(sucursal.nombre() + " dejó de vender " + l.producto().nombre()
+                        + ". Si lo va a vender otra vez, márcala en «¿Dónde se vende?».");
+            }
+        }
         String folio = bitacora.siguienteFolio(c, AccionBitacora.SURTIDO.prefijo(), dispositivoId);
         ReglaPrecio.Canal canal = canal(c, sucursal.id());
         List<long[]> totales = new ArrayList<>();
@@ -593,6 +601,19 @@ public class SurtidoService {
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? BigDecimal.valueOf(rs.getLong(1)).divide(BigDecimal.valueOf(rs.getDouble(2)), 0,
                         RoundingMode.HALF_UP).longValue() : costoDelLote;
+            }
+        }
+    }
+
+    /** Lo mismo para esa cantidad: lo último que regresa se lleva los centavos que faltaban. */
+    static long costoSinEnvio(Connection c, LoteRepository.Lote lote, BigDecimal cantidad) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT costo_total_centavos * 1.0 / cantidad FROM surtido_detalle WHERE lote_destino_id = ?")) {
+            ps.setString(1, lote.id());
+            try (ResultSet rs = ps.executeQuery()) {
+                return !rs.next() ? lote.costoDe(cantidad) : new LoteRepository.Lote(lote.id(), lote.folio(),
+                        lote.productoId(), lote.sucursalId(), lote.origen(), lote.cantidadInicial(), lote.existencia(),
+                        lote.costoUnitarioCentavos(), lote.fechaIngreso(), BigDecimal.valueOf(rs.getDouble(1))).costoDe(cantidad);
             }
         }
     }

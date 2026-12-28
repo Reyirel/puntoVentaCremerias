@@ -227,10 +227,10 @@ public class ReportesService {
                                           AND e.cantidad_minima <= 0.001)
                     ), costos AS (
                         SELECT m.referencia_id AS venta_id, m.producto_id,
-                               SUM(-m.cantidad * COALESCE(l.costo_unitario_centavos, 0)) / SUM(-m.cantidad) AS costo,
+                               SUM(-m.cantidad * COALESCE(l.costo_exacto, 0)) / SUM(-m.cantidad) AS costo,
                                MIN(COALESCE(l.costo_unitario_centavos, 0) > 0) AS completo
                         FROM movimientos_inventario m JOIN ventas v ON v.id = m.referencia_id
-                        LEFT JOIN lotes l ON l.id = m.lote_id
+                        LEFT JOIN v_lotes l ON l.id = m.lote_id
                         WHERE m.tipo = 'VENTA' AND v.fecha >= ?1 AND v.fecha < ?2
                           AND (?3 IS NULL OR v.sucursal_id = ?3)
                         GROUP BY m.referencia_id, m.producto_id

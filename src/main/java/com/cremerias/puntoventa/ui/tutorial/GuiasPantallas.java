@@ -146,9 +146,9 @@ public final class GuiasPantallas {
                                             + "el paquete de 6. Ponle a cada una su código de barras; sin código, "
                                             + "el escáner no lo encuentra."),
                             p("mdi2s-storefront-outline", "«¿Dónde se vende?»",
-                                    "Al crear un producto te pregunta en qué sucursales se vende, con su "
-                                            + "mínimo y su máximo. Después lo cambias con «¿Dónde se vende?», en el "
-                                            + "menú ⋯ de su renglón."),
+                                    "Di en qué sucursales se vende, con su mínimo y su máximo. Lo cambias en el menú ⋯ de "
+                                            + "su renglón. Si desmarcas una, deja de venderlo; lo que le quede sigue "
+                                            + "en su inventario."),
                             p("mdi2t-tag-text-outline", "Etiquetas de precio",
                                     "En el menú ⋯ del producto, «Imprimir etiqueta de precio». Para varias a "
                                             + "la vez, usa «Marcar varios» y luego «Etiquetas»."),
@@ -720,8 +720,10 @@ public final class GuiasPantallas {
                             e("mdi2c-calendar-clock", "Inicio te avisa 7 días antes")),
                     List.of(
                             p("mdi2c-calendar-plus", "Anótala al comprar",
-                                    "En «Nueva compra», debajo de cada producto, pulsa «Anotar caducidad». Es opcional: úsala en "
-                                            + "lo que se echa a perder."),
+                                    "En «Nueva compra», debajo de cada producto, pulsa «Anotar caducidad»."),
+                            p("mdi2c-calendar-alert", "Que nunca falte",
+                                    "Al editar un producto, en «Más opciones», enciende «Pedir siempre la fecha de caducidad». "
+                                            + "Así no se puede registrar su compra sin decirla."),
                             p("mdi2c-calendar-edit", "Lo que ya tenías",
                                     "En «Sin fecha» está el resto de tu mercancía. Toca un renglón para ponerle su fecha."),
                             p("mdi2s-sale", "Si está por caducar",

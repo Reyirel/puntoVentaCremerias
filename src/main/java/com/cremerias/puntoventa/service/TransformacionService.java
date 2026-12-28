@@ -138,6 +138,7 @@ public class TransformacionService {
                 }
             }
             caducidades.heredar(c, lote, id, origen.id(), quien.id());
+            caducidades.exigirHeredada(c, lote, destino.id(), destino.nombre());
             inventario.registrar(c, destino.id(), ubicacion.id(), lote, "TRANSFORMACION_ENTRADA", producido, id, quien.id(),
                     "Transformación " + folio);
             try (PreparedStatement ps = c.prepareStatement("""
