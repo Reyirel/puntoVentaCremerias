@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.service.VentaService;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
+import com.cremerias.puntoventa.ui.componentes.LecturaSuelta;
 import com.cremerias.puntoventa.util.Dinero;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
@@ -13,6 +14,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyEvent;
@@ -55,6 +57,11 @@ final class DialogoCobro {
     private final HBox resultado = new HBox();
     private final Button botonCobrar;
     private Forma forma = Forma.EFECTIVO;
+
+    /** Un producto escaneado con el cobro abierto: el código caía en «Referencia» y su Enter cobraba la venta. */
+    private final LecturaSuelta lectura = new LecturaSuelta();
+    private TextInputControl dondeCayo;
+    private String loQueTenia;
 
     private DialogoCobro(long total, Consumer<List<Pago>> alCobrar) {
         this.total = total;
@@ -119,6 +126,13 @@ final class DialogoCobro {
                 formas.getToggles().stream().filter(t -> t.getUserData() == nueva).findFirst()
                         .ifPresent(t -> t.setSelected(true));
                 e.consume();
+            }
+        });
+
+        dialogo.addEventFilter(KeyEvent.KEY_TYPED, e -> {
+            if (lectura.tecla(e.getCharacter(), System.currentTimeMillis())) {
+                dondeCayo = e.getTarget() instanceof TextInputControl campo ? campo : null;
+                loQueTenia = dondeCayo == null ? null : dondeCayo.getText();
             }
         });
 
@@ -296,6 +310,15 @@ final class DialogoCobro {
     }
 
     private void confirmar(Consumer<List<Pago>> alCobrar) {
+        if (lectura.tomar(System.currentTimeMillis()) != null) {
+            if (dondeCayo != null) {
+                dondeCayo.setText(loQueTenia);
+            }
+            dialogo.mostrarError("Escaneaste un código y la venta no se cobró. Para agregar otro producto, pulsa «Regresar» "
+                    + "y escanéalo otra vez.");
+            return;
+        }
+        dialogo.limpiarError();
         actualizar();
         if (botonCobrar.isDisabled()) {
             atlantafx.base.util.Animations.shakeX(resultado, 6).playFromStart();

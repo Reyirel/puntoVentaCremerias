@@ -56,6 +56,9 @@ public class SinVentaService {
      */
     public List<SinVenta> pendientes(Rol rol, String sucursalId) {
         Instant ahora = reloj.instant();
+        // A la caja y al supervisor solo les tocan los que tienen aviso propio: buscar la última venta de todos los
+        // productos en un año de ventas tardaba varios segundos después de cada cobro.
+        String soloConAviso = rol == Rol.ADMINISTRADOR ? "" : " AND p.aviso_plazo IS NOT NULL";
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT s.id, s.nombre, p.id, p.nombre, p.unidad, e.existencia,
@@ -75,7 +78,7 @@ public class SinVentaService {
                     LEFT JOIN alertas_sucursal a ON a.sucursal_id = s.id
                     WHERE s.es_almacen = 0 AND s.eliminado_en IS NULL AND s.activo = 1 AND s.tipo <> 'RUTA'
                       AND p.eliminado_en IS NULL AND p.activo = 1 AND e.existencia > 0
-                      AND (? IS NULL OR s.id = ?)""")) {
+                      AND (? IS NULL OR s.id = ?)""" + soloConAviso)) {
                 ps.setInt(1, DIAS_POR_DEFECTO);
                 ps.setString(2, sucursalId);
                 ps.setString(3, sucursalId);

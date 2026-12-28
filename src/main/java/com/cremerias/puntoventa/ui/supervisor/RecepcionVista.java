@@ -5,6 +5,7 @@ import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.service.admin.LlegadaSurtidoService;
 import com.cremerias.puntoventa.service.admin.RecepcionSurtidoService;
+import com.cremerias.puntoventa.ui.componentes.LecturaSuelta;
 import com.cremerias.puntoventa.ui.admin.SelectorProducto;
 import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
 import com.cremerias.puntoventa.sync.Apartados;

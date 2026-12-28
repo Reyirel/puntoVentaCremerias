@@ -1,4 +1,4 @@
-package com.cremerias.puntoventa.ui.supervisor;
+package com.cremerias.puntoventa.ui.componentes;
 
 import org.junit.jupiter.api.Test;
 

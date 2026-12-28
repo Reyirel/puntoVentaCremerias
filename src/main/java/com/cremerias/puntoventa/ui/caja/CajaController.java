@@ -171,6 +171,7 @@ public class CajaController {
     /** Revisa cada 30 s los productos que llevan su plazo sin venderse (solo con la caja en pantalla). */
     private final Timeline revisionSinVenta = new Timeline(new KeyFrame(Duration.seconds(30), e -> revisarSinVenta()));
     private List<SinVentaService.SinVenta> sinVenta = List.of();
+    private final com.cremerias.puntoventa.ui.componentes.Cargador cargaSinVenta = new com.cremerias.puntoventa.ui.componentes.Cargador();
     /** Productos de los que ya se avisó; nulo hasta la primera revisión. */
     private Set<String> avisados;
     /** Si la vista ya se mostró una vez (el catálogo se cargó al crearla). */
@@ -1920,18 +1921,19 @@ public class CajaController {
     // Productos para ofertar (llevan su plazo sin venderse)
     // =====================================================================
 
-    /** Actualiza la tarjeta de productos para ofertar y avisa de los que acaban de cumplir su plazo. */
+    /** Actualiza la tarjeta de productos para ofertar. Se busca en segundo plano: después de cobrar no debe detener la caja. */
     private void revisarSinVenta() {
         String sucursal = sesion.usuario().sucursalId();
         if (sucursal == null) {
             return;
         }
-        try {
-            sinVenta = ctx.sinVenta().pendientes(sesion.usuario().rol(), sucursal);
-        } catch (RuntimeException e) {
-            log.warn("No se pudieron revisar los productos sin venta", e);
-            return;
-        }
+        cargaSinVenta.cargar(() -> ctx.sinVenta().pendientes(sesion.usuario().rol(), sucursal), this::mostrarSinVenta,
+                e -> log.warn("No se pudieron revisar los productos sin venta", e));
+    }
+
+    /** Pone la tarjeta al día y resalta los que acaban de cumplir su plazo. */
+    private void mostrarSinVenta(List<SinVentaService.SinVenta> encontrados) {
+        sinVenta = encontrados;
         avisoOfertarTitulo.setText(sinVenta.size() == 1 ? "1 producto para poner en oferta"
                 : sinVenta.size() + " productos para poner en oferta");
         avisoOfertar.setAccessibleText(avisoOfertarTitulo.getText());
