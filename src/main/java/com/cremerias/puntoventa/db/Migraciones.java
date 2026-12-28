@@ -66,7 +66,8 @@ public class Migraciones {
             "V32__ventas_de_ruta.sql",
             "V33__pagos_al_personal.sql",
             "V34__caducidad_obligatoria_y_suspender.sql",
-            "V35__calendario_del_personal.sql"
+            "V35__calendario_del_personal.sql",
+            "V36__vigencias_de_comision.sql"
     );
 
     /**

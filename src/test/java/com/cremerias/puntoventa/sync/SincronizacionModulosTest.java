@@ -540,6 +540,27 @@ class SincronizacionModulosTest {
         b.admin.nomina().guardar(b.administrador, tienda, empleado, lunes, 150000, 0);
     }
 
+    @Test
+    void lasFechasDeUnaComisionLleganALaOtraComputadora() throws Exception {
+        Caja a = new Caja("a");
+        Caja b = new Caja("b");
+        a.sincronizar(); // la primera vez se sabe qué tablas tiene la nube
+        b.sincronizar();
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        a.admin.comisiones().guardar(com.cremerias.puntoventa.service.admin.ComisionService.Regla.porGanancia(null, null, "Diciembre",
+                BigDecimal.TEN, null, null, com.cremerias.puntoventa.service.admin.ComisionService.Periodo.DIARIO, null, null, null,
+                null, true).conFechas(hoy, hoy.plusDays(5)), a.administrador);
+        a.sincronizar();
+        b.sincronizar();
+        var enB = b.admin.comisiones().reglas().stream().filter(r -> r.nombre().equals("Diciembre")).findFirst().orElseThrow();
+        assertEquals(hoy, enB.desde());
+        assertEquals(hoy.plusDays(5), enB.hasta());
+        b.admin.comisiones().guardar(enB.conFechas(null, null), b.administrador);
+        b.sincronizar();
+        a.sincronizar();
+        assertEquals("", a.admin.comisiones().reglas().stream().filter(r -> r.nombre().equals("Diciembre")).findFirst().orElseThrow().fechas());
+    }
+
     /** La sede pone tolerancia, un día libre y dice que no: la caja de la tienda se entera de las tres cosas. */
     @Test
     void laToleranciaLosDiasEspecialesYElNoDejarEntrarLleganALaCajaDeLaTienda() throws Exception {
@@ -643,7 +664,7 @@ class SincronizacionModulosTest {
                 "escalas_precio", "proveedores", "devoluciones_venta", "surtido_encargados", "sobrantes_surtido",
                 "fotos_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "cargas_combustible",
                 "ruta_ventas", "pagos_personal", "productos_con_caducidad", "suspensiones_sucursal",
-                "tolerancias_horario", "dias_especiales", "rechazos_acceso");
+                "tolerancias_horario", "dias_especiales", "rechazos_acceso", "vigencias_comision");
 
         private final Map<String, LinkedHashMap<String, ObjectNode>> tablas = new HashMap<>();
         private Instant reloj = Instant.now().minusSeconds(3600);

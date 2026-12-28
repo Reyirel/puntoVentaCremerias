@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-zzzzzzzz";
+    static final String EDICION = "2026-12-27-zzzzzzzzz";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -57,6 +57,10 @@ final class Novedades {
         // Pocas y que cambian el día: una lista larga nadie la lee. Lo demás está en «¿Cómo se usa?» de cada pantalla.
         return List.of(
                 guias,
+                new Novedad("mdi2c-calendar-range", "Comisiones con fecha",
+                        "En «Comisiones», enciende «Vale solo en unas fechas»: empieza y termina sola."),
+                new Novedad("mdi2t-tag-edit-outline", "Otro precio a la tienda, solo esta vez",
+                        "Al surtir, toca los precios del renglón y llena «Lo que le cobras a la tienda»."),
                 new Novedad("mdi2c-calendar-star", "Vacaciones, permisos y tolerancia",
                         "En «Usuarios y horarios»: minutos de tolerancia y días especiales. En el Inicio ya puedes decir «No dejar entrar»."),
                 new Novedad("mdi2m-microsoft-excel", "Cambia muchos precios de una vez",

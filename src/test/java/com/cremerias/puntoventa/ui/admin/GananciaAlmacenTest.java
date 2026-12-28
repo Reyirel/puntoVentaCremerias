@@ -12,4 +12,9 @@ class GananciaAlmacenTest {
         assertEquals("El almacén gana $10.00 (33.3 % sobre lo que costó)", DialogoSurtido.ganancia(1000, 3000));
         assertEquals("El almacén pierde $5.00 (10 % sobre lo que costó)", DialogoSurtido.ganancia(-500, 5000));
     }
+
+    @Test
+    void alAbrirSinProductosNoTruena() {
+        assertEquals("", DialogoSurtido.ganancia(0, 0));
+    }
 }

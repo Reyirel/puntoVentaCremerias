@@ -100,17 +100,19 @@ public class ComisionesPagina extends Pagina {
         reglas = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         reglas.setClave(ComisionService.Regla::id);
         reglas.dosLineas("Comisión", ComisionService.Regla::nombre, r -> r.tipo().nombre()).flexible(230);
-        reglas.dosLineas("Condición", ComisionService.Regla::descripcion, r -> r.periodo().nombre()).flexible(280)
+        reglas.dosLineas("Condición", ComisionService.Regla::descripcion,
+                        r -> r.periodo().nombre() + (r.fechas().isEmpty() ? "" : " · " + r.fechas())).flexible(280)
                 .exportar(ComisionService.Regla::descripcion);
         reglas.texto("Periodo", r -> r.periodo().nombre()).ancho(110).oculta().siempreEnExcel();
         reglas.dosLineas("Aplica a", r -> r.usuario() == null ? "Todos los empleados" : r.usuario(),
                 r -> r.sucursal() == null ? "Todas las sucursales" : r.sucursal()).ancho(204);
-        reglas.etiqueta("Estado", r -> r.activo() ? 0 : 1, v -> v == 0 ? "Activa" : "Inactiva",
-                v -> v == 0 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(104);
+        reglas.texto("Fechas", r -> r.fechas().isEmpty() ? "Siempre" : r.fechas()).ancho(110).oculta().siempreEnExcel();
+        reglas.etiqueta("Estado", ComisionesPagina::estado, v -> List.of("Activa", "Aún no empieza", "Terminó", "Inactiva").get(v),
+                v -> v == 0 ? Etiqueta.Tono.EXITO : v == 1 ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(130);
         reglas.acciones(
                 Accion.<ComisionService.Regla>boton("mdi2p-pencil-outline", "Editar", this::formulario),
                 Accion.<ComisionService.Regla>boton("mdi2t-trash-can-outline", "Eliminar", this::eliminar).peligrosa());
-        reglas.marcar("atenuada", r -> !r.activo());
+        reglas.marcar("atenuada", r -> estado(r) > 1);
         reglas.setVacio(new EstadoVacio("mdi2h-hand-coin-outline", "No hay comisiones.",
                 "Crea la primera con «Nueva comisión».").accion("Nueva comisión", "mdi2p-plus", () -> formulario(null)));
         reglas.setSinResultados(EstadoVacio.sinResultados("No encontramos comisiones con esa búsqueda.", barraReglas::limpiar));
@@ -210,6 +212,12 @@ public class ComisionesPagina extends Pagina {
         return Ui.panelTabla(barra, avances);
     }
 
+    /** 0 activa, 1 aún no empieza, 2 ya terminó, 3 inactiva. */
+    private static int estado(ComisionService.Regla r) {
+        LocalDate hoy = LocalDate.now();
+        return !r.activo() ? 3 : r.valeEn(hoy) ? 0 : r.desde() != null && hoy.isBefore(r.desde()) ? 1 : 2;
+    }
+
     /** Hacia abajo: 99.6 % todavía no es la meta. */
     private static int porciento(ComisionService.Avance x) {
         return (int) Math.floor(x.parte() * 100);
@@ -245,7 +253,7 @@ public class ComisionesPagina extends Pagina {
     private void filtrar() {
         String t = barraReglas.busqueda();
         reglas.setFiltro(r -> Texto.contiene(t, r.nombre(), r.producto(), r.usuario(), r.sucursal()));
-        long activas = reglas.datos().stream().filter(ComisionService.Regla::activo).count();
+        long activas = reglas.datos().stream().filter(r -> estado(r) == 0).count();
         barraReglas.exportar(reglas, "Comisiones");        barraReglas.setResultados(Texto.plural(reglas.total(), "comisión", "comisiones") + " · " + activas
                 + (activas == 1 ? " activa" : " activas"));
     }
@@ -426,6 +434,25 @@ public class ComisionesPagina extends Pagina {
         ToggleSwitch activa = new ToggleSwitch("Comisión activa");
         activa.setSelected(nueva || r.activo());
 
+        boolean conFechas = !nueva && !r.fechas().isEmpty();
+        ToggleSwitch soloFechas = new ToggleSwitch("Vale solo en unas fechas");
+        soloFechas.setSelected(conFechas);
+        // A una que ya existe no se le pone «hoy» solo: dejaría fuera lo que ya ganaron y falta pagar.
+        DatePicker valeDesde = new DatePicker(nueva ? LocalDate.now() : r.desde());
+        DatePicker valeHasta = new DatePicker(nueva ? null : r.hasta());
+        valeDesde.setId("comision-desde");
+        valeHasta.setId("comision-hasta");
+        valeDesde.setPromptText("Desde siempre");
+        valeHasta.setPromptText("Sin fecha final");
+        for (DatePicker p : List.of(valeDesde, valeHasta)) {
+            p.setEditable(false);
+            p.setMaxWidth(Double.MAX_VALUE);
+        }
+        VBox bloqueFechas = new VBox(6, Formulario.fila(Formulario.campo("Desde", valeDesde), Formulario.campo("Hasta", valeHasta)),
+                Ui.texto("Solo cuentan las ventas de esos días. Lo que ya ganaron se queda para pagarlo.", "campo-ayuda"));
+        bloqueFechas.visibleProperty().bind(soloFechas.selectedProperty());
+        bloqueFechas.managedProperty().bind(bloqueFechas.visibleProperty());
+
         Formulario.Campo campoNombre = Formulario.opcional("Nombre", nombre);
         Formulario.Campo campoCantidad = Formulario.campo("Cantidad", new VBox());
         VBox contenedorCantidad = (VBox) campoCantidad.getChildren().get(1);
@@ -576,11 +603,17 @@ public class ComisionesPagina extends Pagina {
         actualizar.run();
         d.setContenido(Formulario.campo("Tipo", tipo), explicacion,
                 Formulario.seccionSeparada("Condición", null, bloqueProducto, bloqueImporte, bloqueGanancia,
-                        Formulario.fila(campoComision, Formulario.campo("Periodo", periodo))),
+                        Formulario.fila(campoComision, Formulario.campo("Periodo", periodo)), soloFechas, bloqueFechas),
                 Formulario.seccionSeparada("A quién aplica", null,
                         Formulario.fila(Formulario.campo("Empleado", empleado), Formulario.campo("Sucursal", sucursal)),
                         campoNombre, activa));
         Runnable guardar = () -> {
+            LocalDate empieza = soloFechas.isSelected() ? valeDesde.getValue() : null;
+            LocalDate termina = soloFechas.isSelected() ? valeHasta.getValue() : null;
+            if (soloFechas.isSelected() && empieza == null && termina == null) {
+                d.mostrarError("Elige desde o hasta qué día vale, o apaga «Vale solo en unas fechas».");
+                return;
+            }
             if (tipo.getValue() == ComisionService.Tipo.POR_GANANCIA) {
                 BigDecimal parte = porcentaje.getText() == null || porcentaje.getText().isBlank() ? BigDecimal.ZERO
                         : new BigDecimal(porcentaje.getText().strip().replace(',', '.'));
@@ -593,7 +626,7 @@ public class ComisionesPagina extends Pagina {
                         : "Por ganancia: " + (k.id() == null ? "todos los productos" : k.nombre());
                 var regla = ComisionService.Regla.porGanancia(nueva ? null : r.id(), nueva ? null : r.folio(), suNombre,
                         parte, k.id(), k.id() == null ? null : k.nombre(), periodo.getValue(), empleado.getValue().id(),
-                        null, sucursal.getValue().id(), null, activa.isSelected());
+                        null, sucursal.getValue().id(), null, activa.isSelected()).conFechas(empieza, termina);
                 a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + suNombre,
                         () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
                 return;
@@ -621,7 +654,8 @@ public class ComisionesPagina extends Pagina {
             var regla = new ComisionService.Regla(nueva ? null : r.id(), nueva ? null : r.folio(), llamada,
                     tipo.getValue(), medida.getValue(), p == null ? null : p.id(), p == null ? null : p.nombre(),
                     p == null ? null : p.unidad(), meta, importeMeta.centavosOCero(), comision.centavosOCero(),
-                    periodo.getValue(), empleado.getValue().id(), null, sucursal.getValue().id(), null, activa.isSelected());
+                    periodo.getValue(), empleado.getValue().id(), null, sucursal.getValue().id(), null, activa.isSelected())
+                    .conFechas(empieza, termina);
             a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + llamada,
                     () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
         };
@@ -633,7 +667,7 @@ public class ComisionesPagina extends Pagina {
         activa.setVisible(!nueva);
         activa.setManaged(!nueva);
         d.vigilarCambios(nombre, tipo, todoJunto, producto, medida, gramos, cantidad, importeMeta, comision, porcentaje, categoria, periodo, empleado,
-                sucursal, activa);
+                sucursal, activa, soloFechas, valeDesde, valeHasta);
         a.dialogos().mostrar(d);
     }
 }

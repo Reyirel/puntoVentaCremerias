@@ -311,6 +311,8 @@ public final class GuiasPantallas {
                                             + "teléfono. Si se te pasó, búscalo aquí: está en el menú ⋯ de su renglón."),
                             p("mdi2c-cash", "«De contado» o «Crédito»",
                                     "De contado es que paga al recibir; a crédito, después. De las dos formas queda en «Lo que deben» desde que lo recibe hasta que confirmas su pago."),
+                            p("mdi2t-tag-edit-outline", "Cobrarle otro precio a la tienda",
+                              "Toca los precios del renglón y llena «Lo que le cobras a la tienda». Vale solo en ese surtido; en el siguiente se le cobra lo de siempre."),
                             p("mdi2g-gas-station-outline", "El costo del envío",
                               "Al surtir puedes anotar la gasolina o el flete. Se suma a lo que costó la mercancía, no a lo que debe la tienda. No lo anotes también en Gastos."),
                             p("mdi2s-storefront-outline", "La sucursal lo recibe",
@@ -707,6 +709,9 @@ public final class GuiasPantallas {
                             p("mdi2p-percent-outline", "«Por ganancia»",
                                     "Un porcentaje de lo que se gana (precio menos costo) en todo lo que vende o en una "
                                             + "sola categoría, por ejemplo quesos."),
+                            p("mdi2c-calendar-range", "«Vale solo en unas fechas»",
+                                    "Enciéndelo al crearla o al editarla, por ejemplo para diciembre. Si ya no la vas a dar, ponle «Hasta»: "
+                                            + "lo que ya ganaron se queda para pagarlo. No la borres."),
                             p("mdi2t-target", "«Cuánto les falta»",
                                     "Cómo va cada quien con su meta de hoy, de la semana o del mes, y cuánto le falta."),
                             p("mdi2c-calculator", "«Comisiones ganadas»",

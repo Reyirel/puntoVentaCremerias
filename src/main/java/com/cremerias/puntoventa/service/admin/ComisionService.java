@@ -9,6 +9,7 @@ import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.PagoPersonalRepository;
 import com.cremerias.puntoventa.repository.PagoPersonalRepository.Bono;
 import com.cremerias.puntoventa.repository.VentaRepository;
+import com.cremerias.puntoventa.repository.VigenciaComisionRepository;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
@@ -107,18 +108,20 @@ public class ComisionService {
     /**
      * Regla de comisión. usuarioId/sucursalId nulos = aplica a todos.
      * {@code cantidadMeta} está en gramos si la medida es GRAMOS, o en unidades base si es UNIDADES.
+     * Solo cuentan las ventas de {@code desde} a {@code hasta}, los dos incluidos; nulos = sin límite.
      */
     public record Regla(String id, String folio, String nombre, Tipo tipo, Medida medida, String productoId,
                         String producto, Unidad unidad, BigDecimal cantidadMeta, long importeMetaCentavos,
                         long comisionCentavos, Periodo periodo, String usuarioId, String usuario, String sucursalId,
-                        String sucursal, boolean activo, BigDecimal porcentaje, String categoriaId, String categoria) {
+                        String sucursal, boolean activo, BigDecimal porcentaje, String categoriaId, String categoria,
+                        LocalDate desde, LocalDate hasta) {
 
         public Regla(String id, String folio, String nombre, Tipo tipo, Medida medida, String productoId,
                      String producto, Unidad unidad, BigDecimal cantidadMeta, long importeMetaCentavos,
                      long comisionCentavos, Periodo periodo, String usuarioId, String usuario, String sucursalId,
                      String sucursal, boolean activo) {
             this(id, folio, nombre, tipo, medida, productoId, producto, unidad, cantidadMeta, importeMetaCentavos,
-                    comisionCentavos, periodo, usuarioId, usuario, sucursalId, sucursal, activo, null, null, null);
+                    comisionCentavos, periodo, usuarioId, usuario, sucursalId, sucursal, activo, null, null, null, null, null);
         }
 
         /** @param categoriaId null para todos los productos */
@@ -126,9 +129,37 @@ public class ComisionService {
                                         String categoriaId, String categoria, Periodo periodo, String usuarioId,
                                         String usuario, String sucursalId, String sucursal, boolean activo) {
             return new Regla(id, folio, nombre, Tipo.POR_GANANCIA, Medida.UNIDADES, null, null, null, null, 0, 0,
-                    periodo, usuarioId, usuario, sucursalId, sucursal, activo, porcentaje, categoriaId, categoria);
+                    periodo, usuarioId, usuario, sucursalId, sucursal, activo, porcentaje, categoriaId, categoria,
+                    null, null);
         }
 
+        public Regla conFechas(LocalDate nuevoDesde, LocalDate nuevoHasta) {
+            return new Regla(id, folio, nombre, tipo, medida, productoId, producto, unidad, cantidadMeta, importeMetaCentavos,
+                    comisionCentavos, periodo, usuarioId, usuario, sucursalId, sucursal, activo, porcentaje, categoriaId,
+                    categoria, nuevoDesde, nuevoHasta);
+        }
+
+        public boolean valeEn(LocalDate dia) {
+            return (desde == null || !dia.isBefore(desde)) && (hasta == null || !dia.isAfter(hasta));
+        }
+
+        /** «Vale del 5 ene 2027 al 10 ene 2027»; vacío si vale siempre. */
+        public String fechas() {
+            DateTimeFormatter f = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-MX"));
+            return desde == null && hasta == null ? "" : desde == null ? "Vale hasta el " + f.format(hasta)
+                    : hasta == null ? "Vale desde el " + f.format(desde)
+                    : "Vale del " + f.format(desde) + " al " + f.format(hasta);
+        }
+
+        private String condicion() {
+            return descripcion() + (fechas().isEmpty() ? "" : " · " + fechas());
+        }
+
+        /** Lo que se pagó pedía lo mismo que hoy, y las fechas de hoy no le quitan días a ese periodo. */
+        private boolean esLaDe(Bono b) {
+            return b.condicion().equals(condicion())
+                    || b.condicion().split(" · Vale ")[0].equals(descripcion()) && valeEn(b.inicio()) && valeEn(b.fin());
+        }
 
         /** "$50.00 al vender 5 kg de Queso Oaxaca": primero cuánto se paga, que es lo que no debe cortarse. */
         public String descripcion() {
@@ -160,7 +191,7 @@ public class ComisionService {
                          long diferencia) {
 
         private static Ganada de(Venta v, Regla r, String logrado, long comision) {
-            return new Ganada(v.usuarioId(), v.usuario(), r, r.nombre(), r.descripcion(),
+            return new Ganada(v.usuarioId(), v.usuario(), r, r.nombre(), r.condicion(),
                     ComisionService.periodo(r.periodo(), v.dia()), ComisionService.inicio(r.periodo(), v.dia()),
                     ComisionService.fin(r.periodo(), v.dia()), logrado, comision, null, 0);
         }
@@ -221,6 +252,7 @@ public class ComisionService {
     private final String dispositivoId;
     private final BitacoraRepository bitacora = new BitacoraRepository();
     private final PagoPersonalRepository pagos = new PagoPersonalRepository();
+    private final VigenciaComisionRepository vigencias = new VigenciaComisionRepository();
 
     public ComisionService(Database database, String dispositivoId) {
         this.database = database;
@@ -251,6 +283,9 @@ public class ComisionService {
                             rs.getString("sucursal_id"), rs.getString("sucursal"), rs.getBoolean("activo")));
                 }
                 lista.addAll(porGanancia(c));
+                Map<String, VigenciaComisionRepository.Fechas> fechas = vigencias.todas(c);
+                lista.replaceAll(r -> fechas.containsKey(r.id())
+                        ? r.conFechas(fechas.get(r.id()).desde(), fechas.get(r.id()).hasta()) : r);
                 return lista;
             }
         });
@@ -344,8 +379,9 @@ public class ComisionService {
                     ps.executeUpdate();
                 }
             }
+            vigencias.poner(c, id, r.desde(), r.hasta(), quien.id());
             return bitacora.registrar(c, nueva ? AccionBitacora.REGLA_COMISION_CREADA : AccionBitacora.REGLA_COMISION_EDITADA,
-                    quien, dispositivoId, tabla(r), id, r.nombre().strip() + ": " + r.descripcion()
+                    quien, dispositivoId, tabla(r), id, r.nombre().strip() + ": " + r.condicion()
                             + " (" + r.periodo().nombre().toLowerCase() + (r.activo() ? "" : ", inactiva") + ")", folio);
         });
     }
@@ -363,9 +399,15 @@ public class ComisionService {
         }
     }
 
+    /** Termina antes de que empiece la otra: nunca se pagan juntas. */
+    private static boolean seAcaba(Regla una, Regla otra) {
+        return una.hasta() != null && otra.desde() != null && una.hasta().isBefore(otra.desde());
+    }
+
     private static boolean pideLoMismo(Regla a, Regla b) {
         if (a.tipo() != b.tipo() || a.periodo() != b.periodo() || !java.util.Objects.equals(a.usuarioId(), b.usuarioId())
-                || !java.util.Objects.equals(a.sucursalId(), b.sucursalId())) {
+                || !java.util.Objects.equals(a.sucursalId(), b.sucursalId())
+                || seAcaba(a, b) || seAcaba(b, a)) {
             return false;
         }
         return switch (a.tipo()) {
@@ -496,7 +538,7 @@ public class ComisionService {
                 continue;
             }
             Regla r = reglas.stream().filter(x -> x.id().equals(b.reglaId())).findFirst().orElse(null);
-            boolean igual = r != null && r.descripcion().equals(b.condicion())
+            boolean igual = r != null && r.esLaDe(b)
                     && (r.usuarioId() == null || r.usuarioId().equals(b.usuarioId()))
                     && inicio(r.periodo(), b.fin()).equals(b.inicio()) && fin(r.periodo(), b.inicio()).equals(b.fin());
             lista.add(new Ganada(b.usuarioId(), b.usuario(), r, b.concepto(), b.condicion(), b.periodo(), b.inicio(), b.fin(),
@@ -509,7 +551,7 @@ public class ComisionService {
     public List<Avance> avances(Usuario quien) {
         Permisos.exigirAdministrador(quien, "ver el avance de los bonos");
         LocalDate hoy = hoy();
-        List<Regla> metas = reglas().stream().filter(r -> r.activo()
+        List<Regla> metas = reglas().stream().filter(r -> r.activo() && r.valeEn(hoy)
                 && (r.tipo() == Tipo.META_TOTAL || r.tipo() == Tipo.META_CANTIDAD)).toList();
         if (metas.isEmpty()) {
             return List.of();
@@ -557,7 +599,7 @@ public class ComisionService {
 
     private static boolean cuenta(Regla regla, Venta v) {
         return (regla.usuarioId() == null || regla.usuarioId().equals(v.usuarioId()))
-                && (regla.sucursalId() == null || regla.sucursalId().equals(v.sucursalId()));
+                && (regla.sucursalId() == null || regla.sucursalId().equals(v.sucursalId())) && regla.valeEn(v.dia());
     }
 
     /** Los gramos son los que tenía el producto al venderse, no los de hoy. */
@@ -873,6 +915,9 @@ public class ComisionService {
     private static void validar(Regla r) {
         if (r.nombre() == null || r.nombre().isBlank()) {
             throw new IllegalArgumentException("Escribe un nombre para la comisión.");
+        }
+        if (r.desde() != null && r.hasta() != null && r.hasta().isBefore(r.desde())) {
+            throw new IllegalArgumentException("Revisa las fechas: termina antes de empezar.");
         }
         if (r.tipo() == Tipo.POR_GANANCIA) {
             if (r.porcentaje() == null || r.porcentaje().signum() <= 0

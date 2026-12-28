@@ -74,8 +74,15 @@ public class SurtidoService {
         }
     }
 
-    /** Renglón a surtir: cantidad en unidad base y precio de venta por presentación (id → centavos). */
-    public record Linea(ProductoCatalogo producto, BigDecimal cantidad, Map<String, Long> precios) {
+    /**
+     * Renglón a surtir: cantidad en unidad base y precio de venta por presentación (id → centavos).
+     *
+     * @param cobro lo que se le cobra a la tienda por kilo o por pieza solo en este surtido; null para lo de siempre
+     */
+    public record Linea(ProductoCatalogo producto, BigDecimal cantidad, Map<String, Long> precios, Long cobro) {
+        public Linea(ProductoCatalogo producto, BigDecimal cantidad, Map<String, Long> precios) {
+            this(producto, cantidad, precios, null);
+        }
     }
 
     /** Cuánto cuesta sacar la cantidad del almacén, lote por lote. */
@@ -440,6 +447,10 @@ public class SurtidoService {
             if (l.cantidad() == null || l.producto().unidad().normalizar(l.cantidad()).signum() <= 0) {
                 throw new IllegalArgumentException("La cantidad de " + l.producto().nombre() + " debe ser mayor a cero.");
             }
+            if (l.cobro() != null && l.cobro() <= 0) {
+                throw new IllegalArgumentException("Lo que se le cobra a la tienda por " + l.producto().nombre()
+                        + " debe ser mayor a cero. Para cobrar lo de siempre, déjalo vacío.");
+            }
             if (!vistos.add(l.producto().id())) {
                 throw new IllegalArgumentException(l.producto().nombre() + " está dos veces: déjalo en un solo renglón.");
             }
@@ -480,6 +491,7 @@ public class SurtidoService {
         ReglaPrecio.Canal canal = canal(c, sucursal.id());
         List<long[]> totales = new ArrayList<>();
         List<PrecioInterno> internos = new ArrayList<>();
+        List<String> especiales = new ArrayList<>();
         long costoTotal = 0;
         long ventaTotal = 0;
         long internoTotal = 0;
@@ -498,6 +510,12 @@ public class SurtidoService {
                 interno = new PrecioInterno(0, null); // así se sabe, al recibirlo, que no se le cobra
             } else if (yaDecidido != null) {
                 interno = new PrecioInterno(yaDecidido, null);
+            } else if (l.cobro() != null) {
+                long importe = Math.max(1, Dinero.importe(l.cobro(), l.cantidad()));
+                especiales.add(l.producto().nombre() + " a " + Dinero.formatear(l.cobro())
+                        + (l.producto().unidad() == Unidad.KG ? " por kilo" : " por pieza") + " (lo normal eran "
+                        + Dinero.formatear(interno.importeCentavos()) + " y se cobran " + Dinero.formatear(importe) + ")");
+                interno = new PrecioInterno(importe, null);
             }
             salidasPorLinea.add(salidas);
             totales.add(new long[]{costo, venta});
@@ -587,7 +605,8 @@ public class SurtidoService {
                 "A " + sucursal.nombre() + " (" + formaPago.nombre().toLowerCase() + "): "
                         + EnPalabras.plural(lineas.size(), "producto", "productos") + ", costo " + Dinero.formatear(costoTotal)
                         + (internoTotal == costoTotal ? "" : ", precio interno " + Dinero.formatear(internoTotal))
-                        + ", valor de venta " + Dinero.formatear(ventaTotal) + orden, folio);
+                        + ", valor de venta " + Dinero.formatear(ventaTotal) + orden
+                        + (especiales.isEmpty() ? "" : ". Precio especial a la tienda: " + String.join("; ", especiales)), folio);
     }
 
     /**

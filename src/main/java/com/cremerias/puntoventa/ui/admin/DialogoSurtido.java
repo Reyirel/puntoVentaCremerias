@@ -105,6 +105,10 @@ final class DialogoSurtido {
         SurtidoService.Costeo costeo;
         /** Lo que se le carga a la sucursal por esta línea (precio interno); nulo hasta calcularlo. */
         Long interno;
+        /** Lo que se le cobraría con el precio de siempre. */
+        Long normal;
+        /** Lo que se le cobra por kilo o por pieza solo en este surtido; nulo: lo de siempre. */
+        Long cobro;
         final Label existencia = new Label();
         final Label costo = new Label();
         final Label detalleCosto = new Label();
@@ -176,6 +180,7 @@ final class DialogoSurtido {
             automaticos.clear();
             subida = null;
             revisado = false;
+            cobro = null; // el precio especial era para la otra tienda
             producto.presentaciones().stream().filter(Presentacion::activo).map(Presentacion::id)
                     .filter(id -> !anteriores.containsKey(id)).forEach(automaticos::add);
         }
@@ -648,9 +653,11 @@ final class DialogoSurtido {
                             && !(verificando[0] && l.pedido != null)));
                     l.existencia.setText("En almacén: " + Cantidades.formatear(l.producto.unidad(), l.costeo.disponible()));
                     l.existencia.pseudoClassStateChanged(ERROR, insuficiente);
-                    l.interno = c.internos().get(l);
+                    l.normal = c.internos().get(l);
+                    l.interno = l.cobro == null || l.normal == null ? l.normal : Long.valueOf(Dinero.importe(l.cobro, cantidades.get(l)));
                     l.detalleCosto.setText(detalleLotes(l) + (l.interno == null || l.interno == l.costeo.costoCentavos()
-                            ? "" : " · Cargo " + Dinero.formatear(l.interno)));
+                            ? "" : " · Cargo " + Dinero.formatear(l.interno))
+                            + (l.cobro == null ? "" : " · Precio especial: " + Dinero.formatear(l.cobro) + porUnidad(l.producto)));
                     costo += l.costeo.costoCentavos();
                     interno += l.interno == null ? l.costeo.costoCentavos() : l.interno;
                 }
@@ -1093,6 +1100,7 @@ final class DialogoSurtido {
 
         boolean[] revisadoConDiferencias = {false};
         String[] bajoCostoAceptado = {null};
+        String[] cobroAceptado = {""};
         long[] envioAceptado = {-1};
         String[] parcialResuelto = {null};
         boolean[] dejarElResto = {false};
@@ -1181,6 +1189,21 @@ final class DialogoSurtido {
                         });
                 return;
             }
+            // Una cosa es ayudarle a la tienda y otra teclear mal: si el almacén pierde, se pregunta una vez.
+            List<String> regalan = enviar.stream().filter(l -> l.cobro != null && l.costeo != null
+                            && Dinero.importe(l.cobro, l.base()) < l.costeo.costoCentavos())
+                    .map(l -> l.producto.nombre() + ": cuesta " + Dinero.formatear(l.costeo.costoCentavos()) + " y le cobras "
+                            + Dinero.formatear(Dinero.importe(l.cobro, l.base()))).toList();
+            String firmaCobro = String.join("|", regalan);
+            if (!regalan.isEmpty() && !firmaCobro.equals(cobroAceptado[0])) {
+                DialogoConfirmacion.mostrar(a.dialogos(), "¿Cobrarle menos de lo que costó?",
+                        "El almacén pierde dinero en:\n\n• " + String.join("\n• ", regalan.stream().limit(8).toList())
+                                + (regalan.size() > 8 ? "\n• y " + (regalan.size() - 8) + " más" : ""), "Cobrar así", true, () -> {
+                            cobroAceptado[0] = firmaCobro;
+                            surtirAhora[0].run();
+                        });
+                return;
+            }
             // Un cero de más en el envío infla lo que cuesta cada producto en la tienda.
             long mercancia = enviar.stream().filter(l -> l.costeo != null).mapToLong(l -> l.costeo.costoCentavos()).sum();
             long flete = envio.centavosOCero();
@@ -1195,7 +1218,7 @@ final class DialogoSurtido {
             }
             Sucursal destino = sucursal.getValue();
             List<SurtidoService.Linea> datos = enviar.stream()
-                    .map(l -> new SurtidoService.Linea(l.producto, l.base(), l.precios)).toList();
+                    .map(l -> new SurtidoService.Linea(l.producto, l.base(), l.precios, l.cobro)).toList();
             SurtidoService.FormaPago forma = pago.getValor() == Pago.CREDITO ? SurtidoService.FormaPago.CREDITO
                     : SurtidoService.FormaPago.EFECTIVO;
             String textoNotas = notas.getText();
@@ -1279,11 +1302,15 @@ final class DialogoSurtido {
         a.dialogos().mostrar(d);
     }
 
+    private static String porUnidad(ProductoCatalogo p) {
+        return p.unidad() == Unidad.KG ? "/kg" : "/pza";
+    }
+
     private static String detalleLotes(Linea l) {
         if (l.costeo == null || l.costeo.salidas().isEmpty()) {
             return l.costeo != null && !l.costeo.suficiente() ? "Sin existencia suficiente" : "";
         }
-        String sufijo = l.producto.unidad() == Unidad.KG ? "/kg" : "/pza";
+        String sufijo = porUnidad(l.producto);
         String texto = l.costeo.salidas().stream()
                 .map(s -> Cantidades.formatear(l.producto.unidad(), s.cantidad()) + " a "
                         + Dinero.formatear(s.lote().costoUnitarioCentavos()) + sufijo)
@@ -1424,7 +1451,19 @@ final class DialogoSurtido {
             aplicarModo.run();
         });
         aplicarModo.run();
-        d.setContenido(Formulario.campo("Cómo se fija su precio", selectorModo), grid, ayudaModo);
+        CampoDinero cobro = new CampoDinero().normal();
+        cobro.setId("surtido-cobro");
+        cobro.setPrefColumnCount(8);
+        if (l.cobro != null) {
+            cobro.setCentavos(l.cobro);
+        }
+        String porCada = l.producto.unidad() == Unidad.KG ? "por kilo" : "por pieza";
+        Long siempre = l.normal == null || l.base().signum() <= 0 ? null : BigDecimal.valueOf(l.normal)
+                .divide(l.base(), 0, java.math.RoundingMode.HALF_UP).longValue();
+        Formulario.Campo campoCobro = Formulario.opcional("Lo que le cobras a la tienda, " + porCada, cobro)
+                .ayuda((siempre == null ? "" : "Lo de siempre: " + Dinero.formatear(siempre) + " " + porCada + ". ")
+                        + "Si escribes otro, vale solo en este surtido. Vacío: lo de siempre.");
+        d.setContenido(Formulario.campo("Cómo se fija su precio", selectorModo), grid, ayudaModo, campoCobro);
         Runnable guardar = () -> {
             Map<String, Long> nuevos = new HashMap<>();
             for (Map.Entry<String, CampoDinero> e : campos.entrySet()) {
@@ -1436,6 +1475,12 @@ final class DialogoSurtido {
                 }
                 nuevos.put(e.getKey(), v);
             }
+            if (cobro.getText() != null && !cobro.getText().isBlank() && cobro.centavosOCero() <= 0) {
+                d.mostrarError("Lo que le cobras a la tienda debe ser mayor a cero. Para cobrar lo de siempre, déjalo vacío.");
+                cobro.requestFocus();
+                return;
+            }
+            l.cobro = cobro.centavosOCero() > 0 ? cobro.centavosOCero() : null;
             l.precios = nuevos;
             l.automaticos.clear(); // lo que se escribe a mano ya no se recalcula
             l.promedio = promediado.isSelected();
@@ -1469,6 +1514,9 @@ final class DialogoSurtido {
 
     /** «El almacén gana $200.00 (20 % sobre lo que costó)». */
     static String ganancia(long gana, long costo) {
+        if (costo <= 0) {
+            return ""; // recién abierto, sin productos, no hay con qué comparar
+        }
         return "El almacén " + (gana > 0 ? "gana " : "pierde ") + Dinero.formatear(Math.abs(gana)) + " ("
                 + BigDecimal.valueOf(Math.abs(gana)).multiply(BigDecimal.valueOf(100))
                 .divide(BigDecimal.valueOf(costo), 1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
