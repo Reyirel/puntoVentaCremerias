@@ -78,7 +78,12 @@ public class Database {
                 conexion.commit();
                 return resultado;
             } catch (SQLException | RuntimeException e) {
-                conexion.rollback();
+                try {
+                    conexion.rollback();
+                } catch (SQLException yaDeshecha) {
+                    // Con el disco lleno SQLite ya la deshizo solo: lo que importa decir es por qué falló.
+                    e.addSuppressed(yaDeshecha);
+                }
                 throw e;
             }
         } catch (SQLException e) {

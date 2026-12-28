@@ -186,7 +186,7 @@ public class Navegador {
             long ahora = System.nanoTime();
             if (ultimo[0] == 0 || ahora - ultimo[0] > 5_000_000_000L) {
                 ultimo[0] = ahora;
-                avisos.error(com.cremerias.puntoventa.ui.componentes.Errores.mensaje(null));
+                avisos.error(com.cremerias.puntoventa.ui.componentes.Errores.mensaje(e));
             }
         });
     }

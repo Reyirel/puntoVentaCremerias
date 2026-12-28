@@ -2054,10 +2054,9 @@ public class CajaController {
     }
 
     private static String mensaje(Throwable e) {
-        Throwable causa = e;
-        while (causa.getCause() != null && causa.getMessage() == null) {
-            causa = causa.getCause();
-        }
-        return causa.getMessage() == null ? causa.getClass().getSimpleName() : causa.getMessage();
+        // Lo que dice el sistema («No hay existencia suficiente», con su lista) pasa completo; lo demás, en palabras.
+        boolean delSistema = e.getClass() != NumberFormatException.class && e.getCause() == null && e.getMessage() != null
+                && (e instanceof IllegalStateException || e instanceof IllegalArgumentException);
+        return delSistema ? e.getMessage() : com.cremerias.puntoventa.ui.componentes.Errores.mensaje(e);
     }
 }

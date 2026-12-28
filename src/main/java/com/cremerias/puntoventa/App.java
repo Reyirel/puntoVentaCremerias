@@ -153,8 +153,10 @@ public class App extends Application {
 
     private static void fallo(Throwable e) {
         Alert alerta = new Alert(Alert.AlertType.ERROR,
-                "No se pudo preparar la base de datos de la caja.\n\n" + e.getMessage());
+                "No se pudieron preparar los datos de la caja.\n\n"
+                + com.cremerias.puntoventa.ui.componentes.Errores.mensaje(e));
         alerta.setHeaderText("Error al iniciar el punto de venta");
+        alerta.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         alerta.showAndWait();
         Platform.exit();
     }

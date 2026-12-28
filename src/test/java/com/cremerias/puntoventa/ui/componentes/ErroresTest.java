@@ -26,6 +26,28 @@ class ErroresTest {
         assertEquals(Errores.OCUPADA, Errores.mensaje(new SQLException("[SQLITE_BUSY] The database file is locked")));
     }
 
+    /** Un disco lleno de verdad (la base con tope de tamaño): se dice, y lo que iba a medias no queda. */
+    @Test
+    void sinEspacioSeDiceQuePasoYNoQuedaNadaAMedias(@org.junit.jupiter.api.io.TempDir java.nio.file.Path carpeta) {
+        var db = new com.cremerias.puntoventa.db.Database(carpeta.resolve("llena.db"));
+        db.con(c -> c.createStatement().executeUpdate("CREATE TABLE t (x BLOB)"));
+        DatabaseException e = org.junit.jupiter.api.Assertions.assertThrows(DatabaseException.class, () -> db.enTransaccion(c -> {
+            c.createStatement().execute("PRAGMA max_page_count = 4");
+            c.createStatement().executeUpdate("INSERT INTO t VALUES (zeroblob(100))");
+            return c.createStatement().executeUpdate("INSERT INTO t VALUES (zeroblob(200000))");
+        }));
+        assertEquals(Errores.SIN_ESPACIO, Errores.mensaje(e));
+        assertEquals(true, Errores.esDelDisco(e));
+        assertEquals(0, db.<Integer>con(c -> c.createStatement().executeQuery("SELECT COUNT(*) FROM t").getInt(1)));
+        for (String m : java.util.List.of("There is not enough space on the disk", "No space left on device",
+                "Espacio en disco insuficiente")) {
+            assertEquals(Errores.SIN_ESPACIO, Errores.mensaje(new java.io.UncheckedIOException(new java.io.IOException(m))));
+        }
+        assertEquals(Errores.SIN_ESCRITURA, Errores.mensaje(new SQLException("[SQLITE_READONLY] Attempt to write a readonly database")));
+        assertEquals(Errores.FALLO_DISCO, Errores.mensaje(new SQLException("[SQLITE_IOERR_WRITE] disk I/O error")));
+        assertEquals(false, Errores.esDelDisco(new SQLException("[SQLITE_BUSY] The database file is locked")));
+    }
+
     @Test
     void sinInternetDiceQueHacer() {
         assertEquals(Errores.SIN_CONEXION, Errores.mensaje(new RuntimeException(new java.net.ConnectException("Connection refused"))));

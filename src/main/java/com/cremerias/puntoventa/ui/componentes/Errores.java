@@ -18,6 +18,12 @@ public final class Errores {
     static final String LIGADO = "Está ligado a otros registros y no se puede cambiar así.";
     static final String DATO_INVALIDO = "Falta un dato o alguno no es válido. Revisa lo que escribiste.";
     static final String OCUPADA = "La base de datos está ocupada en este momento. Intenta de nuevo en unos segundos.";
+    static final String SIN_ESPACIO = "Esta computadora ya no tiene espacio y no se guardó lo último que hiciste. "
+            + "Borra archivos que no uses, vacía la papelera e inténtalo de nuevo.";
+    static final String SIN_ESCRITURA = "Esta computadora no deja guardar los datos de la caja y no se guardó lo último que hiciste. "
+            + "Cierra la caja y vuelve a abrirla; si sigue igual, pide que revisen los permisos de su carpeta.";
+    static final String FALLO_DISCO = "El disco de esta computadora falló y no se guardó lo último que hiciste. Revisa que tenga "
+            + "espacio e inténtalo de nuevo; si sigue igual, pide que la revisen.";
     static final String SIN_CONEXION = "No hay conexión con la nube. Revisa el internet e inténtalo de nuevo; "
             + "lo que se vende en la caja se guarda y se sube solo después.";
     static final String TARDO = "La nube tardó demasiado en responder. Inténtalo de nuevo.";
@@ -44,6 +50,9 @@ public final class Errores {
             if (t instanceof java.net.ConnectException || t instanceof java.net.UnknownHostException
                     || t instanceof java.net.NoRouteToHostException || t instanceof java.nio.channels.UnresolvedAddressException) {
                 return SIN_CONEXION;
+            }
+            if (t instanceof java.io.IOException && sinEspacio(t.getMessage())) {
+                return SIN_ESPACIO;
             }
             if (t instanceof java.nio.file.FileSystemException || t instanceof java.io.FileNotFoundException) {
                 return ARCHIVO;
@@ -75,12 +84,34 @@ public final class Errores {
         return GENERICO;
     }
 
+    /** El problema es de la computadora (sin espacio, sin permiso o disco con fallas), no de lo que se capturó. */
+    public static boolean esDelDisco(Throwable e) {
+        String m = mensaje(e);
+        return m.equals(SIN_ESPACIO) || m.equals(SIN_ESCRITURA) || m.equals(FALLO_DISCO);
+    }
+
+    /** Como lo dicen SQLite, Windows en inglés y en español, y Mac. */
+    private static boolean sinEspacio(String m) {
+        String t = m == null ? "" : m.toLowerCase(Locale.ROOT);
+        return t.contains("sqlite_full") || t.contains("disk is full") || t.contains("not enough space")
+                || t.contains("no space left") || t.contains("espacio suficiente") || t.contains("espacio en disco insuficiente");
+    }
+
     /** Lo que responde SQLite, en palabras; {@link #GENERICO} si no se reconoce. */
     static String deBase(String m) {
         if (m == null) {
             return GENERICO;
         }
+        if (sinEspacio(m)) {
+            return SIN_ESPACIO;
+        }
         String t = m.toUpperCase(Locale.ROOT);
+        if (t.contains("SQLITE_READONLY") || t.contains("READONLY DATABASE") || t.contains("SQLITE_CANTOPEN")) {
+            return SIN_ESCRITURA;
+        }
+        if (t.contains("SQLITE_IOERR") || t.contains("DISK I/O ERROR")) {
+            return FALLO_DISCO;
+        }
         if (t.contains("UNIQUE CONSTRAINT") || t.contains("SQLITE_CONSTRAINT_UNIQUE") || t.contains("SQLITE_CONSTRAINT_PRIMARYKEY")) {
             return REPETIDO;
         }

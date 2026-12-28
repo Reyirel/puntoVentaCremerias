@@ -476,7 +476,7 @@ public class CortesController {
             fin = ctx.caja().cerrar(turno, contado, notas, sesion.usuario());
         } catch (RuntimeException e) {
             log.error("No se pudo hacer el corte", e);
-            avisos.error(e.getMessage() == null ? "No se pudo hacer el corte." : e.getMessage());
+            avisos.error("No se pudo hacer el corte: " + com.cremerias.puntoventa.ui.componentes.Errores.mensaje(e));
             actualizar();
             return;
         }

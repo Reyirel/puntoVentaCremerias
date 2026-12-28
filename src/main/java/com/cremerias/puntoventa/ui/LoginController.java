@@ -326,7 +326,9 @@ public class LoginController {
         tarea.setOnFailed(e -> {
             log.error("Error al iniciar sesión", tarea.getException());
             ocupado(false);
-            mostrarError("No se pudieron leer los datos de esta caja. Ciérrala, vuelve a abrirla e inténtalo de nuevo.");
+            mostrarError(com.cremerias.puntoventa.ui.componentes.Errores.esDelDisco(tarea.getException())
+                    ? com.cremerias.puntoventa.ui.componentes.Errores.mensaje(tarea.getException())
+                    : "No se pudieron leer los datos de esta caja. Ciérrala, vuelve a abrirla e inténtalo de nuevo.");
         });
 
         ocupado(true);
