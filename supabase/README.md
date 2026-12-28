@@ -102,7 +102,7 @@ El registro libre está **desactivado**: las cuentas solo las crea el administra
 | `mi_perfil()` | Después de iniciar sesión: `tipo` (`USUARIO`/`CAJA`), `id`, `nombre`, `rol`, `sucursal_id`, `sucursal`, `es_almacen` |
 | `registrar_caja(p_id, p_nombre, p_sucursal_id)` | Alta de una caja con su propia cuenta |
 | `vincular_usuario(p_usuario_id, p_correo)` | Ligar una persona con su cuenta de Auth (solo administrador) |
-| `subir_cambios(p_cambios)` | La caja sube un lote de filas tal como están en su base local, en una transacción |
+| `subir_cambios(p_cambios)` | La caja sube un lote de filas tal como están en su base local, en una transacción. Una fecha del futuro se guarda como «ahora», y con `base` (la versión que conocía la caja) no se revive lo que otro ya dio de baja |
 | `bajar_cambios(p_cursores, p_limite)` | La caja baja lo que cambió en cada tabla desde su último cursor |
 | `push_suscribir(p_endpoint, p_p256dh, p_auth, p_dispositivo)` / `push_desuscribir(p_endpoint)` | El panel registra o quita el equipo de un administrador para los avisos push (ver [Avisos push](#avisos-push)) |
 | `push_equipos(p_endpoint)` / `push_quitar(p_id)` | El administrador ve qué equipos reciben los avisos (marca el suyo) y quita uno, p. ej. un teléfono perdido |
@@ -179,7 +179,7 @@ La app de escritorio sigue trabajando siempre sobre su base local (SQLite) y se 
    - Si esa computadora ya tenía datos propios (se usó sin la nube), primero se guarda una copia en `~/.cremerias-pos/reserva/cremerias_antes_de_conectar_<fecha>.db` y luego se cambian por los de la nube. La caja conserva su id.
    - Después de eso cualquier usuario (cajero, supervisor) entra normal, también sin internet.
 
-Cada intento queda en `bitacora_accesos`; tras 5 contraseñas incorrectas de un usuario en 15 minutos, la función lo rechaza hasta que pase ese tiempo. Si una caja pierde su `supabase.properties`, se vuelve a conectar igual, con un administrador: su misma cuenta recibe una contraseña nueva.
+Cada intento queda en `bitacora_accesos` (lo apunta `apuntar_intento`, de uno en uno por usuario); tras 5 contraseñas incorrectas de un usuario en 15 minutos, la función lo rechaza hasta que pase ese tiempo. Si una caja pierde su `supabase.properties`, se vuelve a conectar igual, con un administrador: su misma cuenta recibe una contraseña nueva.
 
 La función se despliega sin verificar JWT (la caja todavía no tiene sesión): `supabase functions deploy vincular-caja --use-api --no-verify-jwt`.
 

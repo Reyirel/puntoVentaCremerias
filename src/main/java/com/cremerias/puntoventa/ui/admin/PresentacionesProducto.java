@@ -35,7 +35,7 @@ import java.util.function.Supplier;
 /**
  * Las presentaciones de un producto en su formulario: cada forma de venderlo, cuánto trae y su código de
  * barras. Solo salen las columnas que hacen falta: con una sola presentación no hay cuál elegir como
- * principal ni cuál quitar, y la merma únicamente aplica a lo que se prepara al venderse.
+ * principal ni cuál quitar, y la merma solo sale si el producto está «Sujeto a merma».
  */
 final class PresentacionesProducto {
 

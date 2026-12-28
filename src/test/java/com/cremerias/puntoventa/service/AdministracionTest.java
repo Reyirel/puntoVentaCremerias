@@ -140,7 +140,9 @@ class AdministracionTest {
         assertEquals(0, new BigDecimal("55").compareTo(cantidades.getFirst().cantidad()));
         assertEquals(740000, detalle.resumen().costoCentavos());
         assertEquals(55 * 21000, detalle.resumen().ventaCentavos());
-        assertEquals(740000, detalle.saldoCredito());
+        assertEquals(0, detalle.saldoCredito()); // lo debe cuando lo recibe
+        recibirTodo();
+        assertEquals(740000, admin.credito().saldo(matriz.id()));
         assertEquals(0, new BigDecimal("5.000").compareTo(admin.almacen().existencia(queso.id(), admin.almacen().almacenId())));
 
         // No se puede surtir más de lo que hay.
@@ -158,6 +160,7 @@ class AdministracionTest {
     void elPrecioPromedioSaleDeLosLotesQueTieneLaSucursal() {
         ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
         String kilo = queso.principal().id();
+        db.con(c -> c.createStatement().executeUpdate("UPDATE productos SET sujeto_merma = 0, merma_gramos = 0"));
         // En la sucursal hay un lote de ejemplo a $190/kg; se surten dos lotes más a $200 y $215.
         for (long precio : new long[]{20000, 21500}) {
             admin.surtidos().registrar(matriz, SurtidoService.FormaPago.EFECTIVO,
@@ -266,6 +269,10 @@ class AdministracionTest {
         admin.surtidos().registrar(matriz, SurtidoService.FormaPago.EFECTIVO,
                 List.of(new SurtidoService.Linea(queso, new BigDecimal("10"), Map.of(queso.principal().id(), 21000L))),
                 null, administrador, null);
+        assertEquals(0, admin.credito().saldo(matriz.id()));
+        assertEquals(133000, admin.credito().saldos(List.of(matriz)).getFirst().enCamino());
+        recibirTodo();
+        assertEquals(0, admin.credito().saldos(List.of(matriz)).getFirst().enCamino());
         assertEquals(133000, admin.credito().saldo(matriz.id()));
 
         Sesion supervisor = entrar("supervisor", "super123");
@@ -525,7 +532,7 @@ class AdministracionTest {
     void comisionesPorMetaDeProductoPorCantidadYPorTotal() {
         ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
         ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
-        // 1 kg de queso en gramos: se venden 1.5 kg × 980 g netos (20 g de merma por kilo) = 1,470 g.
+        // 1 kg de queso en gramos: se venden 1.5 kg; los 20 g de merma por kilo salen aparte y no le quitan peso a la meta.
         admin.comisiones().guardar(new ComisionService.Regla(null, null, "Meta queso", ComisionService.Tipo.META_CANTIDAD,
                 ComisionService.Medida.GRAMOS, queso.id(), null, null, new BigDecimal("1000"), 0, 5000,
                 ComisionService.Periodo.DIARIO, null, null, null, null, true), administrador);
@@ -551,12 +558,12 @@ class AdministracionTest {
         assertEquals(4, ganadas.size());
         assertEquals(5000 + 2 * 500 + 2000 + 2 * 300,
                 ganadas.stream().mapToLong(ComisionService.Ganada::comisionCentavos).sum());
-        assertEquals("1.47 kg", ganadas.stream().filter(g -> g.regla().nombre().equals("Meta queso"))
+        assertEquals("1.5 kg", ganadas.stream().filter(g -> g.regla().nombre().equals("Meta queso"))
                 .findFirst().orElseThrow().logrado());
     }
 
     @Test
-    void todoProductoLlevaGramajeYLaMermaSeRestaDelGramaje() {
+    void todoProductoLlevaGramajeYLaMermaVaEnSusPresentaciones() {
         var pieza = List.of(new com.cremerias.puntoventa.model.Presentacion(null, null, "Pieza", false, BigDecimal.ONE,
                 null, true, true));
         // Sin gramaje no se puede guardar un producto por pieza.
@@ -576,7 +583,9 @@ class AdministracionTest {
                 new BigDecimal("1000"), new BigDecimal("50"), null), administrador);
         assertTrue(folio.startsWith("PRD-"));
         ProductoCatalogo bola = catalogoAdmin("Queso de bola");
-        assertEquals(0, new BigDecimal("950").compareTo(bola.gramajeNeto()));
+        assertEquals(0, new BigDecimal("1000").compareTo(bola.gramajeNeto()));
+        assertTrue(bola.sujetoMerma());
+        assertEquals(0, new BigDecimal("5").compareTo(bola.principal().mermaPct()));
         // Admite microgramos (0.0005 g = 500 µg).
         admin.productos().guardar(new com.cremerias.puntoventa.service.admin.ProductoAdminService.Datos(
                 null, "Vitamina", "Farmacia", null, null, null, com.cremerias.puntoventa.model.Unidad.PZA, false,
@@ -596,7 +605,7 @@ class AdministracionTest {
                 com.cremerias.puntoventa.model.Disponibilidad.REGULAR, null, granel, List.of(), null, null, null),
                 administrador));
 
-        // Con 1200 g de referencia por kilo y 60 g de merma, el neto es 1140 g por kilo (no 980 g de un 1000 fijo).
+        // Con 1200 g de referencia por kilo y 60 g de merma, se pierde el 5 %; lo que pesa no cambia.
         String folio = admin.productos().guardar(new ProductoAdminService.Datos(
                 null, "Salmón ahumado", "Carnes frías", null, null, null, com.cremerias.puntoventa.model.Unidad.KG, true,
                 com.cremerias.puntoventa.model.Disponibilidad.REGULAR, null, granel, List.of(), new BigDecimal("1200"),
@@ -604,7 +613,8 @@ class AdministracionTest {
         assertTrue(folio.startsWith("PRD-"));
         ProductoCatalogo salmon = catalogoAdmin("Salmón ahumado");
         assertEquals(0, new BigDecimal("1200").compareTo(salmon.gramajeGramos()));
-        assertEquals(0, new BigDecimal("1140").compareTo(salmon.gramajeNeto()));
+        assertEquals(0, new BigDecimal("1200").compareTo(salmon.gramajeNeto()));
+        assertEquals(0, new BigDecimal("5").compareTo(salmon.principal().mermaPct()));
     }
 
     private ProductoCatalogo crearProductoDeTemporada(String nombre, Temporada temporada) {

@@ -61,7 +61,8 @@ public class Migraciones {
             "V27__caducidad_sat_y_paquetes.sql",
             "V28__combustible_por_camion.sql",
             "V29__bajada_en_espera.sql",
-            "V30__gramos_vendidos.sql"
+            "V30__gramos_vendidos.sql",
+            "V31__version_en_la_nube.sql"
     );
 
     /**

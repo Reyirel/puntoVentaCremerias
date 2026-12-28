@@ -461,7 +461,7 @@ public class ComisionService {
                             }
                         }
                         case META_CANTIDAD, POR_CANTIDAD -> {
-                            // Los gramos son los que tenía el producto al venderse (gramaje − merma), no los de hoy.
+                            // Los gramos son los que tenía el producto al venderse, no los de hoy.
                             BigDecimal cantidad = regla.productoId() == null
                                     ? lista.stream().flatMap(v -> v.gramos().values().stream())
                                             .reduce(BigDecimal.ZERO, BigDecimal::add)

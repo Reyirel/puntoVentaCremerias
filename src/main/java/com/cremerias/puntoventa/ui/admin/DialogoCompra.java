@@ -12,7 +12,6 @@ import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
-import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
@@ -164,17 +163,15 @@ final class DialogoCompra {
 
     private static void abrir(AdminContexto a, List<ProductoCatalogo> iniciales, boolean decirQueSigue,
                               Runnable alTerminar) {
-        Cargador.ejecutar(() -> new Object[]{a.admin().compras().proveedores(), a.admin().compras().politica()},
-                datos -> {
-                    @SuppressWarnings("unchecked")
-                    List<CompraService.Proveedor> lista = (List<CompraService.Proveedor>) datos[0];
+        Cargador.ejecutar(() -> a.admin().compras().proveedores(),
+                lista -> {
                     // Sin proveedores también se abre: el primero se da de alta con «Nuevo» junto al campo.
-                    mostrar(a, lista, (CompraService.PoliticaBonificacion) datos[1], iniciales, decirQueSigue, alTerminar);
+                    mostrar(a, lista, iniciales, decirQueSigue, alTerminar);
                 }, e -> a.avisos().error("No se pudo abrir la compra: " + AdminContexto.mensaje(e)));
     }
 
     private static void mostrar(AdminContexto a, List<CompraService.Proveedor> proveedores,
-                                CompraService.PoliticaBonificacion politica, List<ProductoCatalogo> iniciales,
+                                List<ProductoCatalogo> iniciales,
                                 boolean decirQueSigue, Runnable alTerminar) {
         // El id se genera al abrir: si «Registrar» se manda dos veces, la compra no se duplica.
         String compraId = Ids.nuevo();
@@ -262,15 +259,9 @@ final class DialogoCompra {
 
         Label total = Ui.texto("$0.00", "surtido-total");
         Label numProductos = Ui.texto("Sin productos", "surtido-detalle");
-        // Cómo se cuenta lo que regaló el proveedor: solo aparece si hubo regalo, y empieza en lo que se
-        // eligió la última vez.
-        Segmentado<CompraService.PoliticaBonificacion> regalo = new Segmentado<>();
-        regalo.opcion(CompraService.PoliticaBonificacion.PRORRATEAR, "Repartir el costo");
-        regalo.opcion(CompraService.PoliticaBonificacion.COSTO_CERO, "Costo cero");
-        regalo.setValor(politica);
-        Label ayudaRegalo = Ui.texto("", "campo-ayuda");
-        VBox bloqueRegalo = new VBox(8, new Separator(), Ui.texto("¿Cómo se cuenta lo regalado?", "surtido-etiqueta"),
-                regalo, ayudaRegalo);
+        // Lo que regaló el proveedor siempre reparte el costo: solo se explica, y solo si hubo regalo.
+        VBox bloqueRegalo = new VBox(8, new Separator(),
+                Ui.texto("Con el regalo, lo que pagas se reparte entre todo lo que llegó: cada uno te sale más barato.", "campo-ayuda"));
         bloqueRegalo.managedProperty().bind(bloqueRegalo.visibleProperty());
         VBox resumen = new VBox(8, Ui.texto("Total a pagar al proveedor", "surtido-etiqueta"), total, numProductos,
                 bloqueRegalo);
@@ -288,7 +279,7 @@ final class DialogoCompra {
                 suma += importe;
                 l.importe.setText(Dinero.formatear(importe));
                 l.pagada.pseudoClassStateChanged(ERROR, !l.propuesta && l.enBlanco());
-                l.entra.setText(entra(l, regalo.getValor()));
+                l.entra.setText(entra(l));
                 String cambio = cambioDeCosto(l.ultimoCosto, l.costo.centavosOCero());
                 l.cambioCosto.setText(cambio);
                 l.cambioCosto.setVisible(!cambio.isEmpty());
@@ -296,15 +287,10 @@ final class DialogoCompra {
                 l.cambioCosto.getStyleClass().setAll("label", cambio.startsWith("Subió") ? "texto-aviso" : "texto-exito");
             }
             bloqueRegalo.setVisible(lineas.stream().anyMatch(l -> l.bonificada().signum() > 0));
-            ayudaRegalo.setText((regalo.getValor() == CompraService.PoliticaBonificacion.PRORRATEAR
-                    ? "Lo pagado se reparte entre todo lo que llegó, así que el costo sale más bajo."
-                    : "Lo regalado entra aparte con costo $0; lo pagado conserva su costo.")
-                    + " Así queda para tus siguientes compras.");
             total.setText(Dinero.formatear(suma));
             numProductos.setText(lineas.isEmpty() ? "Sin productos" : lineas.size() == 1 ? "1 producto"
                     : lineas.size() + " productos");
         };
-        regalo.valorProperty().addListener((o, x, y) -> recalcular[0].run());
         redibujar[0] = () -> {
             grid.getChildren().clear();
             String[] titulos = {"Producto", "Pagado", "Regalado", "Costo unitario", "Importe", ""};
@@ -689,13 +675,7 @@ final class DialogoCompra {
             LocalDate fecha = fechaDocumento.getValue();
             String textoNotas = notas.getText();
             List<CompraService.Linea> datos = llegaron.stream().map(Linea::aRegistrar).toList();
-            CompraService.PoliticaBonificacion comoSeCuenta = bloqueRegalo.isVisible() ? regalo.getValor() : null;
-            d.enviar(() -> {
-                        if (comoSeCuenta != null && comoSeCuenta != a.admin().compras().politica()) {
-                            a.admin().compras().cambiarPolitica(comoSeCuenta, a.usuario());
-                        }
-                        return a.admin().compras().registrar(compraId, elegido, doc, fecha, datos, textoNotas, a.usuario());
-                    },
+            d.enviar(() -> a.admin().compras().registrar(compraId, elegido, doc, fecha, datos, textoNotas, a.usuario()),
                     detalle -> {
                         d.cerrar();
                         // Un proveedor sin RFC se queda con el de su factura: la siguiente ya lo reconoce sola.
@@ -821,8 +801,8 @@ final class DialogoCompra {
         return fila;
     }
 
-    /** Lo que entra al almacén y a qué costo, según la política de bonificación. */
-    private static String entra(Linea l, CompraService.PoliticaBonificacion politica) {
+    /** Lo que entra al almacén y a qué costo (lo regalado reparte lo pagado). */
+    private static String entra(Linea l) {
         BigDecimal pagada = l.base(l.pagada());
         BigDecimal bonificada = l.base(l.bonificada());
         BigDecimal recibida = pagada.add(bonificada);
@@ -832,12 +812,7 @@ final class DialogoCompra {
         Unidad u = l.producto.unidad();
         String sufijo = Formatos.porUnidad(u);
         long importe = l.importeCentavos();
-        if (bonificada.signum() == 0 || politica == CompraService.PoliticaBonificacion.PRORRATEAR) {
-            return "Entran " + Cantidades.formatear(u, recibida) + " a " + Dinero.formatear(costoPor(importe, recibida)) + sufijo;
-        }
-        String pagadoTexto = pagada.signum() == 0 ? "Entran "
-                : "Entran " + Cantidades.formatear(u, pagada) + " a " + Dinero.formatear(costoPor(importe, pagada)) + sufijo + " + ";
-        return pagadoTexto + Cantidades.formatear(u, bonificada) + " sin costo";
+        return "Entran " + Cantidades.formatear(u, recibida) + " a " + Dinero.formatear(costoPor(importe, recibida)) + sufijo;
     }
 
     /** La fecha es opcional: no ocupa lugar hasta que se pide. */

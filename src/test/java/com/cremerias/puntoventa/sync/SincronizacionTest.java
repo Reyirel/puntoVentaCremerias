@@ -478,6 +478,55 @@ class SincronizacionTest {
         assertTrue(ClienteSupabase.desfase("no es fecha", aqui).isEmpty());
     }
 
+    private JsonNode ultimaDe(String tabla, String id) {
+        return nube.filasSubidas().stream().filter(f -> f.path("tabla").asText().equals(tabla)
+                && f.path("fila").path("id").asText().equals(id)).reduce((a, b) -> b).orElseThrow();
+    }
+
+    private void editar(String id, String nombre, String fecha) {
+        database.con(c -> c.createStatement().executeUpdate("UPDATE usuarios SET nombre_completo = '" + nombre
+                + "', actualizado_en = '" + fecha + "' WHERE id = '" + id + "'"));
+    }
+
+    @Test
+    void cadaCambioDiceQueVersionDeLaNubeConocia() throws Exception {
+        conDatosDeEjemplo();
+        String id = consultar("SELECT id FROM usuarios WHERE usuario = 'supervisor'");
+        new Subida(database).subir(nube);
+        assertTrue(ultimaDe("usuarios", id).path("base").isMissingNode(), "nuevo: la nube no lo tenía");
+
+        editar(id, "Uno", "2030-01-01T00:00:00.000Z");
+        new Subida(database).subir(nube);
+        editar(id, "Dos", "2030-01-02T00:00:00.000Z");
+        new Subida(database).subir(nube);
+        assertEquals("2030-01-01T00:00:00.000Z", ultimaDe("usuarios", id).path("base").asText());
+
+        // Alguien lo cambia en otra computadora y esta se entera.
+        String sucursal = consultar("SELECT sucursal_id FROM usuarios WHERE id = '" + id + "'");
+        nube.fila("usuarios", "id", id, "2026-12-27T10:00:00+00:00", "usuario", "supervisor", "nombre_completo", "Tres",
+                "rol", "SUPERVISOR", "sucursal_id", sucursal, "activo", false, "creado_en", "2026-12-26T10:00:00+00:00",
+                "actualizado_en", "2030-01-03T00:00:00.123456+00:00");
+        new Bajada(database).bajar(nube);
+        editar(id, "Cuatro", "2030-01-04T00:00:00.000Z");
+        new Subida(database).subir(nube);
+        assertEquals("2030-01-03T00:00:00.123Z", ultimaDe("usuarios", id).path("base").asText());
+    }
+
+    @Test
+    void conLaHoraMalPuestaElCambioSubeConLaHoraBuena() throws Exception {
+        conDatosDeEjemplo();
+        String id = consultar("SELECT id FROM usuarios WHERE usuario = 'supervisor'");
+        new Subida(database).subir(nube);
+        nube.desfase = java.time.Duration.ofDays(-1);
+        editar(id, "Atrasada", "2026-12-26T10:00:00.000Z");
+        // Al partir el envío por un rechazo no se corrige dos veces.
+        String otro = consultar("SELECT id FROM usuarios WHERE usuario = 'cajero'");
+        editar(otro, "Rechazado", "2026-12-26T10:00:00.000Z");
+        nube.rechazar = f -> f.path("fila").path("id").asText().equals(otro);
+        new Subida(database).subir(nube);
+        assertEquals("2026-12-27T10:00:00.000Z", ultimaDe("usuarios", id).path("fila").path("actualizado_en").asText());
+    }
+
     /** Supabase en memoria: guarda lo que se sube y sirve bajar_cambios con la misma paginación. */
     private static final class NubeFalsa implements Nube {
 
@@ -498,6 +547,12 @@ class SincronizacionTest {
         boolean sinConexion;
         Runnable alRecibir;
         int llamadasBajada;
+        java.time.Duration desfase = java.time.Duration.ZERO;
+
+        @Override
+        public java.time.Duration desfaseReloj() {
+            return desfase;
+        }
 
         void fila(String tabla, String llave, String id, String sincronizadoEn, Object... campos) {
             ObjectNode fila = JSON.createObjectNode();

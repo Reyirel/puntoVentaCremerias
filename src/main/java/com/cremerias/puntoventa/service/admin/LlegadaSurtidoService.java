@@ -242,7 +242,7 @@ public class LlegadaSurtidoService {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT x.id, t.id, t.folio, t.sucursal_id, s.nombre, p.id, p.nombre, p.unidad, x.cantidad, x.no_venia,
-                           EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = t.id AND k.tipo = 'CARGO'),
+                           COALESCE(t.total_interno_centavos, 0) > 0,
                            x.fecha, x.decision
                     FROM sobrantes_surtido x
                     JOIN surtidos t ON t.id = x.surtido_id

@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.sync;
 
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.repository.SyncOutboxRepository;
+import com.cremerias.puntoventa.repository.VersionNubeRepository;
 import com.cremerias.puntoventa.repository.SyncOutboxRepository.Pendiente;
 import com.cremerias.puntoventa.util.Tiempo;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -52,6 +53,7 @@ class Subida {
     private final SyncOutboxRepository outbox = new SyncOutboxRepository();
     private final com.cremerias.puntoventa.repository.ConfigLocalRepository config =
             new com.cremerias.puntoventa.repository.ConfigLocalRepository();
+    private final VersionNubeRepository versiones = new VersionNubeRepository();
     private final ObjectMapper json = new ObjectMapper();
     /** Cada cuánto se vuelve a intentar lo que la nube ya rechazó muchas veces. */
     Duration insistirCada = Duration.ofMinutes(5);
@@ -62,7 +64,10 @@ class Subida {
     private int fallasSeguidas;
 
     /** Un cambio de la cola con las filas que se mandan por él ({@code {tabla, fila}}). */
-    record Cambio(long outboxId, List<ObjectNode> filas) {
+    record Cambio(long outboxId, List<ObjectNode> filas, Set<ObjectNode> aLaHora) {
+        Cambio(long outboxId, List<ObjectNode> filas) {
+            this(outboxId, filas, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+        }
     }
 
     /** Lo que se tomó de la cola: los cambios por mandar y hasta qué id se llegó (0 = la cola está vacía). */
@@ -165,7 +170,14 @@ class Subida {
                         // El tipo (tienda o ruta) lo decide la nube; la caja nunca lo cambia.
                         fila.remove("tipo");
                     }
-                    filas.add(json.createObjectNode().put("tabla", tabla).set("fila", fila));
+                    ObjectNode cambio = json.createObjectNode().put("tabla", tabla);
+                    if (VersionNubeRepository.TABLAS.contains(tabla)) {
+                        String conocida = versiones.conocida(c, tabla, fila.path("id").asText());
+                        if (conocida != null) {
+                            cambio.put("base", conocida);
+                        }
+                    }
+                    filas.add(cambio.set("fila", fila));
                 }
             }
         }
@@ -185,6 +197,7 @@ class Subida {
 
     /** Manda el lote; si la nube lo rechaza por sus datos, lo parte para subir lo que sí entra. */
     private int enviar(Nube nube, List<Cambio> lote) throws IOException, ErrorNube {
+        ponerALaHora(lote, nube.desfaseReloj());
         ArrayNode cambios = json.createArrayNode();
         lote.forEach(cambio -> cambios.addAll(cambio.filas()));
         if (lote.size() > 1 && cambios.toString().length() > LETRAS_POR_ENVIO) {
@@ -222,9 +235,36 @@ class Subida {
         fallasSeguidas = 0;
         database.enTransaccion(c -> {
             outbox.marcarEnviados(c, ids(lote), Tiempo.ahora());
+            for (Cambio cambio : lote) {
+                for (ObjectNode f : cambio.filas()) {
+                    versiones.anotar(c, f.path("tabla").asText(), f.path("fila").path("id").asText(),
+                            f.path("fila").path("actualizado_en").asText(null));
+                }
+            }
             return null;
         });
         return lote.size();
+    }
+
+    /**
+     * Con la hora de la computadora mal puesta, la nube creería que un cambio de ahora es viejo (y lo ignoraría) o que es
+     * del futuro (y ganaría siempre): se manda con la hora buena.
+     */
+    private static void ponerALaHora(List<Cambio> lote, Duration desfase) {
+        if (desfase.isZero()) {
+            return;
+        }
+        for (Cambio cambio : lote) {
+            for (ObjectNode f : cambio.filas()) {
+                String fecha = f.path("fila").path("actualizado_en").asText(null);
+                // Lo que no se ha tocado aquí conserva su fecha; y al partir un lote no se corrige dos veces.
+                if (fecha == null || fecha.equals(f.path("base").asText(null)) || cambio.aLaHora().contains(f)) {
+                    continue;
+                }
+                ((ObjectNode) f.get("fila")).put("actualizado_en", Tiempo.formatear(Tiempo.leer(fecha).minus(desfase)));
+                cambio.aLaHora().add(f);
+            }
+        }
     }
 
     private int enviarPorMitades(Nube nube, List<Cambio> lote) throws IOException, ErrorNube {

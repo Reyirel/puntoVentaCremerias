@@ -198,10 +198,10 @@ public final class TicketTexto {
         out.ambos("Valor a precio de venta", Dinero.formatear(r.ventaCentavos()));
         if (r.formaPago() == com.cremerias.puntoventa.service.admin.SurtidoService.FormaPago.CREDITO) {
             // Se le cobra el precio interno, que no siempre es el costo: sin esto el saldo no se entiende.
-            out.ambos("Se carga a su crédito", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
-            out.ambos("Saldo de crédito", Dinero.saldo(d.saldoCredito()));
+            out.ambos("Se cobra al recibirlo", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
+            out.ambos("Saldo de hoy", Dinero.saldo(d.saldoCredito()));
         } else {
-            out.ambos("La tienda debe pagar", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
+            out.ambos("Se paga al recibirlo", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
         }
         if (d.notas() != null) {
             out.separador();

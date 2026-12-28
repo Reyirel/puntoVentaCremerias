@@ -37,17 +37,17 @@ import java.util.Set;
  * Compras a proveedores: un documento (proveedor, nota, fecha) con varias líneas. Cada línea crea su
  * lote en el almacén con su propio costo, todo en una sola transacción (si algo falla no queda nada a
  * medias). Las bonificaciones del proveedor (mercancía sin costo por volumen) se registran aparte de
- * lo pagado; cómo se valúan lo decide la política {@link PoliticaBonificacion}.
+ * lo pagado, y su costo se reparte: 10 pagadas a $100 y 2 de regalo son 12 piezas por $1,000.
  *
  * <p>También registra las devoluciones a proveedor (salen del lote de la compra o PEPS).
  */
 public class CompraService {
 
-    /** Cómo se valúa la mercancía bonificada. */
+    /** Cómo se valuó la mercancía bonificada. Las compras nuevas siempre reparten el costo. */
     public enum PoliticaBonificacion {
         /** El costo por unidad baja: importe pagado ÷ todas las unidades recibidas (un solo lote). */
         PRORRATEAR("Repartir el costo entre todo lo recibido"),
-        /** Lo bonificado entra en un lote aparte a costo cero; lo pagado conserva su costo. */
+        /** Solo en compras de antes: lo bonificado entró en un lote aparte a costo cero. */
         COSTO_CERO("Lo bonificado entra a costo cero");
 
         private final String nombre;
@@ -254,35 +254,6 @@ public class CompraService {
         });
     }
 
-    // ================================================================== política de bonificación
-
-    public PoliticaBonificacion politica() {
-        return database.con(CompraService::politica);
-    }
-
-    static PoliticaBonificacion politica(Connection c) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "SELECT valor FROM configuracion_general WHERE clave = 'compras.bonificacion'");
-             ResultSet rs = ps.executeQuery()) {
-            return rs.next() ? PoliticaBonificacion.valueOf(rs.getString(1)) : PoliticaBonificacion.PRORRATEAR;
-        }
-    }
-
-    public String cambiarPolitica(PoliticaBonificacion politica, Usuario quien) {
-        Permisos.exigirAdministrador(quien, "cambiar cómo se valúan las bonificaciones");
-        return database.enTransaccion(c -> {
-            try (PreparedStatement ps = c.prepareStatement("""
-                    INSERT INTO configuracion_general (clave, valor, actualizado_en) VALUES ('compras.bonificacion', ?, ?)
-                    ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor, actualizado_en = excluded.actualizado_en""")) {
-                ps.setString(1, politica.name());
-                ps.setString(2, Tiempo.ahora());
-                ps.executeUpdate();
-            }
-            return bitacora.registrar(c, AccionBitacora.CONFIGURACION, quien, dispositivoId, "configuracion_general",
-                    "compras.bonificacion", "Bonificaciones de proveedor: " + politica.nombre().toLowerCase());
-        });
-    }
-
     // ================================================================== compras
 
     /**
@@ -315,7 +286,7 @@ public class CompraService {
             if (!proveedorActivo(c, proveedor.id())) {
                 throw new IllegalArgumentException("El proveedor " + proveedor.nombre() + " no está activo.");
             }
-            PoliticaBonificacion politica = politica(c);
+            PoliticaBonificacion politica = PoliticaBonificacion.PRORRATEAR;
             String folio = bitacora.siguienteFolio(c, AccionBitacora.COMPRA.prefijo(), dispositivoId);
             long total = lineas.stream().mapToLong(Linea::importe).sum();
             try (PreparedStatement ps = c.prepareStatement("""
@@ -338,7 +309,7 @@ public class CompraService {
             int renglon = 1;
             long bonificadas = 0;
             for (Linea l : lineas) {
-                registrarLinea(c, compraId, folio, renglon++, l, politica, quien);
+                registrarLinea(c, compraId, folio, renglon++, l, quien);
                 if (l.cantidadBonificada().signum() > 0) {
                     bonificadas++;
                 }
@@ -354,44 +325,26 @@ public class CompraService {
     }
 
     private void registrarLinea(Connection c, String compraId, String folio, int renglon, Linea l,
-                                PoliticaBonificacion politica, Usuario quien) throws SQLException {
+                                Usuario quien) throws SQLException {
         Unidad unidad = l.producto().unidad();
         BigDecimal pagadaBase = unidad.normalizar(l.cantidadPagada().multiply(l.factor()));
         BigDecimal bonificadaBase = unidad.normalizar(l.cantidadBonificada().multiply(l.factor()));
         BigDecimal recibidaBase = pagadaBase.add(bonificadaBase);
         long importe = l.importe();
-        String loteId;
-        String loteBonificado = null;
-        long costoBase;
-        if (politica == PoliticaBonificacion.PRORRATEAR || bonificadaBase.signum() == 0) {
-            costoBase = costoPorUnidad(importe, recibidaBase);
-            loteId = lotes.insertar(c, folio, l.producto().id(), almacenId, "ENTRADA", compraId, recibidaBase, costoBase,
-                    quien.id());
-            inventario.registrar(c, l.producto().id(), almacenId, loteId, "COMPRA", recibidaBase, compraId, quien.id(),
-                    "Compra " + folio);
-        } else {
-            costoBase = costoPorUnidad(importe, pagadaBase);
-            loteId = lotes.insertar(c, folio, l.producto().id(), almacenId, "ENTRADA", compraId, pagadaBase, costoBase,
-                    quien.id());
-            inventario.registrar(c, l.producto().id(), almacenId, loteId, "COMPRA", pagadaBase, compraId, quien.id(),
-                    "Compra " + folio);
-            loteBonificado = lotes.insertar(c, folio, l.producto().id(), almacenId, "ENTRADA", compraId, bonificadaBase, 0,
-                    quien.id());
-            inventario.registrar(c, l.producto().id(), almacenId, loteBonificado, "COMPRA", bonificadaBase, compraId,
-                    quien.id(), "Bonificación de la compra " + folio);
-        }
+        long costoBase = costoPorUnidad(importe, recibidaBase);
+        String loteId = lotes.insertar(c, folio, l.producto().id(), almacenId, "ENTRADA", compraId, recibidaBase, costoBase,
+                quien.id());
+        inventario.registrar(c, l.producto().id(), almacenId, loteId, "COMPRA", recibidaBase, compraId, quien.id(),
+                "Compra " + folio);
         if (l.caduca() != null) {
             caducidades.poner(c, loteId, l.caduca(), quien.id());
-            if (loteBonificado != null) {
-                caducidades.poner(c, loteBonificado, l.caduca(), quien.id());
-            }
         }
         ClaveSatService.deFactura(c, l.producto().id(), l.claveSat(), quien.id());
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO compra_detalle (id, compra_id, renglon, producto_id, presentacion_id, factor, cantidad_pagada,
                                             cantidad_bonificada, costo_unitario_centavos, importe_centavos,
-                                            cantidad_recibida_base, costo_base_centavos, lote_id, lote_bonificado_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+                                            cantidad_recibida_base, costo_base_centavos, lote_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
             ps.setString(1, Ids.nuevo());
             ps.setString(2, compraId);
             ps.setInt(3, renglon);
@@ -405,7 +358,6 @@ public class CompraService {
             ps.setBigDecimal(11, recibidaBase);
             ps.setLong(12, costoBase);
             ps.setString(13, loteId);
-            ps.setString(14, loteBonificado);
             ps.executeUpdate();
         }
     }

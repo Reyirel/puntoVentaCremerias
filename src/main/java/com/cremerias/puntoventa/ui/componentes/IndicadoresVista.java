@@ -427,7 +427,7 @@ public class IndicadoresVista {
             grupoUtilidad.agregar("bruta", "Ganancia de lo vendido");
             grupoUtilidad.agregar("gastos", "Gastos del periodo");
             grupoUtilidad.agregar("nomina", "Nómina del periodo");
-            grupoUtilidad.agregar("mermas", "Mermas y caducidades (al costo)");
+            grupoUtilidad.agregar("mermas", "Pérdidas (merma, caducado, dañado y faltante)");
             grupoUtilidad.agregar("neta", "Lo que te queda (ya con gastos)");
             grupoUtilidad.agregar("margen", "Lo que te queda en %");
             grid.add(grupoUtilidad, 0, 1);

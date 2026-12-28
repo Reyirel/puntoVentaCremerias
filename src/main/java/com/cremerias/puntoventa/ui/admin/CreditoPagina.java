@@ -34,7 +34,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Crédito de cada sucursal con el almacén: cargos por surtidos a crédito (a precio interno),
+ * Crédito de cada sucursal con el almacén: cargos por lo que recibió (a precio interno),
  * abonos, notas de crédito (devoluciones, diferencias de entrega, cancelaciones), las notas que
  * siguen pendientes y la antigüedad del saldo.
  */
@@ -81,7 +81,7 @@ public class CreditoPagina extends Pagina {
     @Override
     protected Node construir() {
         VBox pagina = Ui.pagina("Crédito de sucursales",
-                "Lo que cada sucursal le debe al almacén: sube con sus surtidos y baja cuando paga.");
+                "Lo que cada sucursal le debe al almacén: sube cuando recibe sus surtidos y baja cuando paga.");
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total por cobrar").principal();
         metricaConAdeudo = resumen.agregar("Sucursales con adeudo");
@@ -114,6 +114,8 @@ public class CreditoPagina extends Pagina {
         saldo.getStyleClass().add("detalle-cifra");
         detalleSaldo = new Label();
         detalleSaldo.getStyleClass().add("campo-ayuda");
+        detalleSaldo.setWrapText(true);
+        detalleSaldo.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         Label etiquetaSaldo = new Label("Saldo pendiente");
         etiquetaSaldo.getStyleClass().add("dato-etiqueta");
         abonar = Ui.principal("Registrar abono", "mdi2c-cash-plus");
@@ -144,7 +146,7 @@ public class CreditoPagina extends Pagina {
         movimientos.dosLineas("Nota", l -> l.movimiento().nota() == null || l.movimiento().nota().isBlank()
                 ? "—" : l.movimiento().nota(), l -> "Por " + l.movimiento().usuario()).flexible(160);
         movimientos.setVacio(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos de crédito.",
-                "Aparecen al surtirle a crédito o al registrar abonos.").compacto());
+                "Aparecen cuando recibe un surtido o al registrar abonos.").compacto());
         movimientos.setSinResultados(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos.", null));
 
         pendientes = new TablaDatos<>(Diseno.Densidad.NORMAL);
@@ -158,7 +160,7 @@ public class CreditoPagina extends Pagina {
         pendientes.etiqueta("Antigüedad", CreditoService.NotaPendiente::dias, d -> d + (d == 1 ? " día" : " días"),
                 d -> d > 60 ? Etiqueta.Tono.PELIGRO : d > 30 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(104);
         pendientes.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "Sin notas pendientes.",
-                "Todos los surtidos a crédito de esta sucursal están pagados.").compacto());
+                "Todos los surtidos que recibió esta sucursal están pagados.").compacto());
         Segmentado<Vista> vista = new Segmentado<Vista>().opcion(Vista.MOVIMIENTOS, "Movimientos")
                 .opcion(Vista.PENDIENTES, "Notas pendientes");
         antiguedad = Ui.texto("", "campo-ayuda");
@@ -264,7 +266,8 @@ public class CreditoPagina extends Pagina {
         subtitulo.setText("Código " + s.sucursal().codigo());
         saldo.setText(Dinero.saldo(s.saldo()));
         detalleSaldo.setText("Cargos " + Dinero.formatear(s.cargos()) + " · Abonos y notas de crédito "
-                + Dinero.formatear(s.abonos()));
+                + Dinero.formatear(s.abonos()) + (s.enCamino() == 0 ? ""
+                : "\nEn camino " + Dinero.formatear(s.enCamino()) + ": se cobra cuando lo reciba"));
         abonar.setDisable(s.saldo() <= 0);
         sinAdeudo.setText(s.saldo() < 0 ? "Lo que tiene a favor se descuenta de su próximo surtido."
                 : "Sin adeudo: no hay nada que abonar.");

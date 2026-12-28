@@ -371,7 +371,8 @@ public class SurtidosPagina extends Pagina {
         detalle.setEtiquetas(etiquetas.toArray(Node[]::new));
         VBox cifras = new VBox(6,
                 PanelDetalle.cifra("Lo que costó", Dinero.formatear(s.costoCentavos()), null),
-                PanelDetalle.dato("Cargo a la sucursal", Dinero.formatear(s.internoCentavos())),
+                PanelDetalle.dato(estado(s) == RecepcionSurtidoService.Estado.ENVIADO ? "Se le cobra al recibirlo"
+                        : "Precio para la sucursal", Dinero.formatear(s.internoCentavos())),
                 PanelDetalle.dato("A precio de venta", Dinero.formatear(s.ventaCentavos())),
                 PanelDetalle.dato("Productos", String.valueOf(s.productos())),
                 PanelDetalle.dato("Surtió", s.usuario()));
@@ -646,30 +647,32 @@ public class SurtidosPagina extends Pagina {
         Label ayuda = Ui.texto("", "campo-ayuda");
         decision.valorProperty().addListener((o, x, y) -> ayuda.setText(y == RecepcionSurtidoService.Decision.REINGRESO_ALMACEN
                 ? "La mercancía vuelve a la existencia del almacén (al costo con que salió)."
-                : "La mercancía se perdió: no regresa a ningún inventario y queda como pérdida al costo."));
+                : "La mercancía se perdió: no regresa a ningún inventario y baja la ganancia, al costo."));
         ayuda.setText("La mercancía vuelve a la existencia del almacén (al costo con que salió).");
         if (danado) {
             // Lo dañado en el traslado normalmente no se puede volver a vender.
             decision.setValor(RecepcionSurtidoService.Decision.PERDIDA);
         }
-        ToggleSwitch acreditar = new ToggleSwitch("Acreditar a la sucursal " + Dinero.formatear(dif.internoCentavos()));
-        acreditar.setSelected(dif.credito());
-        acreditar.setDisable(!dif.credito());
-        Label ayudaCredito = Ui.texto(dif.credito() ? "Se registra una nota de crédito: la sucursal deja de deber lo que no recibió."
-                : "El surtido fue de contado: no hay saldo que acreditar.", "campo-ayuda");
+        ToggleSwitch pagaTienda = new ToggleSwitch("Que lo pague la tienda: " + Dinero.formatear(dif.internoCentavos()));
+        Label ayudaPaga = Ui.texto("Apagado, la tienda solo debe lo que recibió bien y la pérdida es de la sede.", "campo-ayuda");
+        VBox bloquePaga = new VBox(6, pagaTienda, ayudaPaga);
+        // Lo que regresó al almacén no se le cobra a nadie.
+        bloquePaga.visibleProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(() -> dif.internoCentavos() > 0
+                && decision.getValor() == RecepcionSurtidoService.Decision.PERDIDA, decision.valorProperty()));
+        bloquePaga.managedProperty().bind(bloquePaga.visibleProperty());
         TextField nota = new TextField();
         nota.setPromptText(danado ? "Ej. Se rompió la caja en el camino" : "Ej. Se quedó en la camioneta");
-        d.setContenido(Formulario.campo("¿Qué pasó?", new VBox(6, decision, ayuda)), new VBox(6, acreditar, ayudaCredito),
+        d.setContenido(Formulario.campo("¿Qué pasó?", new VBox(6, decision, ayuda)), bloquePaga,
                 com.cremerias.puntoventa.ui.componentes.FotosSurtido.botonVer(a.ctx(), a.dialogos(), a.usuario(),
                         dif.surtidoId(), dif.surtidoFolio()),
                 Formulario.opcional("Nota", nota));
         String aclaracionId = Ids.nuevo();
         Runnable guardar = () -> {
             RecepcionSurtidoService.Decision decisionElegida = decision.getValor();
-            boolean conNota = acreditar.isSelected();
+            boolean absorbeCentral = !bloquePaga.isVisible() || !pagaTienda.isSelected();
             String texto = nota.getText();
             a.guardar(d, "Diferencia aclarada", () -> a.admin().recepciones().aclarar(aclaracionId, dif, decisionElegida,
-                    conNota, texto, a.usuario()), () -> {
+                    absorbeCentral, texto, a.usuario()), () -> {
                 cargar();
                 despues.run();
             });
@@ -678,7 +681,7 @@ public class SurtidosPagina extends Pagina {
         d.agregarBoton("Aclarar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
-        d.vigilarCambios(decision, acreditar, nota);
+        d.vigilarCambios(decision, pagaTienda, nota);
         a.dialogos().mostrar(d);
     }
 

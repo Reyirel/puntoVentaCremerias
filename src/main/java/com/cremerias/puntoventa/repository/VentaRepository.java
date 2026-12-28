@@ -43,9 +43,9 @@ public class VentaRepository {
         }
     }
 
-    /** Gramos netos (gramaje − merma) por unidad base del producto {@code p}, como está hoy. */
+    /** Lo que pesa cada unidad base del producto {@code p}, como está hoy. La merma no se le quita a quien vendió. */
     static final String GRAMOS_NETOS =
-            "MAX(0, COALESCE(p.gramaje_gramos, CASE p.unidad WHEN 'KG' THEN 1000 ELSE 0 END) - p.merma_gramos)";
+            "COALESCE(p.gramaje_gramos, CASE p.unidad WHEN 'KG' THEN 1000 ELSE 0 END)";
 
     /** Los del renglón {@code d}: los que tenía el producto cuando se vendió. */
     public static final String GRAMOS_VENDIDOS = "COALESCE(d.gramos_netos, " + GRAMOS_NETOS + ")";

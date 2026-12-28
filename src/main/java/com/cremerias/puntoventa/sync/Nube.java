@@ -14,4 +14,9 @@ public interface Nube {
 
     /** Consulta una tabla; {@code consulta} es lo que va después de {@code /rest/v1/} (tabla y filtros). */
     ArrayNode consultar(String consulta) throws IOException, ErrorNube;
+
+    /** Cuánto va adelantada (o atrasada, si es negativo) la hora de esta computadora; cero si va bien. */
+    default java.time.Duration desfaseReloj() {
+        return java.time.Duration.ZERO;
+    }
 }

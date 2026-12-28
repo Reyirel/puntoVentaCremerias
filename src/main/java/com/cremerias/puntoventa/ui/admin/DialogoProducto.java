@@ -147,42 +147,24 @@ final class DialogoProducto {
             disponibilidad.getItems().add(Disponibilidad.EDICION_ESPECIAL);
         }
         disponibilidad.setValue(conBase ? base.disponibilidad() : Disponibilidad.REGULAR);
-        ToggleSwitch merma = new ToggleSwitch("Sujeto a merma: pierde peso al limpiarlo o cortarlo (ej. jamón, queso)");
-        merma.setSelected(conBase && base.sujetoMerma());
-
-        // Gramaje (obligatorio) y lo que pierde de peso, si está sujeto a merma
+        // Gramaje (obligatorio)
         CampoMasa gramaje = new CampoMasa();
-        CampoMasa cantidadMerma = new CampoMasa();
         if (conBase) {
             gramaje.setGramos(base.gramajeGramos() == null && base.unidad() == Unidad.KG ? UN_KILO : base.gramajeGramos());
-            if (base.sujetoMerma() && base.mermaGramos().signum() > 0) {
-                cantidadMerma.setGramos(base.mermaGramos());
-            }
         }
         Formulario.Campo campoGramaje = Formulario.campo("Gramaje", gramaje);
-        Formulario.Campo campoMerma = Formulario.campo("¿Cuánto pierde?", cantidadMerma);
-        campoMerma.setMaxWidth(300);
-        campoMerma.visibleProperty().bind(merma.selectedProperty());
-        campoMerma.managedProperty().bind(campoMerma.visibleProperty());
         // El peso que ya dice el nombre («Yogurt 900 g») no se vuelve a escribir; lo corregido a mano se respeta.
         BigDecimal[] delNombre = {nuevo && conBase ? MedidaEnNombre.gramos(base.nombre()).orElse(null) : null};
         Runnable actualizarGramaje = () -> {
             boolean porKilo = unidad.getValor() == Unidad.KG;
-            String cadaUno = porKilo ? "kilo" : "pieza";
             BigDecimal g = gramaje.gramos().orElse(null);
             campoGramaje.setError(null);
             campoGramaje.ayuda(porKilo ? "Un kilo pesa 1000 g: así déjalo."
                     : g != null && delNombre[0] != null && g.compareTo(delNombre[0]) == 0
                     ? "Lo dice el nombre; cámbialo si pesa otra cosa." : "Viene en la etiqueta, por ejemplo 400 g. Si pones el peso en el nombre, se llena solo.");
-            BigDecimal m = cantidadMerma.gramos().orElse(BigDecimal.ZERO);
-            campoMerma.ayuda("De cada " + cadaUno + (g == null || m.signum() <= 0 ? "." : " quedan "
-                    + Masa.formatear(g.subtract(m).max(BigDecimal.ZERO)) + " (gramaje neto)."));
         };
-        for (var control : List.of(gramaje.campo().textProperty(), cantidadMerma.campo().textProperty())) {
-            control.addListener((o, x, y) -> actualizarGramaje.run());
-        }
+        gramaje.campo().textProperty().addListener((o, x, y) -> actualizarGramaje.run());
         gramaje.selectorUnidad().valueProperty().addListener((o, x, y) -> actualizarGramaje.run());
-        cantidadMerma.selectorUnidad().valueProperty().addListener((o, x, y) -> actualizarGramaje.run());
 
         // Aviso opcional si el producto no se vende en cierto tiempo (para ofertarlo)
         AvisoSinVenta avisoActual = conBase ? base.avisoSinVenta() : null;
@@ -274,14 +256,14 @@ final class DialogoProducto {
                 actualizarGramaje.run();
             }
         };
-        ToggleSwitch preparado = new ToggleSwitch("Se prepara al venderse y algo se pierde (ej. queso rallado)");
-        preparado.setSelected(presentaciones.conMermaProperty().get());
-        presentaciones.conMermaProperty().bind(preparado.selectedProperty());
-        Label ayudaPreparado = Ui.texto("Escribe arriba, en cada presentación, cuántos gramos se pierden: al venderla se "
-                + "descuenta además del inventario y queda registrado como merma.", "campo-ayuda");
-        ayudaPreparado.visibleProperty().bind(preparado.selectedProperty());
-        ayudaPreparado.managedProperty().bind(ayudaPreparado.visibleProperty());
-        VBox seccionMerma = Formulario.seccionSeparada("Merma", null, merma, campoMerma, preparado, ayudaPreparado);
+        ToggleSwitch merma = new ToggleSwitch("Sujeto a merma: al venderlo se pierde algo (ej. jamón, queso rallado)");
+        merma.setSelected(presentaciones.conMermaProperty().get());
+        presentaciones.conMermaProperty().bind(merma.selectedProperty());
+        Label ayudaMerma = Ui.texto("Escribe arriba, en cada presentación, cuántos gramos se pierden (déjalo vacío si no pierde): "
+                + "al venderla se descuentan también del inventario y quedan registrados como merma.", "campo-ayuda");
+        ayudaMerma.visibleProperty().bind(merma.selectedProperty());
+        ayudaMerma.managedProperty().bind(ayudaMerma.visibleProperty());
+        VBox seccionMerma = Formulario.seccionSeparada("Merma", null, merma, ayudaMerma);
 
         GridPane generales = new GridPane(12, 14);
         for (int i = 0; i < 3; i++) {
@@ -324,7 +306,7 @@ final class DialogoProducto {
                 seccionTemporada, seccionMerma, seccionAviso);
         boolean kiloDistinto = unidad.getValor() == Unidad.KG && gramaje.gramos().map(g -> g.compareTo(UN_KILO) != 0).orElse(false);
         boolean abiertas = !clave.getText().isBlank() || !codigoInventario.getText().isBlank() || merma.isSelected()
-                || preparado.isSelected() || avisoActual != null || disponibilidad.getValue() != Disponibilidad.REGULAR
+                || avisoActual != null || disponibilidad.getValue() != Disponibilidad.REGULAR
                 || kiloDistinto;
         masOpciones.setVisible(abiertas);
         masOpciones.setManaged(abiertas);
@@ -380,7 +362,7 @@ final class DialogoProducto {
                     categoria.getEditor().getText(), marca.getText(), clave.getText(), codigoInventario.getText(),
                     unidad.getValor(), merma.isSelected(), disponibilidad.getValue(), temporada,
                     presentaciones.valor(nuevo ? null : p.id()), presentaciones.eliminadas(),
-                    gramaje.gramos().orElse(porKilo ? UN_KILO : null), merma.isSelected() ? cantidadMerma.gramos().orElse(null) : null, aviso);
+                    gramaje.gramos().orElse(porKilo ? UN_KILO : null), null, aviso);
             String categoriaElegida = categoria.getEditor().getText();
             String id = nuevo ? Ids.nuevo() : p.id();
             a.guardar(d, (nuevo ? "Producto creado: " : "Producto actualizado: ") + nombre.getText().strip(),
@@ -432,7 +414,7 @@ final class DialogoProducto {
             });
         }
         d.vigilarCambios(nombre, categoria, marca, clave, codigoInventario, claveSat, unidad, disponibilidad, merma, gramaje,
-                cantidadMerma, preparado, avisar, plazo, unidadPlazo, avisarAdmin, avisarSupervisor, avisarCaja, desdeTemporada,
+                avisar, plazo, unidadPlazo, avisarAdmin, avisarSupervisor, avisarCaja, desdeTemporada,
                 hastaTemporada, repetirTemporada, plazoTemporada, unidadTemporada, presentaciones.nodo());
         a.dialogos().mostrar(d);
     }

@@ -57,7 +57,7 @@ public class CierreMesPagina extends Pagina {
         tabla.dinero("Venderá", Cierre::venta).ancho(130);
         var gana = tabla.dinero("Ganará", Cierre::ganancia).ancho(130).ayuda("La venta menos lo que costó la mercancía.");
         var gastos = tabla.dinero("Lo que sale", CierreMesPagina::pagos).ancho(130)
-                .ayuda("Gastos, sueldos y mermas: lo ya registrado y lo que falta por pagar.");
+                .ayuda("Gastos, sueldos y pérdidas (merma, dañado, faltante): lo ya registrado y lo que falta por pagar.");
         tabla.etiqueta("Le quedará", Cierre::queda, Dinero::formatear,
                 v -> v < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.EXITO).ancho(140);
         tabla.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales.", "Dalas de alta en «Sucursales»."));
@@ -158,7 +158,7 @@ public class CierreMesPagina extends Pagina {
                 PanelDetalle.dato("Gastos fijos que faltan", Dinero.formatear(c.gastosPorPagar())),
                 PanelDetalle.dato("Sueldos registrados", Dinero.formatear(c.nomina())),
                 PanelDetalle.dato("Sueldos que faltan", Dinero.formatear(c.nominaPorPagar())),
-                PanelDetalle.dato("Mermas hasta hoy", Dinero.formatear(c.mermas()))));
+                PanelDetalle.dato("Pérdidas hasta hoy", Dinero.formatear(c.mermas()))));
         partes.add(PanelDetalle.seccion("Resultado", PanelDetalle.dato("Le quedará", Dinero.formatear(c.queda()))));
         partes.add(Ui.texto("Lo que falta se toma de los gastos fijos del mes pasado y de la última semana de nómina. No "
                 + "incluye comisiones ni el dinero para comprar más mercancía.", "texto-secundario"));

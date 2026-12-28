@@ -34,6 +34,17 @@ public class ProductoRepository {
         }
     }
 
+    /**
+     * Merma de la presentación {@code pr} del producto {@code p}. Los productos que se marcaron antes con una merma para
+     * todo el producto la usan en todas sus presentaciones hasta que se vuelvan a guardar.
+     */
+    public static final String MERMA_PCT = """
+            CASE WHEN COALESCE(pr.merma_pct, 0) = 0 AND p.sujeto_merma = 1 AND p.merma_gramos > 0
+                      AND p.gramaje_gramos > p.merma_gramos
+                      AND NOT EXISTS (SELECT 1 FROM presentaciones z WHERE z.producto_id = p.id AND z.eliminado_en IS NULL
+                                      AND z.merma_pct > 0)
+                 THEN ROUND(p.merma_gramos * 100.0 / p.gramaje_gramos, 3) ELSE COALESCE(pr.merma_pct, 0) END""";
+
     public List<ProductoCatalogo> listar(Connection c) throws SQLException {
         Map<String, List<Presentacion>> presentaciones = presentaciones(c, null);
         List<ProductoCatalogo> lista = new ArrayList<>();
@@ -72,10 +83,12 @@ public class ProductoRepository {
 
     private Map<String, List<Presentacion>> presentaciones(Connection c, String productoId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT id, producto_id, nombre, tipo, factor, codigo_barras, es_principal, activo, merma_pct
-                FROM presentaciones
-                WHERE eliminado_en IS NULL AND (? IS NULL OR producto_id = ?)
-                ORDER BY es_principal DESC, factor, nombre""")) {
+                SELECT pr.id, pr.producto_id, pr.nombre, pr.tipo, pr.factor, pr.codigo_barras, pr.es_principal, pr.activo,
+                """ + MERMA_PCT + """ 
+                 AS merma_pct
+                FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id
+                WHERE pr.eliminado_en IS NULL AND (? IS NULL OR pr.producto_id = ?)
+                ORDER BY pr.es_principal DESC, pr.factor, pr.nombre""")) {
             ps.setString(1, productoId);
             ps.setString(2, productoId);
             try (ResultSet rs = ps.executeQuery()) {

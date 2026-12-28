@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Crédito de cada sucursal con el almacén: cargos (surtidos a crédito, al precio interno) y abonos.
+ * Crédito de cada sucursal con el almacén: cargos (lo que recibió de cada surtido, al precio interno) y abonos.
  * Un abono es un pago o una nota de crédito (devolución, diferencia de entrega, cancelación de un
  * surtido, ajuste); el saldo siempre es cargos − abonos. Si queda negativo es dinero a favor de la tienda (devolvió
  * algo que ya había pagado, o mandó de más) y se descuenta solo de su próximo surtido.
@@ -35,7 +35,7 @@ public class CreditoService {
     /** Concepto de un movimiento de crédito. */
     public enum Concepto {
         SURTIDO("Surtido"), PAGO("Abono"), DEVOLUCION("Nota de crédito por devolución"),
-        DIFERENCIA_ENTREGA("Nota de crédito por diferencia de entrega"),
+        DIFERENCIA_ENTREGA("Diferencia de entrega"),
         CANCELACION("Nota de crédito por cancelación"), AJUSTE("Ajuste de saldo");
 
         private final String nombre;
@@ -49,7 +49,8 @@ public class CreditoService {
         }
     }
 
-    public record Saldo(Sucursal sucursal, long cargos, long abonos) {
+    /** @param enCamino lo que se le mandó y todavía no recibe: se le cobra al recibirlo */
+    public record Saldo(Sucursal sucursal, long cargos, long abonos, long enCamino) {
         public long saldo() {
             return cargos - abonos;
         }
@@ -110,10 +111,25 @@ public class CreditoService {
         return database.con(c -> {
             List<Saldo> lista = new ArrayList<>();
             for (Sucursal s : sucursales) {
-                lista.add(new Saldo(s, suma(c, s.id(), "CARGO"), suma(c, s.id(), "ABONO")));
+                lista.add(new Saldo(s, suma(c, s.id(), "CARGO"), suma(c, s.id(), "ABONO"), enCamino(c, s.id())));
             }
             return lista;
         });
+    }
+
+    private static long enCamino(Connection c, String sucursalId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT COALESCE(SUM(t.total_interno_centavos), 0) FROM surtidos t
+                WHERE t.sucursal_id = ? AND t.requiere_recepcion = 1
+                  AND NOT EXISTS (SELECT 1 FROM recepciones_surtido r WHERE r.surtido_id = t.id)
+                  AND NOT EXISTS (SELECT 1 FROM cancelaciones_surtido x WHERE x.surtido_id = t.id)
+                  AND NOT EXISTS (SELECT 1 FROM movimientos_credito m WHERE m.surtido_id = t.id)""")) {
+            ps.setString(1, sucursalId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }
     }
 
     public List<Movimiento> movimientos(String sucursalId) {
@@ -205,7 +221,8 @@ public class CreditoService {
         return database.enTransaccion(c -> {
             exigirSinConfirmar(c, pago);
             long saldo = saldo(c, pago.sucursal().id());
-            if (saldo <= 0) {
+            // Pagó antes de confirmar lo que viene en camino: le queda a favor y se descuenta al recibirlo.
+            if (saldo <= 0 && enCamino(c, pago.sucursal().id()) == 0) {
                 throw new IllegalStateException(pago.sucursal().nombre() + " ya no debe nada. Si este pago ya lo habías "
                         + "abonado, pulsa «Ya estaba anotado».");
             }

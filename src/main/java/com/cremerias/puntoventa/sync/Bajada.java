@@ -64,6 +64,8 @@ class Bajada {
 
     private final Database database;
     private final SyncOutboxRepository outbox = new SyncOutboxRepository();
+    private final com.cremerias.puntoventa.repository.VersionNubeRepository versiones =
+            new com.cremerias.puntoventa.repository.VersionNubeRepository();
     private final ConfigLocalRepository config = new ConfigLocalRepository();
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, List<Columna>> columnas = new HashMap<>();
@@ -212,6 +214,7 @@ class Bajada {
                         guardarCredencial(c, id, fila.path("password_hash").asText(null));
                     } else {
                         guardarFila(c, tabla, llave, fila);
+                        versiones.anotar(c, tabla, id, fecha(fila));
                     }
                     c.releaseSavepoint(punto);
                     quitarDeEspera(c, tabla, id);
@@ -316,7 +319,9 @@ class Bajada {
             }
             Savepoint punto = c.setSavepoint();
             try {
-                guardarFila(c, f[0], TablasNube.llave(f[0]), json.readTree(f[2]));
+                JsonNode fila = json.readTree(f[2]);
+                guardarFila(c, f[0], TablasNube.llave(f[0]), fila);
+                versiones.anotar(c, f[0], f[1], fecha(fila));
                 c.releaseSavepoint(punto);
                 quitarDeEspera(c, f[0], f[1]);
                 guardadas++;
@@ -332,6 +337,10 @@ class Bajada {
         }
         outbox.borrarPosteriores(c, ultimoEncolado);
         return guardadas;
+    }
+
+    private static String fecha(JsonNode fila) {
+        return aLocal("", fila.get("actualizado_en")) instanceof String fecha ? fecha : null;
     }
 
     void guardarFila(Connection c, String tabla, String llave, JsonNode fila) throws SQLException {

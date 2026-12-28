@@ -77,7 +77,7 @@ class EscenariosIntegralesTest extends EscenarioBase {
                 null, administrador, null);
         assertEquals(100000, surtido.resumen().costoCentavos());
         assertEquals(110000, surtido.resumen().internoCentavos());
-        assertEquals(110000, admin.credito().saldo(matriz.id()));
+        assertEquals(0, admin.credito().saldo(matriz.id())); // lo debe hasta que lo recibe
         mismo("12", existencia(queso.id(), almacen.id()));
         RecepcionSurtidoService recepciones = admin.recepciones();
         String surtidoId = surtido.resumen().id();
@@ -89,6 +89,7 @@ class EscenariosIntegralesTest extends EscenarioBase {
                 porRecibir.lineas().getFirst().surtidoDetalleId(), new BigDecimal("9.5"))), null, supervisor);
         assertEquals(RecepcionSurtidoService.Estado.CON_DIFERENCIA, recepciones.estado(surtidoId));
         mismo("9.5", existencia(queso.id(), matriz.id()));
+        assertEquals(104500, admin.credito().saldo(matriz.id())); // solo lo que llegó bien
 
         RecepcionSurtidoService.Diferencia dif = recepciones.diferencias(true, administrador).getFirst();
         assertEquals(5000, dif.costoCentavos());
@@ -104,7 +105,7 @@ class EscenariosIntegralesTest extends EscenarioBase {
         assertEquals(54500, abono.saldoNuevo());
         List<CreditoService.NotaPendiente> pendientes = admin.credito().notasPendientes(matriz.id(), HOY);
         assertEquals(1, pendientes.size());
-        assertEquals(110000, pendientes.getFirst().importeCentavos());
+        assertEquals(104500, pendientes.getFirst().importeCentavos()); // la nota es por lo recibido
         assertEquals(54500, pendientes.getFirst().pendienteCentavos());
         assertEquals(54500, admin.credito().antiguedad(matriz.id(), HOY).de0a30());
         assertThrows(RuntimeException.class, () -> admin.credito().abonar(matriz, 54501, null, administrador));
@@ -112,9 +113,9 @@ class EscenariosIntegralesTest extends EscenarioBase {
         assertEquals(0, admin.credito().saldo(matriz.id()));
         assertTrue(admin.credito().notasPendientes(matriz.id(), HOY).isEmpty());
         assertEquals(0, admin.credito().antiguedad(matriz.id(), HOY).total());
-        // Historial de crédito con su concepto: cargo del surtido, nota por diferencia y dos abonos.
+        // Historial de crédito con su concepto: cargo de lo recibido y dos abonos (lo que faltó nunca se cobró).
         assertEquals(List.of(CreditoService.Concepto.PAGO, CreditoService.Concepto.PAGO,
-                        CreditoService.Concepto.DIFERENCIA_ENTREGA, CreditoService.Concepto.SURTIDO),
+                        CreditoService.Concepto.SURTIDO),
                 admin.credito().movimientos(matriz.id()).stream().map(CreditoService.Movimiento::concepto).toList());
     }
 

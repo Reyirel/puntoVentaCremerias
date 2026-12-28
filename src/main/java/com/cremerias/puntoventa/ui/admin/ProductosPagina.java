@@ -333,15 +333,13 @@ public class ProductosPagina extends Pagina {
         return marca == null ? categoria : marca + " · " + categoria;
     }
 
-    /** Gramaje neto por unidad; en productos por kilo es por cada kilo. */
+    /** Lo que pesa cada unidad; en productos por kilo es por cada kilo. */
     private static String gramaje(ProductoCatalogo p) {
         if (p.gramajeGramos() == null) {
             return "Sin gramaje";
         }
         String porUnidad = p.unidad() == Unidad.KG ? " por kg" : "";
-        return p.mermaGramos() != null && p.mermaGramos().signum() > 0
-                ? Masa.formatear(p.gramajeNeto()) + " netos" + porUnidad
-                : Masa.formatear(p.gramajeGramos()) + porUnidad;
+        return Masa.formatear(p.gramajeGramos()) + porUnidad;
     }
 
     /** Activo o deshabilitado; si es de temporada o edición especial, y si aún no se vende en ninguna sucursal. */
@@ -414,13 +412,6 @@ public class ProductosPagina extends Pagina {
         } else {
             String porUnidad = p.unidad() == Unidad.KG ? " por kg" : " por pieza";
             gramaje.add(PanelDetalle.dato("Gramaje", Masa.formatear(p.gramajeGramos()) + porUnidad));
-            if (p.sujetoMerma()) {
-                gramaje.add(PanelDetalle.dato("Merma", p.mermaGramos() == null || p.mermaGramos().signum() == 0
-                        ? "Sin capturar" : Masa.formatear(p.mermaGramos())));
-            }
-            if (p.sujetoMerma()) {
-                gramaje.add(PanelDetalle.dato("Gramaje neto", Masa.formatear(p.gramajeNeto()) + porUnidad));
-            }
         }
         VBox seccionGramaje = PanelDetalle.seccion("Gramaje", gramaje.toArray(Node[]::new));
 
@@ -428,6 +419,12 @@ public class ProductosPagina extends Pagina {
         for (Presentacion pr : p.presentaciones()) {
             String contenido = pr.granel() ? "A granel, por kilo" : "Contiene " + Cantidades.formatear(p.unidad(), pr.factor());
             String codigo = pr.codigoBarras() == null || pr.codigoBarras().isBlank() ? "Sin código de barras" : pr.codigoBarras();
+            if (pr.conMerma() && p.gramajeGramos() != null) {
+                // De un kilo o de la pieza salen los gramos: a granel el factor es 1.
+                BigDecimal trae = (p.unidad() == Unidad.KG ? new BigDecimal("1000") : p.gramajeGramos()).multiply(pr.factor());
+                contenido += " · se pierden " + com.cremerias.puntoventa.util.MermaGramos.aGramos(pr.mermaPct(), trae)
+                        .toPlainString() + " g";
+            }
             Node marca = !pr.activo() ? Etiqueta.simple("Inactiva", Etiqueta.Tono.NEUTRO)
                     : pr.principal() ? Etiqueta.simple("Principal", Etiqueta.Tono.ACENTO) : null;
             filas.add(PanelDetalle.filaLista(pr.nombre(), contenido + " · " + codigo, null, marca));

@@ -139,7 +139,8 @@ public class CatalogoService {
         List<Producto> lista = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT pr.id, pr.producto_id, pr.nombre AS presentacion, pr.tipo, pr.factor, pr.codigo_barras,
-                       pr.es_principal, pr.merma_pct, p.nombre, p.clave, p.codigo_inventario, p.unidad,
+                       pr.es_principal, """ + com.cremerias.puntoventa.repository.ProductoRepository.MERMA_PCT + """
+                        AS merma_pct, p.nombre, p.clave, p.codigo_inventario, p.unidad,
                        c.nombre AS categoria
                 FROM presentaciones pr
                 JOIN productos p ON p.id = pr.producto_id

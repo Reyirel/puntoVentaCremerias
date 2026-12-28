@@ -192,6 +192,8 @@ class CajaYVentasTest {
 
     @Test
     void aGranelNoSeVendeMasDelPesoQueHay() {
+        db.con(c -> c.createStatement().executeUpdate("UPDATE productos SET sujeto_merma = 0, merma_gramos = 0"));
+        catalogo.recargar();
         Turno turno = caja.abrir(sesion, 0);
         Producto oaxaca = producto("queso oaxaca");
         BigDecimal hay = oaxaca.existencia();

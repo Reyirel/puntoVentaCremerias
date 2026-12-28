@@ -501,7 +501,7 @@ final class DialogoSurtido {
         Label saldoActual = Ui.texto("", "surtido-detalle");
         Label saldoNuevo = Ui.texto("", "surtido-saldo");
         VBox bloqueCredito = new VBox(2, Ui.texto("Lo que debe la sucursal", "surtido-etiqueta"), saldoActual, saldoNuevo);
-        Label deContado = Ui.texto("Queda por cobrar hasta que confirmes su pago en «Lo que deben».", "surtido-detalle");
+        Label deContado = Ui.texto("Al recibirlo queda por cobrar, hasta que confirmes su pago en «Lo que deben».", "surtido-detalle");
         deContado.setWrapText(true);
         deContado.visibleProperty().bind(pago.valorProperty().isEqualTo(Pago.EFECTIVO));
         deContado.managedProperty().bind(deContado.visibleProperty());
@@ -652,12 +652,12 @@ final class DialogoSurtido {
                 }
                 pintarPrecios.run();
                 totalCosto.setText(Dinero.formatear(costo));
-                totalInterno.setText(s == null ? "" : interno == costo ? "Se le carga a la sucursal lo que costó"
-                        : "Se le carga a la sucursal " + Dinero.formatear(interno) + " (precio interno)");
+                totalInterno.setText(s == null ? "" : interno == costo ? "Se le cobra a la sucursal lo que costó, al recibirlo"
+                        : "Se le cobra a la sucursal " + Dinero.formatear(interno) + " al recibirlo (precio interno)");
                 if (c.saldo() != null) {
                     saldoActual.setText("Hoy: " + Dinero.saldo(c.saldo()));
                     // El crédito se carga a precio interno (costo más el margen del canal), no al costo.
-                    saldoNuevo.setText("Después del surtido: " + Dinero.saldo(c.saldo() + interno));
+                    saldoNuevo.setText("Cuando lo reciba: " + Dinero.saldo(c.saldo() + interno));
                 } else {
                     saldoActual.setText("Elige la sucursal");
                     saldoNuevo.setText("");

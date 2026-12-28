@@ -27,8 +27,10 @@ import bcrypt from 'npm:bcryptjs@2.4.3';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_FALLAS = 5;
-const VENTANA_MS = 15 * 60 * 1000;
+const MINUTOS = 15;
 const FALLA = 'Conectar caja: contraseña incorrecta';
+// Las dos funciones revisan la misma contraseña: los intentos fallidos cuentan juntos.
+const FALLAS = ['Conectar caja: contraseña incorrecta', 'Cuentas de la app: contraseña incorrecta'];
 // Se compara aunque el usuario no exista, para que la respuesta no delate cuáles existen.
 const HASH_RELLENO = bcrypt.hashSync('relleno', 10);
 
@@ -62,12 +64,8 @@ Deno.serve(async (peticion) => {
 });
 
 async function conectar(usuario: string, contrasena: string, cajaId: string, nombre: string): Promise<Response> {
-    const { count, error: errorFallas } = await db.from('bitacora_accesos')
-        .select('id', { count: 'exact', head: true })
-        .eq('usuario_texto', usuario).eq('exitoso', false).eq('motivo', FALLA)
-        .gte('fecha', new Date(Date.now() - VENTANA_MS).toISOString());
-    if (errorFallas) throw new Error(errorFallas.message);
-    if ((count ?? 0) >= MAX_FALLAS) {
+    const intento = await apuntarIntento(usuario);
+    if (!intento) {
         return responder(429, { message: 'Demasiados intentos con este usuario. Espera 15 minutos y vuelve a intentar.' });
     }
 
@@ -83,9 +81,9 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
     const hash: string | undefined = credencial?.password_hash;
     const coincide = bcrypt.compareSync(contrasena, hash ?? HASH_RELLENO) && hash !== undefined;
     if (!persona || !coincide) {
-        await registrarAcceso(usuario, persona?.id ?? null, null, false, FALLA);
         return responder(401, { message: 'Usuario o contraseña incorrectos.' });
     }
+    await olvidarIntento(intento);
     // La cuenta de una caja ve y cambia todo: si la pudiera pedir cualquiera, con la contraseña
     // de un cajero se llegaría a la nómina y a las contraseñas de los administradores.
     if (persona.rol !== 'ADMINISTRADOR') {
@@ -146,6 +144,21 @@ async function conectar(usuario: string, contrasena: string, cajaId: string, nom
     await registrarAcceso(usuario, persona.id, cajaId, true, 'Conectar caja: caja conectada a la nube');
     // ya_registrada: la nube ya conocía esta caja (solo se perdió su cuenta): conserva sus datos.
     return responder(200, { correo, contrasena: contrasenaCaja, caja_id: cajaId, sucursal_id: sucursalId, ya_registrada: !!caja });
+}
+
+/** Apunta el intento antes de revisar la contraseña; nulo si ya fueron demasiados. */
+async function apuntarIntento(usuario: string): Promise<string | null> {
+    const { data, error } = await db.rpc('apuntar_intento', {
+        p_usuario: usuario, p_motivo: FALLA, p_motivos: FALLAS, p_max: MAX_FALLAS, p_minutos: MINUTOS,
+    });
+    if (error) throw new Error(error.message);
+    return data as string | null;
+}
+
+/** La contraseña era buena: ese intento no cuenta como falla. */
+async function olvidarIntento(id: string): Promise<void> {
+    const { error } = await db.from('bitacora_accesos').delete().eq('id', id);
+    if (error) console.error('bitacora_accesos', error.message);
 }
 
 async function buscarCuenta(correo: string): Promise<string | null> {

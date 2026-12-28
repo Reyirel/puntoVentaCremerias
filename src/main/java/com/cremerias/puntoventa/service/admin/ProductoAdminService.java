@@ -27,7 +27,8 @@ public class ProductoAdminService {
 
     /**
      * Datos capturados en el formulario. {@code id} nulo = producto nuevo.
-     * Gramaje y merma en gramos, por unidad base (por pieza, o por kilo en productos por kilo).
+     * Gramaje en gramos, por unidad base (por pieza, o por kilo en productos por kilo). La merma va en cada
+     * presentación; {@code mermaGramos} es la misma para todas, si no se escribió en ellas.
      * {@code avisoSinVenta} es opcional (nulo = sin aviso propio).
      */
     public record Datos(String id, String nombre, String categoria, String marca, String clave,
@@ -79,9 +80,10 @@ public class ProductoAdminService {
      * Igual que {@link #guardar(Datos, Usuario)}, pero el id del producto nuevo lo pone quien llama: así
      * puede seguir con él (asignarlo a sus sucursales) sin tener que buscarlo.
      */
-    public String guardar(Datos d, String idSiEsNuevo, Usuario quien) {
+    public String guardar(Datos capturado, String idSiEsNuevo, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
-        validar(d);
+        validar(capturado);
+        Datos d = conMermaEnPresentaciones(capturado);
         return database.enTransaccion(c -> {
             String clave = d.clave() == null || d.clave().isBlank() ? null : d.clave().strip();
             var claveUsada = productos.usoDeClave(c, clave, d.id() == null ? "" : d.id());
@@ -112,14 +114,13 @@ public class ProductoAdminService {
             boolean nuevo = d.id() == null;
             String id = nuevo ? idSiEsNuevo : d.id();
             BigDecimal gramaje = d.gramajeGramos();
-            BigDecimal merma = d.sujetoMerma() && d.mermaGramos() != null ? d.mermaGramos() : BigDecimal.ZERO;
             boolean eraDeTemporada = !nuevo && hay(c, "SELECT 1 FROM productos WHERE id = ? AND disponibilidad = 'TEMPORADA'", id);
             if (nuevo) {
                 productos.insertar(c, id, d.nombre().strip(), categoriaId, marca, clave, codigoInventario, d.unidad(),
-                        d.sujetoMerma(), d.disponibilidad(), gramaje, merma);
+                        d.sujetoMerma(), d.disponibilidad(), gramaje, BigDecimal.ZERO);
             } else {
                 productos.actualizar(c, id, d.nombre().strip(), categoriaId, marca, clave, codigoInventario,
-                        d.sujetoMerma(), d.disponibilidad(), gramaje, merma);
+                        d.sujetoMerma(), d.disponibilidad(), gramaje, BigDecimal.ZERO);
             }
             productos.guardarAviso(c, id, d.avisoSinVenta());
             Temporada temporada = d.disponibilidad() == Disponibilidad.TEMPORADA ? d.temporada() : null;
@@ -148,8 +149,7 @@ public class ProductoAdminService {
                             + " · " + d.disponibilidad().nombre()
                             + (d.unidad() == Unidad.KG && gramaje.compareTo(Masa.KG.aGramos(BigDecimal.ONE)) == 0 ? ""
                             : " · gramaje " + Masa.formatear(gramaje) + (d.unidad() == Unidad.KG ? " por kilo" : ""))
-                            + (d.sujetoMerma() ? " · merma " + Masa.formatear(merma) + " (neto "
-                            + Masa.formatear(gramaje.subtract(merma)) + ")" : "")
+                            + (d.sujetoMerma() ? " · sujeto a merma" : "")
                             + (d.avisoSinVenta() == null ? "" : " · aviso si no se vende en "
                             + d.avisoSinVenta().describir() + " (" + d.avisoSinVenta().destinatarios() + ")"));
         });
@@ -427,6 +427,25 @@ public class ProductoAdminService {
         }
     }
 
+    private static boolean pierde(Datos d) {
+        return d.presentaciones().stream().anyMatch(p -> p.mermaPct() != null && p.mermaPct().signum() > 0);
+    }
+
+    /**
+     * La merma vive solo en las presentaciones, que es donde se descuenta al vender. La que se escribe para todo el
+     * producto (por kilo o por pieza, como en el Excel) se reparte en ellas según lo que trae cada una.
+     */
+    private static Datos conMermaEnPresentaciones(Datos d) {
+        BigDecimal parte = pierde(d) || !d.sujetoMerma() || d.mermaGramos() == null ? BigDecimal.ZERO
+                : com.cremerias.puntoventa.util.MermaGramos.aPorcentaje(d.mermaGramos(), d.gramajeGramos());
+        List<Presentacion> presentaciones = parte.signum() == 0 ? d.presentaciones() : d.presentaciones().stream()
+                .map(p -> new Presentacion(p.id(), p.productoId(), p.nombre(), p.granel(), p.factor(), p.codigoBarras(),
+                        p.principal(), p.activo(), parte)).toList();
+        return new Datos(d.id(), d.nombre(), d.categoria(), d.marca(), d.clave(), d.codigoInventario(), d.unidad(),
+                pierde(d) || parte.signum() > 0, d.disponibilidad(), d.temporada(), presentaciones,
+                d.presentacionesEliminadas(), d.gramajeGramos(), null, d.avisoSinVenta());
+    }
+
     static void validar(Datos d) {
         if (d.nombre() == null || d.nombre().isBlank()) {
             throw new IllegalArgumentException("Escribe el nombre del producto.");
@@ -440,9 +459,10 @@ public class ProductoAdminService {
             throw new IllegalArgumentException("El peso (" + Masa.formatear(d.gramajeGramos())
                     + ") es demasiado: revisa si va en gramos o en kilos.");
         }
-        if (d.sujetoMerma()) {
+        if (d.sujetoMerma() && !pierde(d)) {
             if (d.mermaGramos() == null || d.mermaGramos().signum() <= 0) {
-                throw new IllegalArgumentException("Escribe la merma del producto o desactiva «Sujeto a merma».");
+                throw new IllegalArgumentException("Escribe cuántos gramos se pierden en alguna presentación, o apaga"
+                        + " «Sujeto a merma».");
             }
             if (d.mermaGramos().compareTo(d.gramajeGramos()) >= 0) {
                 throw new IllegalArgumentException(

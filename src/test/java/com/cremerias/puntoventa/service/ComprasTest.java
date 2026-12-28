@@ -83,21 +83,16 @@ class ComprasTest extends EscenarioBase {
     }
 
     @Test
-    void conCostoCeroLoBonificadoEntraEnUnLoteAparte() {
-        admin.compras().cambiarPolitica(CompraService.PoliticaBonificacion.COSTO_CERO, administrador);
-        CompraService.Detalle compra = comprar(linea("Leche entera 1 L", caja(), "100", "5", 30000));
+    void aunqueAntesSeUsaraCostoCeroElRegaloReparteElCosto() {
+        db.con(c -> c.createStatement().executeUpdate("UPDATE configuracion_general SET valor = 'COSTO_CERO'"
+                + " WHERE clave = 'compras.bonificacion'"));
+        // 10 pagadas a $100 y 2 de regalo: 12 piezas que cuestan lo mismo y se pagan $1,000.
+        CompraService.Detalle compra = comprar(linea("Leche entera 1 L", null, "10", "2", 10000));
         CompraService.DetalleLinea l = compra.lineas().getFirst();
-        assertEquals(2500, l.costoBaseCentavos());
-        List<LoteRepository.Lote> lotes = admin.almacen().lotes(catalogoAdmin("Leche entera 1 L").id(), almacen.id());
-        LoteRepository.Lote pagado = lotes.stream().filter(x -> x.id().equals(l.loteId())).findFirst().orElseThrow();
-        LoteRepository.Lote regalo = lotes.stream().filter(x -> x.id().equals(l.loteBonificadoId())).findFirst()
-                .orElseThrow();
-        mismo("1200", pagado.cantidadInicial());
-        assertEquals(2500, pagado.costoUnitarioCentavos());
-        mismo("60", regalo.cantidadInicial());
-        assertEquals(0, regalo.costoUnitarioCentavos());
-        // El total pagado no cambia por la bonificación.
-        assertEquals(3_000_000, compra.resumen().totalCentavos());
+        mismo("12", l.recibidaBase());
+        assertEquals(8333, l.costoBaseCentavos());
+        assertNull(l.loteBonificadoId());
+        assertEquals(100_000, compra.resumen().totalCentavos());
     }
 
     @Test

@@ -111,7 +111,7 @@ public class ClienteSupabase implements Nube {
         return respuesta;
     }
 
-    /** Cuánto va adelantada (o atrasada, si es negativo) la hora de esta computadora; cero si va bien. */
+    @Override
     public Duration desfaseReloj() {
         return desfaseReloj;
     }

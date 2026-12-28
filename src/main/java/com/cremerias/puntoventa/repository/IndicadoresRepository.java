@@ -160,9 +160,9 @@ public class IndicadoresRepository {
     }
 
     /**
-     * Mermas valuadas al costo (PEPS) del periodo, para la utilidad neta: las registradas como merma
-     * (antes, desde el inventario del almacén) más los ajustes por caducidad o producto dañado, que
-     * es como se registran ahora. Los ajustes de salida guardan su costo en negativo.
+     * Todo lo que se perdió en el periodo, al costo y una sola vez, para la utilidad neta: mermas, ajustes por
+     * caducidad o daño, faltantes al contar (menos lo que del mismo producto apareció después), lo que se perdió en el
+     * traslado y lo que la tienda regresó dañado o caducado. Los ajustes de salida guardan su costo en negativo.
      */
     public long mermasCentavos(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         String d = Tiempo.formatear(desde);
@@ -173,6 +173,23 @@ public class IndicadoresRepository {
                 - suma(c, """
                 SELECT COALESCE(SUM(costo_centavos), 0) FROM ajustes_inventario
                 WHERE sucursal_id = ? AND fecha >= ? AND fecha < ? AND motivo IN ('CADUCIDAD', 'DANO')""",
+                sucursalId, d, h)
+                + suma(c, """
+                SELECT COALESCE(SUM(MAX(0, falta)), 0) FROM (
+                    SELECT -SUM(costo_centavos) AS falta FROM ajustes_inventario
+                    WHERE sucursal_id = ? AND fecha >= ? AND fecha < ? AND motivo IN ('FALTANTE', 'SOBRANTE')
+                    GROUP BY producto_id)""", sucursalId, d, h)
+                + suma(c, """
+                SELECT COALESCE(SUM(ROUND(a.cantidad * l.costo_unitario_centavos)), 0)
+                FROM aclaraciones_surtido a
+                JOIN recepcion_surtido_detalle x ON x.id = a.recepcion_detalle_id
+                JOIN recepciones_surtido r ON r.id = x.recepcion_id
+                JOIN lotes l ON l.id = x.lote_id
+                WHERE r.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ? AND a.decision = 'PERDIDA'""", sucursalId, d, h)
+                + suma(c, """
+                SELECT COALESCE(SUM(x.costo_centavos), 0)
+                FROM devolucion_sucursal_detalle x JOIN devoluciones_sucursal v ON v.id = x.devolucion_id
+                WHERE v.sucursal_id = ? AND v.fecha >= ? AND v.fecha < ? AND x.estado_producto <> 'VENDIBLE'""",
                 sucursalId, d, h);
     }
 
@@ -243,7 +260,7 @@ public class IndicadoresRepository {
     }
 
     /**
-     * Kilos vendidos del periodo, en gramos: unidades base vendidas × gramaje neto (gramaje − merma),
+     * Kilos vendidos del periodo, en gramos: unidades base vendidas × gramaje completo,
      * igual que {@code ComisionService} para las comisiones por gramaje. Lo que el cliente devolvió no cuenta.
      */
     public BigDecimal kilosVendidosGramos(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo)

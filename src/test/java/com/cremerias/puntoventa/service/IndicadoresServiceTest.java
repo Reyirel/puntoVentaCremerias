@@ -368,10 +368,10 @@ class IndicadoresServiceTest {
 
     /**
      * La merma se registra ahora como ajuste: caducidad y producto dañado restan de la utilidad neta
-     * igual que una merma; un faltante físico no (queda en la revisión de la operación).
+     * igual que una merma, y también lo que falta al contar. Si el mismo producto aparece después, se compensa.
      */
     @Test
-    void lasCaducidadesYDanosCuentanComoMerma() {
+    void loCaducadoLoDanadoYLoQueFaltaBajanLaGanancia() {
         ajustes.registrar(Ids.nuevo(), sucursalMatriz(), productoAdmin("Bolillo"), AjusteService.Motivo.CADUCIDAD,
                 new BigDecimal("-1"), null, null, null, admin);
         ajustes.registrar(Ids.nuevo(), sucursalMatriz(), productoAdmin("Bolillo"), AjusteService.Motivo.DANO,
@@ -381,7 +381,11 @@ class IndicadoresServiceTest {
 
         LocalDate hoy = LocalDate.now();
         IndicadoresService.UtilidadResumen u = indicadores.calcularUtilidad(admin, matriz, hoy, hoy);
-        assertEquals(3 * 210L, u.mermasCentavos());
+        assertEquals(4 * 210L, u.mermasCentavos());
+
+        ajustes.registrar(Ids.nuevo(), sucursalMatriz(), productoAdmin("Bolillo"), AjusteService.Motivo.SOBRANTE,
+                new BigDecimal("5"), null, null, null, admin);
+        assertEquals(3 * 210L, indicadores.calcularUtilidad(admin, matriz, hoy, hoy).mermasCentavos(), "sobrar de más no es ganancia");
     }
 
     /**

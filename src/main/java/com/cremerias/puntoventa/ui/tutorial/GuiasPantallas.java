@@ -244,8 +244,8 @@ public final class GuiasPantallas {
                                     "Si el proveedor te manda su factura en XML, elígela y se ponen solos los productos, "
                                             + "cuánto llegó y a qué costo. También puedes repetir lo de su última compra."),
                             p("mdi2g-gift-outline", "Mercancía de regalo",
-                                    "Si el proveedor te regaló piezas, escríbelas en «Regalado». Ahí mismo eliges si el "
-                                            + "costo se reparte entre todo lo que llegó o si lo regalado entra a costo cero."),
+                                    "Si el proveedor te regaló piezas, escríbelas en «Regalado». Entran al "
+                                            + "almacén y lo que pagaste se reparte entre todo lo que llegó."),
                             p("mdi2c-cash-check", "«Pagos en caja»",
                               "Lo que las tiendas le pagaron a un proveedor con dinero de la caja, y si ya está registrada esa compra."),
                             p("mdi2s-scale-balance", "«Quién vende más barato»",
@@ -517,12 +517,13 @@ public final class GuiasPantallas {
                     "Cuando surtes a una tienda, la tienda le queda debiendo al almacén. Aquí ves "
                             + "cuánto debe cada una y registras lo que paga.",
                     List.of(e("mdi2t-truck-delivery-outline", "Surtes a la tienda"),
-                            e("mdi2c-credit-card-clock-outline", "Sube su saldo"),
+                            e("mdi2c-credit-card-clock-outline", "La recibe y sube su saldo"),
                             e("mdi2c-cash-plus", "La tienda paga"),
                             e("mdi2c-check-circle-outline", "Registras el abono")),
                     List.of(
                             p("mdi2c-credit-card-clock-outline", "El saldo",
-                                    "Es lo que cada sucursal debe por la mercancía que se le mandó, a crédito o de contado."),
+                                    "Es lo que cada sucursal debe por la mercancía que ya recibió bien, a crédito o de contado. Lo que va en camino se le "
+                                            + "cobra cuando la recibe."),
                             p("mdi2c-cash-clock", "«Ya lo recibí»",
                                     "Si la tienda pagó con dinero de su caja, aparece arriba. Cuando lo tengas en la mano, "
                                             + "púlsalo y su saldo baja solo."),
@@ -690,7 +691,7 @@ public final class GuiasPantallas {
                                             + "semana» para verlos de un clic. Al principio eliges qué sucursal ver."),
                             p("mdi2c-chart-line", "Las tarjetas de arriba",
                                     "Cuánto se vendió, cuánto se ganó (la venta menos lo que costó) y cómo vas contra la "
-                                            + "meta. Más abajo, «Lo que te queda» ya descuenta gastos, nómina y mermas."),
+                                            + "meta. Más abajo, «Lo que te queda» ya descuenta gastos, nómina y lo que se perdió (merma, caducado, dañado y faltante)."),
                             p("mdi2t-target", "Pon la meta del mes",
                                     "Pulsa «Capturar meta» y escribe cuánto quieres vender. También puedes poner meta de "
                                             + "kilos, de artículos por ticket y de ganancia."),

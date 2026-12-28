@@ -28,14 +28,11 @@ public record ProductoCatalogo(
 ) {
 
     /**
-     * Gramos netos por unidad base (gramaje − merma). Cero si aún no tiene gramaje.
-     * En productos por kilo es por cada kilo.
+     * Lo que pesa cada unidad base que se lleva el cliente (por kilo, cada kilo). Cero si aún no tiene gramaje. La merma
+     * no se resta: sale aparte del inventario y no cambia lo que se vendió.
      */
     public BigDecimal gramajeNeto() {
-        if (gramajeGramos == null) {
-            return BigDecimal.ZERO;
-        }
-        return gramajeGramos.subtract(mermaGramos == null ? BigDecimal.ZERO : mermaGramos).max(BigDecimal.ZERO);
+        return gramajeGramos == null ? BigDecimal.ZERO : gramajeGramos;
     }
 
     public Presentacion principal() {

@@ -94,10 +94,10 @@ class SurtidosRecepcionTest extends EscenarioBase {
         BigDecimal enSucursal = existencia(queso.id(), matriz.id());
         BigDecimal enAlmacen = existencia(queso.id(), almacen.id());
         var surtido = surtir(matriz, "10", SurtidoService.FormaPago.CREDITO);
-        long saldo = admin.credito().saldo(matriz.id());
-        assertEquals(146300, saldo); // 10 kg × $133 + 10 %
+        assertEquals(0, admin.credito().saldo(matriz.id())); // lo debe hasta que lo recibe
 
         recibir(surtido, "9", supervisor);
+        assertEquals(146300 - 14630, admin.credito().saldo(matriz.id()));
         assertEquals(Estado.CON_DIFERENCIA, recepciones.estado(surtido.resumen().id()));
         // No se cuenta en dos lugares: la sucursal solo tiene lo que llegó.
         mismo(enSucursal.add(new BigDecimal("9")).toPlainString(), existencia(queso.id(), matriz.id()));
@@ -114,7 +114,7 @@ class SurtidosRecepcionTest extends EscenarioBase {
 
         assertEquals(Estado.ACLARADO, recepciones.estado(surtido.resumen().id()));
         mismo(enAlmacen.subtract(new BigDecimal("9")).toPlainString(), existencia(queso.id(), almacen.id()));
-        assertEquals(saldo - 14630, admin.credito().saldo(matriz.id()));
+        assertEquals(146300 - 14630, admin.credito().saldo(matriz.id()));
         assertTrue(recepciones.diferencias(true, administrador).isEmpty());
         assertThrows(IllegalStateException.class, () -> recepciones.aclarar(Ids.nuevo(), dif,
                 RecepcionSurtidoService.Decision.PERDIDA, false, null, administrador));
@@ -142,15 +142,51 @@ class SurtidosRecepcionTest extends EscenarioBase {
     }
 
     @Test
-    void unaPerdidaEnElTrasladoNoRegresaAlAlmacenNiSeAcreditaSiNoSePide() {
+    void siUnasLleganDanadasYOtrasNoLleganSeAclaranPorSeparado() {
+        BigDecimal enSucursal = existencia(queso.id(), matriz.id());
+        BigDecimal enAlmacen = existencia(queso.id(), almacen.id());
+        var surtido = surtir(matriz, "10", SurtidoService.FormaPago.CREDITO);
+        String id = surtido.resumen().id();
+        String linea = recepciones.porRecibir(id).lineas().getFirst().surtidoDetalleId();
+        assertThrows(IllegalArgumentException.class, () -> recepciones.recibir(Ids.nuevo(), id,
+                List.of(new RecepcionSurtidoService.LineaRecibida(linea, new BigDecimal("7"), null, new BigDecimal("4"))),
+                null, supervisor));
+
+        recepciones.recibir(Ids.nuevo(), id, List.of(new RecepcionSurtidoService.LineaRecibida(linea, new BigDecimal("7"),
+                null, new BigDecimal("2"))), null, supervisor);
+
+        mismo(enSucursal.add(new BigDecimal("7")).toPlainString(), existencia(queso.id(), matriz.id()));
+        var difs = recepciones.diferencias(true, administrador);
+        assertEquals(2, difs.size());
+        var danado = difs.stream().filter(d -> d.motivo() == RecepcionSurtidoService.Motivo.DANADO).findFirst().orElseThrow();
+        var falto = difs.stream().filter(d -> d.motivo() == RecepcionSurtidoService.Motivo.NO_LLEGO).findFirst().orElseThrow();
+        mismo("2", danado.cantidad());
+        mismo("1", falto.cantidad());
+
+        recepciones.aclarar(Ids.nuevo(), falto, RecepcionSurtidoService.Decision.REINGRESO_ALMACEN, true, null, administrador);
+        assertEquals(Estado.CON_DIFERENCIA, recepciones.estado(id));
+        recepciones.aclarar(Ids.nuevo(), danado, RecepcionSurtidoService.Decision.PERDIDA, false, null, administrador);
+        assertEquals(Estado.ACLARADO, recepciones.estado(id));
+        mismo(enAlmacen.subtract(new BigDecimal("9")).toPlainString(), existencia(queso.id(), almacen.id()));
+    }
+
+    @Test
+    void unaPerdidaEnElTrasladoNoRegresaAlAlmacenYLaPagaLaTiendaSoloSiLaSedeLoDecide() {
         BigDecimal enAlmacen = existencia(queso.id(), almacen.id());
         var surtido = surtir(matriz, "5", SurtidoService.FormaPago.CREDITO);
-        long saldo = admin.credito().saldo(matriz.id());
         recibir(surtido, "4.5", supervisor);
+        long saldo = admin.credito().saldo(matriz.id());
         var dif = recepciones.diferencias(true, administrador).getFirst();
         recepciones.aclarar(Ids.nuevo(), dif, RecepcionSurtidoService.Decision.PERDIDA, false, null, administrador);
         mismo(enAlmacen.subtract(new BigDecimal("5")).toPlainString(), existencia(queso.id(), almacen.id()));
-        assertEquals(saldo, admin.credito().saldo(matriz.id()));
+        assertEquals(saldo + dif.internoCentavos(), admin.credito().saldo(matriz.id()));
+        assertEquals(73150, admin.credito().saldo(matriz.id()));
+
+        recibir(surtir(matriz, "5", SurtidoService.FormaPago.EFECTIVO), "4.5", supervisor);
+        long antes = admin.credito().saldo(matriz.id());
+        recepciones.aclarar(Ids.nuevo(), recepciones.diferencias(true, administrador).getFirst(),
+                RecepcionSurtidoService.Decision.PERDIDA, true, null, administrador);
+        assertEquals(antes, admin.credito().saldo(matriz.id()));
     }
 
     @Test

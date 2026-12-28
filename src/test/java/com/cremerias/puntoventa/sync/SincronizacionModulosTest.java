@@ -269,14 +269,24 @@ class SincronizacionModulosTest {
         var queso = almacen.admin.productos().listar().stream().filter(p -> p.nombre().equals("Queso Oaxaca"))
                 .findFirst().orElseThrow();
         Sucursal matriz = almacen.admin.sucursales().listar().getFirst();
-        almacen.admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO, List.of(new SurtidoService.Linea(queso,
-                new BigDecimal("5"), Map.of(queso.principal().id(), 21000L))), null, almacen.administrador, null);
+        String surtidoId = almacen.admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO, List.of(
+                new SurtidoService.Linea(queso, new BigDecimal("5"), Map.of(queso.principal().id(), 21000L))), null,
+                almacen.administrador, null).resumen().id();
+        almacen.sincronizar();
+        sucursal.sincronizar();
+        // Lo reciben las dos sin saber una de la otra: se debe una sola vez.
+        for (var equipo : List.of(almacen, sucursal)) {
+            var linea = equipo.admin.recepciones().porRecibir(surtidoId).lineas().getFirst();
+            equipo.admin.recepciones().recibir(Ids.nuevo(), surtidoId, List.of(new RecepcionSurtidoService.LineaRecibida(
+                    linea.surtidoDetalleId(), linea.enviada())), null, equipo.administrador);
+        }
 
         nube.perderRespuesta = true;
         assertThrows(IOException.class, () -> new Subida(almacen.db).subir(nube));
         almacen.sincronizar();
         almacen.sincronizar();
         sucursal.sincronizar();
+        almacen.sincronizar();
 
         assertEquals(1, nube.filas("movimientos_credito"));
         assertEquals(almacen.admin.credito().saldo(matriz.id()), sucursal.admin.credito().saldo(matriz.id()));
@@ -363,7 +373,7 @@ class SincronizacionModulosTest {
         assertEquals(1, nube.filas("recepciones_surtido"));
         assertEquals(1, nube.filas("recepcion_surtido_detalle"));
         assertEquals(1, nube.filas("aclaraciones_surtido"));
-        assertEquals(2, nube.filas("movimientos_credito")); // el cargo y su nota de crédito, sin repetir
+        assertEquals(1, nube.filas("movimientos_credito")); // solo se cobró lo que llegó bien, sin repetir
     }
 
     /** Devolución sin conexión en una caja de un ticket cobrado en otra: llega una vez y el inventario cuadra. */

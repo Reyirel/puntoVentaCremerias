@@ -385,9 +385,9 @@ public class VentaService {
         }
         List<PrecioCaja.Caja> cajas = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT id, nombre, factor FROM presentaciones
-                WHERE producto_id = ? AND id <> ? AND tipo = 'UNIDAD' AND activo = 1 AND eliminado_en IS NULL
-                  AND COALESCE(merma_pct, 0) = 0 AND factor > ?""")) {
+                SELECT pr.id, pr.nombre, pr.factor FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id
+                WHERE pr.producto_id = ? AND pr.id <> ? AND pr.tipo = 'UNIDAD' AND pr.activo = 1 AND pr.eliminado_en IS NULL
+                  AND pr.factor > ? AND 0 = """ + com.cremerias.puntoventa.repository.ProductoRepository.MERMA_PCT)) {
             ps.setString(1, p.productoId());
             ps.setString(2, p.id());
             ps.setDouble(3, p.factor().doubleValue());

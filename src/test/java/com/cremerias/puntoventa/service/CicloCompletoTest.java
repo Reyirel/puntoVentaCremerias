@@ -68,7 +68,8 @@ class CicloCompletoTest extends EscenarioBase {
         String surtido = admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO, List.of(
                 linea(queso, "10", Map.of("Kilo", 150_00L)),
                 linea(crema, "24", Map.of("Pieza", 30_00L, "Caja 12", 330_00L))), null, administrador, null).resumen().id();
-        assertEquals(1480_00, admin.credito().saldo(matriz.id()));
+        assertEquals(1480_00, admin.credito().saldos(List.of(matriz)).getFirst().enCamino());
+        assertEquals(0, admin.credito().saldo(matriz.id()));
         admin.recepciones().recibir(Ids.nuevo(), surtido, admin.recepciones().porRecibir(surtido).lineas().stream()
                 .map(l -> new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(),
                         l.productoId().equals(queso.id()) ? new BigDecimal("9.5") : l.enviada())).toList(), null, supervisor);
@@ -100,6 +101,9 @@ class CicloCompletoTest extends EscenarioBase {
         // A la otra tienda: 4 piezas con su deuda.
         admin.traslados().enviar(Ids.nuevo(), matriz, sur, List.of(new TrasladoService.Linea(crema, new BigDecimal("4"))), true,
                 administrador);
+        String enviado = admin.recepciones().pendientes(sur.id(), administrador).getFirst().surtidoId();
+        admin.recepciones().recibir(Ids.nuevo(), enviado, admin.recepciones().porRecibir(enviado).lineas().stream()
+                .map(l -> new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), l.enviada())).toList(), null, administrador);
         assertEquals(1350_00, admin.credito().saldo(matriz.id()));
         assertEquals(80_00, admin.credito().saldo(sur.id()));
 

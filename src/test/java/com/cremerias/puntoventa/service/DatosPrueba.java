@@ -1365,14 +1365,15 @@ final class DatosPrueba {
                 continue;
             }
             BigDecimal q = cantidad(p, pr, r);
-            BigDecimal base = q.multiply(pr.factor()).setScale(3, RoundingMode.HALF_UP);
+            BigDecimal base = articulo.base(q).add(articulo.mermaBase(q)).setScale(3, RoundingMode.HALF_UP);
             BigDecimal ex = s.existencia.getOrDefault(idDe.get(p), BigDecimal.ZERO);
             if (ex.compareTo(base) < 0) {
                 if (!pr.granel() || ex.compareTo(new BigDecimal("0.100")) < 0) {
                     continue;
                 }
-                q = ex.setScale(3, RoundingMode.DOWN); // Se lleva lo que quedaba.
-                base = q;
+                // Se lleva lo que quedaba, dejando lo que se pierde al prepararlo.
+                q = VentaService.ajustarAExistencia(List.of(new VentaService.Renglon(articulo, q)), x -> ex).getFirst();
+                base = articulo.base(q).add(articulo.mermaBase(q)).setScale(3, RoundingMode.HALF_UP);
             }
             renglones.add(new VentaService.Renglon(articulo, q));
             s.existencia.put(idDe.get(p), ex.subtract(base));

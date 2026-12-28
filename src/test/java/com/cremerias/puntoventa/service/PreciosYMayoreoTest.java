@@ -145,7 +145,8 @@ class PreciosYMayoreoTest extends EscenarioBase {
         assertEquals(66500, detalle.resumen().costoCentavos());
         assertEquals(73150, detalle.resumen().internoCentavos());
         assertEquals(5 * 21000, detalle.resumen().ventaCentavos());
-        assertEquals(73150, detalle.saldoCredito());
+        recibir(detalle);
+        assertEquals(73150, admin.credito().saldo(matriz.id()));
         assertEquals(73150, detalle.lineas().getFirst().internoCentavos());
         // El lote de la sucursal se queda con el costo de la empresa (no se cuenta dos veces el margen).
         assertEquals("13300", consultar("SELECT costo_unitario_centavos FROM lotes WHERE folio = '"
@@ -171,6 +172,13 @@ class PreciosYMayoreoTest extends EscenarioBase {
         assertEquals(15600, surtirQueso(queso, "1").internoCentavos());
     }
 
+    private void recibir(SurtidoService.Detalle surtido) {
+        String id = surtido.resumen().id();
+        admin.recepciones().recibir(com.cremerias.puntoventa.util.Ids.nuevo(), id, admin.recepciones().porRecibir(id).lineas()
+                .stream().map(l -> new com.cremerias.puntoventa.service.admin.RecepcionSurtidoService.LineaRecibida(
+                        l.surtidoDetalleId(), l.enviada())).toList(), null, administrador);
+    }
+
     private SurtidoService.Resumen surtirQueso(ProductoCatalogo queso, String kilos) {
         return admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO, List.of(new SurtidoService.Linea(queso,
                 new BigDecimal(kilos), Map.of(queso.principal().id(), 21000L))), null, administrador, null).resumen();
@@ -182,7 +190,8 @@ class PreciosYMayoreoTest extends EscenarioBase {
         var detalle = admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO,
                 List.of(new SurtidoService.Linea(queso, new BigDecimal("2"), Map.of(queso.principal().id(), 21000L))),
                 null, administrador, null);
-        assertEquals(26600, detalle.saldoCredito());
+        recibir(detalle);
+        assertEquals(26600, admin.credito().saldo(matriz.id()));
         assertEquals(detalle.resumen().costoCentavos(), detalle.resumen().internoCentavos());
     }
 
@@ -207,6 +216,8 @@ class PreciosYMayoreoTest extends EscenarioBase {
                 List.of(new SurtidoService.Linea(queso, new BigDecimal("2"), precio)), null, administrador, null);
         var segundo = admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO,
                 List.of(new SurtidoService.Linea(queso, new BigDecimal("3"), precio)), null, administrador, null);
+        recibir(primero);
+        recibir(segundo);
         // $266 + $399 = $665 de deuda; se abonan $300: la primera nota queda pagada y la segunda debe $365.
         admin.credito().abonar(matriz, 30000, "Transferencia", administrador);
 

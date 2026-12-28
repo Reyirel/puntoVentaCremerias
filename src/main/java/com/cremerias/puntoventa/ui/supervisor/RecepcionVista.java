@@ -49,6 +49,22 @@ import java.util.Optional;
  */
 public class RecepcionVista {
 
+    /** Por qué no llegó completo un renglón. */
+    private enum PorQue {
+        NO_LLEGO("No llegó"), DANADO("Llegó dañado"), LAS_DOS("Las dos cosas");
+
+        private final String nombre;
+
+        PorQue(String nombre) {
+            this.nombre = nombre;
+        }
+
+        @Override
+        public String toString() {
+            return nombre;
+        }
+    }
+
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final PseudoClass ERROR = PseudoClass.getPseudoClass("error");
 
@@ -157,7 +173,8 @@ public class RecepcionVista {
         List<TextField> campos = new ArrayList<>();
         List<Label> diferencias = new ArrayList<>();
         // Lo que no llegó en buen estado: si no llegó o llegó dañado (la central lo ve al aclarar).
-        List<javafx.scene.control.ComboBox<RecepcionSurtidoService.Motivo>> motivos = new ArrayList<>();
+        List<javafx.scene.control.ComboBox<PorQue>> motivos = new ArrayList<>();
+        List<TextField> danadas = new ArrayList<>();
         Label resumen = new Label("Llegó completo.");
         // Lo que no venía en el surtido: producto → cuánto llegó. No entra a la existencia; decide la sede.
         java.util.Map<com.cremerias.puntoventa.model.ProductoCatalogo, BigDecimal> noVenia = new java.util.LinkedHashMap<>();
@@ -177,7 +194,13 @@ public class RecepcionVista {
                 var motivo = motivos.get(i);
                 boolean conDiferencia = !invalida && dif.signum() > 0;
                 motivo.setVisible(conDiferencia);
-                boolean danado = motivo.getValue() == RecepcionSurtidoService.Motivo.DANADO;
+                boolean danado = motivo.getValue() == PorQue.DANADO;
+                boolean lasDos = conDiferencia && motivo.getValue() == PorQue.LAS_DOS;
+                danadas.get(i).getParent().setVisible(lasDos);
+                danadas.get(i).getParent().setManaged(lasDos);
+                if (!lasDos) {
+                    danadas.get(i).pseudoClassStateChanged(ERROR, false);
+                }
                 if (invalida) {
                     invalidas++;
                     Etiqueta.aplicar(etiqueta, "Escribe cuánto llegó", Etiqueta.Tono.PELIGRO);
@@ -225,8 +248,8 @@ public class RecepcionVista {
             celda.setAlignment(Pos.CENTER_LEFT);
             Label diferencia = Etiqueta.de("Completo", Etiqueta.Tono.EXITO);
             var motivo = new javafx.scene.control.ComboBox<>(javafx.collections.FXCollections.observableArrayList(
-                    RecepcionSurtidoService.Motivo.values()));
-            motivo.setValue(RecepcionSurtidoService.Motivo.NO_LLEGO);
+                    PorQue.values()));
+            motivo.setValue(PorQue.NO_LLEGO);
             motivo.setMaxWidth(Double.MAX_VALUE);
             motivo.setAccessibleText("Por qué no llegó completo " + l.producto());
             motivo.setVisible(false);
@@ -234,7 +257,18 @@ public class RecepcionVista {
             campos.add(llego);
             diferencias.add(diferencia);
             motivos.add(motivo);
-            grid.addRow(fila++, nombre, enviada, celda, diferencia, motivo);
+            TextField danada = new TextField();
+            Campos.soloNumeros(danada, l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? 3 : 0);
+            danada.setPrefColumnCount(4);
+            danada.setAlignment(Pos.CENTER_RIGHT);
+            danada.setAccessibleText("Cuánto llegó dañado de " + l.producto());
+            danada.textProperty().addListener((o, a, b) -> danada.pseudoClassStateChanged(ERROR, false));
+            Label unidadDanada = new Label(l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kg dañados" : "dañadas");
+            unidadDanada.getStyleClass().add("unidad-campo");
+            HBox filaDanada = new HBox(6, danada, unidadDanada);
+            filaDanada.setAlignment(Pos.CENTER_LEFT);
+            danadas.add(danada);
+            grid.addRow(fila++, nombre, enviada, celda, diferencia, new VBox(6, motivo, filaDanada));
         }
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
@@ -341,7 +375,23 @@ public class RecepcionVista {
                 if (llego.get().compareTo(l.enviada()) > 0) {
                     deMas.add(new LlegadaSurtidoService.DeMas(l.productoId(), llego.get().subtract(l.enviada())));
                 }
-                lineas.add(new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), llego.get().min(l.enviada()), motivos.get(i).getValue()));
+                BigDecimal bien = llego.get().min(l.enviada());
+                PorQue porQue = motivos.get(i).getValue();
+                BigDecimal danada = null;
+                if (porQue == PorQue.LAS_DOS && bien.compareTo(l.enviada()) < 0) {
+                    BigDecimal faltan = l.enviada().subtract(bien);
+                    danada = leer(l.unidad(), danadas.get(i).getText()).orElse(BigDecimal.ZERO);
+                    if (danada.signum() <= 0 || danada.compareTo(faltan) >= 0) {
+                        danadas.get(i).pseudoClassStateChanged(ERROR, true);
+                        d.mostrarError("De " + l.producto() + " faltan " + Cantidades.formatear(l.unidad(), faltan)
+                                + ". Escribe cuántas de esas llegaron dañadas; las demás quedan como que no llegaron.");
+                        danadas.get(i).requestFocus();
+                        return;
+                    }
+                }
+                lineas.add(new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), bien,
+                        porQue == PorQue.DANADO ? RecepcionSurtidoService.Motivo.DANADO : RecepcionSurtidoService.Motivo.NO_LLEGO,
+                        danada));
             }
             String texto = notas.getText();
             Runnable registrar = () -> d.enviar(() -> ctx.admin().recepciones().recibir(recepcionId, p.surtidoId(), lineas,

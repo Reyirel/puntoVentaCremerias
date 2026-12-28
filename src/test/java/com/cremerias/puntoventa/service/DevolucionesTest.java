@@ -259,6 +259,7 @@ class DevolucionesTest extends EscenarioBase {
         DevolucionService.Resultado r = devolver(t, 0, "0.250", DevolucionService.EstadoProducto.VENDIBLE,
                 DevolucionService.Metodo.EFECTIVO);
         assertEquals(4750, r.reembolsoCentavos()); // 0.250 kg × $190
-        mismo(antes.subtract(new BigDecimal("0.500")).toPlainString(), existencia(queso.productoId(), matriz.id()));
+        // Los 15 g de merma (20 por kilo) ya se perdieron al cortarlo: esos no regresan.
+        mismo(antes.subtract(new BigDecimal("0.515")).toPlainString(), existencia(queso.productoId(), matriz.id()));
     }
 }

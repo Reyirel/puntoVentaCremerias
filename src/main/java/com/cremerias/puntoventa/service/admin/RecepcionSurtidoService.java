@@ -110,16 +110,23 @@ public class RecepcionSurtidoService {
     /**
      * Lo que la sucursal dice que recibió de un renglón y, si falta algo, por qué (sin motivo se toma
      * como «no llegó»). Lo dañado tampoco entra a la existencia: no se puede vender.
+     *
+     * @param danada cuánto de lo que falta llegó dañado, si fueron las dos cosas; nulo = todo es por {@code motivo}
      */
-    public record LineaRecibida(String surtidoDetalleId, BigDecimal recibida, Motivo motivo) {
+    public record LineaRecibida(String surtidoDetalleId, BigDecimal recibida, Motivo motivo, BigDecimal danada) {
+        public LineaRecibida(String surtidoDetalleId, BigDecimal recibida, Motivo motivo) {
+            this(surtidoDetalleId, recibida, motivo, null);
+        }
+
         public LineaRecibida(String surtidoDetalleId, BigDecimal recibida) {
             this(surtidoDetalleId, recibida, null);
         }
     }
 
+    /** @param cobradaAlSalir se mandó con una versión anterior, que cobraba todo al salir: aclararla da una nota de crédito */
     public record Diferencia(String recepcionDetalleId, String surtidoId, String surtidoFolio, String sucursalId,
                              String sucursal, String producto, Unidad unidad, BigDecimal cantidad, long costoCentavos,
-                             long internoCentavos, boolean credito, Decision decision, String aclaracionFolio,
+                             long internoCentavos, boolean cobradaAlSalir, Decision decision, String aclaracionFolio,
                              Motivo motivo) {
 
         public boolean aclarada() {
@@ -293,10 +300,14 @@ public class RecepcionSurtidoService {
         }
         Map<String, BigDecimal> recibido = new HashMap<>();
         Map<String, Motivo> motivos = new HashMap<>();
+        Map<String, BigDecimal> danadas = new HashMap<>();
         for (LineaRecibida l : lineas) {
             recibido.put(l.surtidoDetalleId(), l.recibida());
             if (l.motivo() != null) {
                 motivos.put(l.surtidoDetalleId(), l.motivo());
+            }
+            if (l.danada() != null) {
+                danadas.put(l.surtidoDetalleId(), l.danada());
             }
         }
         String folio = bitacora.siguienteFolio(c, AccionBitacora.RECEPCION_SURTIDO.prefijo(), dispositivoId);
@@ -317,20 +328,38 @@ public class RecepcionSurtidoService {
                         + Cantidades.formatear(e.unidad(), e.enviada()) + ": lo que llegó de más se anota aparte.");
             }
             BigDecimal diferencia = e.enviada().subtract(llego);
-            Motivo motivo = diferencia.signum() > 0 ? motivos.getOrDefault(e.surtidoDetalleId(), Motivo.NO_LLEGO) : null;
+            BigDecimal danada = e.unidad().normalizar(danadas.getOrDefault(e.surtidoDetalleId(),
+                    motivos.get(e.surtidoDetalleId()) == Motivo.DANADO ? diferencia : BigDecimal.ZERO));
+            if (danada.signum() < 0 || danada.compareTo(diferencia) > 0) {
+                throw new IllegalArgumentException("De " + e.producto() + " faltan "
+                        + Cantidades.formatear(e.unidad(), diferencia) + ": no pueden ser más las dañadas.");
+            }
             if (diferencia.signum() > 0) {
                 if (diferencia.compareTo(e.existenciaLote()) > 0) {
                     throw new IllegalStateException("De " + e.producto() + " ya se vendió parte de lo surtido: no pueden"
                             + " faltar " + Cantidades.formatear(e.unidad(), diferencia) + ".");
                 }
-                inventario.registrar(c, e.productoId(), surtido.sucursalId(), e.loteId(), "DIFERENCIA_SURTIDO",
-                        diferencia.negate(), recepcionId, quien.id(), (motivo == Motivo.DANADO ? "Llegó dañado en el surtido "
-                                : "No llegó en el surtido ") + surtido.folio());
                 pendientesDeRevisar.add(e.productoId());
-                diferencias.add(e.producto() + (motivo == Motivo.DANADO ? " llegaron dañados " : " faltan ")
-                        + Cantidades.formatear(e.unidad(), diferencia));
             }
-            detalle.add(new Object[]{e, llego, diferencia, motivo});
+            // Si unas llegaron dañadas y otras no llegaron, son dos renglones: la sede decide cada cosa por separado.
+            BigDecimal noLlego = diferencia.subtract(danada);
+            boolean lasDos = danada.signum() > 0 && noLlego.signum() > 0;
+            for (Motivo motivo : Motivo.values()) {
+                BigDecimal parte = motivo == Motivo.DANADO ? danada : noLlego;
+                if (parte.signum() <= 0) {
+                    continue;
+                }
+                inventario.registrar(c, e.productoId(), surtido.sucursalId(), e.loteId(), "DIFERENCIA_SURTIDO",
+                        parte.negate(), recepcionId, quien.id(), (motivo == Motivo.DANADO ? "Llegó dañado en el surtido "
+                                : "No llegó en el surtido ") + surtido.folio());
+                diferencias.add(e.producto() + (motivo == Motivo.DANADO ? " llegaron dañados " : " faltan ")
+                        + Cantidades.formatear(e.unidad(), parte));
+                detalle.add(lasDos && motivo == Motivo.DANADO ? new Object[]{e, BigDecimal.ZERO, parte, motivo, parte}
+                        : new Object[]{e, llego, parte, motivo, llego.add(parte)});
+            }
+            if (diferencia.signum() == 0) {
+                detalle.add(new Object[]{e, llego, diferencia, null, e.enviada()});
+            }
         }
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO recepciones_surtido (id, folio, surtido_id, sucursal_id, con_diferencia, notas, usuario_id,
@@ -357,7 +386,7 @@ public class RecepcionSurtidoService {
                 ps.setString(3, e.surtidoDetalleId());
                 ps.setString(4, e.productoId());
                 ps.setString(5, e.loteId());
-                ps.setBigDecimal(6, e.enviada());
+                ps.setBigDecimal(6, (BigDecimal) x[4]);
                 ps.setBigDecimal(7, (BigDecimal) x[1]);
                 ps.setBigDecimal(8, (BigDecimal) x[2]);
                 ps.setString(9, x[3] == null ? null : ((Motivo) x[3]).name());
@@ -369,10 +398,83 @@ public class RecepcionSurtidoService {
             reabastecimiento.revisar(c, surtido.sucursalId(), productoId, quien, dispositivoId);
         }
         diferencias.addAll(LlegadaSurtidoService.guardar(c, recepcionId, surtido, deMas, fotos, quien));
+        long cobrado = cobrarLoRecibido(c, recepcionId, surtido, quien);
+        noCobrarDosVeces(c, bitacora, dispositivoId, surtido.sucursalId(), quien);
         return bitacora.registrar(c, AccionBitacora.RECEPCION_SURTIDO, quien, dispositivoId, "recepciones_surtido",
                 recepcionId, surtido.sucursal() + " recibió el surtido " + surtido.folio()
-                        + (diferencias.isEmpty() ? " completo" : " con diferencias: " + String.join(", ", diferencias)),
+                        + (diferencias.isEmpty() ? " completo" : " con diferencias: " + String.join(", ", diferencias))
+                        + (cobrado > 0 ? " · debe " + Dinero.formatear(cobrado) : ""),
                 folio);
+    }
+
+    /**
+     * La tienda debe solo lo que recibió bien, al precio interno. Lo que falta o llegó dañado queda aparte hasta que la
+     * sede decide quién lo paga. Lo que salió con una versión anterior ya se había cobrado completo al mandarlo.
+     */
+    private long cobrarLoRecibido(Connection c, String recepcionId, PorRecibir surtido, Usuario quien) throws SQLException {
+        if (existe(c, "SELECT 1 FROM movimientos_credito WHERE surtido_id = ? AND tipo = 'CARGO'", surtido.surtidoId())) {
+            return 0;
+        }
+        long total = 0;
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT COALESCE(importe_interno_centavos, costo_total_centavos), 0, cantidad FROM surtido_detalle
+                WHERE surtido_id = ?1
+                UNION ALL
+                SELECT COALESCE(sd.importe_interno_centavos, sd.costo_total_centavos), d.diferencia, sd.cantidad
+                FROM recepcion_surtido_detalle d JOIN surtido_detalle sd ON sd.id = d.surtido_detalle_id
+                WHERE d.recepcion_id = ?2 AND d.diferencia > 0""")) {
+            ps.setString(1, surtido.surtidoId());
+            ps.setString(2, recepcionId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BigDecimal falta = BigDecimal.valueOf(rs.getDouble(2));
+                    total += falta.signum() == 0 ? rs.getLong(1)
+                            : -proporcion(rs.getLong(1), falta, BigDecimal.valueOf(rs.getDouble(3)));
+                }
+            }
+        }
+        if (total <= 0) {
+            return 0;
+        }
+        // Si dos computadoras sin internet reciben el mismo surtido, en la nube queda un solo cargo.
+        String id = java.util.UUID.nameUUIDFromBytes(("cargo:" + surtido.surtidoId())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        CreditoService.insertarMovimiento(c, id, surtido.folio(), surtido.sucursalId(), "CARGO",
+                CreditoService.Concepto.SURTIDO.name(), total, surtido.surtidoId(), recepcionId, null, quien.id());
+        return total;
+    }
+
+    /**
+     * Un surtido cancelado que la tienda sí recibió se cobró al recibirlo. Cuando ya se le volvió a surtir lo mismo, ese
+     * primer cobro se quita: no debe pagarlo dos veces.
+     */
+    static void noCobrarDosVeces(Connection c, BitacoraRepository bitacora, String dispositivoId, String sucursalId,
+                                 Usuario quien) throws SQLException {
+        java.util.Set<String> sinResolver = canceladosQueLlegaron(c);
+        List<Object[]> cobrados = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT t.id, t.folio, s.nombre,
+                       SUM(CASE m.tipo WHEN 'CARGO' THEN m.monto_centavos ELSE -m.monto_centavos END) AS debe
+                FROM cancelaciones_surtido x
+                JOIN surtidos t ON t.id = x.surtido_id
+                JOIN sucursales s ON s.id = t.sucursal_id
+                JOIN movimientos_credito m ON m.surtido_id = t.id
+                WHERE t.sucursal_id = ? AND EXISTS (SELECT 1 FROM recepciones_surtido r WHERE r.surtido_id = t.id)
+                GROUP BY t.id HAVING debe > 0""")) {
+            ps.setString(1, sucursalId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    cobrados.add(new Object[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4)});
+                }
+            }
+        }
+        for (Object[] x : cobrados) {
+            if (!sinResolver.contains((String) x[0])) {
+                CreditoService.notaDeCredito(c, bitacora, dispositivoId, sucursalId, (String) x[2],
+                        CreditoService.Concepto.CANCELACION, (long) x[3], (String) x[0], (String) x[0],
+                        "Se volvió a surtir lo del cancelado " + x[1], quien);
+            }
+        }
     }
 
     // ================================================================== diferencias
@@ -385,7 +487,8 @@ public class RecepcionSurtidoService {
                     SELECT d.id, t.id, t.folio, t.sucursal_id, s.nombre, p.nombre, p.unidad, d.diferencia,
                            l.costo_unitario_centavos,
                            COALESCE(sd.importe_interno_centavos, sd.costo_total_centavos) AS interno, sd.cantidad,
-                           EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = t.id AND k.tipo = 'CARGO'),
+                           EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = t.id AND k.tipo = 'CARGO'
+                                   AND k.referencia_id = t.id),
                            a.decision, a.folio, d.motivo
                     FROM recepcion_surtido_detalle d
                     JOIN recepciones_surtido r ON r.id = d.recepcion_id
@@ -419,10 +522,12 @@ public class RecepcionSurtidoService {
 
     /**
      * El administrador aclara una diferencia (idempotente por {@code aclaracionId}). Si regresó al almacén,
-     * entra en un lote nuevo con el mismo costo. Con {@code acreditar} y surtido a crédito, se abona a la
-     * sucursal el precio interno de lo que no llegó. Devuelve el folio.
+     * entra en un lote nuevo con el mismo costo. Devuelve el folio.
+     *
+     * @param absorbeCentral la tienda no paga lo que no recibió bien. Si es falso y se perdió, se le cobra a precio interno
+     *                       (lo que regresó al almacén nunca se le cobra)
      */
-    public String aclarar(String aclaracionId, Diferencia diferencia, Decision decision, boolean acreditar, String nota,
+    public String aclarar(String aclaracionId, Diferencia diferencia, Decision decision, boolean absorbeCentral, String nota,
                           Usuario quien) {
         Permisos.exigirAdministrador(quien, "aclarar diferencias de surtidos");
         if (decision == null) {
@@ -461,7 +566,15 @@ public class RecepcionSurtidoService {
                         aclaracionId, quien.id(), "Regresó del surtido " + diferencia.surtidoFolio());
             }
             long acreditado = 0;
-            if (acreditar && diferencia.credito() && diferencia.internoCentavos() > 0) {
+            long cobrado = 0;
+            if (!diferencia.cobradaAlSalir()) {
+                if (!absorbeCentral && decision == Decision.PERDIDA && diferencia.internoCentavos() > 0) {
+                    cobrado = diferencia.internoCentavos();
+                    CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, diferencia.sucursalId(), "CARGO",
+                            CreditoService.Concepto.DIFERENCIA_ENTREGA.name(), cobrado, diferencia.surtidoId(), aclaracionId,
+                            "La tienda paga lo que se perdió del surtido " + diferencia.surtidoFolio(), quien.id());
+                }
+            } else if (absorbeCentral && diferencia.internoCentavos() > 0) {
                 acreditado = CreditoService.notaDeCredito(c, bitacora, dispositivoId, diferencia.sucursalId(),
                         diferencia.sucursal(), CreditoService.Concepto.DIFERENCIA_ENTREGA, diferencia.internoCentavos(),
                         diferencia.surtidoId(), aclaracionId, "Diferencia del surtido " + diferencia.surtidoFolio(), quien);
@@ -485,7 +598,8 @@ public class RecepcionSurtidoService {
                     aclaracionId, "Surtido " + diferencia.surtidoFolio() + " · " + diferencia.producto() + " "
                             + Cantidades.formatear(diferencia.unidad(), diferencia.cantidad()) + ": "
                             + decision.nombre().toLowerCase()
-                            + (acreditado > 0 ? " · se acreditaron " + Dinero.formatear(acreditado) : ""), folio);
+                            + (acreditado > 0 ? " · se acreditaron " + Dinero.formatear(acreditado) : "")
+                            + (cobrado > 0 ? " · lo paga la tienda: " + Dinero.formatear(cobrado) : ""), folio);
         });
     }
 
@@ -604,24 +718,26 @@ public class RecepcionSurtidoService {
      * le cuenta. Se arregla surtiéndolo otra vez; por eso deja de salir cuando hay otro surtido con lo mismo.
      */
     public java.util.Set<String> canceladosQueLlegaron() {
-        return database.con(c -> {
-            java.util.Set<String> ids = new java.util.HashSet<>();
-            try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT t.id FROM cancelaciones_surtido x
-                    JOIN surtidos t ON t.id = x.surtido_id
-                    JOIN recepciones_surtido r ON r.surtido_id = t.id
-                    WHERE NOT EXISTS (
-                        SELECT 1 FROM surtidos t2 WHERE t2.sucursal_id = t.sucursal_id AND t2.id <> t.id AND t2.fecha > x.fecha
-                          AND NOT EXISTS (SELECT 1 FROM cancelaciones_surtido x2 WHERE x2.surtido_id = t2.id)
-                          AND NOT EXISTS (SELECT 1 FROM surtido_detalle d WHERE d.surtido_id = t.id AND NOT EXISTS (
-                              SELECT 1 FROM surtido_detalle d2 WHERE d2.surtido_id = t2.id AND d2.producto_id = d.producto_id)))
-                    """); ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    ids.add(rs.getString(1));
-                }
+        return database.con(RecepcionSurtidoService::canceladosQueLlegaron);
+    }
+
+    static java.util.Set<String> canceladosQueLlegaron(Connection c) throws SQLException {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT t.id FROM cancelaciones_surtido x
+                JOIN surtidos t ON t.id = x.surtido_id
+                JOIN recepciones_surtido r ON r.surtido_id = t.id
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM surtidos t2 WHERE t2.sucursal_id = t.sucursal_id AND t2.id <> t.id AND t2.fecha > x.fecha
+                      AND NOT EXISTS (SELECT 1 FROM cancelaciones_surtido x2 WHERE x2.surtido_id = t2.id)
+                      AND NOT EXISTS (SELECT 1 FROM surtido_detalle d WHERE d.surtido_id = t.id AND NOT EXISTS (
+                          SELECT 1 FROM surtido_detalle d2 WHERE d2.surtido_id = t2.id AND d2.producto_id = d.producto_id)))
+                """); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                ids.add(rs.getString(1));
             }
-            return ids;
-        });
+        }
+        return ids;
     }
 
     /** De qué tienda venía un envío de tienda a tienda, y cuánto se le descontó de su deuda por mandarlo. */

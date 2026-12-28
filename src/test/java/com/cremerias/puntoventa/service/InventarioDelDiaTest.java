@@ -155,6 +155,10 @@ class InventarioDelDiaTest extends EscenarioBase {
         admin.traslados().enviar(Ids.nuevo(), matriz, norte, List.of(new TrasladoService.Linea(leche, new BigDecimal("4"))),
                 true, administrador);
 
+        assertEquals(0, admin.credito().saldo(norte.id()), "la otra lo debe hasta que lo recibe");
+        String enviado = admin.recepciones().pendientes(norte.id(), administrador).getFirst().surtidoId();
+        admin.recepciones().recibir(Ids.nuevo(), enviado, admin.recepciones().porRecibir(enviado).lineas().stream()
+                .map(l -> new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), l.enviada())).toList(), null, administrador);
         assertEquals(debia * 6 / 10, admin.credito().saldo(matriz.id()));
         assertEquals(debia * 4 / 10, admin.credito().saldo(norte.id()));
     }

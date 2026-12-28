@@ -42,8 +42,10 @@ import bcrypt from 'npm:bcryptjs@2.4.3';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_FALLAS = 5;
-const VENTANA_MS = 15 * 60 * 1000;
+const MINUTOS = 15;
 const FALLA = 'Cuentas de la app: contraseña incorrecta';
+// Las dos funciones revisan la misma contraseña: los intentos fallidos cuentan juntos.
+const FALLAS = ['Conectar caja: contraseña incorrecta', 'Cuentas de la app: contraseña incorrecta'];
 const HASH_RELLENO = bcrypt.hashSync('relleno', 10);
 const ROLES = ['CHOFER', 'ENCARGADO', 'ALMACEN'];
 
@@ -117,12 +119,8 @@ type Persona = { id: string; usuario: string; nombre_completo: string; auth_user
 
 async function exigirAdministrador(usuario: string, contrasena: string) {
     if (!usuario || !contrasena) throw new Rechazo(400, 'Falta tu usuario o tu contraseña.');
-    const { count, error: errorFallas } = await db.from('bitacora_accesos')
-        .select('id', { count: 'exact', head: true })
-        .eq('usuario_texto', usuario).eq('exitoso', false).eq('motivo', FALLA)
-        .gte('fecha', new Date(Date.now() - VENTANA_MS).toISOString());
-    if (errorFallas) throw new Error(errorFallas.message);
-    if ((count ?? 0) >= MAX_FALLAS) throw new Rechazo(429, 'Demasiados intentos. Espera 15 minutos y vuelve a intentar.');
+    const intento = await apuntarIntento(usuario);
+    if (!intento) throw new Rechazo(429, 'Demasiados intentos. Espera 15 minutos y vuelve a intentar.');
 
     const { data: candidatos, error } = await db.from('usuarios')
         .select('id, usuario, rol, activo, eliminado_en, usuarios_credenciales(password_hash)')
@@ -133,9 +131,9 @@ async function exigirAdministrador(usuario: string, contrasena: string) {
     const hash: string | undefined = credencial?.password_hash;
     const coincide = bcrypt.compareSync(contrasena, hash ?? HASH_RELLENO) && hash !== undefined;
     if (!admin || !coincide) {
-        await registrarAcceso(usuario, admin?.id ?? null, false, FALLA);
         throw new Rechazo(401, 'Tu contraseña no coincide con la de la nube.');
     }
+    await olvidarIntento(intento);
     if (admin.rol !== 'ADMINISTRADOR') {
         await registrarAcceso(usuario, admin.id, false, 'Cuentas de la app: no es administrador');
         throw new Rechazo(403, 'Solo un administrador puede crear cuentas de la app.');
@@ -337,6 +335,21 @@ async function sesionDe(admin: { id: string; usuario: string }) {
         refresh_token: canje.session.refresh_token,
         expires_in: canje.session.expires_in,
     };
+}
+
+/** Apunta el intento antes de revisar la contraseña; nulo si ya fueron demasiados. */
+async function apuntarIntento(usuario: string): Promise<string | null> {
+    const { data, error } = await db.rpc('apuntar_intento', {
+        p_usuario: usuario, p_motivo: FALLA, p_motivos: FALLAS, p_max: MAX_FALLAS, p_minutos: MINUTOS,
+    });
+    if (error) throw new Error(error.message);
+    return data as string | null;
+}
+
+/** La contraseña era buena: ese intento no cuenta como falla. */
+async function olvidarIntento(id: string): Promise<void> {
+    const { error } = await db.from('bitacora_accesos').delete().eq('id', id);
+    if (error) console.error('bitacora_accesos', error.message);
 }
 
 async function buscarCuenta(correo: string): Promise<string | null> {

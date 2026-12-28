@@ -455,7 +455,7 @@ public class SurtidoService {
     /**
      * Registra el surtido dentro de una transacción ya abierta.
      *
-     * @param seCobra    si la tienda queda debiendo esta mercancía (también la de contado, hasta que se confirme su pago)
+     * @param seCobra    si la tienda deberá esta mercancía al recibirla (también la de contado, hasta que se confirme su pago)
      * @param lotesFijos producto → entrada del almacén de la que debe salir; los demás salen de la más antigua
      * @param importes   producto → lo que se le cobra, si ya está decidido (lo que se le descontó a la otra tienda)
      */
@@ -486,7 +486,9 @@ public class SurtidoService {
                     lotesFijos.containsKey(l.producto().id()) ? 0
                             : costoPromedio(lotes.paraVender(c, l.producto().id(), almacen.almacenId()), l.cantidad()));
             Long yaDecidido = importes.get(l.producto().id());
-            if (yaDecidido != null) {
+            if (!seCobra) {
+                interno = new PrecioInterno(0, null); // así se sabe, al recibirlo, que no se le cobra
+            } else if (yaDecidido != null) {
                 interno = new PrecioInterno(yaDecidido, null);
             }
             salidasPorLinea.add(salidas);
@@ -558,12 +560,8 @@ public class SurtidoService {
                 ps.executeUpdate();
             }
         }
-        // Lo que la sucursal debe es el precio interno (costo + margen de bodega), no el valor al público.
-        // De contado también queda por cobrar: nadie la da por pagada hasta que la sede confirma que recibió el dinero.
-        if (seCobra && internoTotal > 0) {
-            CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, sucursal.id(), "CARGO", "SURTIDO", internoTotal,
-                    surtidoId, surtidoId, null, quien.id());
-        }
+        // La tienda lo debe cuando lo recibe, a crédito o de contado (ver RecepcionSurtidoService.cobrarLoRecibido).
+        RecepcionSurtidoService.noCobrarDosVeces(c, bitacora, dispositivoId, sucursal.id(), quien);
         List<String> folios = new ArrayList<>();
         for (String ordenId : ordenIds) {
             ordenes.resolver(c, ordenId, "APROBADA", quien.id(), null, surtidoId);
