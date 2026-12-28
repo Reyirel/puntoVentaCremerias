@@ -98,8 +98,9 @@ final class DialogoMovimientoCaja {
                 + "La sede confirma cuando lo reciba y entonces baja lo que debe la tienda.");
         alAlmacen.getStyleClass().add("texto-ayuda");
         alAlmacen.setWrapText(true);
-        alAlmacen.visibleProperty().bind(retiro.selectedProperty().and(concepto.getEditor().textProperty()
-                .isEqualTo(com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO)));
+        alAlmacen.visibleProperty().bind(retiro.selectedProperty().and(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> com.cremerias.puntoventa.model.PagoAlmacen.es(concepto.getEditor().getText()),
+                concepto.getEditor().textProperty())));
         alAlmacen.managedProperty().bind(alAlmacen.visibleProperty());
 
         Label nota = new Label("Los retiros requieren autorización de un supervisor.");

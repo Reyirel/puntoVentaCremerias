@@ -320,6 +320,101 @@ class ArreglosMedianosTest extends EscenarioBase {
         assertEquals(aqui, consultar("SELECT id FROM movimientos_credito WHERE referencia_id = '" + pago.movimientoId() + "'"));
     }
 
+    private com.cremerias.puntoventa.service.admin.CreditoService.PagoPorConfirmar pagoDeCaja(
+            com.cremerias.puntoventa.model.Turno turno, long monto, String concepto) {
+        caja.registrarMovimiento(turno, CajaService.TipoMovimiento.RETIRO, monto, concepto, administrador, null);
+        return admin.credito().porConfirmar(List.of(matriz), administrador).getLast();
+    }
+
+    private void debe(Sucursal s, long monto) {
+        db.enTransaccion(c -> {
+            String id = java.util.UUID.randomUUID().toString();
+            c.createStatement().executeUpdate("INSERT INTO movimientos_credito (id, folio, sucursal_id, tipo, monto_centavos, "
+                    + "usuario_id, fecha, concepto) VALUES ('" + id + "', 'SUR-" + id + "', '" + s.id() + "', 'CARGO', " + monto
+                    + ", '" + administrador.id() + "', '" + java.time.Instant.now().minus(40, java.time.temporal.ChronoUnit.DAYS)
+                    + "', 'SURTIDO')");
+            return null;
+        });
+    }
+
+    @Test
+    void unAbonoMalAnotadoSeQuitaSinBorrarse() {
+        Sucursal norte = norte();
+        debe(norte, 100000);
+        admin.credito().abonar(norte, 50000, "Transferencia", administrador);
+        var abono = admin.credito().movimientos(norte.id()).getFirst();
+        assertThrows(IllegalArgumentException.class, () -> admin.credito().quitarAbono(abono.id(), " ", administrador));
+        assertThrows(RuntimeException.class, () -> admin.credito().quitarAbono(abono.id(), "x", cajero.usuario()));
+        admin.credito().quitarAbono(abono.id(), "Era de Sur", administrador);
+        assertEquals(100000, admin.credito().saldo(norte.id()));
+        var movimientos = admin.credito().movimientos(norte.id());
+        assertEquals(3, movimientos.size());
+        assertEquals(abono.id(), movimientos.getFirst().referenciaId());
+        assertThrows(IllegalStateException.class, () -> admin.credito().quitarAbono(abono.id(), "Otra vez", administrador));
+        assertThrows(IllegalArgumentException.class,
+                () -> admin.credito().quitarAbono(movimientos.getFirst().id(), "Un cargo no", administrador));
+        // Se debe la nota de antes, con sus días; no una nueva de hoy.
+        var notas = admin.credito().notasPendientes(norte.id(), hoy);
+        assertEquals(1, notas.size());
+        assertEquals(100000, notas.getFirst().pendienteCentavos());
+        assertEquals(100000, admin.credito().antiguedad(norte.id(), hoy).de31a60());
+    }
+
+    @Test
+    void alQuitarElAbonoDeUnPagoDeCajaVuelveAQuedarPorConfirmar() {
+        debe(matriz, 100000);
+        var turno = caja.abrir(cajero, 200000);
+        var pago = pagoDeCaja(turno, 30000, com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO);
+        long enCaja = caja.resumen(turno).efectivoEsperado();
+        for (int vez = 0; vez < 2; vez++) {
+            assertEquals(70000, admin.credito().confirmar(pago, administrador).saldoNuevo());
+            assertEquals(0, admin.credito().porConfirmar(List.of(matriz), administrador).size());
+            assertThrows(IllegalStateException.class, () -> admin.credito().confirmar(pago, administrador));
+            String abono = consultar("SELECT id FROM movimientos_credito k WHERE referencia_id = '" + pago.movimientoId()
+                    + "' AND NOT EXISTS (SELECT 1 FROM movimientos_credito q WHERE q.referencia_id = k.id)");
+            admin.credito().quitarAbono(abono, "Todavía no llega", administrador);
+            assertEquals(100000, admin.credito().saldo(matriz.id()));
+            assertEquals(1, admin.credito().porConfirmar(List.of(matriz), administrador).size());
+            assertEquals(30000, admin.credito().cuenta(matriz.id(), administrador).sinConfirmar());
+        }
+        assertEquals(enCaja, caja.resumen(turno).efectivoEsperado()); // la caja no se mueve
+        admin.credito().descartar(pago, administrador);
+        assertEquals(0, admin.credito().porConfirmar(List.of(matriz), administrador).size());
+    }
+
+    @Test
+    void elPagoAlAlmacenSeReconoceComoLoEscriban() {
+        debe(matriz, 100000);
+        var turno = caja.abrir(cajero, 200000);
+        pagoDeCaja(turno, 1000, " pago al almacen ");
+        pagoDeCaja(turno, 1000, "PAGO AL ALMACÉN");
+        pagoDeCaja(turno, 1000, "Pago  al  Almacen");
+        assertEquals(3, admin.credito().porConfirmar(List.of(matriz), administrador).size());
+        assertEquals("3", consultar("SELECT COUNT(*) FROM movimientos_caja WHERE concepto = 'Pago al almacén'"));
+        // Y los que ya se habían guardado así antes.
+        ejecutar("UPDATE movimientos_caja SET concepto = CASE rowid % 2 WHEN 0 THEN 'PAGO AL ALMACÉN' ELSE 'pago al almacen' END "
+                + "WHERE tipo = 'RETIRO'");
+        assertEquals(3, admin.credito().porConfirmar(List.of(matriz), administrador).size());
+        caja.registrarMovimiento(turno, CajaService.TipoMovimiento.RETIRO, 1000, "Pago al almacén de junto", administrador, null);
+        assertEquals(3, admin.credito().porConfirmar(List.of(matriz), administrador).size());
+        assertEquals(100000, admin.credito().saldo(matriz.id())); // ninguno baja la deuda solo
+    }
+
+    @Test
+    void otroPagoDeVerdadLeQuedaAFavorALaTienda() {
+        debe(matriz, 50000);
+        var turno = caja.abrir(cajero, 200000);
+        String concepto = com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO;
+        var uno = pagoDeCaja(turno, 50000, concepto);
+        assertEquals(0, admin.credito().confirmar(uno, administrador).saldoNuevo());
+        var dos = pagoDeCaja(turno, 50000, concepto);
+        assertThrows(com.cremerias.puntoventa.service.admin.CreditoService.YaNoDebe.class,
+                () -> admin.credito().confirmar(dos, administrador));
+        assertEquals(0, admin.credito().saldo(matriz.id()));
+        assertEquals(-50000, admin.credito().confirmar(dos, true, administrador).saldoNuevo());
+        assertThrows(IllegalStateException.class, () -> admin.credito().confirmar(dos, true, administrador));
+    }
+
     private static java.util.Map<String, Long> precios(ProductoCatalogo p) {
         return p.presentaciones().stream().collect(Collectors.toMap(com.cremerias.puntoventa.model.Presentacion::id, x -> 90000L));
     }

@@ -27,7 +27,7 @@ import java.util.Map;
 /**
  * Crédito de cada sucursal con el almacén: cargos (lo que recibió de cada surtido, al precio interno) y abonos.
  * Un abono es un pago o una nota de crédito (devolución, diferencia de entrega, cancelación de un
- * surtido, ajuste); el saldo siempre es cargos − abonos. Si queda negativo es dinero a favor de la tienda (devolvió
+ * surtido); el saldo siempre es cargos − abonos. Si queda negativo es dinero a favor de la tienda (devolvió
  * algo que ya había pagado, o mandó de más) y se descuenta solo de su próximo surtido.
  */
 public class CreditoService {
@@ -36,7 +36,7 @@ public class CreditoService {
     public enum Concepto {
         SURTIDO("Surtido"), PAGO("Abono"), DEVOLUCION("Nota de crédito por devolución"),
         DIFERENCIA_ENTREGA("Diferencia de entrega"),
-        CANCELACION("Nota de crédito por cancelación"), AJUSTE("Ajuste de saldo");
+        CANCELACION("Nota de crédito por cancelación"), AJUSTE("Se quitó un abono");
 
         private final String nombre;
 
@@ -101,6 +101,22 @@ public class CreditoService {
     public record Cuenta(long saldo, long enCamino, long sinConfirmar) {
     }
 
+    /** El pago se quiere confirmar y la tienda no debe: puede ser otro pago de verdad o uno que ya se anotó. */
+    public static class YaNoDebe extends IllegalStateException {
+        YaNoDebe(String mensaje) {
+            super(mensaje);
+        }
+    }
+
+    /** El abono {@code k} se quitó: hay un cargo que lo regresa. */
+    private static final String SE_QUITO = "EXISTS (SELECT 1 FROM movimientos_credito q WHERE q.referencia_id = k.id "
+            + "AND q.tipo = 'CARGO' AND q.concepto = 'AJUSTE')";
+
+    /** El retiro {@code m} todavía no lo confirma ni lo descarta la sede (o se confirmó y ese abono se quitó). */
+    private static final String SIN_CONFIRMAR = " NOT EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.referencia_id = m.id "
+            + "AND NOT " + SE_QUITO + ") AND NOT EXISTS (SELECT 1 FROM bitacora b WHERE b.entidad_id = m.id "
+            + "AND b.entidad = 'movimientos_caja') ";
+
     /** La tienda no se entera cuando la sede quita un pago repetido: después de estos días ya no se le muestra. */
     private static final int DIAS_SIN_CONFIRMAR = 30;
 
@@ -136,12 +152,10 @@ public class CreditoService {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT COALESCE(SUM(m.monto_centavos), 0)
                     FROM movimientos_caja m JOIN turnos_caja t ON t.id = m.turno_id
-                    WHERE m.tipo = 'RETIRO' AND m.concepto = ? AND t.sucursal_id = ? AND m.fecha >= ?
-                      AND NOT EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.referencia_id = m.id)
-                      AND NOT EXISTS (SELECT 1 FROM bitacora b WHERE b.entidad_id = m.id AND b.entidad = 'movimientos_caja')""")) {
-                ps.setString(1, PagoAlmacen.CONCEPTO);
-                ps.setString(2, sucursalId);
-                ps.setString(3, Tiempo.formatear(Instant.now().minus(DIAS_SIN_CONFIRMAR, ChronoUnit.DAYS)));
+                    WHERE m.tipo = 'RETIRO' AND t.sucursal_id = ? AND m.fecha >= ? AND """ + " " + PagoAlmacen.ES_SQL
+                    + " AND" + SIN_CONFIRMAR)) {
+                ps.setString(1, sucursalId);
+                ps.setString(2, Tiempo.formatear(Instant.now().minus(DIAS_SIN_CONFIRMAR, ChronoUnit.DAYS)));
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();
                     return new Cuenta(saldo(c, sucursalId), enCamino(c, sucursalId), rs.getLong(1));
@@ -209,14 +223,75 @@ public class CreditoService {
         long saldo = saldo(c, sucursal.id());
         String folio = bitacora.siguienteFolio(c, AccionBitacora.ABONO_CREDITO.prefijo(), dispositivoId);
         // Confirmar el mismo pago en dos computadoras sin internet da el mismo número: en la nube queda un solo abono.
-        String id = referenciaId == null ? Ids.nuevo() : java.util.UUID.nameUUIDFromBytes(
-                ("abono:" + referenciaId).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        // Si ya se había confirmado y se quitó, éste es otro abono y lleva otro número.
+        int quitados = referenciaId == null ? 0 : contarAbonos(c, referenciaId);
+        String id = referenciaId == null ? Ids.nuevo()
+                : idFijo("abono:" + referenciaId + (quitados == 0 ? "" : ":" + quitados));
         String ahora = insertarMovimiento(c, id, folio, sucursal.id(), "ABONO", Concepto.PAGO.name(), monto, null, referenciaId,
                 nota == null || nota.isBlank() ? null : nota.strip(), quien.id());
         bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_credito", id,
                 sucursal.nombre() + ": abono de " + Dinero.formatear(monto) + ", saldo " + Dinero.saldo(saldo)
                         + " → " + Dinero.saldo(saldo - monto), folio);
         return new Abono(folio, sucursal, monto, saldo, saldo - monto, nota, Tiempo.leer(ahora), quien.nombreCompleto());
+    }
+
+    private static String idFijo(String clave) {
+        return java.util.UUID.nameUUIDFromBytes(clave.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    }
+
+    private static int contarAbonos(Connection c, String referenciaId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT COUNT(*) FROM movimientos_credito WHERE referencia_id = ? AND tipo = 'ABONO'")) {
+            ps.setString(1, referenciaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
+
+    /**
+     * Quita un abono mal anotado: no se borra, se anota un cargo por lo mismo ligado a él. La tienda vuelve a deber ese
+     * dinero y ninguna caja ni corte se mueve. Si venía de un retiro de su caja, ese pago vuelve a quedar por confirmar.
+     */
+    public String quitarAbono(String abonoId, String motivo, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "quitar abonos");
+        if (motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("Escribe por qué se quita.");
+        }
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            String sucursalId;
+            String sucursal;
+            String folioAbono;
+            long monto;
+            try (PreparedStatement ps = c.prepareStatement("SELECT k.sucursal_id, s.nombre, k.folio, k.monto_centavos, "
+                    + SE_QUITO + " FROM movimientos_credito k JOIN sucursales s ON s.id = k.sucursal_id "
+                    + "WHERE k.id = ? AND k.tipo = 'ABONO' AND k.concepto = 'PAGO'")) {
+                ps.setString(1, abonoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalArgumentException("Solo se quitan los abonos.");
+                    }
+                    if (rs.getBoolean(5)) {
+                        throw new IllegalStateException("Ese abono ya se había quitado.");
+                    }
+                    sucursalId = rs.getString(1);
+                    sucursal = rs.getString(2);
+                    folioAbono = rs.getString(3);
+                    monto = rs.getLong(4);
+                }
+            }
+            long saldo = saldo(c, sucursalId);
+            String folio = bitacora.siguienteFolio(c, AccionBitacora.ABONO_CREDITO.prefijo(), dispositivoId);
+            // Quitarlo en dos computadoras sin internet da el mismo número: en la nube se quita una sola vez.
+            String id = idFijo("quitar:" + abonoId);
+            insertarMovimiento(c, id, folio, sucursalId, "CARGO", Concepto.AJUSTE.name(), monto, null, abonoId,
+                    motivo.strip() + " · abono " + folioAbono, quien.id());
+            return bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_credito", id,
+                    sucursal + ": se quitó el abono " + folioAbono + " de " + Dinero.formatear(monto) + " (" + motivo.strip()
+                            + "), saldo " + Dinero.saldo(saldo) + " → " + Dinero.saldo(saldo + monto), folio);
+        });
     }
 
     /** Los retiros «Pago al almacén» de las tiendas que la sede aún no confirma, del más antiguo al más nuevo. */
@@ -228,11 +303,7 @@ public class CreditoService {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT m.id, t.sucursal_id, m.monto_centavos, m.fecha, u.nombre_completo
                     FROM movimientos_caja m JOIN turnos_caja t ON t.id = m.turno_id JOIN usuarios u ON u.id = m.usuario_id
-                    WHERE m.tipo = 'RETIRO' AND m.concepto = ?
-                      AND NOT EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.referencia_id = m.id)
-                      AND NOT EXISTS (SELECT 1 FROM bitacora b WHERE b.entidad_id = m.id AND b.entidad = 'movimientos_caja')
-                    ORDER BY m.fecha""")) {
-                ps.setString(1, PagoAlmacen.CONCEPTO);
+                    WHERE m.tipo = 'RETIRO' AND """ + " " + PagoAlmacen.ES_SQL + " AND" + SIN_CONFIRMAR + "ORDER BY m.fecha")) {
                 try (ResultSet rs = ps.executeQuery()) {
                     List<PagoPorConfirmar> lista = new ArrayList<>();
                     while (rs.next()) {
@@ -250,13 +321,18 @@ public class CreditoService {
 
     /** La sede recibió el dinero: baja lo que debe la tienda. Si mandó de más, lo que sobra le queda a favor. */
     public Abono confirmar(PagoPorConfirmar pago, Usuario quien) {
+        return confirmar(pago, false, quien);
+    }
+
+    /** @param aunqueNoDeba ya se revisó que es otro pago: se anota y todo le queda a favor a la tienda */
+    public Abono confirmar(PagoPorConfirmar pago, boolean aunqueNoDeba, Usuario quien) {
         Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
         return database.enTransaccion(c -> {
             exigirSinConfirmar(c, pago);
             long saldo = saldo(c, pago.sucursal().id());
             // Pagó antes de confirmar lo que viene en camino: le queda a favor y se descuenta al recibirlo.
-            if (saldo <= 0 && enCamino(c, pago.sucursal().id()) == 0) {
-                throw new IllegalStateException(pago.sucursal().nombre() + " ya no debe nada. Si este pago ya lo habías "
+            if (!aunqueNoDeba && saldo <= 0 && enCamino(c, pago.sucursal().id()) == 0) {
+                throw new YaNoDebe(pago.sucursal().nombre() + " ya no debe nada. Si este pago ya lo habías "
                         + "abonado, pulsa «Ya estaba anotado».");
             }
             return abonar(c, pago.sucursal(), pago.montoCentavos(), pago.movimientoId(),
@@ -276,12 +352,10 @@ public class CreditoService {
     }
 
     private static void exigirSinConfirmar(Connection c, PagoPorConfirmar pago) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("""
-                SELECT 1 FROM movimientos_credito WHERE referencia_id = ?1
-                UNION ALL SELECT 1 FROM bitacora WHERE entidad_id = ?1 AND entidad = 'movimientos_caja'""")) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM movimientos_caja m WHERE m.id = ? AND" + SIN_CONFIRMAR)) {
             ps.setString(1, pago.movimientoId());
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
+                if (!rs.next()) {
                     throw new IllegalStateException("Ese pago ya se había confirmado.");
                 }
             }
@@ -339,7 +413,18 @@ public class CreditoService {
         return database.con(c -> notasPendientes(movimientos(c, sucursalId), hoy));
     }
 
-    static List<NotaPendiente> notasPendientes(List<Movimiento> movimientos, LocalDate hoy) {
+    /** Los abonos que se quitaron. */
+    public static java.util.Set<String> quitados(List<Movimiento> movimientos) {
+        return movimientos.stream().filter(m -> m.esCargo() && m.concepto() == Concepto.AJUSTE)
+                .map(Movimiento::referenciaId).collect(java.util.stream.Collectors.toSet());
+    }
+
+    static List<NotaPendiente> notasPendientes(List<Movimiento> todos, LocalDate hoy) {
+        // Un abono quitado y su corrección se anulan: lo que se vuelve a deber es la nota de antes, con sus días.
+        java.util.Set<String> quitados = quitados(todos);
+        java.util.Set<String> estan = todos.stream().map(Movimiento::id).collect(java.util.stream.Collectors.toSet());
+        List<Movimiento> movimientos = todos.stream().filter(m -> !quitados.contains(m.id())
+                && !(m.esCargo() && m.concepto() == Concepto.AJUSTE && estan.contains(m.referenciaId()))).toList();
         List<Movimiento> cargos = new ArrayList<>(movimientos.stream().filter(Movimiento::esCargo).toList());
         cargos.sort((a, b) -> a.fecha().compareTo(b.fecha()));
         Map<String, long[]> abonado = new LinkedHashMap<>();

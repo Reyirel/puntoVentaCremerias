@@ -566,6 +566,9 @@ public final class GuiasPantallas {
                             p("mdi2c-cash-plus", "«Registrar abono»",
                                     "Si pagó de otra forma, como transferencia, elige la sucursal y escribe cuánto. Con «La mitad» o «Liquidar todo» se "
                                             + "llena solo."),
+                            p("mdi2c-cash-remove", "Si anotaste mal un abono",
+                                    "Pulsa «Quitar» en ese abono y di por qué: la tienda vuelve a deber ese dinero y ya lo puedes "
+                                            + "anotar bien. Quedan los dos renglones, con quién lo quitó."),
                             p("mdi2f-file-document-outline", "«Notas pendientes»",
                                     "Cada surtido sin pagar y cuántos días lleva. Lo que paga la tienda se va primero a la nota más vieja. Lo que mandaste «De contado» también sale aquí hasta que confirmes el pago."),
                             p("mdi2h-history", "Sus movimientos",

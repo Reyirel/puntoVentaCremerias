@@ -1653,7 +1653,7 @@ public class CajaController {
         ctx.sincronizador().revisarAhora();
         avisos.exito(tipo == TipoMovimiento.RETIRO ? "Retiro de " + Dinero.formatear(monto) + " registrado."
                 : "Entrada de " + Dinero.formatear(monto) + " registrada.");
-        if (tipo == TipoMovimiento.RETIRO && com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO.equals(concepto)) {
+        if (tipo == TipoMovimiento.RETIRO && com.cremerias.puntoventa.model.PagoAlmacen.es(concepto)) {
             DialogoTicket.mostrar(dialogos, avisos, "Comprobante del pago", "Mándalo con el dinero y pide que lo firmen.",
                     TicketTexto.lineasPagoAlmacen(folio, java.time.Instant.now(), ctx.nombreSucursal(turno.sucursalId()),
                             sesion.usuario().nombreCompleto(), autorizador == null || autorizador.id().equals(sesion.usuario().id())

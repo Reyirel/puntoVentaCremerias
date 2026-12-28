@@ -41,7 +41,7 @@ import java.util.Map;
 public class CreditoPagina extends Pagina {
 
     /** Movimiento con el saldo que dejó (se calcula en orden cronológico con los movimientos reales). */
-    private record Linea(CreditoService.Movimiento movimiento, long saldoDespues) {
+    private record Linea(CreditoService.Movimiento movimiento, long saldoDespues, boolean quitado) {
     }
 
     private enum Vista { MOVIMIENTOS, PENDIENTES }
@@ -137,7 +137,8 @@ public class CreditoPagina extends Pagina {
         movimientos.setClave(l -> l.movimiento().id());
         movimientos.fecha("Fecha", l -> l.movimiento().fecha(), Formatos.FECHA,
                 l -> Formatos.HORA.format(l.movimiento().fecha().atZone(java.time.ZoneId.systemDefault()))).ancho(108);
-        movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre(), l -> l.movimiento().folio()).flexible(170);
+        movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre()
+                + (l.quitado() ? " (se quitó)" : ""), l -> l.movimiento().folio()).flexible(170);
         movimientos.formato("Monto", l -> l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos(),
                 (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(116).minimo(108)
@@ -145,8 +146,7 @@ public class CreditoPagina extends Pagina {
                         : -l.movimiento().montoCentavos()))
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");
         movimientos.dinero("Saldo", Linea::saldoDespues).ancho(116).minimo(104).ayuda("Saldo que quedó después del movimiento.");
-        movimientos.dosLineas("Nota", l -> l.movimiento().nota() == null || l.movimiento().nota().isBlank()
-                ? "—" : l.movimiento().nota(), l -> "Por " + l.movimiento().usuario()).flexible(160)
+        movimientos.nodo("Nota", this::notaConQuitar).flexible(160)
                 .exportar(l -> l.movimiento().nota() == null ? "" : l.movimiento().nota());
         movimientos.texto("Registró", l -> l.movimiento().usuario()).ancho(150).oculta().siempreEnExcel();
         movimientos.setVacio(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos de crédito.",
@@ -248,10 +248,9 @@ public class CreditoPagina extends Pagina {
             VBox texto = new VBox(2, que, cuando);
             HBox.setHgrow(texto, Priority.ALWAYS);
             Button anotado = Ui.boton("Ya estaba anotado", null, "flat");
-            anotado.setOnAction(e -> a.enFondo("Listo: ese pago ya no se vuelve a abonar.",
-                    () -> a.admin().credito().descartar(p, a.usuario()), this::alMostrar));
+            anotado.setOnAction(e -> yaEstabaAnotado(p));
             Button recibido = Ui.principal("Ya lo recibí", "mdi2c-check");
-            recibido.setOnAction(e -> confirmar(p, recibido));
+            recibido.setOnAction(e -> confirmar(p, false, recibido));
             HBox fila = new HBox(12, new org.kordamp.ikonli.javafx.FontIcon("mdi2c-cash-clock"), texto, anotado, recibido);
             fila.setAlignment(Pos.CENTER_LEFT);
             fila.getStyleClass().add("panel-tabla");
@@ -260,14 +259,44 @@ public class CreditoPagina extends Pagina {
         }
     }
 
-    private void confirmar(CreditoService.PagoPorConfirmar p, Button boton) {
+    private void yaEstabaAnotado(CreditoService.PagoPorConfirmar p) {
+        a.enFondo("Listo: ese pago ya no se vuelve a abonar.", () -> a.admin().credito().descartar(p, a.usuario()),
+                this::alMostrar);
+    }
+
+    /** La tienda ya no debe y llegó otro pago: solo quien tiene el dinero sabe si es otro o el que ya se anotó. */
+    private void preguntarSiEsOtro(CreditoService.PagoPorConfirmar p) {
+        Dialogo d = new Dialogo("¿Es otro pago?", p.sucursal().nombre() + " ya no debe nada", "mdi2c-cash-clock",
+                Dialogo.Tono.ACENTO);
+        d.setPrefWidth(500);
+        d.setContenido(Ui.texto("Si te llegaron otros " + Dinero.formatear(p.montoCentavos())
+                        + ", pulsa «Es otro pago»: le quedan a favor para su próximo surtido.", "dialogo-texto"),
+                Ui.texto("Si es el mismo dinero que ya habías anotado, pulsa «Ya estaba anotado»: se quita de la lista y su "
+                        + "cuenta no cambia.", "dialogo-texto"));
+        d.agregarBoton("Regresar", null, d::cerrar, "flat");
+        d.agregarBoton("Ya estaba anotado", null, () -> {
+            d.cerrar();
+            yaEstabaAnotado(p);
+        });
+        Button otro = new Button();
+        d.agregarBoton("Es otro pago", "mdi2c-check", () -> {
+            d.cerrar();
+            confirmar(p, true, otro);
+        }, "accent");
+        d.setAlCancelar(d::cerrar);
+        a.dialogos().mostrar(d);
+    }
+
+    private void confirmar(CreditoService.PagoPorConfirmar p, boolean esOtro, Button boton) {
         boton.setDisable(true);
         try {
-            CreditoService.Abono abono = a.admin().credito().confirmar(p, a.usuario());
+            CreditoService.Abono abono = a.admin().credito().confirmar(p, esOtro, a.usuario());
             a.avisos().exito(p.sucursal().nombre() + (abono.saldoNuevo() < 0
                     ? " ya no debe nada y le quedan " + Dinero.formatear(-abono.saldoNuevo())
                     + " a favor: se descuentan de su próximo surtido."
                     : " queda debiendo " + Dinero.formatear(abono.saldoNuevo()) + "."));
+        } catch (CreditoService.YaNoDebe e) {
+            preguntarSiEsOtro(p);
         } catch (RuntimeException e) {
             a.avisos().error(AdminContexto.mensaje(e));
         }
@@ -325,7 +354,51 @@ public class CreditoPagina extends Pagina {
             acumulado += m.esCargo() ? m.montoCentavos() : -m.montoCentavos();
             saldoPorId.put(m.id(), acumulado);
         }
-        return lista.stream().map(m -> new Linea(m, saldoPorId.get(m.id()))).toList();
+        java.util.Set<String> quitados = CreditoService.quitados(lista);
+        return lista.stream().map(m -> new Linea(m, saldoPorId.get(m.id()), quitados.contains(m.id()))).toList();
+    }
+
+    private Node notaConQuitar(Linea l) {
+        String escrita = l.movimiento().nota();
+        Label nota = new Label(escrita == null || escrita.isBlank() ? "—" : escrita);
+        nota.getStyleClass().add("celda-principal");
+        Label quien = Ui.texto("Por " + l.movimiento().usuario(), "celda-secundaria");
+        quien.setWrapText(false);
+        for (Label x : List.of(nota, quien)) {
+            x.setMinWidth(0);
+            x.setTooltip(new javafx.scene.control.Tooltip(x.getText()));
+        }
+        VBox textos = new VBox(1, nota, quien);
+        textos.setAlignment(Pos.CENTER_LEFT);
+        textos.setMinWidth(0);
+        HBox.setHgrow(textos, Priority.ALWAYS);
+        Node quitar = botonQuitar(l);
+        HBox fila = quitar == null ? new HBox(textos) : new HBox(6, textos, quitar);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        return fila;
+    }
+
+    /** Solo los abonos se quitan: lo demás sale de un surtido o una devolución, y se corrige allá. */
+    private Node botonQuitar(Linea l) {
+        CreditoService.Movimiento m = l.movimiento();
+        if (m.esCargo() || m.concepto() != CreditoService.Concepto.PAGO || l.quitado()) {
+            return null;
+        }
+        Button quitar = Ui.boton("Quitar", null, "small", "flat");
+        quitar.setAccessibleText("Quitar el abono " + m.folio());
+        quitar.setTooltip(new javafx.scene.control.Tooltip("Si se anotó mal: la tienda vuelve a deber ese dinero"));
+        quitar.setMinWidth(Region.USE_PREF_SIZE);
+        String tienda = saldos.seleccionado().sucursal().nombre();
+        quitar.setOnAction(e -> com.cremerias.puntoventa.ui.componentes.DialogoTexto.motivo(a.dialogos(),
+                "Quitar el abono " + m.folio(), tienda + " vuelve a deber " + Dinero.formatear(m.montoCentavos())
+                        + ". El abono se sigue viendo en su cuenta, con quién lo quitó."
+                        + (m.referenciaId() == null ? "" : " El pago que salió de su caja vuelve a quedar por confirmar."),
+                "mdi2c-cash-remove", "¿Por qué se quita?", "Ej. Era de otra tienda", "Quitar abono",
+                List.of("Era de otra tienda", "Escribí mal la cantidad", "Estaba repetido"),
+                motivo -> a.enFondo("Abono " + m.folio() + " quitado: " + tienda + " vuelve a deber "
+                                + Dinero.formatear(m.montoCentavos()),
+                        () -> a.admin().credito().quitarAbono(m.id(), motivo, a.usuario()), this::alMostrar)));
+        return quitar;
     }
 
     private void abonar(CreditoService.Saldo s) {

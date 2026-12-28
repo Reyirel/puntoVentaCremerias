@@ -58,8 +58,10 @@ public class CajaService {
     }
 
     /** Devuelve el folio con que quedó anotado. */
-    public String registrarMovimiento(Turno turno, TipoMovimiento tipo, long monto, String concepto, Usuario usuario,
+    public String registrarMovimiento(Turno turno, TipoMovimiento tipo, long monto, String escrito, Usuario usuario,
                                     Usuario autorizador) {
+        String concepto = tipo == TipoMovimiento.RETIRO && com.cremerias.puntoventa.model.PagoAlmacen.es(escrito)
+                ? com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO : escrito;
         if (monto <= 0) {
             throw new IllegalArgumentException("El monto debe ser mayor a cero.");
         }
