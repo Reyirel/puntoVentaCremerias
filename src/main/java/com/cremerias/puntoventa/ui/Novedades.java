@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-x";
+    static final String EDICION = "2026-12-27-z";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -57,9 +57,11 @@ final class Novedades {
                 new Novedad("mdi2c-cash-clock", "La tienda debe solo lo que recibió",
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
                 new Novedad("mdi2s-scale-balance", "Quién gana",
-                        "En «Indicadores», pestaña «Quién gana»: cuánto es del almacén y cuánto de cada tienda."),
+                        "En «Indicadores», pestaña «Quién gana»: cuánto es del almacén, de cada tienda y de cada ruta."),
                 new Novedad("mdi2p-package-down", "Carga lo que ya tenías",
                         "En «Inventario del almacén», botón «Lo que ya tenía». No cuenta como compra ni como deuda."),
+                new Novedad("mdi2c-cash-check", "Lo que ya pagaste no cambia",
+                        "En «Nómina» y «Comisiones» marca lo pagado: queda fijo aunque después cambies la meta o el premio."),
                 new Novedad("mdi2t-trending-down", "Lo perdido ya baja la ganancia",
                         "Lo que falta, se daña o se pierde en el camino se descuenta en «Indicadores»."),
                 new Novedad("mdi2t-trending-up", "Si subió el costo, te avisa al surtir",

@@ -65,8 +65,8 @@ public class QueComprarService {
                     SELECT d.producto_id, SUM(COALESCE(d.cantidad_base, d.cantidad)
                        - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
                                    WHERE y.venta_detalle_id = d.id), 0))
-                    FROM venta_detalle d JOIN ventas v ON v.id = d.venta_id
-                    WHERE v.estado = 'COMPLETADA' AND v.fecha >= ? GROUP BY d.producto_id""", Tiempo.formatear(desde));
+                    FROM v_venta_detalle d
+                    WHERE d.estado = 'COMPLETADA' AND d.fecha >= ? GROUP BY d.producto_id""", Tiempo.formatear(desde));
             // Lo caducado sigue ahí, pero ya no se vende: no cuenta como que queda.
             Map<String, BigDecimal> existencias = sumas(c, """
                     SELECT m.producto_id, SUM(m.cantidad) FROM movimientos_inventario m
@@ -119,7 +119,7 @@ public class QueComprarService {
 
     /** Desde la primera venta, si el negocio lleva menos de cuatro semanas usando el sistema. */
     private static long diasConVentas(Connection c, Instant desde, Instant ahora) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT MIN(fecha) FROM ventas WHERE fecha >= ?")) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT MIN(fecha) FROM v_ventas WHERE fecha >= ?")) {
             ps.setString(1, Tiempo.formatear(desde));
             try (ResultSet rs = ps.executeQuery()) {
                 String primera = rs.next() ? rs.getString(1) : null;

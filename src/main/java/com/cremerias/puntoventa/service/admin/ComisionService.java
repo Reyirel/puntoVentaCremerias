@@ -6,6 +6,8 @@ import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
+import com.cremerias.puntoventa.repository.PagoPersonalRepository;
+import com.cremerias.puntoventa.repository.PagoPersonalRepository.Bono;
 import com.cremerias.puntoventa.repository.VentaRepository;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
@@ -145,8 +147,36 @@ public class ComisionService {
         }
     }
 
-    /** Comisión ganada por un empleado con una regla en un periodo. */
-    public record Ganada(String usuarioId, String usuario, Regla regla, String periodo, String logrado, long comisionCentavos) {
+    /**
+     * Comisión ganada por un empleado con una regla en un periodo.
+     *
+     * @param regla      nula si ya se pagó y la regla se eliminó después
+     * @param condicion  lo que pedía la regla; en una pagada, lo que pedía el día que se pagó
+     * @param pagoId     nulo si falta pagarla
+     * @param diferencia en una pagada con su regla igual, cuánto más (o menos) saldría con las ventas de hoy
+     */
+    public record Ganada(String usuarioId, String usuario, Regla regla, String nombre, String condicion, String periodo,
+                         LocalDate inicio, LocalDate fin, String logrado, long comisionCentavos, String pagoId,
+                         long diferencia) {
+
+        private static Ganada de(Venta v, Regla r, String logrado, long comision) {
+            return new Ganada(v.usuarioId(), v.usuario(), r, r.nombre(), r.descripcion(),
+                    ComisionService.periodo(r.periodo(), v.dia()), ComisionService.inicio(r.periodo(), v.dia()),
+                    ComisionService.fin(r.periodo(), v.dia()), logrado, comision, null, 0);
+        }
+
+        public boolean pagada() {
+            return pagoId != null;
+        }
+
+        /** Falta pagarla y su periodo ya terminó: mientras corre, puede cambiar. */
+        public boolean porPagar(LocalDate hoy) {
+            return pagoId == null && fin.isBefore(hoy);
+        }
+
+        private boolean mismoPeriodo(Bono b) {
+            return inicio.equals(b.inicio()) && fin.equals(b.fin());
+        }
     }
 
     /** Lo que dejó y lo que se le pagó a una persona en un mes. */
@@ -170,6 +200,7 @@ public class ComisionService {
     private final Database database;
     private final String dispositivoId;
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    private final PagoPersonalRepository pagos = new PagoPersonalRepository();
 
     public ComisionService(Database database, String dispositivoId) {
         this.database = database;
@@ -414,10 +445,108 @@ public class ComisionService {
                 .sorted(java.util.Comparator.comparingLong(Pago::ganancia).reversed()).toList();
     }
 
-    /** Comisiones ganadas entre dos fechas (inclusive), por empleado, regla y periodo. */
+    /**
+     * Comisiones ganadas entre dos fechas (inclusive), por empleado, regla y periodo. Lo que ya se pagó sale con lo que
+     * se pagó, aunque después haya cambiado la regla o el cliente haya regresado algo.
+     */
     public List<Ganada> calcular(LocalDate desde, LocalDate hasta) {
         List<Regla> reglas = reglas().stream().filter(Regla::activo).toList();
-        LocalDate hoy = Tiempo.leer(Tiempo.ahora()).atZone(ZoneId.systemDefault()).toLocalDate();
+        List<Ganada> deHoy = conVentas(reglas, desde, hasta);
+        LocalDate antes = deHoy.stream().map(Ganada::inicio).min(LocalDate::compareTo).filter(d -> d.isBefore(desde)).orElse(desde);
+        LocalDate despues = deHoy.stream().map(Ganada::fin).max(LocalDate::compareTo).filter(h -> h.isAfter(hasta)).orElse(hasta);
+        List<Bono> bonos = database.con(c -> pagos.bonos(c, antes, despues));
+        List<Ganada> lista = new ArrayList<>();
+        Map<String, Long> saldria = new java.util.HashMap<>(); // pago → lo que saldría hoy
+        for (Ganada g : deHoy) {
+            List<Bono> suyos = bonos.stream().filter(b -> g.regla().id().equals(b.reglaId())
+                    && g.usuarioId().equals(b.usuarioId()) && !b.fin().isBefore(g.inicio()) && !b.inicio().isAfter(g.fin())).toList();
+            // Si la regla pasó de semanal a mensual, las semanas ya pagadas se restan: no se pagan otra vez.
+            long enOtrasFechas = suyos.stream().filter(b -> !g.mismoPeriodo(b)).mapToLong(Bono::importe).sum();
+            long queda = Math.max(0, g.comisionCentavos() - enOtrasFechas);
+            java.util.Optional<Bono> pagado = suyos.stream().filter(g::mismoPeriodo).findFirst();
+            if (pagado.isPresent()) {
+                saldria.put(pagado.get().id(), queda);
+            } else if (queda > 0) {
+                lista.add(new Ganada(g.usuarioId(), g.usuario(), g.regla(), g.nombre(), g.condicion(), g.periodo(), g.inicio(),
+                        g.fin(), g.logrado(), queda, null, 0));
+            }
+        }
+        for (Bono b : bonos) {
+            if (b.fin().isBefore(desde) || b.fin().isAfter(hasta)) {
+                continue;
+            }
+            Regla r = reglas.stream().filter(x -> x.id().equals(b.reglaId())).findFirst().orElse(null);
+            boolean igual = r != null && r.descripcion().equals(b.condicion())
+                    && (r.usuarioId() == null || r.usuarioId().equals(b.usuarioId()))
+                    && inicio(r.periodo(), b.fin()).equals(b.inicio()) && fin(r.periodo(), b.inicio()).equals(b.fin());
+            lista.add(new Ganada(b.usuarioId(), b.usuario(), r, b.concepto(), b.condicion(), b.periodo(), b.inicio(), b.fin(),
+                    b.logrado(), b.importe(), b.id(), igual ? saldria.getOrDefault(b.id(), 0L) - b.importe() : 0));
+        }
+        return lista;
+    }
+
+    /** Marca pagados esos bonos: se quedan en ese importe pase lo que pase después con la regla. */
+    public String pagar(List<Ganada> ganadas, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "marcar bonos como pagados");
+        if (ganadas.isEmpty()) {
+            throw new IllegalArgumentException("No hay comisiones por pagar.");
+        }
+        LocalDate desde = ganadas.stream().map(Ganada::inicio).min(LocalDate::compareTo).orElseThrow();
+        LocalDate hasta = ganadas.stream().map(Ganada::fin).max(LocalDate::compareTo).orElseThrow();
+        LocalDate hoy = hoy();
+        // Se vuelve a calcular: mientras la pantalla estaba abierta pudo entrar una venta o pagarse en otro lado.
+        List<Ganada> actuales = calcular(desde, hasta);
+        for (Ganada g : ganadas) {
+            if (!g.porPagar(hoy)) {
+                throw new IllegalStateException("«" + g.nombre() + "» de " + g.usuario() + (g.pagada() ? " ya está pagada."
+                        : " todavía va corriendo: se paga cuando termine."));
+            }
+            if (actuales.stream().noneMatch(x -> !x.pagada() && x.regla().id().equals(g.regla().id())
+                    && x.usuarioId().equals(g.usuarioId()) && x.inicio().equals(g.inicio()) && x.fin().equals(g.fin())
+                    && x.comisionCentavos() == g.comisionCentavos())) {
+                throw new IllegalStateException("La comisión de " + g.usuario()
+                        + " cambió mientras la veías. Vuelve a abrir la lista y revísala.");
+            }
+        }
+        return database.enTransaccion(c -> {
+            String folio = null;
+            for (Ganada g : ganadas) {
+                pagos.pagarBono(c, g.usuarioId(), g.regla().id(), g.nombre(), g.condicion(), g.periodo(), g.inicio(), g.fin(),
+                        g.logrado(), g.comisionCentavos(), quien.id());
+                folio = bitacora.registrar(c, AccionBitacora.PAGO_MARCADO, quien, dispositivoId, "pagos_personal",
+                        g.usuarioId(), g.usuario() + ", " + g.nombre() + ", " + g.periodo() + ": "
+                                + Dinero.formatear(g.comisionCentavos()));
+            }
+            return folio;
+        });
+    }
+
+    /** Se marcaron por error: vuelven a calcularse con la regla y las ventas de hoy. Queda en el historial. */
+    public String quitarPagado(List<Ganada> ganadas, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "quitar lo pagado");
+        return database.enTransaccion(c -> {
+            String folio = null;
+            for (Bono b : pagos.bonos(c, ganadas.stream().map(Ganada::inicio).min(LocalDate::compareTo).orElseThrow(),
+                    ganadas.stream().map(Ganada::fin).max(LocalDate::compareTo).orElseThrow())) {
+                if (ganadas.stream().anyMatch(g -> g.usuarioId().equals(b.usuarioId()) && g.mismoPeriodo(b)
+                        && (g.pagada() ? g.pagoId().equals(b.id()) : g.regla().id().equals(b.reglaId())))
+                        && pagos.quitarBono(c, b.id())) {
+                    folio = bitacora.registrar(c, AccionBitacora.PAGO_QUITADO, quien, dispositivoId, "pagos_personal",
+                            b.usuarioId(), b.usuario() + ", " + b.concepto() + ", " + b.periodo() + ": "
+                                    + Dinero.formatear(b.importe()));
+                }
+            }
+            return folio;
+        });
+    }
+
+    private static LocalDate hoy() {
+        return Tiempo.leer(Tiempo.ahora()).atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    /** Lo que sale con las ventas y las reglas de hoy, sin ver qué se pagó. */
+    private List<Ganada> conVentas(List<Regla> reglas, LocalDate desde, LocalDate hasta) {
+        LocalDate hoy = hoy();
         LocalDate inicio = reglas.stream().map(r -> inicio(r.periodo(), desde)).min(LocalDate::compareTo).orElse(desde);
         List<Venta> ventas = ventas(inicio, hasta, reglas.stream().anyMatch(r -> r.tipo() == Tipo.POR_GANANCIA));
         List<Ganada> ganadas = new ArrayList<>();
@@ -440,13 +569,12 @@ public class ComisionService {
             for (Map<String, List<Venta>> porPeriodo : grupos.values()) {
                 for (Map.Entry<String, List<Venta>> e : porPeriodo.entrySet()) {
                     List<Venta> lista = e.getValue();
-                    String usuario = lista.getFirst().usuario();
+                    Venta una = lista.getFirst();
                     switch (regla.tipo()) {
                         case META_TOTAL -> {
                             long total = lista.stream().mapToLong(Venta::total).sum();
                             if (total >= regla.importeMetaCentavos()) {
-                                ganadas.add(new Ganada(lista.getFirst().usuarioId(), usuario, regla, e.getKey(), Dinero.formatear(total),
-                                        regla.comisionCentavos()));
+                                ganadas.add(Ganada.de(una, regla, Dinero.formatear(total), regla.comisionCentavos()));
                             }
                         }
                         case POR_GANANCIA -> {
@@ -456,8 +584,7 @@ public class ComisionService {
                             long comision = BigDecimal.valueOf(ganancia).multiply(regla.porcentaje())
                                     .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValue();
                             if (comision > 0) {
-                                ganadas.add(new Ganada(lista.getFirst().usuarioId(), usuario, regla, e.getKey(),
-                                        "Ganancia " + Dinero.formatear(ganancia), comision));
+                                ganadas.add(Ganada.de(una, regla, "Ganancia " + Dinero.formatear(ganancia), comision));
                             }
                         }
                         case META_CANTIDAD, POR_CANTIDAD -> {
@@ -472,7 +599,7 @@ public class ComisionService {
                                     ? (cantidad.compareTo(regla.cantidadMeta()) >= 0 ? 1 : 0)
                                     : cantidad.divide(regla.cantidadMeta(), 0, RoundingMode.DOWN).longValue();
                             if (veces > 0) {
-                                ganadas.add(new Ganada(lista.getFirst().usuarioId(), usuario, regla, e.getKey(), regla.medida() == Medida.GRAMOS
+                                ganadas.add(Ganada.de(una, regla, regla.medida() == Medida.GRAMOS
                                         ? Masa.formatear(cantidad) : Cantidades.formatear(regla.unidad(), cantidad),
                                         veces * regla.comisionCentavos()));
                             }

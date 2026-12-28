@@ -14,7 +14,8 @@ final class TablasNube {
     static final List<String> ORDEN = List.of(
             "sucursales", "dispositivo", "usuarios", "usuarios_credenciales", "categorias", "productos",
             "presentaciones", "reglas_precio", "escalas_precio", "proveedores", "lotes", "lote_precios",
-            "turnos_caja", "movimientos_caja", "ventas", "venta_detalle", "venta_pagos", "movimientos_inventario",
+            "turnos_caja", "movimientos_caja", "ventas", "venta_detalle", "venta_pagos", "ruta_ventas",
+            "ruta_venta_detalle", "movimientos_inventario",
             "surtidos", "surtido_detalle", "movimientos_credito", "mermas", "compras", "compra_detalle",
             "devoluciones_proveedor", "devolucion_proveedor_detalle", "ajustes_inventario", "transformaciones",
             "devoluciones_venta", "devolucion_venta_detalle", "devoluciones_sucursal", "devolucion_sucursal_detalle",
@@ -22,7 +23,7 @@ final class TablasNube {
             "surtido_encargados", "sobrantes_surtido", "fotos_surtido",
             "caducidades_lote", "claves_sat", "componentes_paquete", "paquetes_armados",
             "limites_sucursal", "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia",
-            "metas_sucursal", "cargas_combustible", "gastos", "nomina_semanal", "horarios", "bloqueos_acceso", "configuracion_general",
+            "metas_sucursal", "cargas_combustible", "gastos", "nomina_semanal", "pagos_personal", "horarios", "bloqueos_acceso", "configuracion_general",
             "alertas_sucursal", "bitacora", "sesiones", "bitacora_accesos");
 
     /**
@@ -31,7 +32,7 @@ final class TablasNube {
      */
     static final java.util.Set<String> QUIZA_NO_ESTAN = java.util.Set.of("comisiones_ganancia", "surtido_encargados",
             "sobrantes_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "paquetes_armados",
-            "cargas_combustible");
+            "cargas_combustible", "pagos_personal", "ruta_ventas", "ruta_venta_detalle");
 
     /**
      * Suben pero no bajan: pesan mucho para tenerlas en todas las cajas y se piden al abrirlas. Llegan a la nube en la

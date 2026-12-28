@@ -7,6 +7,7 @@ import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.NominaRepository;
+import com.cremerias.puntoventa.repository.PagoPersonalRepository;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.EnPalabras;
 
@@ -21,7 +22,7 @@ import java.util.Optional;
 /**
  * Salario y comida de cada empleado por semana (lunes de inicio). Una sola captura por
  * sucursal/empleado/semana: volver a capturarla corrige la anterior (no hay baja, igual que la
- * meta mensual). Solo el administrador; se valida aquí, no solo en la UI.
+ * meta mensual). Una semana pagada ya no se cambia, salvo que primero se le quite lo pagado. Solo el administrador; se valida aquí, no solo en la UI.
  */
 public class NominaService {
 
@@ -35,6 +36,7 @@ public class NominaService {
     private final String dispositivoId;
     private final NominaRepository nomina = new NominaRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    private final PagoPersonalRepository pagos = new PagoPersonalRepository();
 
     public NominaService(Database database, String dispositivoId) {
         this.database = database;
@@ -87,11 +89,63 @@ public class NominaService {
                     + " en una semana: revisa que no sobre un cero.");
         }
         return database.enTransaccion(c -> {
-            boolean existia = nomina.buscar(c, sucursalId, usuarioId, semanaInicio).isPresent();
+            Optional<Nomina> antes = nomina.buscar(c, sucursalId, usuarioId, semanaInicio);
+            if (antes.isPresent() && antes.get().pagada()) {
+                throw new IllegalStateException("La semana de " + antes.get().usuario()
+                        + " ya está pagada. Para corregirla, primero quítale lo pagado.");
+            }
+            boolean existia = antes.isPresent();
             nomina.guardar(c, sucursalId, usuarioId, semanaInicio, salarioCentavos, comidaCentavos);
             return bitacora.registrar(c, existia ? AccionBitacora.NOMINA_EDITADA : AccionBitacora.NOMINA_CAPTURADA,
                     quien, dispositivoId, "nomina_semanal", sucursalId, nombre(c, usuarioId) + "semana del " + EnPalabras.fecha(semanaInicio) + ": "
                             + Dinero.formatear(salarioCentavos + comidaCentavos));
+        });
+    }
+
+    /** Marca pagadas esas semanas: desde ahí su sueldo ya no cambia. Las que ya lo estaban se quedan como estaban. */
+    public String pagar(Usuario quien, List<Nomina> semanas) {
+        validarAdmin(quien);
+        LocalDate hoy = LocalDate.now();
+        return database.enTransaccion(c -> {
+            String folio = null;
+            for (Nomina n : semanas) {
+                Nomina actual = nomina.buscar(c, n.sucursalId(), n.usuarioId(), n.semanaInicio()).orElseThrow(() ->
+                        new IllegalStateException("Ya no está capturada la semana de " + n.usuario() + "."));
+                if (actual.pagada()) {
+                    continue;
+                }
+                if (actual.total() != n.total()) {
+                    throw new IllegalStateException("El sueldo de " + n.usuario()
+                            + " cambió mientras lo veías. Revísalo y vuelve a marcarlo.");
+                }
+                if (actual.total() <= 0) {
+                    throw new IllegalArgumentException("La semana de " + n.usuario() + " está en cero: no hay nada que pagar.");
+                }
+                if (n.semanaInicio().isAfter(hoy)) {
+                    throw new IllegalArgumentException("Esa semana todavía no empieza.");
+                }
+                String semana = "Semana del " + EnPalabras.fecha(n.semanaInicio());
+                pagos.pagarSueldo(c, n.sucursalId(), n.usuarioId(), n.semanaInicio(), semana, actual.total(), quien.id());
+                folio = bitacora.registrar(c, AccionBitacora.PAGO_MARCADO, quien, dispositivoId, "pagos_personal",
+                        n.sucursalId(), n.usuario() + ", sueldo, " + semana.toLowerCase(java.util.Locale.ROOT) + ": "
+                                + Dinero.formatear(actual.total()));
+            }
+            return folio;
+        });
+    }
+
+    /** Se marcó por error o hay que corregirla: vuelve a estar por pagar. Queda en el historial. */
+    public String quitarPagado(Usuario quien, List<Nomina> semanas) {
+        validarAdmin(quien);
+        return database.enTransaccion(c -> {
+            String folio = null;
+            for (Nomina n : semanas) {
+                if (pagos.quitarSueldo(c, n.sucursalId(), n.usuarioId(), n.semanaInicio())) {
+                    folio = bitacora.registrar(c, AccionBitacora.PAGO_QUITADO, quien, dispositivoId, "pagos_personal",
+                            n.sucursalId(), n.usuario() + ", sueldo, semana del " + EnPalabras.fecha(n.semanaInicio()));
+                }
+            }
+            return folio;
         });
     }
 

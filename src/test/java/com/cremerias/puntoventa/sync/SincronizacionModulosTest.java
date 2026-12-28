@@ -455,6 +455,99 @@ class SincronizacionModulosTest {
         assertTrue(a.admin.caducidades().listar(a.administrador).stream().allMatch(e -> e.caduca() == null));
     }
 
+    /** Lo que vende un chofer se captura en su teléfono y solo está en la nube: aquí baja y cuenta en los reportes. */
+    @Test
+    void loQueVendenLosChoferesCuentaEnLaGanancia() throws Exception {
+        Caja a = new Caja("sede");
+        String producto = a.admin.productos().listar().getFirst().id();
+        String ruta = java.util.UUID.randomUUID().toString();
+        String lote = java.util.UUID.randomUUID().toString();
+        String venta = java.util.UUID.randomUUID().toString();
+        String ahora = com.cremerias.puntoventa.util.Tiempo.ahora();
+        a.db.con(c -> {
+            var s = c.createStatement();
+            s.executeUpdate("INSERT INTO sucursales (id, codigo, nombre, activo, es_almacen, tipo, creado_en, actualizado_en)"
+                    + " VALUES ('" + ruta + "', 'R1', 'Ruta Uno', 1, 0, 'RUTA', '" + ahora + "', '" + ahora + "')");
+            s.executeUpdate("INSERT INTO lotes (id, producto_id, sucursal_id, origen, cantidad_inicial, costo_unitario_centavos,"
+                    + " fecha_ingreso, creado_en) VALUES ('" + lote + "', '" + producto + "', '" + ruta + "', 'SURTIDO', 2, 1000, '"
+                    + ahora + "', '" + ahora + "')");
+            // Vendió 3 y su carga decía 2: lo que sobra viene sin lote.
+            for (String[] m : new String[][]{{"'" + lote + "'", "-2"}, {"NULL", "-1"}}) {
+                s.executeUpdate("INSERT INTO movimientos_inventario (id, producto_id, sucursal_id, lote_id, tipo, cantidad,"
+                        + " referencia_id, fecha) VALUES ('" + java.util.UUID.randomUUID() + "', '" + producto + "', '" + ruta
+                        + "', " + m[0] + ", 'VENTA', " + m[1] + ", '" + venta + "', '" + ahora + "')");
+            }
+            return null;
+        });
+        assertTrue(a.admin.sucursales().queVenden(true).stream().noneMatch(s -> s.id().equals(ruta)), "todavía no vende");
+        enLaNube("ruta_ventas", "{\"id\":\"" + venta + "\",\"folio\":\"R-1\",\"jornada_id\":\"x\",\"sucursal_id\":\"" + ruta
+                + "\",\"fecha\":\"" + ahora + "\",\"total_centavos\":5000,\"estado\":\"COMPLETADA\"}");
+        enLaNube("ruta_venta_detalle", "{\"id\":\"" + java.util.UUID.randomUUID() + "\",\"venta_id\":\"" + venta
+                + "\",\"producto_id\":\"" + producto + "\",\"cantidad\":3,\"cantidad_base\":3,\"importe_centavos\":5000}");
+        a.sincronizar();
+
+        var r = a.admin.reportes().quienGana(a.administrador, java.time.YearMonth.now()).stream()
+                .filter(x -> x.sucursal().id().equals(ruta)).findFirst().orElseThrow();
+        assertEquals(5000, r.venta());
+        assertEquals(2000, r.ganancia());
+        var antes = a.admin.reportes().comparar(a.administrador, java.time.YearMonth.now(),
+                com.cremerias.puntoventa.service.admin.ReportesService.Contra.MES_PASADO, java.time.LocalDateTime.now().plusMinutes(1))
+                .stream().filter(x -> x.sucursal().id().equals(ruta)).findFirst().orElseThrow();
+        assertEquals(5000, antes.ahora());
+        assertTrue(antes.gramosAhora().signum() >= 0);
+        assertTrue(a.admin.reportes().cierreDelMes(a.administrador, java.time.LocalDate.now()).stream()
+                .anyMatch(x -> x.sucursal().id().equals(ruta)));
+        assertTrue(new com.cremerias.puntoventa.service.admin.QueComprarService(a.db).sugerencias(100_000).stream().anyMatch(x -> x.producto().id().equals(producto)),
+                "lo que vende el chofer también se vuelve a pedir");
+        assertEquals(0, a.contar("SELECT COUNT(*) FROM sync_outbox WHERE tabla LIKE 'ruta_%'"), "nunca se sube desde la caja");
+
+        // La sede la cancela: deja de contar.
+        enLaNube("ruta_ventas", "{\"id\":\"" + venta + "\",\"folio\":\"R-1\",\"sucursal_id\":\"" + ruta + "\",\"fecha\":\""
+                + ahora + "\",\"total_centavos\":5000,\"estado\":\"CANCELADA\"}");
+        a.sincronizar();
+        r = a.admin.reportes().quienGana(a.administrador, java.time.YearMonth.now()).stream()
+                .filter(x -> x.sucursal().id().equals(ruta)).findFirst().orElseThrow();
+        assertEquals(0, r.venta());
+        assertEquals(0, r.ganancia());
+    }
+
+    @Test
+    void loPagadoEnUnaComputadoraNoSeCambiaEnLaOtra() throws Exception {
+        Caja a = new Caja("uno");
+        a.sincronizar();
+        Caja b = new Caja("dos");
+        b.sincronizar();
+        java.time.LocalDate lunes = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters
+                .previousOrSame(java.time.DayOfWeek.MONDAY));
+        String empleado = a.admin.usuarios().listar().stream().map(f -> f.usuario())
+                .filter(u -> u.rol() == com.cremerias.puntoventa.model.Rol.CAJERO).findFirst().orElseThrow().id();
+        String tienda = a.admin.sucursales().tiendas().getFirst().id();
+        a.admin.nomina().guardar(a.administrador, tienda, empleado, lunes, 200000, 0);
+        a.sincronizar();
+        b.sincronizar();
+        var enB = b.admin.nomina().capturada(b.administrador, tienda, empleado, lunes).orElseThrow();
+        a.admin.nomina().pagar(a.administrador, List.of(enB));
+        b.admin.nomina().pagar(b.administrador, List.of(enB)); // las dos a la vez, antes de enterarse
+        a.sincronizar();
+        b.sincronizar();
+        a.sincronizar();
+        assertEquals(1, a.contar("SELECT COUNT(*) FROM pagos_personal"));
+        assertEquals(1, b.contar("SELECT COUNT(*) FROM pagos_personal"));
+        assertThrows(IllegalStateException.class, () -> b.admin.nomina().guardar(b.administrador, tienda, empleado, lunes, 1, 0));
+        a.admin.nomina().quitarPagado(a.administrador, List.of(enB));
+        a.sincronizar();
+        b.sincronizar();
+        b.admin.nomina().guardar(b.administrador, tienda, empleado, lunes, 150000, 0);
+    }
+
+    private void enLaNube(String tabla, String fila) throws Exception {
+        ObjectNode cambio = JSON.createObjectNode().put("tabla", tabla);
+        cambio.set("fila", JSON.readTree(fila));
+        ObjectNode parametros = JSON.createObjectNode();
+        parametros.putArray("p_cambios").add(cambio);
+        nube.rpc("subir_cambios", parametros);
+    }
+
     /**
      * Nube en memoria con el comportamiento de {@code subir_cambios} y {@code bajar_cambios}: por llave,
      * solo alta en las tablas sin permiso de cambio, {@code sincronizado_en} lo pone la nube.
@@ -467,7 +560,8 @@ class SincronizacionModulosTest {
                 "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia", "metas_sucursal", "horarios", "bloqueos_acceso",
                 "configuracion_general", "alertas_sucursal", "gastos", "nomina_semanal", "reglas_precio",
                 "escalas_precio", "proveedores", "devoluciones_venta", "surtido_encargados", "sobrantes_surtido",
-                "fotos_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "cargas_combustible");
+                "fotos_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "cargas_combustible",
+                "ruta_ventas", "pagos_personal");
 
         private final Map<String, LinkedHashMap<String, ObjectNode>> tablas = new HashMap<>();
         private Instant reloj = Instant.now().minusSeconds(3600);

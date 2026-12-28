@@ -39,12 +39,12 @@ public class QuienGanaPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        VBox pagina = Ui.pagina("Quién gana", "Cuánto de la ganancia es del almacén y cuánto de cada tienda, antes de gastos "
+        VBox pagina = Ui.pagina("Quién gana", "Cuánto de la ganancia es del almacén y cuánto de cada tienda y ruta, antes de gastos "
                 + "y sueldos. Lo que se perdió ya está descontado.");
         ResumenMetricas resumen = new ResumenMetricas();
         juntos = resumen.agregar("Ganancia total").principal();
         almacen = resumen.agregar("Es del almacén");
-        tiendas = resumen.agregar("Es de las tiendas");
+        tiendas = resumen.agregar("Es de tiendas y rutas");
 
         mes = new ComboBox<>(FXCollections.observableArrayList(
                 IntStream.rangeClosed(0, 11).mapToObj(i -> YearMonth.now().minusMonths(i)).toList()));
@@ -59,7 +59,7 @@ public class QuienGanaPagina extends Pagina {
         tabla.setClave(r -> r.sucursal().id());
         tabla.texto("Sucursal", r -> r.sucursal().nombre()).flexible(170);
         tabla.dinero("Vendió", Reparto::venta).ancho(140);
-        tabla.dinero("Ganó la tienda", Reparto::tienda).ancho(150)
+        tabla.dinero("Ganó la sucursal", Reparto::tienda).ancho(150)
                 .ayuda("Lo vendido menos lo que le cobró el almacén y lo que se le perdió.");
         tabla.dinero("Ganó el almacén", Reparto::almacen).ancho(156)
                 .ayuda("Lo que le cobró a la tienda menos lo que le costó, de lo que ya se vendió.");

@@ -57,6 +57,7 @@ public class ComisionesPagina extends Pagina {
     private BarraHerramientas barraReglas;
     private TablaDatos<ComisionService.Regla> reglas;
     private TablaDatos<ComisionService.Ganada> ganadas;
+    private Button pagarTodo;
     private DatePicker desde;
     private DatePicker hasta;
     private ResumenMetricas totales;
@@ -129,13 +130,27 @@ public class ComisionesPagina extends Pagina {
         HBox periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
         periodo.setAlignment(Pos.CENTER_LEFT);
         barraGanadas.agregar(periodo);
+        pagarTodo = Ui.boton("Marcar todo pagado", "mdi2c-cash-check");
+        pagarTodo.setTooltip(new javafx.scene.control.Tooltip(
+                "Las que ya terminaron y faltan de pagar en estas fechas. Lo pagado ya no cambia."));
+        pagarTodo.setOnAction(e -> pagar(ganadas.datos().stream().filter(g -> g.porPagar(LocalDate.now())).toList()));
+        pagarTodo.setDisable(true);
+        barraGanadas.agregar(pagarTodo);
         ganadas = new TablaDatos<>(Diseno.Densidad.NORMAL);
-        ganadas.texto("Empleado", ComisionService.Ganada::usuario).ancho(220);
-        ganadas.dosLineas("Comisión", g -> g.regla().nombre(), g -> g.regla().descripcion()).flexible(260);
-        ganadas.texto("Periodo", ComisionService.Ganada::periodo).ancho(200)
+        ganadas.texto("Empleado", ComisionService.Ganada::usuario).ancho(170);
+        ganadas.dosLineas("Comisión", ComisionService.Ganada::nombre, ComisionService.Ganada::condicion).flexible(200);
+        ganadas.texto("Periodo", ComisionService.Ganada::periodo).ancho(190)
                 .ayuda("Una semana partida entre dos meses se paga completa en el mes en que termina.");
-        ganadas.texto("Logrado", ComisionService.Ganada::logrado).ancho(150);
-        ganadas.dinero("Comisión", ComisionService.Ganada::comisionCentavos).ancho(130).clase("columna-fuerte");
+        ganadas.texto("Logrado", ComisionService.Ganada::logrado).ancho(110);
+        ganadas.dinero("Comisión", ComisionService.Ganada::comisionCentavos).ancho(120).clase("columna-fuerte");
+        ganadas.dosLineas("Estado", g -> g.pagada() ? "Pagada" : g.porPagar(LocalDate.now()) ? "Por pagar" : "En curso",
+                ComisionesPagina::diferencia).ancho(170).minimo(170)
+                .ayuda("Lo pagado ya no cambia. Si después entró una venta o regresaron algo, aquí dice cuánto cambiaría.");
+        ganadas.acciones(
+                Accion.<ComisionService.Ganada>boton("mdi2c-cash-check", "Ya pagué", g -> pagar(List.of(g)))
+                        .si(g -> g.porPagar(LocalDate.now())),
+                Accion.<ComisionService.Ganada>boton("mdi2u-undo", "Quitar pagado", this::quitarPagado)
+                        .si(ComisionService.Ganada::pagada));
         ganadas.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "Todavía no hay comisiones que mostrar.",
                 "Se calcula con las ventas registradas de cada empleado."));
         ganadas.setDatos(List.of());
@@ -199,14 +214,37 @@ public class ComisionesPagina extends Pagina {
             }
             totales.limpiar();
             if (!porEmpleado.isEmpty()) {
-                long total = porEmpleado.values().stream().mapToLong(Long::longValue).sum();
-                totales.agregar("Total a pagar").principal().setValor(Dinero.formatear(total))
-                        .setContexto(Formatos.periodo(d, h));
-                porEmpleado.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(4)
+                LocalDate hoy = LocalDate.now();
+                totales.agregar("Falta pagar").principal().setValor(sumar(lista, g -> g.porPagar(hoy)));
+                totales.agregar("Ya pagado").setValor(sumar(lista, ComisionService.Ganada::pagada));
+                porEmpleado.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(2)
                         .forEach(e -> totales.agregar(e.getKey()).setValor(Dinero.formatear(e.getValue())));
             }
             totales.setVisible(!porEmpleado.isEmpty());
+            pagarTodo.setDisable(lista.stream().noneMatch(g -> g.porPagar(LocalDate.now())));
         }, e -> ganadas.error("No se pudieron calcular las comisiones.", AdminContexto.mensaje(e), this::calcular));
+    }
+
+    private static String sumar(List<ComisionService.Ganada> lista, java.util.function.Predicate<ComisionService.Ganada> cuales) {
+        return Dinero.formatear(lista.stream().filter(cuales).mapToLong(ComisionService.Ganada::comisionCentavos).sum());
+    }
+
+    /** Lo pagado no se mueve, pero quien paga debe saber si hoy saldría otra cantidad. */
+    private static String diferencia(ComisionService.Ganada g) {
+        return g.diferencia() == 0 ? null
+                : "Hoy serían " + Dinero.formatear(Math.abs(g.diferencia())) + (g.diferencia() > 0 ? " más" : " menos");
+    }
+
+    private void pagar(List<ComisionService.Ganada> lista) {
+        String que = lista.size() == 1 ? lista.getFirst().usuario() : Texto.plural(lista.size(), "comisión", "comisiones");
+        a.enFondoConDeshacer("Pagado: " + que + ", " + sumar(lista, g -> true),
+                () -> a.admin().comisiones().pagar(lista, a.usuario()), this::calcular,
+                "Vuelve a estar por pagar: " + que, () -> a.admin().comisiones().quitarPagado(lista, a.usuario()));
+    }
+
+    private void quitarPagado(ComisionService.Ganada g) {
+        a.enFondo("Vuelve a estar por pagar: " + g.usuario(),
+                () -> a.admin().comisiones().quitarPagado(List.of(g), a.usuario()), this::calcular);
     }
 
     /** Sin preguntar: el aviso trae «Deshacer» y queda en el historial. */

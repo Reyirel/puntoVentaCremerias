@@ -62,7 +62,9 @@ public class Migraciones {
             "V28__combustible_por_camion.sql",
             "V29__bajada_en_espera.sql",
             "V30__gramos_vendidos.sql",
-            "V31__version_en_la_nube.sql"
+            "V31__version_en_la_nube.sql",
+            "V32__ventas_de_ruta.sql",
+            "V33__pagos_al_personal.sql"
     );
 
     /**

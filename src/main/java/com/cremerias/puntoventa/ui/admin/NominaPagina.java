@@ -12,6 +12,7 @@ import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
+import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
@@ -44,8 +45,10 @@ public class NominaPagina extends Pagina {
     private ComboBox<YearMonth> mes;
     private Button capturar;
     private Button semanaCompleta;
+    private Button pagarTodo;
     private TablaDatos<Nomina> tabla;
     private ResumenMetricas.Metrica metricaTotal;
+    private ResumenMetricas.Metrica metricaFalta;
     private ResumenMetricas.Metrica metricaSalario;
     private ResumenMetricas.Metrica metricaComida;
 
@@ -78,6 +81,7 @@ public class NominaPagina extends Pagina {
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total del mes").principal();
+        metricaFalta = resumen.agregar("Falta pagar");
         metricaSalario = resumen.agregar("Salarios");
         metricaComida = resumen.agregar("Comida");
 
@@ -98,6 +102,11 @@ public class NominaPagina extends Pagina {
         barra.agregar(mes);
         barra.buscador("Buscar empleado");
         barra.setAlCambiar(this::filtrar);
+        pagarTodo = Ui.boton("Marcar todo pagado", "mdi2c-cash-check");
+        pagarTodo.setTooltip(new javafx.scene.control.Tooltip("Las semanas por pagar que ves en la lista. Lo pagado ya no se puede cambiar."));
+        pagarTodo.setOnAction(e -> pagar(porPagar()));
+        pagarTodo.setDisable(true);
+        barra.agregar(pagarTodo);
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(n -> n.usuarioId() + "/" + n.semanaInicio());
@@ -106,12 +115,22 @@ public class NominaPagina extends Pagina {
         tabla.dinero("Salario", Nomina::salarioCentavos).ancho(130);
         tabla.dinero("Comida", Nomina::comidaCentavos).ancho(130);
         tabla.dinero("Total", Nomina::total).ancho(130).clase("columna-fuerte");
-        tabla.acciones(Accion.<Nomina>boton("mdi2p-pencil-outline", "Editar", this::formulario));
+        tabla.etiqueta("Estado", n -> n.pagada() ? 1 : 0, v -> v == 1 ? "Pagada" : "Por pagar",
+                v -> v == 1 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.AVISO).ancho(116);
+        tabla.acciones(Accion.<Nomina>boton("mdi2c-cash-check", "Ya pagué", n -> pagar(List.of(n))).si(n -> !n.pagada()),
+                Accion.<Nomina>boton("mdi2p-pencil-outline", "Editar", this::formulario).si(n -> !n.pagada()),
+                Accion.<Nomina>boton("mdi2u-undo", "Quitar pagado", this::quitarPagado).si(Nomina::pagada));
         tabla.setVacio(new EstadoVacio("mdi2a-account-cash-outline", "No hay nómina capturada en este mes.",
                 "Captura el salario y la comida de todos los empleados de la semana, en una sola pantalla.")
                 .accion("Capturar la semana", "mdi2t-table-edit", this::semanaCompleta));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos a ese empleado en la nómina del mes.", barra::limpiar));
-        tabla.setAlActivar(this::formulario);
+        tabla.setAlActivar(n -> {
+            if (n.pagada()) {
+                a.avisos().info("Esa semana ya está pagada. Para corregirla, primero usa «Quitar pagado».");
+            } else {
+                formulario(n);
+            }
+        });
 
         VBox panel = Ui.panelTabla(barra, tabla);
         pagina.getChildren().addAll(resumen, panel);
@@ -153,7 +172,11 @@ public class NominaPagina extends Pagina {
             long comida = lista.stream().mapToLong(Nomina::comidaCentavos).sum();
             long empleados = lista.stream().map(Nomina::usuarioId).distinct().count();
             metricaTotal.setValor(Dinero.formatear(salario + comida))
-                    .setContexto(Combos.mes().toString(m) + " · " + Texto.plural(empleados, "empleado", "empleados"));
+                    .setContexto(Texto.plural(empleados, "empleado", "empleados"));
+            List<Nomina> faltan = lista.stream().filter(n -> !n.pagada() && n.total() > 0).toList();
+            metricaFalta.setValor(Dinero.formatear(faltan.stream().mapToLong(Nomina::total).sum()))
+                    .setContexto(!lista.isEmpty() && faltan.isEmpty() ? "Todo pagado" : null)
+                    .setTono(faltan.isEmpty() ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.AVISO);
             metricaSalario.setValor(Dinero.formatear(salario)).setContexto(null);
             metricaComida.setValor(Dinero.formatear(comida)).setContexto(null);
             filtrar();
@@ -163,8 +186,29 @@ public class NominaPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         tabla.setFiltro(n -> Texto.contiene(t, n.usuario()));
-        barra.exportar(tabla, "Nomina");        barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros") + " · "
+        pagarTodo.setDisable(porPagar().isEmpty());
+        barra.exportar(tabla, "Nomina");
+        barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros") + " · "
                 + Dinero.formatear(tabla.visibles().stream().mapToLong(Nomina::total).sum()));
+    }
+
+    /** Lo que se ve en la lista, falta pagar y ya empezó. */
+    private List<Nomina> porPagar() {
+        return tabla.visibles().stream().filter(n -> !n.pagada() && n.total() > 0
+                && !n.semanaInicio().isAfter(LocalDate.now())).toList();
+    }
+
+    /** Sin preguntar: el aviso dice cuánto fue y trae «Deshacer». */
+    private void pagar(List<Nomina> semanas) {
+        String cuanto = Dinero.formatear(semanas.stream().mapToLong(Nomina::total).sum());
+        String que = semanas.size() == 1 ? semanas.getFirst().usuario() : Texto.plural(semanas.size(), "semana", "semanas");
+        a.enFondoConDeshacer("Pagado: " + que + ", " + cuanto, () -> a.admin().nomina().pagar(a.usuario(), semanas), this::cargar,
+                "Vuelve a estar por pagar: " + que, () -> a.admin().nomina().quitarPagado(a.usuario(), semanas));
+    }
+
+    private void quitarPagado(Nomina n) {
+        a.enFondo("Ya se puede corregir la semana de " + n.usuario() + ".",
+                () -> a.admin().nomina().quitarPagado(a.usuario(), List.of(n)), this::cargar);
     }
 
     private List<Usuario> empleadosDeSucursal(String sucursalId) {
@@ -216,7 +260,11 @@ public class NominaPagina extends Pagina {
             Optional<Nomina> ya = a.admin().nomina().capturada(a.usuario(), s.id(), u.id(), sem);
             poner(salario, ya.map(Nomina::salarioCentavos).orElse(0L));
             poner(comida, ya.map(Nomina::comidaCentavos).orElse(0L));
-            existente.setText(ya.isPresent() ? "Esa semana ya estaba capturada: al guardar se reemplaza." : "");
+            boolean pagada = ya.isPresent() && ya.get().pagada();
+            salario.setDisable(pagada);
+            comida.setDisable(pagada);
+            existente.setText(pagada ? "Esa semana ya está pagada y no se cambia."
+                    : ya.isPresent() ? "Esa semana ya estaba capturada: al guardar se reemplaza." : "");
             existente.setVisible(ya.isPresent());
         };
 
@@ -369,6 +417,7 @@ public class NominaPagina extends Pagina {
         origen.setWrapText(true);
         boolean[] precargando = {false};
         java.util.Set<String> capturados = new java.util.HashSet<>();
+        java.util.Set<String> pagados = new java.util.HashSet<>();
         Runnable precargar = () -> {
             LocalDate sem = semana.getValue();
             if (sem == null) {
@@ -381,6 +430,7 @@ public class NominaPagina extends Pagina {
                             .stream().collect(java.util.stream.Collectors.toMap(AsistenciaService.Persona::usuarioId, p -> p)))
                             .get(id);
             capturados.clear();
+            pagados.clear();
             int yaCapturados = 0;
             int copiados = 0;
             for (var e : campos.entrySet()) {
@@ -388,7 +438,12 @@ public class NominaPagina extends Pagina {
                 String id = e.getKey().id();
                 Optional<Nomina> base = ya.isPresent() ? ya : a.admin().nomina().propuesta(a.usuario(), s.id(), id, sem,
                         lunes -> deLaSemana.apply(lunes, id) != null && deLaSemana.apply(lunes, id).faltas() > 0);
-                if (ya.isPresent()) {
+                boolean pagada = ya.isPresent() && ya.get().pagada();
+                e.getValue()[0].setDisable(pagada);
+                e.getValue()[1].setDisable(pagada);
+                if (pagada) {
+                    pagados.add(id);
+                } else if (ya.isPresent()) {
                     yaCapturados++;
                     capturados.add(id);
                 } else if (base.isPresent()) {
@@ -399,7 +454,8 @@ public class NominaPagina extends Pagina {
                 poner(e.getValue()[1], base.map(Nomina::comidaCentavos).orElse(0L));
                 dias.get(e.getKey()).poner(deLaSemana.apply(sem, id), ya.isPresent());
             }
-            String texto = (yaCapturados > 0 ? Texto.plural(yaCapturados, "empleado ya estaba capturado", "empleados ya estaban capturados")
+            String texto = (pagados.isEmpty() ? "" : Texto.plural(pagados.size(), "empleado ya está pagado y no se cambia. ",
+                    "empleados ya están pagados y no se cambian. ")) + (yaCapturados > 0 ? Texto.plural(yaCapturados, "empleado ya estaba capturado", "empleados ya estaban capturados")
                     + " (al guardar se reemplaza). " : "")
                     + (copiados > 0 ? Texto.plural(copiados, "renglón viene", "renglones vienen")
                     + " con su último sueldo completo: corrige lo que cambió. " : "")
@@ -426,11 +482,12 @@ public class NominaPagina extends Pagina {
         Runnable guardar = () -> {
             LocalDate sem = semana.getValue();
             // A quien ya estaba capturado y se dejó en blanco se le guarda en cero: si no, seguiría contando.
-            var aGuardar = campos.entrySet().stream()
+            var aGuardar = campos.entrySet().stream().filter(e -> !pagados.contains(e.getKey().id()))
                     .filter(e -> e.getValue()[0].centavosOCero() + e.getValue()[1].centavosOCero() > 0
                             || capturados.contains(e.getKey().id())).toList();
             if (aGuardar.isEmpty()) {
-                d.mostrarError("Escribe el salario o la comida de al menos un empleado.");
+                d.mostrarError(pagados.size() == campos.size() ? "Esta semana ya está pagada para todos."
+                        : "Escribe el salario o la comida de al menos un empleado.");
                 return;
             }
             a.guardar(d, "Nómina de la semana guardada: " + Texto.plural(aGuardar.size(), "empleado", "empleados"), () -> {
@@ -447,7 +504,7 @@ public class NominaPagina extends Pagina {
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar la semana", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
-        d.setFocoInicial(campos.values().iterator().next()[0]);
+        campos.values().stream().filter(c -> !c[0].isDisabled()).findFirst().ifPresent(c -> d.setFocoInicial(c[0]));
         d.vigilarCambios(semana, grid);
         a.dialogos().mostrar(d);
     }

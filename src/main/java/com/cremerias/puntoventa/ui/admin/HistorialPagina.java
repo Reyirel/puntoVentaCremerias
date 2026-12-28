@@ -72,6 +72,7 @@ public class HistorialPagina extends Pagina {
         TIPOS.put("ABN", "Abonos a crédito");
         TIPOS.put("NCR", "Notas de crédito");
         TIPOS.put("NOM", "Nómina");
+        TIPOS.put("PGO", "Pagos a empleados");
         TIPOS.put("COM", "Comisiones");
         TIPOS.put("MET", "Metas de venta");
         TIPOS.put("CFG", "Configuración");

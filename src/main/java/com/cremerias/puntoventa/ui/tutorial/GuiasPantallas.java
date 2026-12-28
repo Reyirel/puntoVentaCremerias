@@ -663,7 +663,10 @@ public final class GuiasPantallas {
                                             + "al sueldo. No se descuenta solo: tú decides."),
                             p("mdi2a-account-outline", "«Solo un empleado»",
                                     "Para una sola persona: elige su semana y escribe su salario y su "
-                                            + "comida.")))),
+                                            + "comida."),
+                            p("mdi2c-cash-check", "«Marcar todo pagado»",
+                                    "Cuando ya entregaste el dinero. Lo pagado queda fijo: para corregirlo, primero usa "
+                                            + "«Quitar pagado» en su renglón.")))),
 
             Map.entry("comisiones", new Guia("Comisiones",
                     "Aquí dices cuánto se le paga de más a quien vende: una parte de lo que se gana, o un premio por "
@@ -680,7 +683,10 @@ public final class GuiasPantallas {
                                     "Un porcentaje de lo que se gana (precio menos costo) en todo lo que vende o en una "
                                             + "sola categoría, por ejemplo quesos."),
                             p("mdi2c-calculator", "«Comisiones ganadas»",
-                                    "En esa pestaña elige las fechas: solo sale cuánto le toca a cada empleado.")))),
+                                    "En esa pestaña elige las fechas: solo sale cuánto le toca a cada empleado."),
+                            p("mdi2c-cash-check", "«Marcar todo pagado»",
+                                    "Cuando ya les pagaste. Esas comisiones quedan fijas, aunque después cambies la meta "
+                                            + "o el premio. Las que están «En curso» se pagan al terminar.")))),
 
             Map.entry("indicadores", new Guia("Indicadores",
                     "Aquí ves cómo va el negocio en números: cuánto se vende, cuánto se gana y si llegas a la "
@@ -786,7 +792,7 @@ public final class GuiasPantallas {
                                             + "de quien elegiste al aclararlo."),
                             p("mdi2c-cash-minus", "Faltan los gastos",
                                     "Aquí todavía no se restan gastos ni sueldos. Eso está en «Cómo va» y en «Fin de mes». "
-                                            + "Tampoco entra lo que venden los choferes: eso se ve en «Rutas y camiones».")))),
+                                            + "Lo que venden los choferes sí cuenta: cada ruta sale en su renglón.")))),
             Map.entry("comparar", new Guia("Comparar",
                     "Aquí ves si cada tienda vende más o menos que antes, en dinero y en kilos.",
                     List.of(e("mdi2c-calendar-range", "Eliges el mes"),

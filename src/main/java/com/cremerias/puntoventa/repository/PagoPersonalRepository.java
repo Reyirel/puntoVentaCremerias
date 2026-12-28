@@ -1,0 +1,114 @@
+package com.cremerias.puntoventa.repository;
+
+import com.cremerias.puntoventa.util.Tiempo;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Semanas de sueldo y bonos que ya se pagaron. */
+public class PagoPersonalRepository {
+
+    /** Un bono pagado, con lo que decía su regla ese día. */
+    public record Bono(String id, String usuarioId, String usuario, String reglaId, String concepto, String condicion,
+                       String periodo, LocalDate inicio, LocalDate fin, String logrado, long importe) {
+    }
+
+    public void pagarSueldo(Connection c, String sucursalId, String usuarioId, LocalDate lunes, String periodo,
+                            long importe, String quien) throws SQLException {
+        guardar(c, "SUELDO", usuarioId, sucursalId, null, "Sueldo y comida", null, periodo, lunes, lunes.plusDays(6),
+                null, importe, quien);
+    }
+
+    public void pagarBono(Connection c, String usuarioId, String reglaId, String concepto, String condicion,
+                          String periodo, LocalDate inicio, LocalDate fin, String logrado, long importe, String quien)
+            throws SQLException {
+        guardar(c, "BONO", usuarioId, null, reglaId, concepto, condicion, periodo, inicio, fin, logrado, importe, quien);
+    }
+
+    private static void guardar(Connection c, String tipo, String usuarioId, String sucursalId, String reglaId,
+                                String concepto, String condicion, String periodo, LocalDate inicio, LocalDate fin,
+                                String logrado, long importe, String quien) throws SQLException {
+        String ahora = Tiempo.ahora();
+        // El mismo pago tiene el mismo id en cualquier computadora.
+        String id = UUID.nameUUIDFromBytes(String.join("|", tipo, usuarioId, String.valueOf(sucursalId),
+                String.valueOf(reglaId), inicio.toString(), fin.toString()).getBytes(StandardCharsets.UTF_8)).toString();
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO pagos_personal (id, tipo, usuario_id, sucursal_id, regla_id, concepto, condicion, periodo,
+                                            periodo_inicio, periodo_fin, logrado, importe_centavos, pagado_en, pagado_por,
+                                            creado_en, actualizado_en)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?13, ?13)
+                ON CONFLICT (id) DO UPDATE SET concepto = excluded.concepto, condicion = excluded.condicion,
+                    periodo = excluded.periodo, logrado = excluded.logrado, importe_centavos = excluded.importe_centavos,
+                    pagado_en = excluded.pagado_en, pagado_por = excluded.pagado_por, eliminado_en = NULL,
+                    actualizado_en = excluded.actualizado_en""")) {
+            ps.setString(1, id);
+            ps.setString(2, tipo);
+            ps.setString(3, usuarioId);
+            ps.setString(4, sucursalId);
+            ps.setString(5, reglaId);
+            ps.setString(6, concepto);
+            ps.setString(7, condicion);
+            ps.setString(8, periodo);
+            ps.setString(9, inicio.toString());
+            ps.setString(10, fin.toString());
+            ps.setString(11, logrado);
+            ps.setLong(12, importe);
+            ps.setString(13, ahora);
+            ps.setString(14, quien);
+            ps.executeUpdate();
+        }
+    }
+
+    /** Deja de estar pagado. Devuelve si lo estaba. */
+    public boolean quitarSueldo(Connection c, String sucursalId, String usuarioId, LocalDate lunes) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE pagos_personal SET eliminado_en = ?1, actualizado_en = ?1
+                WHERE tipo = 'SUELDO' AND eliminado_en IS NULL AND sucursal_id = ?2 AND usuario_id = ?3
+                  AND periodo_inicio = ?4""")) {
+            ps.setString(1, Tiempo.ahora());
+            ps.setString(2, sucursalId);
+            ps.setString(3, usuarioId);
+            ps.setString(4, lunes.toString());
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean quitarBono(Connection c, String id) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE pagos_personal SET eliminado_en = ?1, actualizado_en = ?1
+                WHERE id = ?2 AND tipo = 'BONO' AND eliminado_en IS NULL""")) {
+            ps.setString(1, Tiempo.ahora());
+            ps.setString(2, id);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /** Los bonos pagados cuyas fechas tocan ese rango. */
+    public List<Bono> bonos(Connection c, LocalDate desde, LocalDate hasta) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT p.id, p.usuario_id, u.nombre_completo, p.regla_id, p.concepto, p.condicion, p.periodo,
+                       p.periodo_inicio, p.periodo_fin, p.logrado, p.importe_centavos
+                FROM pagos_personal p JOIN usuarios u ON u.id = p.usuario_id
+                WHERE p.tipo = 'BONO' AND p.eliminado_en IS NULL AND p.periodo_fin >= ? AND p.periodo_inicio <= ?
+                ORDER BY p.periodo_inicio, u.nombre_completo COLLATE NOCASE""")) {
+            ps.setString(1, desde.toString());
+            ps.setString(2, hasta.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                List<Bono> lista = new ArrayList<>();
+                while (rs.next()) {
+                    lista.add(new Bono(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                            rs.getString(6), rs.getString(7), LocalDate.parse(rs.getString(8)),
+                            LocalDate.parse(rs.getString(9)), rs.getString(10), rs.getLong(11)));
+                }
+                return lista;
+            }
+        }
+    }
+}

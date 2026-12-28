@@ -70,6 +70,14 @@ public class SucursalService {
         return database.con(c -> consultar(c, "WHERE es_almacen = 0 AND eliminado_en IS NULL AND tipo <> 'RUTA'"));
     }
 
+    /** Las tiendas y, después, las rutas que ya vendieron algo: de todas sale ganancia. */
+    public List<Sucursal> queVenden(boolean soloActivas) {
+        List<Sucursal> lista = new ArrayList<>(soloActivas ? tiendas() : tiendasDeSiempre());
+        lista.addAll(database.con(c -> consultar(c, "WHERE tipo = 'RUTA' AND eliminado_en IS NULL"
+                + " AND EXISTS (SELECT 1 FROM ruta_ventas r WHERE r.sucursal_id = sucursales.id)")));
+        return lista;
+    }
+
     /** Rutas activas (camiones que venden con la app del teléfono). */
     public List<Sucursal> rutas() {
         return database.con(c -> consultar(c, "WHERE activo = 1 AND eliminado_en IS NULL AND tipo = 'RUTA'"));

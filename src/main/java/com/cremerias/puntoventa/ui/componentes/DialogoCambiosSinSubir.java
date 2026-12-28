@@ -81,6 +81,7 @@ public final class DialogoCambiosSinSubir {
             Map.entry("sucursales", new String[] {"sucursal", "sucursales"}),
             Map.entry("proveedores", new String[] {"proveedor", "proveedores"}),
             Map.entry("ajustes_inventario", new String[] {"ajuste de inventario", "ajustes de inventario"}),
+            Map.entry("pagos_personal", new String[] {"pago a un empleado", "pagos a empleados"}),
             Map.entry("nomina_semanal", new String[] {"nómina", "nóminas"}));
 
     private DialogoCambiosSinSubir() {

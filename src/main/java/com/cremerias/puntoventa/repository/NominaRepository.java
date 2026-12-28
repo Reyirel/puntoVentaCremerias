@@ -20,8 +20,10 @@ public class NominaRepository {
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT n.sucursal_id, n.usuario_id, u.nombre_completo, n.semana_inicio, n.salario_centavos,
-                       n.comida_centavos
+                       n.comida_centavos, p.importe_centavos
                 FROM nomina_semanal n JOIN usuarios u ON u.id = n.usuario_id
+                LEFT JOIN pagos_personal p ON p.tipo = 'SUELDO' AND p.eliminado_en IS NULL
+                     AND p.usuario_id = n.usuario_id AND p.sucursal_id = n.sucursal_id AND p.periodo_inicio = n.semana_inicio
                 WHERE n.sucursal_id = ? AND n.semana_inicio >= ? AND n.semana_inicio <= ?
                 ORDER BY n.semana_inicio, u.nombre_completo COLLATE NOCASE""")) {
             ps.setString(1, sucursalId);
@@ -41,8 +43,10 @@ public class NominaRepository {
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT n.sucursal_id, n.usuario_id, u.nombre_completo, n.semana_inicio, n.salario_centavos,
-                       n.comida_centavos
+                       n.comida_centavos, p.importe_centavos
                 FROM nomina_semanal n JOIN usuarios u ON u.id = n.usuario_id
+                LEFT JOIN pagos_personal p ON p.tipo = 'SUELDO' AND p.eliminado_en IS NULL
+                     AND p.usuario_id = n.usuario_id AND p.sucursal_id = n.sucursal_id AND p.periodo_inicio = n.semana_inicio
                 WHERE n.sucursal_id = ? AND n.usuario_id = ? AND n.semana_inicio = ?""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, usuarioId);
@@ -92,6 +96,6 @@ public class NominaRepository {
 
     private static Nomina mapear(ResultSet rs) throws SQLException {
         return new Nomina(rs.getString(1), rs.getString(2), rs.getString(3), LocalDate.parse(rs.getString(4)),
-                rs.getLong(5), rs.getLong(6));
+                rs.getLong(5), rs.getLong(6), rs.getObject(7) == null ? null : rs.getLong(7));
     }
 }

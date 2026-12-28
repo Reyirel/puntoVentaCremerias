@@ -39,7 +39,7 @@ public class IndicadoresRepository {
      */
     public long ventaNeta(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE((SELECT SUM(total_centavos) FROM ventas
+                SELECT COALESCE((SELECT SUM(total_centavos) FROM v_ventas
                                  WHERE sucursal_id = ? AND estado = 'COMPLETADA' AND fecha >= ? AND fecha < ?), 0)
                      - COALESCE((SELECT SUM(reembolso_centavos) FROM devoluciones_venta
                                  WHERE sucursal_id = ? AND fecha >= ? AND fecha < ?), 0)""")) {
@@ -134,14 +134,17 @@ public class IndicadoresRepository {
     /**
      * Costo real de la mercancía vendida: el costo por unidad de cada lote realmente surtido
      * (PEPS), no el costo/precio actual del producto. Las ventas canceladas no cuentan porque se
-     * filtra por el estado de la venta, aunque el movimiento VENTA original siga en la tabla.
+     * filtra por el estado de la venta, aunque el movimiento VENTA original siga en la tabla. Un chofer sin internet
+     * puede vender más de lo que decía su carga: eso no tiene lote y cuenta al último costo.
      */
     public long costoVenta(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(SUM(ROUND(-mi.cantidad * l.costo_unitario_centavos)), 0)
+                SELECT COALESCE(SUM(ROUND(-mi.cantidad * COALESCE(l.costo_unitario_centavos,
+                           (SELECT x.costo_unitario_centavos FROM lotes x WHERE x.producto_id = mi.producto_id
+                            AND x.sucursal_id = mi.sucursal_id ORDER BY x.fecha_ingreso DESC LIMIT 1), 0))), 0)
                 FROM movimientos_inventario mi
-                JOIN lotes l ON l.id = mi.lote_id
-                JOIN ventas v ON v.id = mi.referencia_id
+                LEFT JOIN lotes l ON l.id = mi.lote_id
+                JOIN v_ventas v ON v.id = mi.referencia_id
                 WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA'
                   AND v.fecha >= ? AND v.fecha < ?""")) {
             ps.setString(1, sucursalId);
@@ -211,7 +214,7 @@ public class IndicadoresRepository {
         String d = Tiempo.formatear(desde);
         String h = Tiempo.formatear(hastaExclusivo);
         long vendido = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen), 0)) AS INTEGER)"
-                + " FROM movimientos_inventario mi JOIN ventas v ON v.id = mi.referencia_id " + MARGEN + """
+                + " FROM movimientos_inventario mi JOIN v_ventas v ON v.id = mi.referencia_id " + MARGEN + """
                  mi.lote_id
                 WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?""",
                 sucursalId, d, h);
@@ -296,7 +299,7 @@ public class IndicadoresRepository {
     public List<VentaFila> ventasDelPeriodo(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo)
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT fecha, total_centavos FROM ventas
+                SELECT fecha, total_centavos FROM v_ventas
                 WHERE sucursal_id = ? AND estado = 'COMPLETADA' AND fecha >= ? AND fecha < ?""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, Tiempo.formatear(desde));
@@ -314,8 +317,8 @@ public class IndicadoresRepository {
     /** Líneas de venta_detalle del periodo (artículos por ticket y valor promedio del artículo). */
     public int lineasVendidas(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COUNT(*) FROM venta_detalle d JOIN ventas v ON v.id = d.venta_id
-                WHERE v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?""")) {
+                SELECT COUNT(*) FROM v_venta_detalle d
+                WHERE d.sucursal_id = ? AND d.estado = 'COMPLETADA' AND d.fecha >= ? AND d.fecha < ?""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, Tiempo.formatear(desde));
             ps.setString(3, Tiempo.formatear(hastaExclusivo));
@@ -350,10 +353,9 @@ public class IndicadoresRepository {
                                              WHERE y.venta_detalle_id = d.id), 0))
                                  * """ + VentaRepository.GRAMOS_VENDIDOS + """
                                  ), 0)
-                FROM venta_detalle d
-                JOIN ventas v ON v.id = d.venta_id
+                FROM v_venta_detalle d
                 JOIN productos p ON p.id = d.producto_id
-                WHERE v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?""")) {
+                WHERE d.sucursal_id = ? AND d.estado = 'COMPLETADA' AND d.fecha >= ? AND d.fecha < ?""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, Tiempo.formatear(desde));
             ps.setString(3, Tiempo.formatear(hastaExclusivo));
@@ -374,10 +376,9 @@ public class IndicadoresRepository {
                                              WHERE y.venta_detalle_id = d.id), 0)) * """ + VentaRepository.GRAMOS_VENDIDOS + """
                            )
                            AS gramos
-                FROM venta_detalle d
-                JOIN ventas v ON v.id = d.venta_id
+                FROM v_venta_detalle d
                 JOIN productos p ON p.id = d.producto_id
-                WHERE v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?
+                WHERE d.sucursal_id = ? AND d.estado = 'COMPLETADA' AND d.fecha >= ? AND d.fecha < ?
                 GROUP BY COALESCE(p.marca, 'Sin marca')
                 ORDER BY gramos DESC""")) {
             ps.setString(1, sucursalId);

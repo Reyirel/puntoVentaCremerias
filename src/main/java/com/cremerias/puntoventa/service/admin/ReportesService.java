@@ -146,7 +146,7 @@ public class ReportesService {
         Permisos.exigirAdministrador(quien, "ver los reportes");
         Instant desde = instante(mes.atDay(1).atStartOfDay());
         Instant hasta = instante(mes.plusMonths(1).atDay(1).atStartOfDay());
-        List<Sucursal> tiendas = sucursales.tiendasDeSiempre();
+        List<Sucursal> tiendas = sucursales.queVenden(false);
         return database.con(c -> {
             List<Reparto> lista = new ArrayList<>();
             for (Sucursal s : tiendas) {
@@ -175,7 +175,7 @@ public class ReportesService {
         LocalDateTime corte = !vaCorriendo ? finOtro
                 : hoy.getDayOfMonth() > otro.lengthOfMonth() ? finOtro // aquel mes ya había terminado
                 : contra == Contra.ANIO_PASADO ? hoy.minusYears(1) : hoy.minusMonths(1);
-        List<Sucursal> tiendas = sucursales.tiendasDeSiempre();
+        List<Sucursal> tiendas = sucursales.queVenden(false);
         return database.con(c -> {
             List<Comparacion> lista = new ArrayList<>();
             for (Sucursal s : tiendas) {
@@ -275,7 +275,7 @@ public class ReportesService {
     public List<Cierre> cierreDelMes(Usuario quien, LocalDate hoy) {
         Permisos.exigirAdministrador(quien, "ver los reportes");
         YearMonth mes = YearMonth.from(hoy);
-        List<Sucursal> lugares = new ArrayList<>(sucursales.tiendasDeSiempre());
+        List<Sucursal> lugares = new ArrayList<>(sucursales.queVenden(false));
         sucursales.almacen().ifPresent(lugares::add);
         List<Cierre> lista = new ArrayList<>();
         for (Sucursal s : lugares) {
@@ -384,7 +384,7 @@ public class ReportesService {
     private static LocalDate primeraVenta(Connection c, String sucursalId, LocalDate desde, LocalDate antesDe)
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT MIN(fecha) FROM ventas
+                SELECT MIN(fecha) FROM v_ventas
                 WHERE sucursal_id = ? AND estado = 'COMPLETADA' AND fecha >= ? AND fecha < ?""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, Tiempo.formatear(instante(desde.atStartOfDay())));

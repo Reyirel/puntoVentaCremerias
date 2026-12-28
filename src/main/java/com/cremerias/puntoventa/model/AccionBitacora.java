@@ -64,6 +64,8 @@ public enum AccionBitacora {
 
     NOMINA_CAPTURADA("NOM", "Nómina semanal capturada"),
     NOMINA_EDITADA("NOM", "Nómina semanal editada"),
+    PAGO_MARCADO("PGO", "Pago a empleado marcado"),
+    PAGO_QUITADO("PGO", "Se quitó lo pagado a un empleado"),
 
     CORTE_CAJA("CRT", "Corte de caja"),
     VENTA_CANCELADA("CAN", "Venta cancelada"),
