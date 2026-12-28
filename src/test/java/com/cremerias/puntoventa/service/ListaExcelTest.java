@@ -158,6 +158,28 @@ class ListaExcelTest extends EscenarioBase {
         assertThrows(IllegalArgumentException.class, () -> servicio.revisar(List.of(List.of("Nombre", "Precio")), administrador));
     }
 
+    /** Maestro 12.2: los errores se dicen por fila; no se cambia lo que escribieron. */
+    @Test
+    void lasPiezasYLosGramosPartidosSeDicenEnVezDeRedondearse() throws Exception {
+        for (String partida : List.of("10.5", "0.4", "10,5", "10.5 pzas")) {
+            renglon(leche).set(MINIMO, partida);
+            Revision r = revisar();
+            assertTrue(r.grupos().isEmpty());
+            assertEquals("El mínimo va en piezas completas: «" + partida + "».", r.problemas().getFirst().motivo());
+        }
+        renglon(leche).set(MINIMO, "");
+        renglon(queso).set(MAXIMO, "2.5");
+        assertEquals("El máximo va en gramos completos: «2.5». Si son kilos, escribe «2.5 kg».", revisar().problemas().getFirst().motivo());
+
+        renglon(queso).set(MAXIMO, "2.5 kg");
+        renglon(leche).set(MINIMO, "9.9999999999999998"); // así deja Excel algunas fórmulas
+        Revision r = revisar();
+        assertEquals(List.of(), r.problemas());
+        servicio.guardar(r, null, administrador);
+        mismo("10", fila(leche).minimo());
+        mismo("2.5", fila(queso).maximo());
+    }
+
     @Test
     void avisaSiPierdeDineroOSiEsUnCambioMuyGrande() throws Exception {
         renglon(leche).set(PRECIO, "0.05");

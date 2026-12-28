@@ -396,6 +396,10 @@ public class ListaExcelService {
         return n.movePointRight(2).longValueExact();
     }
 
+    /**
+     * Piezas o gramos completos: lo partido se devuelve para corregirlo, no se redondea sin avisar. Las fórmulas de Excel
+     * dejan colas como 2.9999999999999996, que sí son 3.
+     */
     static BigDecimal cantidad(Unidad unidad, String texto, String que) {
         String limpio = texto.toLowerCase(Locale.ROOT).strip();
         boolean enKilos = unidad == Unidad.KG && limpio.matches(".*(kg|kgs|kilo|kilos)");
@@ -407,8 +411,17 @@ public class ListaExcelService {
         if (n.compareTo(new BigDecimal("100000000")) >= 0) {
             throw new IllegalArgumentException(que + " es demasiado grande: " + texto + ".");
         }
+        if (!enKilos) {
+            BigDecimal completo = n.setScale(0, RoundingMode.HALF_UP);
+            if (n.setScale(6, RoundingMode.HALF_UP).compareTo(completo) != 0) {
+                throw new IllegalArgumentException(que + (unidad == Unidad.KG
+                        ? " va en gramos completos: «" + texto + "». Si son kilos, escribe «" + solo + " kg»."
+                        : " va en piezas completas: «" + texto + "»."));
+            }
+            n = completo;
+        }
         if (unidad != Unidad.KG) {
-            return n.setScale(0, RoundingMode.HALF_UP);
+            return n;
         }
         return (enKilos ? n : n.movePointLeft(3)).setScale(3, RoundingMode.HALF_UP);
     }

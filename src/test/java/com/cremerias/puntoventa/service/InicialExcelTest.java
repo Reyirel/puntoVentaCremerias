@@ -94,6 +94,16 @@ class InicialExcelTest extends EscenarioBase {
     }
 
     @Test
+    void lasPiezasPartidasNoSeCarganRedondeadas() {
+        for (String partida : List.of("10.5", "1.5", "0.4")) {
+            llenar(leche, partida, "20", "900");
+            var r = servicio.revisar(norte, lista, administrador);
+            assertEquals("Cuánto hay va en piezas completas: «" + partida + "».", r.problemas().getFirst().motivo());
+            assertEquals(0, r.lineas().size());
+        }
+    }
+
+    @Test
     void laListaDeOtroLugarNoSeCarga() {
         llenar(leche, "24", "20", "900");
         assertThrows(IllegalArgumentException.class, () -> servicio.revisar(matriz, lista, administrador));
