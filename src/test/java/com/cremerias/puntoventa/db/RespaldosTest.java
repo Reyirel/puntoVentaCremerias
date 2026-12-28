@@ -123,6 +123,8 @@ class RespaldosTest {
         Exception falla = org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
                 () -> new Database(base).con(c -> c.createStatement().executeQuery("SELECT COUNT(*) FROM contadores").next()));
         assertTrue(Respaldos.estaDanada(falla));
+        var alArrancar = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> Respaldos.exigirSana(base));
+        assertTrue(Respaldos.estaDanada(alArrancar) && !(alArrancar instanceof Respaldos.DanoParcial), "Ya ni abre");
         assertTrue(Respaldos.restaurar(base, carpeta.resolve("respaldos")).isPresent());
         assertEquals(Integer.valueOf(1007), new Database(base).con(c -> {
             try (var rs = c.createStatement().executeQuery("SELECT valor FROM contadores WHERE clave = 'PRUEBA'")) {
@@ -130,5 +132,37 @@ class RespaldosTest {
             }
         }), "Los folios ya usados no se repiten");
         assertTrue(archivos().stream().anyMatch(p -> p.getFileName().toString().startsWith("danada_")));
+    }
+
+    private static long folio(Path base, String clave) {
+        return new Database(base).enTransaccion(c ->
+                new com.cremerias.puntoventa.repository.ContadorRepository().siguiente(c, clave));
+    }
+
+    @Test
+    void niLosFoliosQueSeEstrenaronDespuesDelRespaldoSeRepiten() throws IOException {
+        Path base = db.archivo();
+        Path guardados = carpeta.resolve("respaldos");
+        assertEquals(1, folio(base, "venta:caja"), "Una caja nueva empieza en 1");
+        respaldos.respaldar();
+        java.util.Set<String> usados = new java.util.HashSet<>(List.of("venta:caja 1"));
+        // El mismo respaldo se pone tres veces y entre una y otra se sigue trabajando.
+        for (int vez = 0; vez < 4; vez++) {
+            for (String clave : List.of("venta:caja", "folio:ABO:caja", "venta:caja", "folio:ABO:caja")) {
+                String f = clave + " " + folio(base, clave);
+                assertTrue(usados.add(f), "Se repitió el folio " + f);
+            }
+            for (String fin : List.of("-wal", "-shm")) {
+                Files.deleteIfExists(base.resolveSibling(base.getFileName() + fin));
+            }
+            Files.writeString(base, "esto ya no es una base de datos".repeat(200));
+            assertTrue(Respaldos.restaurar(base, guardados).isPresent());
+            // La fecha del nombre es por segundo: se separan para no esperar.
+            for (Path p : archivos()) {
+                if (p.getFileName().toString().matches("danada_2\\d{7}_.*")) {
+                    Files.move(p, p.resolveSibling("danada_1999010" + vez + "_080000_" + base.getFileName()));
+                }
+            }
+        }
     }
 }

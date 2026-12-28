@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.db;
 
+import com.cremerias.puntoventa.repository.ContadorRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +27,7 @@ public class Respaldos {
     private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     private static final Duration FRECUENCIA = Duration.ofHours(24);
     private static final int MAXIMO = 15;
+    private static final long SALTO_FOLIOS = 1000;
 
     private final Database database;
     private final Path carpeta;
@@ -108,6 +110,10 @@ public class Respaldos {
                 throw new DanoParcial(r);
             }
         } catch (java.sql.SQLException e) {
+            if (String.valueOf(e.getMessage()).contains("SQLITE_NOTADB")) {
+                // Ya ni abre: no se ofrece «Seguir por ahora».
+                throw new IllegalStateException(e);
+            }
             if (estaDanada(e)) {
                 throw new DanoParcial(e.getMessage());
             }
@@ -139,6 +145,8 @@ public class Respaldos {
             }
             Path nueva = base.resolveSibling(base.getFileName() + ".restaurando");
             Files.copy(copia, nueva, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            // Antes de ponerla en su lugar: si se va la luz a la mitad, no queda una base que repita folios.
+            saltarFolios(nueva, SALTO_FOLIOS * (1 + vecesRestaurada(base, carpeta)));
             String marca = "danada_" + LocalDateTime.now().format(FORMATO) + "_";
             // Con los archivos auxiliares de la base dañada, la restaurada también se dañaría.
             for (String fin : new String[] {"", "-wal", "-shm"}) {
@@ -148,13 +156,35 @@ public class Respaldos {
                 }
             }
             Files.move(nueva, base);
-            // Lo vendido después del respaldo ya tiene folio (y quizá está en la nube): no se vuelven a usar.
-            new Database(base).con(c -> c.createStatement().executeUpdate("UPDATE contadores SET valor = valor + 1000"));
             String fecha = copia.getFileName().toString().replaceAll("\\D+(\\d{8}_\\d{6}).*", "$1");
             log.warn("La base estaba dañada: se puso el respaldo {}", copia);
             return java.util.Optional.of(LocalDateTime.parse(fecha, FORMATO));
         }
         return java.util.Optional.empty();
+    }
+
+    /**
+     * Lo vendido después del respaldo ya tiene folio (y quizá está en la nube): no se vuelven a usar. También salta el
+     * punto de partida de los folios que se estrenaron después del respaldo.
+     */
+    private static void saltarFolios(Path archivo, long salto) throws IOException {
+        try (var c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + archivo.toAbsolutePath());
+             var st = c.createStatement()) {
+            c.setAutoCommit(false);
+            st.executeUpdate("INSERT OR IGNORE INTO contadores (clave, valor) VALUES ('" + ContadorRepository.BASE + "', 0)");
+            st.executeUpdate("UPDATE contadores SET valor = valor + " + salto);
+            c.commit();
+        } catch (java.sql.SQLException e) {
+            throw new IOException("No se pudieron apartar los folios ya usados", e);
+        }
+    }
+
+    /** Cada base dañada se guarda aparte: si se pone dos veces el mismo respaldo, la segunda tiene que saltar más. */
+    private static long vecesRestaurada(Path base, Path carpeta) throws IOException {
+        try (Stream<Path> archivos = Files.list(carpeta)) {
+            return archivos.map(p -> p.getFileName().toString())
+                    .filter(n -> n.startsWith("danada_") && n.endsWith("_" + base.getFileName())).count();
+        }
     }
 
     private static boolean sana(Path archivo) {

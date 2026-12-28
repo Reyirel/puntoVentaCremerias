@@ -79,6 +79,26 @@ public class App extends Application {
         navegador.mostrarLogin();
         stage.centerOnScreen();
         stage.show();
+        if (respaldoPuesto != null) {
+            avisarRespaldoPuesto(stage, respaldoPuesto);
+            respaldoPuesto = null;
+        }
+    }
+
+    /** De cuándo es el respaldo que se acaba de poner, para decirlo al abrir. */
+    private java.time.LocalDateTime respaldoPuesto;
+
+    private static void avisarRespaldoPuesto(Stage stage, java.time.LocalDateTime fecha) {
+        String cuando = fecha.format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM, HH:mm",
+                java.util.Locale.of("es", "MX")));
+        Alert alerta = new Alert(Alert.AlertType.INFORMATION, "Lo que ya estaba en la nube regresa solo cuando haya internet.\n\n"
+                + "Cuando diga «En línea», compara tus tickets de después de esa hora con las ventas. Lo que no aparezca no "
+                + "alcanzó a subir: avísale al administrador antes de hacer el corte.");
+        alerta.initOwner(stage);
+        alerta.setTitle("Respaldo puesto");
+        alerta.setHeaderText("La caja quedó como estaba el " + cuando);
+        alerta.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        alerta.show();
     }
 
     private void fallo(Stage stage, Throwable e) {
@@ -123,6 +143,7 @@ public class App extends Application {
                         + AppPaths.home() + "."));
                 return;
             }
+            respaldoPuesto = fecha.get();
             iniciar(stage);
         } catch (Exception x) {
             log.error("No se pudo poner el respaldo", x);
