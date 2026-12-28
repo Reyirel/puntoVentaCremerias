@@ -15,6 +15,7 @@ public class Administracion {
     private final SurtidoService surtidos;
     private final OrdenService ordenes;
     private final LimitesService limites;
+    private final SobranteTemporadaService sobrantesTemporada;
     private final CreditoService credito;
     private final PreciosService precios;
     private final CompraService compras;
@@ -70,6 +71,7 @@ public class Administracion {
         this.conteos = new ConteoService(database, reloj, dispositivoId);
         this.asistencia = new AsistenciaService(database, reloj);
         this.control = new ControlService(database);
+        this.sobrantesTemporada = new SobranteTemporadaService(database, reloj, dispositivoId, productos);
         this.caducidades = new CaducidadService(database);
         this.combustible = new CombustibleService(database, dispositivoId);
         this.clavesSat = new ClaveSatService(database);
@@ -147,6 +149,11 @@ public class Administracion {
     /** Cargas de gasolina de los camiones. */
     public CombustibleService combustible() {
         return combustible;
+    }
+
+    /** Lo que quedó de los productos de temporada que ya terminaron. */
+    public SobranteTemporadaService sobrantesTemporada() {
+        return sobrantesTemporada;
     }
 
     public LimitesService limites() {

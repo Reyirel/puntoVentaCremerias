@@ -88,6 +88,8 @@ final class LimitesVista {
         final StringProperty maximo = new SimpleStringProperty();
         final String minimoOriginal;
         final String maximoOriginal;
+        /** Lo que había al abrir, o lo que puso otra persona y ya se vio. */
+        LimitesService.Antes antes;
 
         Editable(LimitesService.Fila fila) {
             this.fila = fila;
@@ -95,6 +97,7 @@ final class LimitesVista {
             maximoOriginal = Cantidades.aCaptura(fila.producto().unidad(), fila.maximo());
             minimo.set(minimoOriginal);
             maximo.set(maximoOriginal);
+            antes = new LimitesService.Antes(fila.minimo(), fila.maximo());
         }
 
         boolean modificado() {
@@ -128,7 +131,7 @@ final class LimitesVista {
             if (max.compareTo(min) < 0) {
                 return Reposicion.REVISAR;
             }
-            return fila.existencia().compareTo(min) <= 0 ? Reposicion.EN_MINIMO : Reposicion.CONTROLADO;
+            return fila.conLoQueViene().compareTo(min) <= 0 ? Reposicion.EN_MINIMO : Reposicion.CONTROLADO;
         }
     }
 
@@ -201,7 +204,9 @@ final class LimitesVista {
         tabla.setClave(e -> e.fila.producto().id());
         tabla.producto("Producto", e -> e.fila.producto().nombre(), e -> Formatos.codigos(e.fila.producto(), true), e -> e.fila.producto().categoria())
                 .flexible(240);
-        tabla.cantidad("Existencia", e -> e.fila.existencia(), Editable::unidad).ancho(130);
+        tabla.cantidad("Existencia", e -> e.fila.existencia(), Editable::unidad,
+                e -> e.fila.enCamino().signum() <= 0 ? null // corto: aquí hace falta el espacio para el nombre
+                        : "vienen " + Cantidades.formatear(e.unidad(), e.fila.enCamino())).ancho(150).minimo(136);
         editable("Mínimo", e -> e.minimo, "Al llegar aquí, la sucursal pide lo que le falta.");
         editable("Máximo", e -> e.maximo, "Se pide lo que falta para llegar aquí. En 0 no se pide solo.");
         TableColumn<Editable, Editable> estado = new TableColumn<>("Reposición");
@@ -319,7 +324,7 @@ final class LimitesVista {
                 barra.setVisible(false);
                 return;
             }
-            BigDecimal existencia = actual.fila.existencia().max(BigDecimal.ZERO);
+            BigDecimal existencia = actual.fila.conLoQueViene().max(BigDecimal.ZERO);
             double nivel = Math.min(1, existencia.doubleValue() / maximo.doubleValue());
             double minimo = Math.min(1, actual.valor(actual.minimo).doubleValue() / maximo.doubleValue());
             relleno.resizeRelocate(0, 0, Math.max(nivel > 0 ? 3 : 0, ANCHO_BARRA * nivel), 6);
@@ -505,8 +510,9 @@ final class LimitesVista {
         }
         List<LimitesService.Cambio> cambios = new ArrayList<>();
         for (Editable e : filas) {
-            if (e.modificado()) {
-                cambios.add(new LimitesService.Cambio(e.fila.producto(), e.valor(e.minimo), e.valor(e.maximo)));
+            if (porGuardar(e)) {
+                cambios.add(new LimitesService.Cambio(e.fila.producto(), e.valor(e.minimo), e.valor(e.maximo),
+                        e.antes));
             }
         }
         if (cambios.isEmpty()) {
@@ -526,7 +532,66 @@ final class LimitesVista {
             cargar();
         }, e -> {
             barraCambios.ocupado(false);
+            if (e instanceof LimitesService.CambiadoPorOtro otro) {
+                decidir(s, otro.cambios());
+                return;
+            }
             a.avisos().error("No se guardaron los cambios: " + AdminContexto.mensaje(e));
         });
+    }
+
+    /** Otra persona cambió lo mismo: se enseñan los dos y se elige. Lo demás que se capturó sigue ahí. */
+    private void decidir(Sucursal s, List<LimitesService.DeOtro> cambios) {
+        java.util.Map<String, LimitesService.DeOtro> porProducto = new java.util.HashMap<>();
+        cambios.forEach(x -> porProducto.put(x.id(), x));
+        List<Editable> suyos = filas.stream().filter(x -> porProducto.containsKey(x.fila.producto().id())).toList();
+        Dialogo d = new Dialogo("Otra persona ya lo cambió", s.nombre() + ": mientras escribías, alguien guardó otros números. "
+                + "Todavía no se guarda nada.", "mdi2a-account-multiple-outline", Dialogo.Tono.ADVERTENCIA);
+        d.setPrefWidth(560);
+        VBox lista = new VBox(10);
+        for (Editable x : suyos) {
+            LimitesService.DeOtro o = porProducto.get(x.fila.producto().id());
+            lista.getChildren().add(new VBox(2, Ui.texto(o.nombre(), "celda-principal"),
+                    Ui.texto("La otra persona: " + limites(x.unidad(), o.minimo(), o.maximo()), "celda-secundaria"),
+                    Ui.texto("Tú: " + limites(x.unidad(), x.valor(x.minimo), x.valor(x.maximo)), "celda-secundaria")));
+        }
+        d.setContenido(lista);
+        d.agregarBoton("Regresar", null, d::cerrar, "flat");
+        d.agregarBoton("Dejar lo de la otra persona", null, () -> {
+            d.cerrar();
+            for (Editable x : suyos) {
+                poner(x, porProducto.get(x.fila.producto().id()));
+                x.minimo.set(Cantidades.aCaptura(x.unidad(), x.antes.minimo()));
+                x.maximo.set(Cantidades.aCaptura(x.unidad(), x.antes.maximo()));
+            }
+            // Lo que no chocó sí se guarda; si no queda nada, se vuelve a cargar con lo de la otra persona.
+            if (filas.stream().anyMatch(LimitesVista::porGuardar)) {
+                guardar();
+            } else {
+                cargar();
+            }
+        });
+        d.agregarBoton("Guardar lo mío", "mdi2c-check", () -> {
+            d.cerrar();
+            suyos.forEach(x -> poner(x, porProducto.get(x.fila.producto().id())));
+            guardar();
+        }, "accent");
+        d.setAlCancelar(d::cerrar);
+        a.dialogos().mostrar(d);
+    }
+
+    private static void poner(Editable x, LimitesService.DeOtro o) {
+        x.antes = new LimitesService.Antes(o.minimo(), o.maximo());
+    }
+
+    /** Cambió y no es lo mismo que ya está guardado. */
+    private static boolean porGuardar(Editable x) {
+        return x.modificado() && (x.valor(x.minimo).compareTo(x.antes.minimo()) != 0
+                || x.valor(x.maximo).compareTo(x.antes.maximo()) != 0);
+    }
+
+    private static String limites(Unidad unidad, BigDecimal minimo, BigDecimal maximo) {
+        return maximo.signum() == 0 ? "sin mínimo"
+                : "mínimo " + Cantidades.formatear(unidad, minimo) + ", máximo " + Cantidades.formatear(unidad, maximo);
     }
 }

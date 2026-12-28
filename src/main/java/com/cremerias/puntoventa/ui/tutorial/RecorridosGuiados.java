@@ -82,7 +82,8 @@ public final class RecorridosGuiados {
                     "Fíjate en el número", Destino.ver(null))),
             Map.entry("sobra", Map.of(
                     "«Mandar…»", Destino.ver(primero(boton("Mandar"), tabla())),
-                    "«Ninguna lo necesita»", Destino.ver(primero(texto("Ninguna lo necesita"), texto("Conviene mandar a"))))),
+                    "«Ninguna lo necesita»", Destino.ver(primero(texto("Ninguna lo necesita"), texto("Conviene mandar a"))),
+                    "«Quedó de temporada»", Destino.ver(clase("segmentado")))),
             Map.entry("no-cuadro", Map.of(
                     "Revísalo cada semana", Destino.ver(boton("Elegir el periodo")),
                     "«Sin anotar»", Destino.ver(primero(texto("Lo preparó"), texto("Quién lo preparó"))),

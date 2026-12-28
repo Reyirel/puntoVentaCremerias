@@ -160,6 +160,8 @@ public class ControlService {
     /** Lo que está arriba de su máximo, de lo que más dinero tiene parado a lo que menos. */
     public List<DeSobra> deSobra(Usuario quien) {
         Permisos.exigirAdministrador(quien, "ver lo que sobra en las tiendas");
+        // Lo que viene en camino todavía no se puede mandar a otra: solo ocupa lugar en la tienda que lo espera.
+        Map<String, BigDecimal> viene = new HashMap<>();
         List<Nivel> niveles = database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT s.id, s.nombre, p.id, p.nombre, p.unidad, COALESCE(e.existencia, 0), l.minimo, l.maximo,
@@ -174,7 +176,14 @@ public class ControlService {
                       AND s.tipo <> 'RUTA' AND p.activo = 1 AND p.eliminado_en IS NULL""");
                  ResultSet rs = ps.executeQuery()) {
                 List<Nivel> lista = new ArrayList<>();
+                Map<String, Map<String, BigDecimal>> porTienda = new HashMap<>();
                 while (rs.next()) {
+                    Map<String, BigDecimal> suyo = porTienda.get(rs.getString(1));
+                    if (suyo == null) {
+                        suyo = new com.cremerias.puntoventa.repository.LoteRepository().enCamino(c, rs.getString(1));
+                        porTienda.put(rs.getString(1), suyo);
+                    }
+                    viene.put(rs.getString(1) + rs.getString(3), suyo.getOrDefault(rs.getString(3), BigDecimal.ZERO));
                     lista.add(new Nivel(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                             Unidad.valueOf(rs.getString(5)), cantidad(rs, 6), cantidad(rs, 7), cantidad(rs, 8), rs.getLong(9)));
                 }
@@ -184,7 +193,9 @@ public class ControlService {
         // Lo que todavía le cabe a cada tienda: dos que sobran no se mandan completas al mismo lugar.
         Map<String, BigDecimal> cabe = new HashMap<>();
         niveles.forEach(n -> cabe.put(n.sucursalId() + n.productoId(), n.maximo().subtract(n.hay().max(BigDecimal.ZERO))));
-        return niveles.stream().filter(n -> n.hay().compareTo(n.maximo()) > 0)
+        return niveles.stream().map(n -> new Nivel(n.sucursalId(), n.sucursal(), n.productoId(), n.producto(), n.unidad(),
+                        n.hay().subtract(viene.get(n.sucursalId() + n.productoId())), n.minimo(), n.maximo(), n.costo()))
+                .filter(n -> n.hay().compareTo(n.maximo()) > 0)
                 .sorted(Comparator.comparingLong((Nivel n) -> -Dinero.importe(n.costo(), n.hay().subtract(n.maximo())))
                         .thenComparing(Nivel::producto))
                 .map(n -> {

@@ -78,6 +78,18 @@ public record Temporada(LocalDate desde, LocalDate fin, Integer repetirCada, Uni
         return new Temporada(nuevoDesde, nuevoFin, repetirCada, repetirUnidad);
     }
 
+    /** El ciclo que pasó antes de este. Solo si se repite. */
+    public Temporada anterior() {
+        Period paso = repetirUnidad.periodo(repetirCada);
+        return new Temporada(desde.minus(paso), fin.minus(paso), repetirCada, repetirUnidad);
+    }
+
+    /** El ciclo que sigue después de este. Solo si se repite. */
+    public Temporada siguiente() {
+        Period paso = repetirUnidad.periodo(repetirCada);
+        return new Temporada(desde.plus(paso), fin.plus(paso), repetirCada, repetirUnidad);
+    }
+
     /** "cada 1 año", "cada 2 semanas". */
     public String describirRepeticion() {
         return repite() ? "cada " + repetirCada + " " + repetirUnidad.nombre(repetirCada) : "no se repite";

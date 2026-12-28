@@ -106,7 +106,8 @@ public class ProductosVista {
 
         tabla.setClave(f -> f.producto().id());
         tabla.producto("Producto", f -> f.producto().nombre(), ProductosVista::detalle, f -> f.producto().categoria()).flexible(260);
-        tabla.cantidad("Existencia", Fila::existencia, f -> f.producto().unidad()).ancho(130);
+        tabla.cantidad("Existencia", Fila::existencia, f -> f.producto().unidad(), f -> f.enCamino().signum() == 0 ? null
+                : "+ " + Cantidades.formatear(f.producto().unidad(), f.enCamino()) + " en camino").ancho(180).minimo(172);
         tabla.dosLineas("Precio de venta", ProductosVista::precioPrincipal, ProductosVista::otrosPrecios).ancho(240);
         tabla.formato("Mín. / máx.", Fila::maximo, (f, v) -> v.signum() == 0 ? "Sin mínimo"
                 : Cantidades.formatear(f.producto().unidad(), f.minimo()) + " / " + Cantidades.formatear(f.producto().unidad(), v))
@@ -194,6 +195,11 @@ public class ProductosVista {
             chips.getChildren().add(sinSurtir);
             return chips;
         }
+        if (f.esperaLlegada()) {
+            Label viene = Etiqueta.de("Viene en camino", Etiqueta.Tono.INFO);
+            viene.setTooltip(new Tooltip("Recíbelo en «Recepción» para poder venderlo."));
+            chips.getChildren().add(viene);
+        }
         if (f.agotado()) {
             chips.getChildren().add(Etiqueta.de("Agotado", Etiqueta.Tono.PELIGRO));
             return chips;
@@ -218,6 +224,9 @@ public class ProductosVista {
             return "Agotado";
         }
         java.util.List<String> partes = new java.util.ArrayList<>();
+        if (f.esperaLlegada()) {
+            partes.add("Viene en camino");
+        }
         SinVenta s = paraOfertar.get(f.producto().id());
         if (s != null) {
             partes.add("Ofertar · " + AvisoSinVenta.formatear(s.sinVender()));

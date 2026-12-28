@@ -36,7 +36,15 @@ final class DialogoDevolucionSucursal {
     private DialogoDevolucionSucursal() {
     }
 
+    /** Lo que ya se sabe al abrirla desde otra pantalla: solo falta revisarlo. */
+    record Propuesta(String sucursalId, ProductoCatalogo producto, BigDecimal cantidad, String motivo) {
+    }
+
     static void mostrar(AdminContexto a, Runnable alGuardar) {
+        mostrar(a, null, alGuardar);
+    }
+
+    static void mostrar(AdminContexto a, Propuesta propuesta, Runnable alGuardar) {
         Cargador.ejecutar(() -> new Datos(a.admin().sucursales().activas(),
                 a.admin().productos().conMercanciaOActivos()), datos -> {
             if (datos.sucursales().isEmpty()) {
@@ -44,11 +52,11 @@ final class DialogoDevolucionSucursal {
                         () -> a.irA().accept("sucursales#nueva"));
                 return;
             }
-            abrir(a, datos, alGuardar);
+            abrir(a, datos, propuesta, alGuardar);
         }, e -> a.avisos().error("No se pudo abrir la devolución: " + AdminContexto.mensaje(e)));
     }
 
-    private static void abrir(AdminContexto a, Datos datos, Runnable alGuardar) {
+    private static void abrir(AdminContexto a, Datos datos, Propuesta propuesta, Runnable alGuardar) {
         Dialogo d = new Dialogo("Devolución de una sucursal",
                 "Lo vendible regresa al almacén; lo dañado o caducado solo sale de la sucursal.", "mdi2k-keyboard-return",
                 Dialogo.Tono.ACENTO);
@@ -104,6 +112,11 @@ final class DialogoDevolucionSucursal {
                 lista.getChildren().add(Ui.texto("Agrega lo que regresa la sucursal.", "campo-ayuda"));
             }
         };
+        if (propuesta != null) {
+            datos.sucursales().stream().filter(s -> s.id().equals(propuesta.sucursalId())).findFirst().ifPresent(origen::setValue);
+            lineas.add(new DevolucionSucursalService.Linea(propuesta.producto(), propuesta.cantidad(),
+                    DevolucionService.EstadoProducto.VENDIBLE));
+        }
         dibujar[0].run();
         Runnable accionAgregar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
@@ -127,6 +140,9 @@ final class DialogoDevolucionSucursal {
 
         TextField motivo = new TextField();
         motivo.setPromptText("Ej. No se vendió, cerca de caducar");
+        if (propuesta != null) {
+            motivo.setText(propuesta.motivo());
+        }
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
         // Lo de siempre, con un clic en vez de escribirlo.

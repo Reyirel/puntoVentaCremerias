@@ -10,6 +10,7 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.repository.OrdenRepository;
 import com.cremerias.puntoventa.service.InventarioSucursalService.EstadoInventario;
 import com.cremerias.puntoventa.service.admin.LimitesService;
+import com.cremerias.puntoventa.service.admin.RecepcionSurtidoService;
 import com.cremerias.puntoventa.service.admin.PreciosService;
 import com.cremerias.puntoventa.service.admin.ProductoAdminService;
 import com.cremerias.puntoventa.service.admin.PuestaEnMarchaService;
@@ -150,8 +151,14 @@ class AsignarProductosTest extends EscenarioBase {
         assertFalse(fila.fila().enMinimo());
         assertTrue(inventario.enMinimo(norte.id()).isEmpty());
 
-        admin.surtidos().registrar(norte, SurtidoService.FormaPago.EFECTIVO, List.of(new SurtidoService.Linea(leche,
-                new BigDecimal("5"), Map.of(leche.principal().id(), 2800L, otra(leche), 32000L))), null, administrador, null);
+        String envio = admin.surtidos().registrar(norte, SurtidoService.FormaPago.EFECTIVO, List.of(new SurtidoService.Linea(leche,
+                new BigDecimal("5"), Map.of(leche.principal().id(), 2800L, otra(leche), 32000L))), null, administrador, null)
+                .resumen().id();
+        assertEquals(EstadoInventario.EN_CAMINO, // todavía no llega: ni agotado ni en la tienda
+                inventario.listarDetallado(administrador, norte, hoy, hoy).getFirst().estado());
+        admin.recepciones().recibir(com.cremerias.puntoventa.util.Ids.nuevo(), envio,
+                admin.recepciones().porRecibir(envio).lineas().stream()
+                .map(l -> new RecepcionSurtidoService.LineaRecibida(l.surtidoDetalleId(), l.enviada())).toList(), null, administrador);
         assertEquals(EstadoInventario.POR_REABASTECER,
                 inventario.listarDetallado(administrador, norte, hoy, hoy).getFirst().estado());
         assertEquals(1, inventario.enMinimo(norte.id()).size()); // ahora sí: llegó y está bajo su mínimo

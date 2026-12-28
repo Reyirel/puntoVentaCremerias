@@ -53,7 +53,8 @@ public class ProductosSucursalPagina extends Pagina {
     private enum Vista { INVENTARIO, LIMITES, PRECIOS, VENTAS }
 
     private enum Estado {
-        TODOS("Todos los estados", null), AGOTADO("Agotado", EstadoInventario.AGOTADO),
+        TODOS("Todos los estados", null), EN_CAMINO("Viene en camino", EstadoInventario.EN_CAMINO),
+        AGOTADO("Agotado", EstadoInventario.AGOTADO),
         EN_MINIMO("En mínimo", EstadoInventario.EN_MINIMO), POR_REABASTECER("Orden pendiente", EstadoInventario.POR_REABASTECER),
         SIN_SURTIR("Aún sin surtir", EstadoInventario.SIN_SURTIR), CON_EXISTENCIA("Con existencia", EstadoInventario.OK);
 
@@ -210,8 +211,9 @@ public class ProductosSucursalPagina extends Pagina {
                 .flexible(220);
 
         // Inventario
-        columnasInventario.add(tabla.cantidad("Existencia", f -> f.fila().existencia(), f -> f.fila().producto().unidad())
-                .ancho(120).columna());
+        columnasInventario.add(tabla.cantidad("Existencia", f -> f.fila().existencia(), f -> f.fila().producto().unidad(),
+                        f -> enCamino(f.fila().producto().unidad(), f.fila().enCamino())).ancho(180).minimo(172)
+                .ayuda("Lo que ya está en la tienda. Lo que viene en camino va aparte: se vende cuando lo reciba.").columna());
         columnasInventario.add(secundaria(tabla.formato("Mínimo", f -> f.fila().minimo(),
                 (f, v) -> f.fila().maximo().signum() == 0 ? "—" : Cantidades.formatear(f.fila().producto().unidad(), v))
                 .numero().ancho(110).ayuda("Al llegar aquí, la sucursal pide lo que le falta.").columna()));
@@ -235,7 +237,7 @@ public class ProductosSucursalPagina extends Pagina {
         columnasPrecios.add(secundaria(tabla.dinero("Costo", FilaDetallada::costoPromedioCentavos).ancho(132)
                 .ayuda("Valor del inventario entre la existencia.").columna()));
         columnasPrecios.add(secundaria(tabla.dinero("Valor total", FilaDetallada::valorInventarioCentavos).ancho(150)
-                .ayuda("Lo que hay, a lo que costó.").columna()));
+                .ayuda("Lo que hay en la tienda, a lo que costó. No incluye lo que viene en camino.").columna()));
 
         columnasPrecios.add(tabla.acciones(TablaDatos.Accion.<FilaDetallada>boton("mdi2t-tag-outline", "Cambiar precio",
                 this::cambiarPrecio).si(f -> !f.fila().precios().isEmpty())).columna());
@@ -497,9 +499,15 @@ public class ProductosSucursalPagina extends Pagina {
                 + Formatos.seVende(p.unidad());
     }
 
+    /** «+ 25 kg en camino», o nada si no viene nada. */
+    static String enCamino(com.cremerias.puntoventa.model.Unidad unidad, java.math.BigDecimal viene) {
+        return viene.signum() <= 0 ? null : "+ " + Cantidades.formatear(unidad, viene) + " en camino";
+    }
+
     private static String textoEstado(EstadoInventario e) {
         return switch (e) {
             case SIN_SURTIR -> "Aún sin surtir";
+            case EN_CAMINO -> "Viene en camino";
             case AGOTADO -> "Agotado";
             case EN_MINIMO -> "En mínimo";
             case POR_REABASTECER -> "Orden pendiente";
@@ -510,6 +518,7 @@ public class ProductosSucursalPagina extends Pagina {
     private static Etiqueta.Tono tonoEstado(EstadoInventario e) {
         return switch (e) {
             case SIN_SURTIR -> Etiqueta.Tono.INFO;
+            case EN_CAMINO -> Etiqueta.Tono.INFO;
             case AGOTADO -> Etiqueta.Tono.PELIGRO;
             case EN_MINIMO -> Etiqueta.Tono.AVISO;
             case POR_REABASTECER -> Etiqueta.Tono.INFO;
@@ -548,6 +557,10 @@ public class ProductosSucursalPagina extends Pagina {
                 Etiqueta.simple(Formatos.seVende(p.unidad()), Etiqueta.Tono.NEUTRO));
         String[] partes = Formatos.cantidadPartida(p.unidad(), f.fila().existencia());
         VBox existencia = PanelDetalle.cifra("Existencia en la sucursal", partes[0], partes[1]);
+        if (f.fila().enCamino().signum() > 0) {
+            existencia.getChildren().add(Ui.texto("Y " + Cantidades.formatear(p.unidad(), f.fila().enCamino())
+                    + " en camino: se podrá vender cuando la tienda lo reciba.", "campo-ayuda"));
+        }
         VBox reposicion = PanelDetalle.seccion("Reposición",
                 f.fila().maximo().signum() == 0
                         ? Ui.texto("No se pide solo: su máximo está en 0. Ponle mínimo y máximo para que la sucursal "
@@ -593,7 +606,7 @@ public class ProductosSucursalPagina extends Pagina {
         detalle.setContenido(secciones.toArray(Node[]::new));
         Button surtir = Ui.principal("Surtir…", "mdi2t-truck-delivery-outline");
         surtir.setOnAction(e -> DialogoSurtido.deProducto(a, f.sucursal(), p, f.fila().maximo().signum() == 0
-                ? BigDecimal.ZERO : f.fila().maximo().subtract(f.fila().existencia()), this::cargar));
+                ? BigDecimal.ZERO : f.fila().maximo().subtract(f.fila().conLoQueViene()), this::cargar));
         surtir.setDisable(!f.sucursal().activo() || f.fila().suspendido());
         Button ajustarLimites = Ui.secundario("Mínimo y máximo…", "mdi2t-tune-vertical");
         ajustarLimites.setOnAction(e -> DialogoDondeSeVende.mostrar(a, p, this::cargar));

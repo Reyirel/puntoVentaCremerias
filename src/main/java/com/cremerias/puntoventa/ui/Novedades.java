@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-zzzz";
+    static final String EDICION = "2026-12-27-zzzzz";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -54,6 +54,12 @@ final class Novedades {
         }
         // Pocas y que cambian el día: una lista larga nadie la lee. Lo demás está en «¿Cómo se usa?» de cada pantalla.
         return List.of(
+                new Novedad("mdi2t-truck-outline", "Lo que viene en camino va aparte",
+                        "En «Productos por sucursal» ves lo que ya está en la tienda y, abajo, lo que todavía no llega."),
+                new Novedad("mdi2c-calendar-range", "Lo que quedó de temporada",
+                        "En «Surtir sucursales», «Lo que sobra»: véndelo unos días más, regrésalo o dalo de baja."),
+                new Novedad("mdi2r-receipt-text-outline", "De qué ventas salió una comisión",
+                        "En «Comisiones», «Comisiones ganadas»: toca una y ves sus tickets."),
                 new Novedad("mdi2c-cash-clock", "La tienda debe solo lo que recibió",
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
                 new Novedad("mdi2t-truck-check-outline", "El chofer cuenta su carga",

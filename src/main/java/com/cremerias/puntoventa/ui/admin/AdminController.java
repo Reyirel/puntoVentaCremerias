@@ -102,7 +102,7 @@ public class AdminController implements ConMenuLateral {
         junto("surtidos", "credito", "Lo que deben", CreditoPagina::new,
                 "crédito, adeudos, abonos, deudas de las sucursales");
         junto("surtidos", "sobra", "Lo que sobra", DeSobraPagina::new,
-                "exceso, arriba del máximo, de más, dinero parado, mandar a otra tienda");
+                "temporada terminada, exceso, arriba del máximo, de más, dinero parado, mandar a otra tienda");
         junto("surtidos", "no-cuadro", "Lo que no cuadró", DiferenciasPagina::new,
                 "diferencias de la semana, faltantes, sobrantes, quién preparó, quién llevó");
         opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,

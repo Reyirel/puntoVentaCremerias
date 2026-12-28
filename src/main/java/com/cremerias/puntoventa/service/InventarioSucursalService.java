@@ -39,23 +39,34 @@ public class InventarioSucursalService {
     }
 
     /**
+     * @param existencia lo que de verdad está en la tienda
+     * @param enCamino   lo que ya se le mandó y todavía no recibe: no se vende, pero cuenta para no pedirlo otra vez
      * @param surtido si ya le llegó alguna vez; un producto recién asignado no está agotado: está por surtirse
      * @param suspendido la tienda lo dejó de vender: se ve mientras le quede mercancía, y ya no se pide
      */
     public record Fila(ProductoCatalogo producto, BigDecimal existencia, BigDecimal minimo, BigDecimal maximo,
-                       List<Precio> precios, boolean surtido, boolean suspendido) {
+                       List<Precio> precios, boolean surtido, boolean suspendido, BigDecimal enCamino) {
+
+        public BigDecimal conLoQueViene() {
+            return existencia.add(enCamino);
+        }
 
         public boolean agotado() {
-            return surtido && !suspendido && existencia.signum() <= 0;
+            return surtido && !suspendido && existencia.signum() <= 0 && enCamino.signum() <= 0;
+        }
+
+        /** Ya no le queda nada, pero su mercancía viene en camino. */
+        public boolean esperaLlegada() {
+            return surtido && !suspendido && existencia.signum() <= 0 && enCamino.signum() > 0;
         }
 
         public boolean enMinimo() {
-            return producto.activo() && !suspendido && surtido && !agotado() && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
+            return producto.activo() && !suspendido && surtido && !agotado() && maximo.signum() > 0 && conLoQueViene().compareTo(minimo) <= 0;
         }
 
         /** Con mínimo y máximo, ya llegó a su mínimo o se agotó. */
         public boolean porReabastecer() {
-            return producto.activo() && !suspendido && maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
+            return producto.activo() && !suspendido && maximo.signum() > 0 && conLoQueViene().compareTo(minimo) <= 0;
         }
     }
 
@@ -93,6 +104,7 @@ public class InventarioSucursalService {
             Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
             Map<String, BigDecimal[]> limites = limites(c, sucursalId);
             Map<String, BigDecimal> existencias = existencias(c, sucursalId);
+            Map<String, BigDecimal> vienen = lotes.enCamino(c, sucursalId);
 
             java.util.Set<String> suspendidos = new com.cremerias.puntoventa.repository.SuspensionRepository()
                     .deSucursal(c, sucursalId);
@@ -114,8 +126,9 @@ public class InventarioSucursalService {
                     }
                 }
                 BigDecimal[] l = limites.getOrDefault(p.id(), new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-                filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3)), l[0], l[1],
-                        List.copyOf(preciosProducto), suyos != null, suspendido));
+                BigDecimal viene = vienen.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3));
+                filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3)).subtract(viene), l[0], l[1],
+                        List.copyOf(preciosProducto), suyos != null, suspendido, viene));
             }
             return filas;
         });
@@ -162,7 +175,7 @@ public class InventarioSucursalService {
     }
 
     /** Estado de reabasto de un producto en la sucursal, para el panel de solo lectura del administrador. */
-    public enum EstadoInventario { SIN_SURTIR, AGOTADO, EN_MINIMO, POR_REABASTECER, OK }
+    public enum EstadoInventario { SIN_SURTIR, EN_CAMINO, AGOTADO, EN_MINIMO, POR_REABASTECER, OK }
 
     /** Cuánto se vendió de un producto en el periodo filtrado (cantidad e importe). */
     private record VentaProducto(BigDecimal cantidad, long importeCentavos) {
@@ -195,9 +208,10 @@ public class InventarioSucursalService {
         Instant ahora = Instant.now();
         return database.con(c -> {
             Map<String, Long> valorPorProducto = new HashMap<>();
+            Map<String, Long> valorEnCamino = new HashMap<>();
+            java.util.Set<String> enPiso = lotes.idsEnPiso(c, sucursal.id());
             for (LoteRepository.Lote l : lotes.deSucursal(c, sucursal.id())) {
-                valorPorProducto.merge(l.productoId(),
-                        l.valor(), Long::sum);
+                (enPiso.contains(l.id()) ? valorPorProducto : valorEnCamino).merge(l.productoId(), l.valor(), Long::sum);
             }
             Map<String, VentaProducto> vendido = vendidoPorProducto(c, sucursal.id(), inicio, fin);
             Map<String, Long> costoVendido = costoVendidoPorProducto(c, sucursal.id(), inicio, fin);
@@ -208,12 +222,15 @@ public class InventarioSucursalService {
             for (Fila f : base) {
                 String id = f.producto().id();
                 long valorInventario = valorPorProducto.getOrDefault(id, 0L);
-                long costoPromedio = f.existencia().signum() == 0 ? 0
-                        : Math.round(valorInventario / f.existencia().doubleValue());
+                // Si no le queda nada pero ya viene, el costo es el de lo que viene.
+                long costoPromedio = f.existencia().signum() != 0
+                        ? Math.round(valorInventario / f.existencia().doubleValue()) : f.enCamino().signum() == 0 ? 0
+                        : Math.round(valorEnCamino.getOrDefault(id, 0L) / f.enCamino().doubleValue());
                 VentaProducto v = vendido.getOrDefault(id, new VentaProducto(BigDecimal.ZERO, 0));
                 Instant ultima = ultimaVenta.get(id);
                 Long dias = ultima == null ? null : ChronoUnit.DAYS.between(ultima, ahora);
                 EstadoInventario estado = !f.surtido() ? EstadoInventario.SIN_SURTIR
+                        : f.esperaLlegada() ? EstadoInventario.EN_CAMINO
                         : f.agotado() ? EstadoInventario.AGOTADO
                         : f.porReabastecer() ? (conOrdenPendiente.contains(id) ? EstadoInventario.POR_REABASTECER
                                 : EstadoInventario.EN_MINIMO)

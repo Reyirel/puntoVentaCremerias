@@ -151,7 +151,9 @@ public class ComisionesPagina extends Pagina {
         ganadas.dosLineas("Estado", g -> g.pagada() ? "Pagada" : g.porPagar(LocalDate.now()) ? "Por pagar" : "En curso",
                 ComisionesPagina::diferencia).ancho(170).minimo(170)
                 .ayuda("Lo pagado ya no cambia. Si después entró una venta o regresaron algo, aquí dice cuánto cambiaría.");
+        ganadas.setAlActivar(this::deDonde);
         ganadas.acciones(
+                Accion.<ComisionService.Ganada>boton("mdi2r-receipt-text-outline", "De qué ventas salió", this::deDonde),
                 Accion.<ComisionService.Ganada>boton("mdi2c-cash-check", "Ya pagué", g -> pagar(List.of(g)))
                         .si(g -> g.porPagar(LocalDate.now())),
                 Accion.<ComisionService.Ganada>boton("mdi2u-undo", "Quitar pagado", this::quitarPagado)
@@ -290,6 +292,50 @@ public class ComisionesPagina extends Pagina {
         a.enFondoConDeshacer("Pagado: " + que + ", " + sumar(lista, g -> true),
                 () -> a.admin().comisiones().pagar(lista, a.usuario()), this::calcular,
                 "Vuelve a estar por pagar: " + que, () -> a.admin().comisiones().quitarPagado(lista, a.usuario()));
+    }
+
+    /** Los tickets que sumaron para esa comisión: con eso se le explica a quien pregunta por qué le tocó eso. */
+    private void deDonde(ComisionService.Ganada g) {
+        if (g.regla() == null) {
+            a.avisos().info("Esa comisión ya se eliminó: se conserva lo que se pagó, pero no de qué ventas salió.");
+            return;
+        }
+        Dialogo d = new Dialogo("De qué ventas salió", g.usuario() + " · " + g.nombre() + " · " + g.periodo(),
+                "mdi2r-receipt-text-outline", Dialogo.Tono.ACENTO);
+        d.setPrefWidth(760);
+        TablaDatos<ComisionService.Aporte> tabla = new TablaDatos<>(Diseno.Densidad.COMPACTA);
+        tabla.setClave(ComisionService.Aporte::ventaId);
+        tabla.dosLineas("Ticket", ComisionService.Aporte::folio, ComisionService.Aporte::sucursal).flexible(210);
+        tabla.fecha("Fecha", ComisionService.Aporte::fecha, Formatos.FECHA_HORA).ancho(150);
+        tabla.dinero("Total del ticket", ComisionService.Aporte::total).ancho(150).minimo(146);
+        tabla.texto("Sumó", ComisionService.Aporte::cuanto).ancho(110).clase("columna-fuerte");
+        tabla.acciones(Accion.<ComisionService.Aporte>boton("mdi2e-eye-outline", "Ver el ticket", this::verTicket));
+        tabla.setAlActivar(this::verTicket);
+        tabla.setVacio(new EstadoVacio("mdi2r-receipt-text-outline", "Ya no hay ventas que cuenten.",
+                "Se cancelaron o el cliente las regresó."));
+        BarraHerramientas barra = new BarraHerramientas();
+        VBox panel = Ui.panelTabla(barra, tabla);
+        d.ajustarAlto(panel, 300, 220, 420);
+        Label resumen = Ui.texto(g.condicion() + ".", "campo-ayuda");
+        d.setContenido(resumen, panel);
+        d.agregarBoton("Cerrar", null, d::cerrar, "accent");
+        d.setAlCancelar(d::cerrar);
+        a.dialogos().mostrar(d);
+        tabla.cargando("Buscando sus ventas…");
+        Cargador.ejecutar(() -> a.admin().comisiones().deDonde(g, a.usuario()), x -> {
+            tabla.setDatos(x.ventas());
+            barra.exportar(tabla, "Ventas de la comisión de " + g.usuario());
+            barra.setResultados(Texto.plural(x.ventas().size(), "ticket", "tickets") + " · suman " + x.suma());
+            resumen.setText(g.condicion() + ". Le tocan " + Dinero.formatear(g.comisionCentavos()) + "."
+                    + (g.diferencia() == 0 ? "" : " Estas son las ventas de hoy; se pagó con lo que había ese día: " + g.logrado() + "."));
+        }, e -> tabla.error("No se pudieron cargar las ventas.", AdminContexto.mensaje(e), null));
+    }
+
+    private void verTicket(ComisionService.Aporte x) {
+        Cargador.ejecutar(() -> a.ctx().ventas().ticket(x.ventaId()), t -> com.cremerias.puntoventa.ui.componentes.DialogoTicket
+                .mostrar(a.dialogos(), a.avisos(), "Ticket " + t.folio(), x.sucursal() + " · Total "
+                        + Dinero.formatear(t.totalCentavos()), com.cremerias.puntoventa.ui.componentes.TicketTexto.lineasVenta(t), null),
+                e -> a.avisos().error("No se pudo abrir el ticket: " + AdminContexto.mensaje(e)));
     }
 
     private void quitarPagado(ComisionService.Ganada g) {

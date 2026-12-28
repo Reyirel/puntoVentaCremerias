@@ -51,7 +51,7 @@ public class AvisosPagina extends Pagina {
                               int porAcabarse, int porCaducar,
                               List<com.cremerias.puntoventa.service.admin.ReportesService.PagoPendiente> pagos,
                               List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas,
-                              int pagosTienda, int canceladosQueLlegaron) {
+                              int pagosTienda, int canceladosQueLlegaron, int deTemporada) {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
@@ -217,7 +217,8 @@ public class AvisosPagina extends Pagina {
                 a.admin().reportes().pagosPendientes(a.usuario(), java.time.LocalDate.now()),
                 com.cremerias.puntoventa.service.admin.EscritosDosFormas.buscar(a.admin().productos().listar()),
                 a.admin().credito().porConfirmar(a.admin().sucursales().tiendas(), a.usuario()).size(),
-                a.admin().recepciones().canceladosQueLlegaron().size()), p -> {
+                a.admin().recepciones().canceladosQueLlegaron().size(),
+                (int) a.admin().sobrantesTemporada().listar(a.usuario()).stream().map(s -> s.producto().id()).distinct().count()), p -> {
                     ultimos = p;
                     pintar(p);
                 },
@@ -319,6 +320,11 @@ public class AvisosPagina extends Pagina {
             t.add(new Tarea(Grupo.URGENTE, p.porCaducar(), palabra(p.porCaducar(),
                     "producto ya caducó o caduca en estos 7 días", "productos ya caducaron o caducan en estos 7 días"),
                     "Ver cuáles", () -> a.irA().accept("caducidades")));
+        }
+        if (p.deTemporada() > 0) {
+            t.add(new Tarea(Grupo.RAPIDO, p.deTemporada(), palabra(p.deTemporada(),
+                    "producto de temporada ya terminó y todavía queda", "productos de temporada ya terminaron y todavía quedan"),
+                    "Decidir qué hacer", () -> a.irA().accept("sobra#temporada")));
         }
         if (hoy.cajas() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.cajas(), palabra(hoy.cajas(), "caja sin conexión o con errores",

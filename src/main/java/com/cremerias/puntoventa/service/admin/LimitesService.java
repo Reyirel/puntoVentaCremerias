@@ -5,11 +5,13 @@ import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.ProductoRepository;
 import com.cremerias.puntoventa.repository.SuspensionRepository;
 import com.cremerias.puntoventa.service.ReabastecimientoAutomatico;
+import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
 
@@ -34,13 +36,54 @@ import java.util.Set;
  */
 public class LimitesService {
 
-    public record Fila(ProductoCatalogo producto, BigDecimal existencia, BigDecimal minimo, BigDecimal maximo) {
+    /**
+     * @param existencia lo que está en la tienda
+     * @param enCamino   lo que ya se le mandó y no ha recibido: cuenta para no pedirlo otra vez
+     */
+    public record Fila(ProductoCatalogo producto, BigDecimal existencia, BigDecimal minimo, BigDecimal maximo,
+                       BigDecimal enCamino) {
+        public BigDecimal conLoQueViene() {
+            return existencia.add(enCamino);
+        }
+
         public boolean enMinimo() {
-            return maximo.signum() > 0 && existencia.compareTo(minimo) <= 0;
+            return maximo.signum() > 0 && conLoQueViene().compareTo(minimo) <= 0;
         }
     }
 
-    public record Cambio(ProductoCatalogo producto, BigDecimal minimo, BigDecimal maximo) {
+    /** Los límites que alguien tenía en su pantalla cuando empezó a cambiarlos. */
+    public record Antes(BigDecimal minimo, BigDecimal maximo) {
+    }
+
+    /** @param antes lo que se veía al cambiarlo; nulo si no importa lo que hubiera */
+    public record Cambio(ProductoCatalogo producto, BigDecimal minimo, BigDecimal maximo, Antes antes) {
+        public Cambio(ProductoCatalogo producto, BigDecimal minimo, BigDecimal maximo) {
+            this(producto, minimo, maximo, null);
+        }
+    }
+
+    /** Lo que otra persona dejó guardado mientras se capturaba. {@code nombre}: el producto o la tienda. */
+    public record DeOtro(String id, String nombre, Unidad unidad, BigDecimal minimo, BigDecimal maximo) {
+        public String texto() {
+            return nombre + ": " + (maximo.signum() == 0 ? "sin mínimo"
+                    : "mínimo " + Cantidades.formatear(unidad, minimo) + ", máximo " + Cantidades.formatear(unidad, maximo));
+        }
+    }
+
+    /** Alguien más cambió lo mismo: no se guarda nada hasta que se decida con cuál quedarse. */
+    public static class CambiadoPorOtro extends IllegalStateException {
+        private final transient List<DeOtro> cambios;
+
+        CambiadoPorOtro(List<DeOtro> cambios) {
+            super("Otra persona cambió esto mientras lo tenías abierto y ahora dice: "
+                    + String.join("; ", cambios.stream().map(DeOtro::texto).toList())
+                    + ". Cierra y vuelve a abrir para decidir con eso a la vista.");
+            this.cambios = List.copyOf(cambios);
+        }
+
+        public List<DeOtro> cambios() {
+            return cambios;
+        }
     }
 
     /** Resultado de guardar: folio y cuántas órdenes se generaron de inmediato. */
@@ -53,7 +96,7 @@ public class LimitesService {
 
     /** Un producto visto desde cada sucursal: si ya es suyo, cuánto tiene y con qué mínimo y máximo. */
     public record EnSucursal(Sucursal sucursal, boolean asignado, BigDecimal existencia, BigDecimal minimo,
-                             BigDecimal maximo, boolean suspendido) {
+                             BigDecimal maximo, boolean suspendido, BigDecimal enCamino) {
 
         /** Es suyo y no lo ha dejado de vender. */
         public boolean loVende() {
@@ -62,13 +105,18 @@ public class LimitesService {
     }
 
     /** Mínimo y máximo de un producto en una de sus sucursales. */
-    public record CambioSucursal(Sucursal sucursal, BigDecimal minimo, BigDecimal maximo) {
+    public record CambioSucursal(Sucursal sucursal, BigDecimal minimo, BigDecimal maximo, Antes antes) {
+        public CambioSucursal(Sucursal sucursal, BigDecimal minimo, BigDecimal maximo) {
+            this(sucursal, minimo, maximo, null);
+        }
     }
 
     private final Database database;
     private final String dispositivoId;
     private final ProductoRepository productos = new ProductoRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    private final com.cremerias.puntoventa.repository.LoteRepository lotes =
+            new com.cremerias.puntoventa.repository.LoteRepository();
     private final SuspensionRepository suspensiones = new SuspensionRepository();
     private final ReabastecimientoAutomatico reabastecimiento = new ReabastecimientoAutomatico();
 
@@ -92,13 +140,15 @@ public class LimitesService {
                 }
             }
             Map<String, BigDecimal> existencias = existencias(c, sucursalId);
+            Map<String, BigDecimal> vienen = lotes.enCamino(c, sucursalId);
             List<Fila> filas = new ArrayList<>();
             for (ProductoCatalogo p : productos.listar(c)) {
                 if (!p.activo() || !asignados.contains(p.id())) {
                     continue;
                 }
                 BigDecimal[] l = limites.getOrDefault(p.id(), new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-                filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO), l[0], l[1]));
+                BigDecimal viene = vienen.getOrDefault(p.id(), BigDecimal.ZERO);
+                filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO).subtract(viene), l[0], l[1], viene));
             }
             return filas;
         });
@@ -149,10 +199,11 @@ public class LimitesService {
                 try (ResultSet rs = ps.executeQuery()) {
                     List<EnSucursal> lista = new ArrayList<>();
                     while (rs.next()) {
+                        BigDecimal viene = lotes.enCamino(c, rs.getString(1)).getOrDefault(productoId, BigDecimal.ZERO);
                         lista.add(new EnSucursal(new Sucursal(rs.getString(1), rs.getString(2), rs.getString(3),
                                 rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getBoolean(7)),
-                                rs.getBoolean(8), decimal(rs.getDouble(9)), decimal(rs.getDouble(10)),
-                                decimal(rs.getDouble(11)), suspendidas.contains(rs.getString(1))));
+                                rs.getBoolean(8), decimal(rs.getDouble(9)).subtract(viene), decimal(rs.getDouble(10)),
+                                decimal(rs.getDouble(11)), suspendidas.contains(rs.getString(1)), viene));
                     }
                     return lista;
                 }
@@ -189,6 +240,8 @@ public class LimitesService {
         }
         cambios.forEach(c -> validar(c.producto().nombre(), c.minimo(), c.maximo()));
         return database.enTransaccion(c -> {
+            exigirSinCambios(c, cambios.stream().map(x -> new Vigilado(x.producto().id(), x.producto().nombre(),
+                    sucursal.id(), x.producto(), x.minimo(), x.maximo(), x.antes())).toList());
             for (Cambio cambio : cambios) {
                 escribir(c, sucursal.id(), cambio.producto().id(), cambio.minimo(), cambio.maximo());
                 dejarDePedir(c, sucursal.id(), cambio.producto().id(), cambio.maximo(), quien);
@@ -260,6 +313,8 @@ public class LimitesService {
             validar(cambio.sucursal().nombre(), cambio.minimo(), cambio.maximo());
         }
         return database.enTransaccion(c -> {
+            exigirSinCambios(c, cambios.stream().map(x -> new Vigilado(x.sucursal().id(), x.sucursal().nombre(),
+                    x.sucursal().id(), producto, x.minimo(), x.maximo(), x.antes())).toList());
             int ordenes = 0;
             List<String> nombres = new ArrayList<>();
             for (CambioSucursal cambio : cambios) {
@@ -283,6 +338,38 @@ public class LimitesService {
                     "limites_sucursal", producto.id(), producto.nombre() + cambiados + dejados);
             return new Guardado(folio, ordenes);
         });
+    }
+
+    private record Vigilado(String id, String nombre, String sucursalId, ProductoCatalogo producto, BigDecimal minimo,
+                            BigDecimal maximo, Antes antes) {
+    }
+
+    /** Guardar encima borraría lo de la otra persona sin que nadie se entere. Si puso lo mismo, no hay nada que decidir. */
+    private static void exigirSinCambios(Connection c, List<Vigilado> vigilados) throws SQLException {
+        List<DeOtro> cambiados = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT minimo, maximo FROM limites_sucursal WHERE sucursal_id = ? AND producto_id = ?")) {
+            for (Vigilado v : vigilados) {
+                if (v.antes() == null) {
+                    continue;
+                }
+                ps.setString(1, v.sucursalId());
+                ps.setString(2, v.producto().id());
+                try (ResultSet rs = ps.executeQuery()) {
+                    boolean hay = rs.next();
+                    BigDecimal minimo = hay ? decimal(rs.getDouble(1)) : BigDecimal.ZERO;
+                    BigDecimal maximo = hay ? decimal(rs.getDouble(2)) : BigDecimal.ZERO;
+                    boolean igual = minimo.compareTo(v.antes().minimo()) == 0 && maximo.compareTo(v.antes().maximo()) == 0;
+                    boolean loMismo = minimo.compareTo(v.minimo()) == 0 && maximo.compareTo(v.maximo()) == 0;
+                    if (!igual && !loMismo) {
+                        cambiados.add(new DeOtro(v.id(), v.nombre(), v.producto().unidad(), minimo, maximo));
+                    }
+                }
+            }
+        }
+        if (!cambiados.isEmpty()) {
+            throw new CambiadoPorOtro(cambiados);
+        }
     }
 
     /** Sin máximo ya no se pide solo: el pedido que estaba esperando también se quita. */

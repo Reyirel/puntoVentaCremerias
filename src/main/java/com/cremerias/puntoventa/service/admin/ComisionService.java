@@ -204,7 +204,15 @@ public class ComisionService {
         }
     }
 
-    private record Venta(String usuarioId, String usuario, String sucursalId, LocalDate dia, long total,
+    /** Una venta que cuenta para una comisión. {@code cuanto}: lo que sumó, en lo que mide la comisión. */
+    public record Aporte(String ventaId, String folio, java.time.Instant fecha, String sucursal, long total, String cuanto) {
+    }
+
+    /** @param suma todo lo de la lista, para compararlo con lo logrado */
+    public record DeDonde(List<Aporte> ventas, String suma) {
+    }
+
+    private record Venta(String id, String usuarioId, String usuario, String sucursalId, LocalDate dia, long total,
                          Map<String, BigDecimal> cantidades, Map<String, BigDecimal> gramos,
                          Map<String, Long> ganancias) {
     }
@@ -564,6 +572,58 @@ public class ComisionService {
         return regla.medida() == Medida.GRAMOS ? Masa.formatear(cantidad) : Cantidades.formatear(regla.unidad(), cantidad);
     }
 
+    /**
+     * De qué ventas salió una comisión, ya sin lo que los clientes regresaron. Solo las que sumaron algo: con una meta de
+     * queso no salen los tickets sin queso. Vacía si la comisión se eliminó: ya no se sabe qué contaba.
+     */
+    public DeDonde deDonde(Ganada g, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "ver de qué ventas salió una comisión");
+        Regla r = g.regla();
+        if (r == null) {
+            return new DeDonde(List.of(), null);
+        }
+        record Suma(Venta venta, BigDecimal valor) { }
+        List<Suma> suyas = ventas(g.inicio(), g.fin(), r.tipo() == Tipo.POR_GANANCIA).stream()
+                .filter(v -> v.usuarioId().equals(g.usuarioId()) && cuenta(r, v))
+                .map(v -> new Suma(v, aporta(r, v))).filter(x -> x.valor().signum() != 0).toList();
+        List<Aporte> aportes = database.con(c -> {
+            List<Aporte> lista = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("SELECT v.folio, v.fecha, s.nombre FROM ventas v "
+                    + "JOIN sucursales s ON s.id = v.sucursal_id WHERE v.id = ?")) {
+                for (Suma x : suyas) {
+                    ps.setString(1, x.venta().id());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            lista.add(new Aporte(x.venta().id(), rs.getString(1), Tiempo.leer(rs.getString(2)), rs.getString(3),
+                                    x.venta().total(), decir(r, x.valor())));
+                        }
+                    }
+                }
+            }
+            return lista;
+        });
+        return new DeDonde(aportes.stream().sorted(java.util.Comparator.comparing(Aporte::fecha).reversed()).toList(),
+                decir(r, suyas.stream().map(Suma::valor).reduce(BigDecimal.ZERO, BigDecimal::add)));
+    }
+
+    private static BigDecimal aporta(Regla r, Venta v) {
+        return switch (r.tipo()) {
+            case META_TOTAL -> BigDecimal.valueOf(v.total());
+            case POR_GANANCIA -> BigDecimal.valueOf(ganancia(r, v));
+            case META_CANTIDAD, POR_CANTIDAD -> cantidad(r, List.of(v));
+        };
+    }
+
+    private static long ganancia(Regla r, Venta v) {
+        return r.categoriaId() == null ? v.ganancias().values().stream().mapToLong(Long::longValue).sum()
+                : v.ganancias().getOrDefault(r.categoriaId(), 0L);
+    }
+
+    private static String decir(Regla r, BigDecimal valor) {
+        return r.tipo() == Tipo.META_TOTAL || r.tipo() == Tipo.POR_GANANCIA ? Dinero.formatear(valor.longValue())
+                : enSuMedida(r, valor);
+    }
+
     /** Marca pagados esos bonos: se quedan en ese importe pase lo que pase después con la regla. */
     public String pagar(List<Ganada> ganadas, Usuario quien) {
         Permisos.exigirAdministrador(quien, "marcar bonos como pagados");
@@ -654,9 +714,7 @@ public class ComisionService {
                             }
                         }
                         case POR_GANANCIA -> {
-                            long ganancia = lista.stream().mapToLong(v -> regla.categoriaId() == null
-                                    ? v.ganancias().values().stream().mapToLong(Long::longValue).sum()
-                                    : v.ganancias().getOrDefault(regla.categoriaId(), 0L)).sum();
+                            long ganancia = lista.stream().mapToLong(v -> ganancia(regla, v)).sum();
                             long comision = BigDecimal.valueOf(ganancia).multiply(regla.porcentaje())
                                     .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValue();
                             if (comision > 0) {
@@ -753,7 +811,7 @@ public class ComisionService {
                     while (rs.next()) {
                         Venta v = ventas.computeIfAbsent(rs.getString(1), id -> {
                             try {
-                                return new Venta(rs.getString(2), rs.getString(3), rs.getString(4),
+                                return new Venta(id, rs.getString(2), rs.getString(3), rs.getString(4),
                                         Tiempo.leer(rs.getString(5)).atZone(zona).toLocalDate(), rs.getLong(6),
                                         new LinkedHashMap<>(), new java.util.HashMap<>(), new java.util.HashMap<>());
                             } catch (java.sql.SQLException ex) {

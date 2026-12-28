@@ -110,6 +110,32 @@ public class LoteRepository {
         return existencias;
     }
 
+    /** Lo que ya se le mandó a la ubicación y todavía nadie recibe, de cada producto. Solo salen los que traen algo. */
+    public Map<String, BigDecimal> enCamino(Connection c, String sucursalId) throws SQLException {
+        Map<String, BigDecimal> vienen = new HashMap<>();
+        for (Lote l : consultar(c, SELECT + " WHERE l.sucursal_id = ? AND " + EN_CAMINO + ORDEN_PEPS, sucursalId)) {
+            if (l.existencia().signum() > 0) {
+                vienen.merge(l.productoId(), l.existencia(), BigDecimal::add);
+            }
+        }
+        return vienen;
+    }
+
+    /** Los lotes que ya están en la ubicación, sin los que vienen en camino. */
+    public java.util.Set<String> idsEnPiso(Connection c, String sucursalId) throws SQLException {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT l.id FROM lotes l WHERE l.sucursal_id = ? AND NOT " + EN_CAMINO)) {
+            ps.setString(1, sucursalId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(rs.getString(1));
+                }
+            }
+        }
+        return ids;
+    }
+
     public static BigDecimal sumar(List<Lote> lotes) {
         return lotes.stream().map(Lote::existencia).reduce(BigDecimal.ZERO, BigDecimal::add);
     }

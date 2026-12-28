@@ -391,7 +391,7 @@ public final class GuiasPantallas {
                                             + "(agotados, en su mínimo, sin surtir…). Toca un renglón para ver su "
                                             + "detalle."),
                             p("mdi2i-information-outline", "Las existencias se mueven solas",
-                                    "Suben con cada surtido y bajan con cada venta de la caja. Si algo no "
+                                    "Suben cuando la tienda recibe y bajan con cada venta; lo que viene en camino sale aparte. Si algo no "
                                             + "cuadra con lo que hay en el anaquel, corrígelo en Ajustes de "
                                             + "inventario.")))),
 
@@ -415,7 +415,7 @@ public final class GuiasPantallas {
                                             + "sucursal parecida y luego ajusta lo que cambie."),
                             p("mdi2c-content-save-outline", "Nada cambia hasta que guardas",
                                     "Al escribir sale una barra abajo con lo que llevas cambiado: "
-                                            + "«Guardar cambios» lo aplica y «Descartar» lo deja como estaba.")))),
+                                            + "«Guardar cambios» lo aplica y «Descartar» lo deja como estaba. Si otra persona cambió lo mismo, te pregunta.")))),
 
             Map.entry("devoluciones", new Guia("Devoluciones",
                     "Aquí registras lo que una sucursal le regresa al almacén y ves lo que los clientes "
@@ -688,7 +688,7 @@ public final class GuiasPantallas {
                             p("mdi2t-target", "«Cuánto les falta»",
                                     "Cómo va cada quien con su meta de hoy, de la semana o del mes, y cuánto le falta."),
                             p("mdi2c-calculator", "«Comisiones ganadas»",
-                                    "En esa pestaña elige las fechas: solo sale cuánto le toca a cada empleado."),
+                                    "En esa pestaña elige las fechas: solo sale cuánto le toca a cada empleado. Toca una para ver de qué tickets salió."),
                             p("mdi2c-cash-check", "«Marcar todo pagado»",
                                     "Cuando ya les pagaste. Esas comisiones quedan fijas, aunque después cambies la meta "
                                             + "o el premio. Las que están «En curso» se pagan al terminar.")))),
@@ -757,7 +757,9 @@ public final class GuiasPantallas {
                             p("mdi2s-swap-horizontal", "«Mandar…»",
                                     "Abre el envío ya llenado: de qué tienda sale, a cuál llega y cuánto. Revísalo y pulsa «Mandar»."),
                             p("mdi2h-help-circle-outline", "«Ninguna lo necesita»",
-                                    "Todas tienen suficiente. Baja su precio o espera antes de volver a comprar.")))),
+                                    "Todas tienen suficiente. Baja su precio o espera antes de volver a comprar."),
+                            p("mdi2c-calendar-range", "«Quedó de temporada»",
+                                    "Lo que no se vendió antes de que terminara. Véndelo unos días más, regrésalo al almacén o dalo de baja.")))),
 
             Map.entry("no-cuadro", new Guia("Lo que no cuadró",
                     "Lo que faltó, llegó dañado o llegó de más, para encontrar por qué pasa.",

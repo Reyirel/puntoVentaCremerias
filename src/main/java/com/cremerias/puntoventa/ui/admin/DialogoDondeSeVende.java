@@ -135,6 +135,7 @@ final class DialogoDondeSeVende {
         int r = 1;
         for (Fila f : filas) {
             Label tiene = Ui.texto(f.dato.loVende() ? Cantidades.formatear(p.unidad(), f.dato.existencia())
+                    + (f.dato.enCamino().signum() > 0 ? " · vienen " + Cantidades.formatear(p.unidad(), f.dato.enCamino()) : "")
                     : f.dato.asignado() ? "Ya no lo vende" + (f.dato.existencia().signum() > 0 ? " · quedan "
                     + Cantidades.formatear(p.unidad(), f.dato.existencia()) : "") : "Todavía no lo vende", "celda-secundaria");
             tiene.setMinWidth(Region.USE_PREF_SIZE);
@@ -221,7 +222,8 @@ final class DialogoDondeSeVende {
             } else if (minimo.compareTo(f.dato.minimo()) == 0 && maximo.compareTo(f.dato.maximo()) == 0) {
                 continue; // ya lo vende y no cambió nada
             }
-            cambios.add(new LimitesService.CambioSucursal(f.dato.sucursal(), minimo, maximo));
+            cambios.add(new LimitesService.CambioSucursal(f.dato.sucursal(), minimo, maximo, 
+                    new LimitesService.Antes(f.dato.minimo(), f.dato.maximo())));
         }
         if (cambios.isEmpty() && dejan.isEmpty()) {
             if (filas.stream().anyMatch(f -> f.dato.asignado())) {
