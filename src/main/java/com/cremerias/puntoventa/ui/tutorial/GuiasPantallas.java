@@ -430,7 +430,7 @@ public final class GuiasPantallas {
                             p("mdi2t-tune-vertical", "Escribe los números",
                                     "Elige la sucursal y escribe el mínimo y el máximo de cada producto. "
                                             + "Ejemplo: mínimo 5 y máximo 20: al quedar 5 se piden 15. Lo que se "
-                                            + "vende por kilo va en gramos."),
+                                            + "vende por kilo va en gramos; con punto son kilos (1.5)."),
                             p("mdi2n-numeric-0-circle-outline", "Máximo en 0",
                                     "Con el máximo en 0 el producto se vende igual, pero no se pide solo "
                                             + "en esa sucursal."),
@@ -793,7 +793,7 @@ public final class GuiasPantallas {
                                     "Dalo de alta en «Productos», por pieza y con su código de barras. La caja lo cobra como "
                                             + "cualquier otro."),
                             p("mdi2f-format-list-bulleted", "Qué lleva",
-                                    "Escribe lo de un solo paquete. Lo que va por kilo se escribe en gramos."),
+                                    "Escribe lo de un solo paquete. Lo que va por kilo se escribe en gramos; con punto son kilos (1.5)."),
                             p("mdi2p-package-variant", "Armar",
                                     "Di cuántos: sale del almacén lo que llevan y entran los paquetes con lo que costaron."),
                             p("mdi2a-alert-circle-outline", "Fíjate en el número",

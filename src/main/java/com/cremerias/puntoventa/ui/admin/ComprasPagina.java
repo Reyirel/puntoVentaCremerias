@@ -530,6 +530,8 @@ public class ComprasPagina extends Pagina {
             }
         };
         dibujar[0].run();
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
+        Runnable[] otraVez = new Runnable[1];
         Runnable accionAgregar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             BigDecimal c = p == null ? null : DialogoCompra.base(p, cantidad.getText()).orElse(null);
@@ -547,8 +549,13 @@ public class ComprasPagina extends Pagina {
             d.marcarCambios();
             dibujar[0].run();
         };
-        agregar.setOnAction(e -> accionAgregar.run());
-        cantidad.setOnAction(e -> accionAgregar.run());
+        Runnable agregarRevisando = () -> {
+            if (!peso.pregunta(SelectorProducto.valor(producto), cantidad.textProperty(), accionAgregar)) {
+                accionAgregar.run();
+            }
+        };
+        agregar.setOnAction(e -> agregarRevisando.run());
+        cantidad.setOnAction(e -> agregarRevisando.run());
 
         TextField motivo = new TextField();
         motivo.setPromptText("Ej. Llegó caducado, empaque roto");
@@ -581,6 +588,9 @@ public class ComprasPagina extends Pagina {
             }
             // Lo elegido sin pulsar «Agregar» también va: antes se perdía sin avisar.
             if (SelectorProducto.pendiente(producto)) {
+                if (peso.pregunta(SelectorProducto.valor(producto), cantidad.textProperty(), otraVez[0])) {
+                    return;
+                }
                 accionAgregar.run();
                 if (SelectorProducto.pendiente(producto)) {
                     return; // ahí mismo dice qué falta
@@ -602,6 +612,7 @@ public class ComprasPagina extends Pagina {
                     compra == null ? null : compra.id(), datos, m, t, ev, a.usuario()), this::cargar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        otraVez[0] = guardar;
         d.agregarBoton("Registrar devolución", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(compra == null ? proveedor : producto);

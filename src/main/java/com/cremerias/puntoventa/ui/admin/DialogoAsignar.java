@@ -87,6 +87,7 @@ final class DialogoAsignar {
     }
 
     private final AdminContexto a;
+    private final com.cremerias.puntoventa.ui.componentes.KilosOGramos peso;
     private final Runnable alTerminar;
     private final Dialogo d;
     private final ComboBox<Sucursal> sucursal;
@@ -124,6 +125,7 @@ final class DialogoAsignar {
 
     private DialogoAsignar(AdminContexto a, List<Sucursal> activas, Sucursal elegida, Runnable alTerminar) {
         this.a = a;
+        this.peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         this.alTerminar = alTerminar;
         d = new Dialogo("Poner mínimos y máximos", "Marca lo que va a vender y pon su mínimo y su máximo: al llegar al "
                 + "mínimo, la sucursal pide sola lo que le falta.", "mdi2v-view-list-outline", Dialogo.Tono.ACENTO);
@@ -441,6 +443,11 @@ final class DialogoAsignar {
         Renglon alReves = marcados.stream().filter(Renglon::alReves).findFirst().orElse(null);
         if (alReves != null) {
             d.mostrarError(alReves.producto.nombre() + ": el máximo debe ser mayor o igual al mínimo.");
+            return;
+        }
+        if (peso.pregunta(marcados.stream().flatMap(r -> java.util.stream.Stream.of(
+                new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Mínimo de " + r.producto.nombre(), r.producto, r.minimo),
+                new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Máximo de " + r.producto.nombre(), r.producto, r.maximo))).toList(), this::guardar)) {
             return;
         }
         List<LimitesService.Cambio> cambios = new ArrayList<>();

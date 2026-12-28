@@ -768,6 +768,8 @@ public class PreciosPagina extends Pagina {
         descuento.textProperty().addListener((o, x, y) -> campoDescuento.setError(null));
         precio.textProperty().addListener((o, x, y) -> campoPrecio.setError(null));
         presentacion.valueProperty().addListener((o, x, y) -> campoPresentacion.setError(null));
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
+        Runnable[] otraVez = new Runnable[1];
 
         d.setContenido(
                 Formulario.seccion(null, null, campoProducto, existentes, campoPresentacion,
@@ -816,6 +818,9 @@ public class PreciosPagina extends Pagina {
             if (!valido) {
                 return;
             }
+            if (!conImporte && peso.pregunta(p, minima.textProperty(), otraVez[0])) {
+                return;
+            }
             Presentacion pr = presentacion.getValue();
             PreciosService.DatosEscala datos = new PreciosService.DatosEscala(p.id(), pr == null ? null : pr.id(),
                     sucursal.getValue() == null ? null : sucursal.getValue().id(), Escala.Nivel.MAYOREO, cantidad.get(),
@@ -830,6 +835,7 @@ public class PreciosPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(guardar);
         d.setFocoInicial(producto);
+        otraVez[0] = guardar;
         d.vigilarCambios(producto, presentacion, porImporte, minima, importeMinimo, tipo, descuento, precio, sucursal, desde, hasta, conFin);
         a.dialogos().mostrar(d);
     }

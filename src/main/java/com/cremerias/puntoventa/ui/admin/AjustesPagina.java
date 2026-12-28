@@ -350,6 +350,8 @@ public class AjustesPagina extends Pagina {
 
         d.setContenido(Formulario.fila(campoLugar, Formulario.campo("Motivo", motivo)), campoProducto,
                 Formulario.fila(campoDireccion, campoCantidad), resumen, campoDocumento, campoNota);
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
+        Runnable[] otraVez = new Runnable[1];
         Runnable guardar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             AjusteService.Motivo m = motivo.getValue();
@@ -372,7 +374,7 @@ public class AjustesPagina extends Pagina {
                 valido = false;
             }
             Sucursal s = lugar.getValue();
-            if (!valido || s == null || m == null) {
+            if (!valido || s == null || m == null || peso.pregunta(p, cantidad.textProperty(), otraVez[0])) {
                 return;
             }
             BigDecimal conSigno = direccion.getValor() == Direccion.SALE ? c.get().negate() : c.get();
@@ -381,6 +383,7 @@ public class AjustesPagina extends Pagina {
             a.guardar(d, "Ajuste registrado: " + p.nombre(), () -> a.ctx().ajustes().registrar(ajusteId, s, p, m, conSigno,
                     null, doc, texto, a.usuario()), alGuardar);
         };
+        otraVez[0] = guardar;
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Registrar ajuste", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
@@ -565,6 +568,8 @@ public class AjustesPagina extends Pagina {
                 Formulario.seccion(null, null, Formulario.fila(campoOrigen, campoCantidadOrigen),
                         Formulario.fila(campoDestino, campoCantidadDestino), campoEquivalencia),
                 resumen, seccionPrecios, Formulario.opcional("Nota", nota));
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
+        Runnable[] otraVez = new Runnable[1];
         Runnable guardar = () -> {
             ProductoCatalogo o = SelectorProducto.valor(origen);
             ProductoCatalogo dd = SelectorProducto.valor(destino);
@@ -593,7 +598,9 @@ public class AjustesPagina extends Pagina {
                 valido = false;
             }
             Sucursal s = lugar.getValue();
-            if (!valido || s == null) {
+            if (!valido || s == null || peso.pregunta(List.of(
+                    new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito(o.nombre(), o, cantidadOrigen.textProperty()),
+                    new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito(dd.nombre(), dd, cantidadDestino.textProperty())), otraVez[0])) {
                 return;
             }
             Map<String, Long> preciosDestino = new HashMap<>();
@@ -602,6 +609,7 @@ public class AjustesPagina extends Pagina {
             a.guardar(d, "Listo, se convirtió en " + dd.nombre(), () -> a.ctx().transformaciones().registrar(id, s, o,
                     co.get(), dd, cd.get(), eq.get(), preciosDestino, texto, a.usuario()), this::cargar);
         };
+        otraVez[0] = guardar;
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Convertir", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
@@ -671,10 +679,15 @@ public class AjustesPagina extends Pagina {
                 Formulario.conUnidad(cantidad, new UnidadCaptura(cantidad, producto.unidad())));
         cantidad.textProperty().addListener((o, x, y) -> campo.setError(null));
         d.setContenido(campo);
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
+        Runnable[] otraVez = new Runnable[1];
         Runnable guardar = () -> {
             Optional<BigDecimal> hay = Cantidades.desdeCaptura(producto.unidad(), cantidad.getText());
             if (hay.isEmpty()) {
                 campo.setError("Escribe cuánto hay; si no queda nada, 0.");
+                return;
+            }
+            if (peso.pregunta(producto, cantidad.textProperty(), otraVez[0])) {
                 return;
             }
             a.guardar(d, "Listo: " + n.producto() + " quedó como lo contaste", () -> {
@@ -686,6 +699,7 @@ public class AjustesPagina extends Pagina {
                 return folio;
             }, this::cargar);
         };
+        otraVez[0] = guardar;
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);

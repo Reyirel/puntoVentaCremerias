@@ -146,6 +146,8 @@ final class DialogoTraslado {
                     : destino.getValue().equals(origen.getValue()) ? "Elige otra tienda: es la misma." : null);
             return origen.getValue() != null && destino.getValue() != null && !destino.getValue().equals(origen.getValue());
         };
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
+        Runnable[] otraVez = new Runnable[1];
         Runnable accionAgregar = () -> {
             if (!tiendasListas.getAsBoolean()) {
                 return;
@@ -179,8 +181,13 @@ final class DialogoTraslado {
             dibujar[0].run();
             producto.requestFocus();
         };
-        agregar.setOnAction(e -> accionAgregar.run());
-        cantidad.setOnAction(e -> accionAgregar.run());
+        Runnable agregarRevisando = () -> {
+            if (!peso.pregunta(SelectorProducto.valor(producto), cantidad.textProperty(), accionAgregar)) {
+                accionAgregar.run();
+            }
+        };
+        agregar.setOnAction(e -> agregarRevisando.run());
+        cantidad.setOnAction(e -> agregarRevisando.run());
 
         d.setContenido(Formulario.fila(campoOrigen, campoDestino), Formulario.seccionSeparada("Qué se manda",
                         "Sale primero lo más antiguo.", new VBox(8, producto, fila), error, lista),
@@ -191,6 +198,9 @@ final class DialogoTraslado {
                 return;
             }
             if (SelectorProducto.pendiente(producto)) {
+                if (peso.pregunta(SelectorProducto.valor(producto), cantidad.textProperty(), otraVez[0])) {
+                    return;
+                }
                 accionAgregar.run();
                 if (SelectorProducto.pendiente(producto)) {
                     return; // ahí mismo dice qué falta
@@ -208,6 +218,7 @@ final class DialogoTraslado {
                     () -> a.admin().traslados().enviar(id, de, hacia, enviadas, conDeuda, a.usuario()), alGuardar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        otraVez[0] = guardar;
         d.agregarBoton("Mandar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(origen);

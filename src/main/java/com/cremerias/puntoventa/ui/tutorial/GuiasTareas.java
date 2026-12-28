@@ -171,7 +171,7 @@ public final class GuiasTareas {
                     "Con el máximo en 0 no se pide solo. Si dos computadoras sin internet cambian lo mismo, se queda lo último que llegue.",
                     "Mínimo 5 y máximo 20: cuando queden 5, se piden 15. Si ya vienen 15 en camino, no se piden otra vez.",
                     en("productos-sucursal", "Poner mínimos y máximos", "Una tienda nueva", "Marca lo que va a vender y escribe sus números. «Copiar de otra sucursal» te ahorra capturar todo."),
-                    en("productos-sucursal#limites", "@tabla", "Cambiar los que ya tiene", "Escribe los nuevos aquí mismo y pulsa «Guardar cambios». Lo que va por kilo se escribe en gramos.")),
+                    en("productos-sucursal#limites", "@tabla", "Cambiar los que ya tiene", "Escribe los nuevos aquí mismo y pulsa «Guardar cambios». Lo que va por kilo se escribe en gramos; con punto son kilos (1.5).")),
             tarea("estados", "mdi2i-information-outline", "Entender qué dice cada producto",
                     "Qué significa cada letrero en las tiendas.", ADMIN,
                     "Que diga «Viene en camino» no quiere decir que ya se pueda vender: falta que la tienda lo reciba.",

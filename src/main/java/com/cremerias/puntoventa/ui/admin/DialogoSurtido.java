@@ -1122,6 +1122,7 @@ final class DialogoSurtido {
         /** Por qué ya no se manda lo que falta; nulo si se le deja pedido a la tienda. */
         String[] porQueNoElResto = {null};
         Runnable[] surtirAhora = new Runnable[1];
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         Runnable surtir = () -> {
             if (sucursal.getValue() == null) {
                 campoSucursal.setError("Elige la sucursal que recibe.");
@@ -1183,6 +1184,11 @@ final class DialogoSurtido {
             if (enviar.isEmpty()) {
                 d.mostrarError("Escribe cuánto mandas de al menos un producto.");
                 lineas.getFirst().cantidad.requestFocus();
+                return;
+            }
+            // Al verificar la carga ya se comparó con lo pedido.
+            if (!verificando[0] && peso.pregunta(enviar.stream().map(l -> new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito(
+                    l.producto.nombre(), l.producto, l.cantidad.textProperty())).toList(), surtirAhora[0])) {
                 return;
             }
             Linea sinPrecio = enviar.stream().filter(l -> !l.preciosCompletos()).findFirst().orElse(null);

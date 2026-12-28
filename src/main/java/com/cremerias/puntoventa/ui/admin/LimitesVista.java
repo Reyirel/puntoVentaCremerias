@@ -137,6 +137,7 @@ final class LimitesVista {
 
     private final AdminContexto a;
     private final Consumer<Sucursal> alAsignar;
+    private final com.cremerias.puntoventa.ui.componentes.KilosOGramos peso;
     private final Cargador carga = new Cargador();
     private final VBox contenedor = new VBox(12);
     private BarraHerramientas barra;
@@ -151,6 +152,7 @@ final class LimitesVista {
     /** @param alAsignar abre «Poner mínimos y máximos» para la sucursal que se está viendo */
     LimitesVista(AdminContexto a, Consumer<Sucursal> alAsignar) {
         this.a = a;
+        this.peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         this.alAsignar = alAsignar;
         construir();
     }
@@ -240,7 +242,7 @@ final class LimitesVista {
         c.getProperties().put("ayuda", ayuda);
         TablaDatos.exportarColumna(c, e -> {
             String v = propiedad.apply(e).get();
-            return v == null || v.isBlank() ? "" : v + " " + Cantidades.unidadCaptura(e.unidad());
+            return v == null || v.isBlank() ? "" : v + " " + (v.contains(".") ? "kg" : Cantidades.unidadCaptura(e.unidad()));
         });
         c.setCellFactory(col -> new CeldaCantidad<>(propiedad, Editable::unidad,
                 e -> titulo + " de " + e.fila.producto().nombre(), e -> actualizarCambios(), (celda, e) -> {
@@ -506,6 +508,18 @@ final class LimitesVista {
     private void guardar() {
         Sucursal s = sucursalCargada;
         if (s == null) {
+            return;
+        }
+        List<com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito> escritos = new ArrayList<>();
+        for (Editable e : filas) {
+            if (porGuardar(e) && e.valor(e.minimo).compareTo(e.antes.minimo()) != 0) {
+                escritos.add(new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Mínimo de " + e.fila.producto().nombre(), e.fila.producto(), e.minimo));
+            }
+            if (porGuardar(e) && e.valor(e.maximo).compareTo(e.antes.maximo()) != 0) {
+                escritos.add(new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Máximo de " + e.fila.producto().nombre(), e.fila.producto(), e.maximo));
+            }
+        }
+        if (peso.pregunta(escritos, this::guardar)) {
             return;
         }
         List<LimitesService.Cambio> cambios = new ArrayList<>();

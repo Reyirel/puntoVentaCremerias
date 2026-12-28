@@ -187,7 +187,13 @@ final class DialogoDondeSeVende {
                 ? " Las que ya lo venden aparecen marcadas: desmarca una para que deje de venderlo. Lo que le quede sigue en su inventario." : ""), "campo-ayuda"));
         d.setContenido(contenido.toArray(Node[]::new));
 
-        Runnable guardar = () -> guardar(a, d, p, filas, datos.enAlmacen(), alTerminar);
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
+        Runnable guardar = () -> {
+            Runnable seguir = () -> guardar(a, d, p, filas, datos.enAlmacen(), alTerminar);
+            if (!peso.pregunta(porRevisar(p, filas), seguir)) {
+                seguir.run();
+            }
+        };
         d.agregarBoton(recien ? "Después" : "Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
@@ -195,6 +201,23 @@ final class DialogoDondeSeVende {
         d.setFocoInicial(unicaSinMarcar || libres.isEmpty() ? filas.getFirst().minimo : libres.getFirst().casilla);
         d.vigilarCambios(grid);
         a.dialogos().mostrar(d);
+    }
+
+    /** Lo que se escribió o se cambió; lo que ya estaba guardado no se pregunta. */
+    private static List<com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito> porRevisar(ProductoCatalogo p, List<Fila> filas) {
+        List<com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito> lista = new ArrayList<>();
+        for (Fila f : filas) {
+            if (f.casilla.isSelected()) {
+                String s = f.dato.sucursal().nombre();
+                if (!f.minimo.getText().equals(Cantidades.aCaptura(p.unidad(), f.dato.minimo()))) {
+                    lista.add(new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Mínimo en " + s, p, f.minimo.textProperty()));
+                }
+                if (!f.maximo.getText().equals(Cantidades.aCaptura(p.unidad(), f.dato.maximo()))) {
+                    lista.add(new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Máximo en " + s, p, f.maximo.textProperty()));
+                }
+            }
+        }
+        return lista;
     }
 
     private static void guardar(AdminContexto a, Dialogo d, ProductoCatalogo p, List<Fila> filas, BigDecimal enAlmacen,

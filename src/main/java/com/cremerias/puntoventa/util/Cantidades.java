@@ -38,7 +38,7 @@ public final class Cantidades {
         return valor.setScale(0, RoundingMode.HALF_UP).toPlainString();
     }
 
-    /** Convierte lo capturado (gramos o piezas) a unidad base. */
+    /** Convierte lo capturado (gramos o piezas) a unidad base. Con punto son kilos: «1.5» es kilo y medio. */
     public static Optional<BigDecimal> desdeCaptura(Unidad unidadBase, String texto) {
         if (texto == null || texto.isBlank()) {
             return Optional.empty();
@@ -48,11 +48,23 @@ public final class Cantidades {
             if (valor.signum() < 0) {
                 return Optional.empty();
             }
-            return Optional.of(unidadBase == Unidad.KG ? valor.movePointLeft(3).setScale(3, RoundingMode.HALF_UP)
+            return Optional.of(unidadBase == Unidad.KG
+                    ? (enKilos(texto) ? valor : valor.movePointLeft(3)).setScale(3, RoundingMode.HALF_UP)
                     : valor.setScale(0, RoundingMode.HALF_UP));
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
+    }
+
+    /** Nadie escribe fracciones de gramo: lo que lleva punto se pensó en kilos. */
+    private static boolean enKilos(String texto) {
+        return texto.indexOf('.') >= 0;
+    }
+
+    /** De 1 a 100 y sin punto en algo que va por kilo: casi siempre son kilos, no gramos. */
+    public static boolean parecenKilos(Unidad unidadBase, String texto) {
+        return unidadBase == Unidad.KG && texto != null && !enKilos(texto)
+                && desdeCaptura(unidadBase, texto).filter(c -> c.signum() > 0 && c.compareTo(new BigDecimal("0.1")) <= 0).isPresent();
     }
 
     /** Etiqueta de la unidad de captura: "g" o "pzas". */
@@ -60,8 +72,12 @@ public final class Cantidades {
         return unidadBase == Unidad.KG ? "g" : "pzas";
     }
 
-    /** La unidad y, desde un kilo, cuánto es lo que se va escribiendo: "g", "g = 5 kg" o "pzas". */
+    /** La unidad y, desde un kilo, cuánto es lo que se va escribiendo: "g", "g = 5 kg", "kg" (con punto) o "pzas". */
     public static String unidadCaptura(Unidad unidadBase, String capturado) {
+        if (unidadBase == Unidad.KG && capturado != null && enKilos(capturado)) {
+            return desdeCaptura(unidadBase, capturado).filter(kilos -> kilos.signum() > 0 && kilos.compareTo(BigDecimal.ONE) < 0)
+                    .map(kilos -> "kg = " + formatear(unidadBase, kilos)).orElse("kg");
+        }
         String unidad = unidadCaptura(unidadBase);
         return unidadBase != Unidad.KG ? unidad : desdeCaptura(unidadBase, capturado)
                 .filter(kilos -> kilos.compareTo(BigDecimal.ONE) >= 0)

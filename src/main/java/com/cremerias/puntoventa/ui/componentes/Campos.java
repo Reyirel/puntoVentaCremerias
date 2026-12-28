@@ -14,6 +14,12 @@ public final class Campos {
 
     /** Solo permite números con hasta {@code decimales} decimales. */
     public static void soloNumeros(TextField campo, int decimales) {
+        filtro(campo, decimales);
+        seleccionarAlEnfocar(campo);
+    }
+
+    /** Cambia cuántos decimales acepta un campo que ya es de números. */
+    static void filtro(TextField campo, int decimales) {
         Pattern patron = decimales == 0
                 ? Pattern.compile("\\d{0,9}")
                 : Pattern.compile("\\d{0,9}(\\.\\d{0," + decimales + "})?");
@@ -21,7 +27,6 @@ public final class Campos {
             cambio.setText(numero(cambio.getText(), decimales));
             return patron.matcher(cambio.getControlNewText()).matches() ? cambio : null;
         }));
-        seleccionarAlEnfocar(campo);
     }
 
     /**

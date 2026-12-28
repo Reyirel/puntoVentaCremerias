@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class CantidadesTest {
 
@@ -35,5 +37,26 @@ class CantidadesTest {
         assertEquals("g", Cantidades.unidadCaptura(Unidad.KG, null));
         assertEquals("pzas", Cantidades.unidadCaptura(Unidad.PZA, "5000"));
         assertEquals("pzas", Cantidades.unidadCaptura(null, "12")); // todavía no se elige el producto
+    }
+
+    @Test
+    void conPuntoSonKilos() {
+        assertEquals(new BigDecimal("1.500"), Cantidades.desdeCaptura(Unidad.KG, "1.5").orElseThrow());
+        assertEquals(new BigDecimal("0.250"), Cantidades.desdeCaptura(Unidad.KG, ".25").orElseThrow());
+        assertEquals(new BigDecimal("1.500"), Cantidades.desdeCaptura(Unidad.KG, "1500").orElseThrow());
+        assertEquals("kg", Cantidades.unidadCaptura(Unidad.KG, "1.5"));
+        assertEquals("kg = 250 g", Cantidades.unidadCaptura(Unidad.KG, "0.25"));
+        assertEquals("kg", Cantidades.unidadCaptura(Unidad.KG, "."));
+    }
+
+    @Test
+    void loMuyChicoPareceKilos() {
+        for (String duda : new String[]{"5", "20", "100"}) {
+            assertTrue(Cantidades.parecenKilos(Unidad.KG, duda), duda);
+        }
+        for (String claro : new String[]{"", "0", "250", "5000", "1.5", "0.05"}) {
+            assertFalse(Cantidades.parecenKilos(Unidad.KG, claro), claro);
+        }
+        assertFalse(Cantidades.parecenKilos(Unidad.PZA, "5"));
     }
 }

@@ -71,10 +71,11 @@ final class CeldaCantidad<T> extends TableCell<T, T> {
             setGraphic(null);
             return;
         }
+        // Primero la unidad: de ella depende que el campo acepte el punto.
+        etiquetaUnidad.setUnidad(unidad.apply(item));
         ligada = propiedad.apply(item);
         campo.textProperty().bindBidirectional(ligada);
         campo.setAccessibleText(descripcion.apply(item));
-        etiquetaUnidad.setUnidad(unidad.apply(item));
         actual = item;
         alPintar.accept(this, item);
         setGraphic(caja);
