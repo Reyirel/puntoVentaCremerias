@@ -142,6 +142,7 @@ public class ProductoAdminService {
                 if (p.id() == null) {
                     productos.insertarPresentacion(c, normal);
                 } else {
+                    exigirQueTraigaLoMismo(c, normal, d.unidad());
                     productos.actualizarPresentacion(c, normal);
                 }
             }
@@ -155,6 +156,30 @@ public class ProductoAdminService {
                             + (d.avisoSinVenta() == null ? "" : " · aviso si no se vende en "
                             + d.avisoSinVenta().describir() + " (" + d.avisoSinVenta().destinatarios() + ")"));
         });
+    }
+
+    /**
+     * Lo que trae una presentación ya no cambia cuando una tienda la recibió con precio: la caja de 20 se vendería a lo
+     * que costaba la de 10. Se agrega otra y así también queda claro cuál se vendió antes.
+     */
+    private static void exigirQueTraigaLoMismo(java.sql.Connection c, Presentacion p, Unidad unidad)
+            throws java.sql.SQLException {
+        try (java.sql.PreparedStatement ps = c.prepareStatement("""
+                SELECT factor FROM presentaciones
+                WHERE id = ?1 AND EXISTS (SELECT 1 FROM lote_precios WHERE presentacion_id = ?1)""")) {
+            ps.setString(1, p.id());
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return;
+                }
+                BigDecimal traia = BigDecimal.valueOf(rs.getDouble(1)).setScale(3, java.math.RoundingMode.HALF_UP);
+                if (traia.compareTo(p.factor().setScale(3, java.math.RoundingMode.HALF_UP)) != 0) {
+                    throw new IllegalArgumentException("«" + p.nombre() + "» ya tiene precio en una tienda con "
+                            + com.cremerias.puntoventa.util.Cantidades.formatear(unidad, traia) + ". Déjala así, quítale "
+                            + "«Activa» y agrega otra con lo que trae ahora y su código de barras.");
+                }
+            }
+        }
     }
 
     /** Suelta los códigos que cambian de lugar. Dos que se intercambian no: la nube los rechazaría una y otra vez. */

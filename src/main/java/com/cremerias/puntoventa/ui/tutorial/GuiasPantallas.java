@@ -149,8 +149,8 @@ public final class GuiasPantallas {
                                             + "1 L»), elige su categoría y si se vende por pieza o por kilo."),
                             p("mdi2b-barcode", "Presentaciones y código de barras",
                                     "Cada forma de venderlo es una presentación: la pieza, la caja de 12, "
-                                            + "el paquete de 6. Ponle a cada una su código de barras; sin código, "
-                                            + "el escáner no lo encuentra."),
+                                            + "el paquete de 6. Ponle a cada una su código de barras. Si la caja ya no trae lo "
+                                            + "mismo, quítale «Activa» y agrega otra."),
                             p("mdi2s-storefront-outline", "«¿Dónde se vende?»",
                                     "Di en qué sucursales se vende, con su mínimo y su máximo. Lo cambias en el menú ⋯ de "
                                             + "su renglón. Si desmarcas una, deja de venderlo; lo que le quede sigue "
