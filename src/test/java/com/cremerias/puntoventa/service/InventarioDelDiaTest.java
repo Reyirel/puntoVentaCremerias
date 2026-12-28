@@ -164,6 +164,42 @@ class InventarioDelDiaTest extends EscenarioBase {
     }
 
     @Test
+    void cancelarElEnvioLoRegresaALaTiendaAunqueHayaCambiadoDeNombre() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        BigDecimal antes = existencia(leche.id(), matriz.id());
+        BigDecimal enAlmacen = existencia(leche.id(), almacen.id());
+        String id = Ids.nuevo();
+        admin.traslados().enviar(id, matriz, norte, List.of(new TrasladoService.Linea(leche, new BigDecimal("4"))), false,
+                administrador);
+        String nombre = matriz.nombre();
+        admin.sucursales().guardar(matriz.id(), matriz.codigo(), "Tienda del Mercado", null, null, administrador);
+        // Otra se queda con el nombre de antes: tampoco se debe confundir con ella.
+        admin.sucursales().guardar(norte.id(), norte.codigo(), nombre, null, null, administrador);
+
+        admin.recepciones().cancelar(Ids.nuevo(), id, "Ya no hizo falta", administrador);
+
+        mismo(antes.toPlainString(), existencia(leche.id(), matriz.id()));
+        mismo("0", existencia(leche.id(), norte.id()));
+        mismo(enAlmacen.toPlainString(), existencia(leche.id(), almacen.id()));
+    }
+
+    @Test
+    void cancelarUnSurtidoDelAlmacenRegresaAlAlmacenDigaLoQueDigaLaNota() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        BigDecimal enTienda = existencia(leche.id(), matriz.id());
+        BigDecimal enAlmacen = existencia(leche.id(), almacen.id());
+        Map<String, Long> precios = new HashMap<>();
+        leche.presentaciones().forEach(p -> precios.put(p.id(), 100_000L));
+        String id = admin.surtidos().registrar(norte, SurtidoService.FormaPago.EFECTIVO, List.of(new SurtidoService.Linea(leche,
+                BigDecimal.TEN, precios)), "Lo manda " + matriz.nombre(), administrador, null).resumen().id();
+        admin.recepciones().cancelar(Ids.nuevo(), id, "Me equivoqué", administrador);
+        mismo(enAlmacen.toPlainString(), existencia(leche.id(), almacen.id()));
+        mismo(enTienda.toPlainString(), existencia(leche.id(), matriz.id()));
+    }
+
+    @Test
     void siNoAlcanzaNoSeMueveNadaYSoloLaSedeManda() {
         Sucursal norte = norte();
         ProductoCatalogo leche = catalogoAdmin(LECHE);

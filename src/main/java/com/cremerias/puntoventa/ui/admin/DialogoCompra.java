@@ -230,6 +230,7 @@ final class DialogoCompra {
         ComboBox<Presentacion> presentacionNueva = new ComboBox<>();
         presentacionNueva.setConverter(Combos.de(p -> Formatos.presentacion(p,
                 selector.getValue() == null ? Unidad.PZA : selector.getValue().unidad())));
+        presentacionNueva.setMinWidth(150); // que se lea «Bolsa 10 pzas»: junto a los botones se quedaba en «P…»
         presentacionNueva.setVisible(false);
         presentacionNueva.setManaged(false);
         Button agregar = Ui.boton("Agregar", "mdi2p-plus", "accent");

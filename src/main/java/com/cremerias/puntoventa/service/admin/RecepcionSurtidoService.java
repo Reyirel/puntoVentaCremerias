@@ -745,7 +745,10 @@ public class RecepcionSurtidoService {
     private record Traslado(String devolucionId, String origenId, String origen, long descontadoCentavos) {
     }
 
-    /** Vacío si el surtido salió del almacén. */
+    /**
+     * Vacío si el surtido salió del almacén. La tienda se toma de su devolución y no del nombre que quedó en las notas:
+     * se lo pudieron cambiar después. Todo lo que salió tiene que venir de esa devolución.
+     */
     private static Optional<Traslado> traslado(Connection c, String surtidoId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT d.id, d.sucursal_id, s.nombre, d.nota_credito_centavos
@@ -754,7 +757,11 @@ public class RecepcionSurtidoService {
                 JOIN devolucion_sucursal_detalle x ON x.lote_destino_id = m.lote_id
                 JOIN devoluciones_sucursal d ON d.id = x.devolucion_id
                 JOIN sucursales s ON s.id = d.sucursal_id
-                WHERE t.id = ? AND t.notas = ? || s.nombre AND d.motivo LIKE ? || '%'
+                WHERE t.id = ? AND t.notas LIKE ? || '%' AND d.motivo LIKE ? || '%'
+                  AND NOT EXISTS (SELECT 1 FROM movimientos_inventario o
+                                  WHERE o.referencia_id = t.id AND o.tipo = 'SURTIDO_SALIDA' AND o.lote_id NOT IN (
+                                      SELECT y.lote_destino_id FROM devolucion_sucursal_detalle y
+                                      WHERE y.devolucion_id = d.id AND y.lote_destino_id IS NOT NULL))
                 LIMIT 1""")) {
             ps.setString(1, surtidoId);
             ps.setString(2, TrasladoService.LO_MANDA);
