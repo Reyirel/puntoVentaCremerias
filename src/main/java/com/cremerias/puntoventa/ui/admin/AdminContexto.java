@@ -39,9 +39,14 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
      * doble envío); si falla, el error aparece en el mismo diálogo con los datos intactos.
      */
     public void guardar(Dialogo dialogo, String exito, Callable<String> accion, Runnable despues) {
+        guardar(dialogo, () -> exito, accion, despues);
+    }
+
+    /** @param exito se arma al terminar, para decir algo que solo se sabe después de guardar */
+    public void guardar(Dialogo dialogo, java.util.function.Supplier<String> exito, Callable<String> accion, Runnable despues) {
         dialogo.enviar(accion, folio -> {
             dialogo.cerrar();
-            avisos.exito(conFolio(exito, folio));
+            avisos.exito(conFolio(exito.get(), folio));
             refrescarContadores.run();
             despues.run();
         });
@@ -62,8 +67,13 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
      */
     public void enFondoConDeshacer(String exito, Callable<String> accion, Runnable despues,
                                    String recuperado, Callable<String> deshacer) {
+        enFondoConDeshacer(() -> exito, accion, despues, recuperado, deshacer);
+    }
+
+    public void enFondoConDeshacer(java.util.function.Supplier<String> exito, Callable<String> accion, Runnable despues,
+                                   String recuperado, Callable<String> deshacer) {
         Cargador.ejecutar(accion, folio -> {
-            avisos.conAccion(exito, "Deshacer", () -> enFondo(recuperado, deshacer, despues));
+            avisos.conAccion(exito.get(), "Deshacer", () -> enFondo(recuperado, deshacer, despues));
             refrescarContadores.run();
             despues.run();
         }, e -> avisos.error(mensaje(e)));

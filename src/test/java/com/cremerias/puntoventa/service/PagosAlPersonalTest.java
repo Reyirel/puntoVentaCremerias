@@ -101,7 +101,10 @@ class PagosAlPersonalTest extends EscenarioBase {
     void deSemanalAMensualNoPagaDosVecesLoMismo() {
         regla(null, 1000, 15000, Periodo.SEMANAL);
         admin.comisiones().pagar(semana(), administrador);
-        regla(laRegla().id(), 1000, 40000, Periodo.MENSUAL);
+        String id = laRegla().id();
+        assertThrows(IllegalStateException.class, () -> regla(id, 1000, 40000, Periodo.MENSUAL), "ya tiene pagos");
+        // Las que se cambiaron antes de que esto se cuidara siguen sin pagar dos veces.
+        db.con(c -> c.createStatement().executeUpdate("UPDATE reglas_comision SET periodo = 'MENSUAL', comision_centavos = 40000"));
         YearMonth mes = YearMonth.from(lunes.plusDays(2));
         long total = admin.comisiones().calcular(mes.atDay(1).minusDays(7), mes.atEndOfMonth().plusDays(7)).stream()
                 .filter(g -> g.nombre().equals("Meta")).mapToLong(Ganada::comisionCentavos).sum();

@@ -362,9 +362,29 @@ public class ComisionesPagina extends Pagina {
 
     /** Sin preguntar: el aviso trae «Deshacer» y queda en el historial. */
     private void eliminar(ComisionService.Regla r) {
-        a.enFondoConDeshacer("Comisión eliminada: " + r.nombre(),
-                () -> a.admin().comisiones().eliminar(r, a.usuario()), this::alMostrar,
+        long[] perdido = new long[1];
+        a.enFondoConDeshacer(() -> "Comisión eliminada: " + r.nombre() + quedaba(perdido[0], "Toca «Deshacer»"),
+                () -> {
+                    perdido[0] = a.admin().comisiones().sePerderia(r);
+                    return a.admin().comisiones().eliminar(r, a.usuario());
+                }, this::alMostrar,
                 "Comisión recuperada: " + r.nombre(), () -> a.admin().comisiones().restaurar(r, a.usuario()));
+    }
+
+    /** Borrarla o apagarla quita de la lista lo que ya ganaron: se dice cuánto y cómo no perderlo. */
+    private static String quedaba(long centavos, String como) {
+        return centavos <= 0 ? "" : ". Quedaban " + Dinero.formatear(centavos) + " por pagar que ya no salen. " + como
+                + " y ponle fecha en «Hasta»: así se quedan para pagarlos.";
+    }
+
+    /** Guarda y, si se apagó, avisa lo que deja de salir por pagar. */
+    private void guardar(Dialogo d, ComisionService.Regla antes, ComisionService.Regla regla) {
+        long[] perdido = new long[1];
+        a.guardar(d, () -> (antes == null ? "Comisión creada: " : "Comisión actualizada: ") + regla.nombre()
+                + quedaba(perdido[0], "Vuelve a encenderla"), () -> {
+            perdido[0] = antes != null && !regla.activo() ? a.admin().comisiones().sePerderia(antes) : 0;
+            return a.admin().comisiones().guardar(regla, a.usuario());
+        }, this::alMostrar);
     }
 
     private void formulario(ComisionService.Regla r) {
@@ -414,6 +434,13 @@ public class ComisionesPagina extends Pagina {
         CampoDinero comision = new CampoDinero().normal();
         ComboBox<ComisionService.Periodo> periodo = new ComboBox<>(FXCollections.observableArrayList(ComisionService.Periodo.values()));
         periodo.setValue(nueva ? ComisionService.Periodo.SEMANAL : r.periodo());
+        boolean yaSePago = !nueva && a.admin().comisiones().tienePagos(r);
+        periodo.setDisable(yaSePago);
+        Label ayudaPeriodo = Ui.texto("Ya tiene pagos: su periodo no se cambia. Para usar otro, ponle a esta fecha en «Hasta» y crea "
+                + "una nueva que empiece al día siguiente.", "campo-ayuda");
+        ayudaPeriodo.setWrapText(true);
+        ayudaPeriodo.setVisible(yaSePago);
+        ayudaPeriodo.setManaged(yaSePago);
 
         Usuario todos = new Usuario(null, null, "Todos los empleados", "", "", Rol.CAJERO, true, false, 0, null, null);
         List<Usuario> empleados = new ArrayList<>();
@@ -672,7 +699,7 @@ public class ComisionesPagina extends Pagina {
                 conFechas || enEquipo.isSelected() || conTope.isSelected() || soloLaMejor.isSelected());
         d.setContenido(Formulario.campo("Tipo", tipo), explicacion,
                 Formulario.seccionSeparada("Condición", null, bloqueProducto, bloqueImporte, bloqueGanancia,
-                        Formulario.fila(campoComision, Formulario.campo("Periodo", periodo))),
+                        Formulario.fila(campoComision, Formulario.campo("Periodo", periodo)), ayudaPeriodo),
                 Formulario.seccionSeparada("A quién aplica", null,
                         Formulario.fila(Formulario.campo("Empleado", empleado), Formulario.campo("Sucursal", sucursal)),
                         campoNombre, activa),
@@ -707,8 +734,7 @@ public class ComisionesPagina extends Pagina {
                 var regla = ComisionService.Regla.porGanancia(nueva ? null : r.id(), nueva ? null : r.folio(), suNombre,
                         parte, k.id(), k.id() == null ? null : k.nombre(), periodo.getValue(), empleado.getValue().id(),
                         null, sucursal.getValue().id(), null, activa.isSelected()).conFechas(empieza, termina).con(extras);
-                a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + suNombre,
-                        () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
+                guardar(d, r, regla);
                 return;
             }
             boolean valido = true;
@@ -736,8 +762,7 @@ public class ComisionesPagina extends Pagina {
                     p == null ? null : p.unidad(), meta, importeMeta.centavosOCero(), comision.centavosOCero(),
                     periodo.getValue(), empleado.getValue().id(), null, sucursal.getValue().id(), null, activa.isSelected())
                     .conFechas(empieza, termina).con(extras);
-            a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + llamada,
-                    () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
+            guardar(d, r, regla);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton(nueva ? "Crear comisión" : "Guardar cambios", "mdi2c-check", guardar, "accent");

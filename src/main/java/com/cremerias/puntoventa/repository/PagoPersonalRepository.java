@@ -90,6 +90,16 @@ public class PagoPersonalRepository {
         }
     }
 
+    public boolean tieneBonos(Connection c, String reglaId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT 1 FROM pagos_personal WHERE tipo = 'BONO' AND eliminado_en IS NULL AND regla_id = ? LIMIT 1")) {
+            ps.setString(1, reglaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     /** Los bonos pagados cuyas fechas tocan ese rango. */
     public List<Bono> bonos(Connection c, LocalDate desde, LocalDate hasta) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
