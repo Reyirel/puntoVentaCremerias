@@ -251,6 +251,36 @@ public final class TicketTexto {
         return out;
     }
 
+    /** Lo que se queda la tienda cuando manda dinero de su caja al almacén. */
+    public static List<Linea> lineasPagoAlmacen(String folio, Instant fecha, String sucursal, String entrega,
+                                                String autoriza, long montoCentavos) {
+        Renglones out = new Renglones();
+        out.centrar(NEGOCIO, Enfasis.DESTACADO);
+        out.centrar("PAGO AL ALMACÉN", Enfasis.DESTACADO);
+        out.separador();
+        out.agregar("Folio:    " + folio);
+        out.agregar("Fecha:    " + fecha(fecha));
+        for (String dato : new String[]{"Sucursal: " + sucursal, "Entrega:  " + entrega,
+                autoriza == null ? "" : "Autorizó: " + autoriza}) {
+            if (!dato.isEmpty()) {
+                ajustar(dato, ANCHO).forEach(out::agregar);
+            }
+        }
+        out.separador();
+        out.ambos("ENTREGADO", Dinero.formatear(montoCentavos), Enfasis.DESTACADO);
+        out.separador();
+        ajustar("La deuda baja cuando la sede confirme que lo recibió.", ANCHO).forEach(out::agregar);
+        out.agregar("");
+        out.agregar("");
+        out.centrar("______________________");
+        out.centrar("Quien entrega");
+        out.agregar("");
+        out.agregar("");
+        out.centrar("______________________");
+        out.centrar("Quien recibe");
+        return out.lineas();
+    }
+
     /** Comprobante de una devolución de cliente (lo firma quien recibe el reembolso). */
     public static List<Linea> lineasDevolucion(com.cremerias.puntoventa.service.DevolucionService.Resultado d,
                                                String sucursal) {

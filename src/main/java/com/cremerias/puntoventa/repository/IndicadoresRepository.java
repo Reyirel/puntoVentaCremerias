@@ -194,6 +194,85 @@ public class IndicadoresRepository {
     }
 
     /**
+     * De cada entrada de una tienda, lo que el almacén le gana por pieza o kilo: el precio al que se la dio menos lo que
+     * le costó. Lo que no llegó por un surtido (inventario inicial) no le deja nada al almacén.
+     */
+    private static final String MARGEN = """
+            JOIN (SELECT lote_destino_id AS lote,
+                         SUM(COALESCE(importe_interno_centavos, costo_total_centavos) - costo_total_centavos) * 1.0
+                             / SUM(cantidad) AS margen
+                  FROM surtido_detalle GROUP BY lote_destino_id) g ON g.lote = """;
+
+    /**
+     * La parte de la ganancia que es del almacén: lo que ganó en lo que la tienda ya vendió o perdió por su cuenta, menos
+     * lo que perdió él (lo del camino que no pagó la tienda y lo dañado que le aceptó de regreso). El resto es de la tienda.
+     */
+    public long gananciaAlmacen(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
+        String d = Tiempo.formatear(desde);
+        String h = Tiempo.formatear(hastaExclusivo);
+        long vendido = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen), 0)) AS INTEGER)"
+                + " FROM movimientos_inventario mi JOIN ventas v ON v.id = mi.referencia_id " + MARGEN + """
+                 mi.lote_id
+                WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?""",
+                sucursalId, d, h);
+        long devuelto = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(mi.cantidad * g.margen), 0)) AS INTEGER)"
+                + " FROM movimientos_inventario mi " + MARGEN + """
+                 mi.lote_id
+                WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND mi.sucursal_id = ? AND mi.fecha >= ? AND mi.fecha < ?""",
+                sucursalId, d, h);
+        long merma = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen), 0)) AS INTEGER)"
+                + " FROM movimientos_inventario mi JOIN mermas m ON m.id = mi.referencia_id " + MARGEN + """
+                 mi.lote_id
+                WHERE mi.tipo = 'MERMA' AND m.sucursal_id = ? AND m.fecha >= ? AND m.fecha < ?""", sucursalId, d, h);
+        long ajustes = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen), 0)) AS INTEGER)"
+                + " FROM movimientos_inventario mi JOIN ajustes_inventario a ON a.id = mi.referencia_id " + MARGEN + """
+                 mi.lote_id
+                WHERE mi.tipo = 'AJUSTE' AND a.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ?
+                  AND a.motivo IN ('CADUCIDAD', 'DANO')""", sucursalId, d, h);
+        long faltante = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(MAX(0, falta)), 0)) AS INTEGER) FROM ("
+                + "SELECT SUM(-mi.cantidad * g.margen) AS falta"
+                + " FROM movimientos_inventario mi JOIN ajustes_inventario a ON a.id = mi.referencia_id " + MARGEN + """
+                 mi.lote_id
+                WHERE mi.tipo = 'AJUSTE' AND a.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ?
+                  AND a.motivo IN ('FALTANTE', 'SOBRANTE') GROUP BY a.producto_id)""", sucursalId, d, h);
+        // Lo que se perdió en el camino: si la tienda lo pagó, el almacén ganó igual; si no, el almacén pierde lo que costó.
+        long camino = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM movimientos_credito k"
+                + " WHERE k.referencia_id = a.id AND k.tipo = 'CARGO') OR (a.nota_credito_centavos = 0 AND EXISTS ("
+                + "SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = r.surtido_id AND k.tipo = 'CARGO'"
+                + " AND k.referencia_id = r.surtido_id)) THEN a.cantidad * g.margen"
+                + " ELSE -a.cantidad * l.costo_unitario_centavos END), 0)) AS INTEGER)"
+                + " FROM aclaraciones_surtido a JOIN recepcion_surtido_detalle x ON x.id = a.recepcion_detalle_id"
+                + " JOIN recepciones_surtido r ON r.id = x.recepcion_id JOIN lotes l ON l.id = x.lote_id " + MARGEN + """
+                 l.id
+                WHERE a.decision = 'PERDIDA' AND r.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ?""", sucursalId, d, h);
+        long aceptado = suma(c, """
+                SELECT COALESCE(SUM(x.costo_centavos), 0)
+                FROM devolucion_sucursal_detalle x JOIN devoluciones_sucursal v ON v.id = x.devolucion_id
+                WHERE v.sucursal_id = ? AND v.fecha >= ? AND v.fecha < ? AND x.estado_producto <> 'VENDIBLE'
+                  AND v.nota_credito_centavos > 0""", sucursalId, d, h);
+        long noAceptado = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen * x.malas / x.todas), 0)) AS INTEGER)"
+                + " FROM movimientos_inventario mi JOIN devoluciones_sucursal v ON v.id = mi.referencia_id"
+                + " JOIN (SELECT devolucion_id, producto_id, SUM(cantidad) AS todas,"
+                + " SUM(CASE WHEN estado_producto <> 'VENDIBLE' THEN cantidad ELSE 0 END) AS malas"
+                + " FROM devolucion_sucursal_detalle GROUP BY devolucion_id, producto_id) x"
+                + " ON x.devolucion_id = v.id AND x.producto_id = mi.producto_id " + MARGEN + """
+                 mi.lote_id
+                WHERE mi.tipo = 'DEVOLUCION_SUCURSAL_SALIDA' AND v.nota_credito_centavos = 0
+                  AND v.sucursal_id = ? AND v.fecha >= ? AND v.fecha < ?""", sucursalId, d, h);
+        return vendido - devuelto + merma + ajustes + faltante + camino - aceptado + noAceptado;
+    }
+
+    /** Lo que el almacén ganó en la mercancía que la tienda recibió en el periodo, aunque todavía no la venda. */
+    public long gananciaEnLoRecibido(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo)
+            throws SQLException {
+        return suma(c, "SELECT CAST(ROUND(COALESCE(SUM(x.cantidad_recibida * g.margen), 0)) AS INTEGER)"
+                + " FROM recepcion_surtido_detalle x JOIN recepciones_surtido r ON r.id = x.recepcion_id " + MARGEN + """
+                 x.lote_id
+                WHERE r.sucursal_id = ? AND r.fecha >= ? AND r.fecha < ?""", sucursalId, Tiempo.formatear(desde),
+                Tiempo.formatear(hastaExclusivo));
+    }
+
+    /**
      * Valor del inventario de la sucursal al costo, justo antes de {@code corte}: la existencia de
      * cada lote (entradas − salidas registradas en movimientos_inventario) valuada a su propio
      * costo unitario (PEPS), sumada en todos sus lotes.

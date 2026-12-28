@@ -104,8 +104,11 @@ public class AlmacenPagina extends Pagina {
     protected Node construir() {
         Button registrar = Ui.principal("Nueva compra", "mdi2c-cart-arrow-down");
         registrar.setOnAction(e -> DialogoCompra.abrir(a, this::cargar));
+        Button inicial = Ui.boton("Lo que ya tenía", "mdi2p-package-down");
+        inicial.setTooltip(new javafx.scene.control.Tooltip("Cargar la mercancía que había antes de usar el sistema"));
+        inicial.setOnAction(e -> DialogoInventarioInicial.mostrar(a, this::cargar));
         VBox pagina = Ui.pagina("Inventario del almacén",
-                "Lo que hay en el almacén y lo que costó. Al surtir sale primero lo más antiguo.", registrar);
+                "Lo que hay en el almacén y lo que costó. Al surtir sale primero lo más antiguo.", inicial, registrar);
 
         pestanaTodos = pestanas.agregar("Todos");
         pestanaCon = pestanas.agregar("Con existencia");
@@ -172,6 +175,13 @@ public class AlmacenPagina extends Pagina {
         });
         pagina.getChildren().addAll(pestanas, maestro);
         return Ui.ajustable(pagina, maestro, 320);
+    }
+
+    @Override
+    public void abrir(String seccion) {
+        if ("inicial".equals(seccion)) {
+            DialogoInventarioInicial.mostrar(a, this::cargar);
+        }
     }
 
     @Override

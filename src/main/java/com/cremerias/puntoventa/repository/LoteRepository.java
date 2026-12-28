@@ -139,6 +139,16 @@ public class LoteRepository {
         return id;
     }
 
+    /** Lo que costó cada pieza o kilo de ese lote. */
+    public long costoUnitario(Connection c, String loteId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT costo_unitario_centavos FROM lotes WHERE id = ?")) {
+            ps.setString(1, loteId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        }
+    }
+
     public void insertarPrecio(Connection c, String loteId, String presentacionId, long precio) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                 "INSERT INTO lote_precios (id, lote_id, presentacion_id, precio_centavos) VALUES (?, ?, ?, ?)")) {

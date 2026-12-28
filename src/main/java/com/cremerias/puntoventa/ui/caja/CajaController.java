@@ -1550,13 +1550,16 @@ public class CajaController {
     }
 
     private void cancelarVentaRegistrada(VentaResumen venta, Runnable refrescar) {
+        LoQueRegresa regresa = new LoQueRegresa(ctx.ventas().productosDeVenta(venta.id()));
         DialogoTexto.motivo(dialogos, "Cancelar venta " + venta.folio(),
-                "Total " + Dinero.formatear(venta.totalCentavos()) + ". Los productos regresarán al inventario.",
+                "Total " + Dinero.formatear(venta.totalCentavos()) + ".",
                 "mdi2c-close-circle-outline", "Motivo de la cancelación", "Ej. El cliente devolvió la mercancía",
                 "Continuar", List.of("El cliente no se lo llevó", "Se cobró dos veces", "Producto equivocado", "Ya no lo quiso"),
-                motivo -> autorizar("cancelar la venta " + venta.folio(), autorizador -> {
+                regresa, regresa::problema,
+                motivo -> autorizar("cancelar la venta " + venta.folio() + regresa.paraAutorizar(), autorizador -> {
                             try {
-                                ctx.ventas().cancelar(venta.id(), turno, sesion.usuario(), autorizador, motivo);
+                                ctx.ventas().cancelar(venta.id(), turno, sesion.usuario(), autorizador, motivo,
+                                        regresa.perdidos());
                             } catch (RuntimeException e) {
                                 avisos.error(mensaje(e));
                                 return;
@@ -1607,7 +1610,7 @@ public class CajaController {
             return;
         }
         long disponible = ctx.caja().resumen(turno).efectivoEsperado();
-        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), sesion.usuario().rol() == Rol.CAJERO, proveedoresActivos(), (tipo, monto, concepto) -> {
+        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), sesion.usuario().rol() == Rol.CAJERO, proveedoresActivos(), cuentaDeLaTienda(), (tipo, monto, concepto) -> {
             if (tipo == TipoMovimiento.RETIRO) {
                 autorizar("retiro de " + Dinero.formatear(monto),
                         autorizador -> registrarMovimiento(tipo, monto, concepto, autorizador));
@@ -1617,6 +1620,20 @@ public class CajaController {
         });
     }
 
+    /** Lo que debe la tienda, para quien lo puede ver; el cajero no. */
+    private com.cremerias.puntoventa.service.admin.CreditoService.Cuenta cuentaDeLaTienda() {
+        if (sesion.usuario().rol() == Rol.CAJERO) {
+            return null;
+        }
+        try {
+            return ctx.admin().credito().cuenta(turno.sucursalId(), sesion.usuario());
+        } catch (RuntimeException e) {
+            // Sin ese dato la ventana abre igual; si su usuario ya no está activo, se le dice al registrar.
+            log.warn("No se pudo leer lo que debe la tienda: {}", mensaje(e));
+            return null;
+        }
+    }
+
     private List<String> proveedoresActivos() {
         return ctx.admin().compras().proveedores().stream()
                 .filter(com.cremerias.puntoventa.service.admin.CompraService.Proveedor::activo)
@@ -1624,8 +1641,9 @@ public class CajaController {
     }
 
     private void registrarMovimiento(TipoMovimiento tipo, long monto, String concepto, Usuario autorizador) {
+        String folio;
         try {
-            ctx.caja().registrarMovimiento(turno, tipo, monto, concepto, sesion.usuario(), autorizador);
+            folio = ctx.caja().registrarMovimiento(turno, tipo, monto, concepto, sesion.usuario(), autorizador);
         } catch (RuntimeException e) {
             avisos.error(mensaje(e));
             return;
@@ -1634,6 +1652,12 @@ public class CajaController {
         ctx.sincronizador().revisarAhora();
         avisos.exito(tipo == TipoMovimiento.RETIRO ? "Retiro de " + Dinero.formatear(monto) + " registrado."
                 : "Entrada de " + Dinero.formatear(monto) + " registrada.");
+        if (tipo == TipoMovimiento.RETIRO && com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO.equals(concepto)) {
+            DialogoTicket.mostrar(dialogos, avisos, "Comprobante del pago", "Mándalo con el dinero y pide que lo firmen.",
+                    TicketTexto.lineasPagoAlmacen(folio, java.time.Instant.now(), ctx.nombreSucursal(turno.sucursalId()),
+                            sesion.usuario().nombreCompleto(), autorizador == null || autorizador.id().equals(sesion.usuario().id())
+                                    ? null : autorizador.nombreCompleto(), monto), null);
+        }
     }
 
     /**

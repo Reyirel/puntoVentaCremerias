@@ -178,6 +178,30 @@ public class VentaRepository {
     public record SalidaLote(String productoId, String loteId, BigDecimal cantidad) {
     }
 
+    /** Un producto de la venta, con todo lo que salió de él. */
+    public record ProductoVendido(String productoId, String nombre, Unidad unidad,
+                                  BigDecimal cantidad) {
+    }
+
+    public List<ProductoVendido> productosDeVenta(Connection c, String ventaId)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT m.producto_id, p.nombre, p.unidad, -SUM(m.cantidad)
+                FROM movimientos_inventario m JOIN productos p ON p.id = m.producto_id
+                WHERE m.referencia_id = ? AND m.tipo = 'VENTA'
+                GROUP BY m.producto_id ORDER BY p.nombre""")) {
+            ps.setString(1, ventaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<ProductoVendido> lista = new ArrayList<>();
+                while (rs.next()) {
+                    lista.add(new ProductoVendido(rs.getString(1), rs.getString(2),
+                            Unidad.valueOf(rs.getString(3)), ProductoRepository.decimal(rs, 4)));
+                }
+                return lista;
+            }
+        }
+    }
+
     public List<SalidaLote> salidasDeVenta(Connection c, String ventaId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT producto_id, lote_id, -cantidad FROM movimientos_inventario

@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-w";
+    static final String EDICION = "2026-12-27-x";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -41,7 +41,9 @@ final class Novedades {
             return List.of(new Novedad("mdi2t-truck-check-outline", "Primero recibe, luego vende",
                     "Lo confirmas en «Recepción». Si unas llegaron dañadas y otras no llegaron, elige «Las dos cosas»."),
                     new Novedad("mdi2c-cash-clock", "Pagarle al almacén desde la caja",
-                    "En «Efectivo» (F6) elige «Pago al almacén». La sede confirma cuando lo recibe."),
+                    "En «Efectivo» (F6) elige «Pago al almacén». Ahí ves cuánto debe la tienda y te da un comprobante."),
+                    new Novedad("mdi2c-close-circle-outline", "Al cancelar una venta te pregunta",
+                    "Si algo ya no se puede vender, elige «No, se perdió»: no regresa al inventario."),
                     new Novedad("mdi2t-truck-check-outline", "Recibir: también lo que llegó de más",
                     "Anota lo que sobró o lo que no venía, y agrega fotos si algo llegó mal. La sede principal decide."), fondo, corte, new Novedad("mdi2s-storefront-outline", "Las existencias las corrige la sede",
                     "Si algo no cuadra o se echó a perder, avisa a la sede principal. Tú vendes, recibes, devuelves y "
@@ -54,18 +56,18 @@ final class Novedades {
         return List.of(
                 new Novedad("mdi2c-cash-clock", "La tienda debe solo lo que recibió",
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
+                new Novedad("mdi2s-scale-balance", "Quién gana",
+                        "En «Indicadores», pestaña «Quién gana»: cuánto es del almacén y cuánto de cada tienda."),
+                new Novedad("mdi2p-package-down", "Carga lo que ya tenías",
+                        "En «Inventario del almacén», botón «Lo que ya tenía». No cuenta como compra ni como deuda."),
                 new Novedad("mdi2t-trending-down", "Lo perdido ya baja la ganancia",
                         "Lo que falta, se daña o se pierde en el camino se descuenta en «Indicadores»."),
-                new Novedad("mdi2t-truck-fast-outline", "Si mandas menos de lo que piden",
-                        "Te pregunta por el resto: lo dejas pedido o ya no hace falta."),
                 new Novedad("mdi2t-trending-up", "Si subió el costo, te avisa al surtir",
                         "Te dice qué precio sería con tu ganancia y lo pones con un botón. Tú decides."),
                 new Novedad("mdi2t-tag-heart-outline", "Promociones por unos días",
                         "En «Cambiar precios», pestaña «Promociones». Al terminar, el precio normal vuelve solo."),
                 new Novedad("mdi2c-calendar-clock", "Que nada se eche a perder",
                         "En «Nueva compra» anota cuándo caduca. Inicio te avisa 7 días antes."),
-                new Novedad("mdi2c-clipboard-check-outline", "Qué contar hoy",
-                        "En Inicio: hasta diez productos al día por lugar, los que más conviene revisar."),
                 new Novedad("mdi2a-account-clock-outline", "Quién llegó tarde, faltó o salió a comer",
                         "En «Usuarios y horarios», pestaña «Entradas y retardos»: toca a alguien para ver sus días."),
                 new Novedad("mdi2c-calendar-check-outline", "¿Va a alcanzar este mes?",

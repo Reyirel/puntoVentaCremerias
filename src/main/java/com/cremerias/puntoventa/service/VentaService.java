@@ -320,6 +320,40 @@ public class VentaService {
         return ticket(ventaId);
     }
 
+    private void perderLoCancelado(Connection c, List<VentaRepository.SalidaLote> salidas, String sucursalId,
+                                   String folioVenta, Usuario usuario) throws SQLException {
+        String mermaId = Ids.nuevo();
+        String productoId = salidas.getFirst().productoId();
+        String motivo = "No se pudo volver a vender al cancelar " + folioVenta;
+        BigDecimal cantidad = BigDecimal.ZERO;
+        long costo = 0;
+        for (VentaRepository.SalidaLote s : salidas) {
+            cantidad = cantidad.add(s.cantidad());
+            costo += Dinero.importe(lotes.costoUnitario(c, s.loteId()), s.cantidad());
+            inventario.registrar(c, productoId, sucursalId, s.loteId(), "MERMA", s.cantidad().negate(), mermaId,
+                    usuario.id(), motivo);
+        }
+        insertarMerma(c, mermaId, productoId, sucursalId, cantidad, costo, motivo, usuario, dispositivoId);
+    }
+
+    private void insertarMerma(Connection c, String mermaId, String productoId, String sucursalId, BigDecimal cantidad,
+                               long costo, String motivo, Usuario usuario, String dispositivo) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO mermas (id, folio, producto_id, sucursal_id, cantidad, costo_centavos, motivo, usuario_id, fecha)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+            ps.setString(1, mermaId);
+            ps.setString(2, bitacora.siguienteFolio(c, AccionBitacora.MERMA.prefijo(), dispositivo));
+            ps.setString(3, productoId);
+            ps.setString(4, sucursalId);
+            ps.setBigDecimal(5, cantidad);
+            ps.setLong(6, costo);
+            ps.setString(7, motivo);
+            ps.setString(8, usuario.id());
+            ps.setString(9, Tiempo.ahora());
+            ps.executeUpdate();
+        }
+    }
+
     /**
      * Registra la merma de un derivado vendido: sale de los lotes más antiguos del producto original
      * (después de lo vendido) y queda en mermas con su costo, como cualquier otra merma.
@@ -352,20 +386,7 @@ public class VentaService {
         }
         String motivo = "Merma de " + p.nombre() + " (" + Cantidades.formatear(p.unidadBase(), merma)
                 + ") al vender en " + folioVenta;
-        try (PreparedStatement ps = c.prepareStatement("""
-                INSERT INTO mermas (id, folio, producto_id, sucursal_id, cantidad, costo_centavos, motivo, usuario_id, fecha)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
-            ps.setString(1, mermaId);
-            ps.setString(2, bitacora.siguienteFolio(c, AccionBitacora.MERMA.prefijo(), dispositivo));
-            ps.setString(3, p.productoId());
-            ps.setString(4, sucursalId);
-            ps.setBigDecimal(5, merma);
-            ps.setLong(6, costo);
-            ps.setString(7, motivo);
-            ps.setString(8, usuario.id());
-            ps.setString(9, Tiempo.ahora());
-            ps.executeUpdate();
-        }
+        insertarMerma(c, mermaId, p.productoId(), sucursalId, merma, costo, motivo, usuario, dispositivo);
         for (Tarifa.Parte parte : partes) {
             inventario.registrar(c, p.productoId(), sucursalId, parte.loteId(), "MERMA", parte.cantidadBase().negate(),
                     mermaId, usuario.id(), "Venta " + folioVenta + " (" + ventaId + ")");
@@ -628,6 +649,21 @@ public class VentaService {
      * no solo en la pantalla).
      */
     public void cancelar(String ventaId, Turno turno, Usuario usuario, Usuario autorizador, String motivo) {
+        cancelar(ventaId, turno, usuario, autorizador, motivo, java.util.Set.of());
+    }
+
+    /** Qué salió del inventario con esta venta, para preguntar qué regresa bien al cancelarla. */
+    public List<VentaRepository.ProductoVendido> productosDeVenta(String ventaId) {
+        return database.con(c -> ventas.productosDeVenta(c, ventaId));
+    }
+
+    /**
+     * Cancela la venta y regresa sus productos al inventario.
+     *
+     * @param perdidos productos (id) que ya no se pueden volver a vender: regresan y salen como merma, al costo
+     */
+    public void cancelar(String ventaId, Turno turno, Usuario usuario, Usuario autorizador, String motivo,
+                         java.util.Set<String> perdidos) {
         String motivoLimpio = Permisos.exigirTexto(motivo, "Escribe el motivo de la cancelación.");
         Permisos.exigirAutorizador(autorizador, turno.sucursalId(), "cancelar una venta");
         database.enTransaccion(c -> {
@@ -651,13 +687,25 @@ public class VentaService {
             if (queda < 0 && queda < habia) {
                 throw new IllegalStateException("No hay tanto efectivo en la caja para regresarlo: ya se retiró.");
             }
-            for (VentaRepository.SalidaLote s : ventas.salidasDeVenta(c, ventaId)) {
+            List<VentaRepository.SalidaLote> salidas = ventas.salidasDeVenta(c, ventaId);
+            for (VentaRepository.SalidaLote s : salidas) {
                 inventario.registrar(c, s.productoId(), datos.sucursalId(), s.loteId(), "CANCELACION_VENTA",
                         s.cantidad(), ventaId, usuario.id(), motivoLimpio);
             }
             String folioVenta = ventas.ticket(c, ventaId).map(Ticket::folio).orElse(ventaId);
+            List<String> noRegreso = perdidos.isEmpty() ? List.of() : ventas.productosDeVenta(c, ventaId).stream()
+                    .filter(p -> perdidos.contains(p.productoId()))
+                    .map(p -> p.nombre() + " " + Cantidades.formatear(p.unidad(), p.cantidad())).toList();
+            for (String productoId : perdidos) {
+                List<VentaRepository.SalidaLote> suyas = salidas.stream().filter(s -> s.productoId().equals(productoId)).toList();
+                if (suyas.isEmpty()) {
+                    throw new IllegalArgumentException("Ese producto no es de esta venta.");
+                }
+                perderLoCancelado(c, suyas, datos.sucursalId(), folioVenta, usuario);
+            }
             bitacora.registrar(c, AccionBitacora.VENTA_CANCELADA, usuario, dispositivoId, "ventas", ventaId,
-                    "Venta " + folioVenta + " cancelada (autorizó " + autorizador.nombreCompleto() + "): " + motivoLimpio);
+                    "Venta " + folioVenta + " cancelada (autorizó " + autorizador.nombreCompleto() + "): " + motivoLimpio
+                            + (noRegreso.isEmpty() ? "" : " · no regresó: " + String.join(", ", noRegreso)));
             return null;
         });
         log.info("Venta {} cancelada por {} (autorizó {})", ventaId, usuario.usuario(), autorizador.usuario());

@@ -114,6 +114,20 @@ public class ReportesService {
         }
     }
 
+    /**
+     * Cómo se reparte la ganancia de una tienda, antes de gastos y sueldos.
+     *
+     * @param ganancia lo vendido menos lo que costó y lo que se perdió
+     * @param almacen  la parte del almacén (ver {@link IndicadoresRepository#gananciaAlmacen})
+     * @param recibido lo que el almacén ganó en todo lo que la tienda recibió, vendido o no
+     */
+    public record Reparto(Sucursal sucursal, long venta, long ganancia, long almacen, long recibido) {
+        /** Lo demás es de la tienda: así las dos partes siempre suman la ganancia. */
+        public long tienda() {
+            return ganancia - almacen;
+        }
+    }
+
     private final Database database;
     private final SucursalService sucursales;
     private final GastoService gastos;
@@ -125,6 +139,28 @@ public class ReportesService {
         this.sucursales = sucursales;
         this.gastos = gastos;
         this.nomina = nomina;
+    }
+
+    /** Cuánto de la ganancia del mes es del almacén y cuánto de cada tienda. */
+    public List<Reparto> quienGana(Usuario quien, YearMonth mes) {
+        Permisos.exigirAdministrador(quien, "ver los reportes");
+        Instant desde = instante(mes.atDay(1).atStartOfDay());
+        Instant hasta = instante(mes.plusMonths(1).atDay(1).atStartOfDay());
+        List<Sucursal> tiendas = sucursales.tiendasDeSiempre();
+        return database.con(c -> {
+            List<Reparto> lista = new ArrayList<>();
+            for (Sucursal s : tiendas) {
+                long venta = indicadores.ventaNeta(c, s.id(), desde, hasta);
+                long ganancia = venta - indicadores.costoVenta(c, s.id(), desde, hasta)
+                        - indicadores.mermasCentavos(c, s.id(), desde, hasta);
+                Reparto r = new Reparto(s, venta, ganancia, indicadores.gananciaAlmacen(c, s.id(), desde, hasta),
+                        indicadores.gananciaEnLoRecibido(c, s.id(), desde, hasta));
+                if (s.activo() || venta != 0 || ganancia != 0) {
+                    lista.add(r);
+                }
+            }
+            return lista;
+        });
     }
 
     /** El mes elegido contra el mismo mes del año pasado, o contra el mes anterior. */

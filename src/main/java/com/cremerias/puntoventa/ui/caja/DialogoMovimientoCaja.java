@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.ui.caja;
 
 import com.cremerias.puntoventa.model.PagoProveedor;
 import com.cremerias.puntoventa.service.CajaService.TipoMovimiento;
+import com.cremerias.puntoventa.service.admin.CreditoService.Cuenta;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
@@ -29,8 +30,9 @@ final class DialogoMovimientoCaja {
     private DialogoMovimientoCaja() {
     }
 
+    /** @param cuenta lo que debe la tienda; nulo si quien está en la caja no lo puede ver */
     static void mostrar(Dialogos dialogos, long efectivoDisponible, boolean ciego, boolean pideAutorizacion,
-                        java.util.List<String> proveedores,
+                        java.util.List<String> proveedores, Cuenta cuenta,
                         Resultado alAceptar) {
         Dialogo d = new Dialogo("Entrada / retiro de efectivo",
                 ciego ? "Queda anotado para tu corte." : "Efectivo en caja: " + Dinero.formatear(efectivoDisponible), "mdi2s-swap-horizontal",
@@ -92,7 +94,8 @@ final class DialogoMovimientoCaja {
                 .isEqualTo(PagoProveedor.CONCEPTO)));
         pago.managedProperty().bind(pago.visibleProperty());
 
-        Label alAlmacen = new Label("La sede confirma cuando lo reciba y entonces baja lo que debe la tienda.");
+        Label alAlmacen = new Label((cuenta == null ? "" : textoDeCuenta(cuenta) + "\n")
+                + "La sede confirma cuando lo reciba y entonces baja lo que debe la tienda.");
         alAlmacen.getStyleClass().add("texto-ayuda");
         alAlmacen.setWrapText(true);
         alAlmacen.visibleProperty().bind(retiro.selectedProperty().and(concepto.getEditor().textProperty()
@@ -163,6 +166,19 @@ final class DialogoMovimientoCaja {
         d.setAlConfirmar(aceptar);
         d.setFocoInicial(monto);
         dialogos.mostrar(d);
+    }
+
+    /** «La tienda debe $1,200.00. En camino: $300.00. Ya mandaste $500.00…»: solo lo que hay. */
+    static String textoDeCuenta(Cuenta c) {
+        StringBuilder t = new StringBuilder(c.saldo() > 0 ? "La tienda debe " + Dinero.formatear(c.saldo()) + "."
+                : c.saldo() < 0 ? "La tienda tiene " + Dinero.formatear(-c.saldo()) + " a favor." : "La tienda no debe nada.");
+        if (c.sinConfirmar() > 0) {
+            t.append("\nYa mandaste ").append(Dinero.formatear(c.sinConfirmar())).append(" que la sede todavía no confirma.");
+        }
+        if (c.enCamino() > 0) {
+            t.append("\nVienen en camino ").append(Dinero.formatear(c.enCamino())).append(": se deben hasta que los recibas.");
+        }
+        return t.toString();
     }
 
     private static Label etiqueta(String texto) {

@@ -57,7 +57,8 @@ public class CajaService {
         });
     }
 
-    public void registrarMovimiento(Turno turno, TipoMovimiento tipo, long monto, String concepto, Usuario usuario,
+    /** Devuelve el folio con que quedó anotado. */
+    public String registrarMovimiento(Turno turno, TipoMovimiento tipo, long monto, String concepto, Usuario usuario,
                                     Usuario autorizador) {
         if (monto <= 0) {
             throw new IllegalArgumentException("El monto debe ser mayor a cero.");
@@ -70,7 +71,7 @@ public class CajaService {
         if (tipo == TipoMovimiento.RETIRO && usuario.rol() == Rol.CAJERO) {
             Permisos.exigirAutorizador(autorizador, turno.sucursalId(), "retirar efectivo");
         }
-        database.enTransaccion(c -> {
+        String folio = database.enTransaccion(c -> {
             turnos.exigirAbierto(c, turno.id());
             Permisos.exigirVigente(c, usuario);
             if (tipo == TipoMovimiento.RETIRO) {
@@ -81,13 +82,13 @@ public class CajaService {
             }
             turnos.registrarMovimiento(c, turno.id(), tipo.name(), monto, concepto.strip(), usuario.id(),
                     autorizador == null ? null : autorizador.id());
-            bitacora.registrar(c, AccionBitacora.MOVIMIENTO_CAJA, usuario, dispositivoId, "turnos_caja", turno.id(),
+            return bitacora.registrar(c, AccionBitacora.MOVIMIENTO_CAJA, usuario, dispositivoId, "turnos_caja", turno.id(),
                     (tipo == TipoMovimiento.RETIRO ? "Retiro" : "Entrada") + " de " + Dinero.formatear(monto)
                             + " en " + turno.dispositivoNombre() + ": " + concepto.strip()
                             + (autorizador == null ? "" : " (autorizó " + autorizador.nombreCompleto() + ")"));
-            return null;
         });
         log.info("{} de efectivo por {}: {}", tipo, Dinero.formatear(monto), concepto);
+        return folio;
     }
 
     /** Con cuánto se empezó la última vez en esta caja: casi siempre es lo mismo, así solo se confirma. */

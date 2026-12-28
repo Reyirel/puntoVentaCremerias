@@ -93,6 +93,17 @@ public class CreditoService {
                                    String usuario) {
     }
 
+    /**
+     * Lo que ve la tienda antes de pagar.
+     *
+     * @param sinConfirmar pagos que ya sacó de su caja y la sede todavía no confirma
+     */
+    public record Cuenta(long saldo, long enCamino, long sinConfirmar) {
+    }
+
+    /** La tienda no se entera cuando la sede quita un pago repetido: después de estos días ya no se le muestra. */
+    private static final int DIAS_SIN_CONFIRMAR = 30;
+
     private final Database database;
     private final String dispositivoId;
     private final BitacoraRepository bitacora = new BitacoraRepository();
@@ -114,6 +125,28 @@ public class CreditoService {
                 lista.add(new Saldo(s, suma(c, s.id(), "CARGO"), suma(c, s.id(), "ABONO"), enCamino(c, s.id())));
             }
             return lista;
+        });
+    }
+
+    /** Cuánto debe la tienda: lo ve su supervisor o el administrador, no el cajero. */
+    public Cuenta cuenta(String sucursalId, Usuario quien) {
+        Permisos.exigirSupervisorOAdministrador(quien, sucursalId, "ver lo que debe la tienda");
+        return database.con(c -> {
+            Permisos.exigirVigente(c, quien);
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT COALESCE(SUM(m.monto_centavos), 0)
+                    FROM movimientos_caja m JOIN turnos_caja t ON t.id = m.turno_id
+                    WHERE m.tipo = 'RETIRO' AND m.concepto = ? AND t.sucursal_id = ? AND m.fecha >= ?
+                      AND NOT EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.referencia_id = m.id)
+                      AND NOT EXISTS (SELECT 1 FROM bitacora b WHERE b.entidad_id = m.id AND b.entidad = 'movimientos_caja')""")) {
+                ps.setString(1, PagoAlmacen.CONCEPTO);
+                ps.setString(2, sucursalId);
+                ps.setString(3, Tiempo.formatear(Instant.now().minus(DIAS_SIN_CONFIRMAR, ChronoUnit.DAYS)));
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    return new Cuenta(saldo(c, sucursalId), enCamino(c, sucursalId), rs.getLong(1));
+                }
+            }
         });
     }
 

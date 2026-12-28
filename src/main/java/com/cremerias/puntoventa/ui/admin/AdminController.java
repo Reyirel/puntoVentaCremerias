@@ -143,6 +143,8 @@ public class AdminController implements ConMenuLateral {
         junto("indicadores", "indicadores", "Cómo va", null, "");
         junto("indicadores", "comparar", "Comparar", CompararPagina::new,
                 "año pasado, mes pasado, crecimiento, crecer, kilos");
+        junto("indicadores", "quien-gana", "Quién gana", QuienGanaPagina::new,
+                "ganancia del almacén, ganancia de cada tienda, utilidad por sucursal, separar");
         junto("indicadores", "cierre", "Fin de mes", CierreMesPagina::new,
                 "proyección, pronóstico, va a alcanzar, faltará dinero, cierre del mes");
         junto("indicadores", "mayoreo", "Mayoreo", MayoreoPagina::new,
@@ -176,6 +178,7 @@ public class AdminController implements ConMenuLateral {
         atajo("Cambiar el precio en una sucursal", "productos-sucursal#precios");
         atajo("Nueva compra", "compras#nueva");
         atajo("Proveedores", "compras#proveedores");
+        atajo("Inventario inicial: lo que ya tenía", "almacen#inicial");
         atajo("Nuevo surtido", "surtidos#nuevo");
         atajo("Mandar de una sucursal a otra", "surtidos#tiendas");
         atajo("Qué contar hoy", "ajustes#contar");

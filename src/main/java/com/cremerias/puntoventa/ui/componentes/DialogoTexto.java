@@ -26,18 +26,29 @@ public final class DialogoTexto {
                                String ejemplo, boolean requerido, String textoConfirmar, Function<String, String> revisar,
                                Consumer<String> alAceptar) {
         mostrar(dialogos, titulo, subtitulo, icono, etiqueta, ejemplo, requerido, textoConfirmar, revisar, alAceptar,
-                java.util.List.of());
+                java.util.List.of(), null, () -> null);
     }
 
     /** Pide el motivo, que es obligatorio; los de siempre ({@code comunes}) se ponen con un clic. */
     public static void motivo(Dialogos dialogos, String titulo, String subtitulo, String icono, String etiqueta,
                               String ejemplo, String textoConfirmar, java.util.List<String> comunes, Consumer<String> alAceptar) {
-        mostrar(dialogos, titulo, subtitulo, icono, etiqueta, ejemplo, true, textoConfirmar, texto -> null, alAceptar, comunes);
+        mostrar(dialogos, titulo, subtitulo, icono, etiqueta, ejemplo, true, textoConfirmar, texto -> null, alAceptar, comunes,
+                null, () -> null);
+    }
+
+    /** Igual, con otra pregunta debajo; {@code problema} dice qué le falta a esa pregunta, o nulo si ya está. */
+    public static void motivo(Dialogos dialogos, String titulo, String subtitulo, String icono, String etiqueta,
+                              String ejemplo, String textoConfirmar, java.util.List<String> comunes,
+                              javafx.scene.Node otraPregunta, java.util.function.Supplier<String> problema,
+                              Consumer<String> alAceptar) {
+        mostrar(dialogos, titulo, subtitulo, icono, etiqueta, ejemplo, true, textoConfirmar, texto -> null, alAceptar, comunes,
+                otraPregunta, problema);
     }
 
     private static void mostrar(Dialogos dialogos, String titulo, String subtitulo, String icono, String etiqueta,
                                 String ejemplo, boolean requerido, String textoConfirmar, Function<String, String> revisar,
-                                Consumer<String> alAceptar, java.util.List<String> comunes) {
+                                Consumer<String> alAceptar, java.util.List<String> comunes,
+                                javafx.scene.Node otraPregunta, java.util.function.Supplier<String> problemaOtra) {
         Dialogo d = new Dialogo(titulo, subtitulo, icono, Dialogo.Tono.ACENTO);
         TextField campo = new TextField();
         campo.setPromptText(ejemplo);
@@ -66,7 +77,16 @@ public final class DialogoTexto {
             }
             contenido.getChildren().add(chips);
         }
-        d.setContenido(contenido);
+        Label errorOtra = new Label();
+        errorOtra.getStyleClass().add("texto-error");
+        errorOtra.managedProperty().bind(errorOtra.visibleProperty());
+        errorOtra.setVisible(false);
+        if (otraPregunta == null) {
+            d.setContenido(contenido);
+        } else {
+            otraPregunta.addEventHandler(javafx.event.ActionEvent.ACTION, e -> errorOtra.setVisible(false));
+            d.setContenido(contenido, otraPregunta, errorOtra);
+        }
 
         Runnable aceptar = () -> {
             String texto = campo.getText().strip();
@@ -82,6 +102,12 @@ public final class DialogoTexto {
                 error.setVisible(true);
                 campo.requestFocus();
                 campo.selectAll();
+                return;
+            }
+            String falta = problemaOtra.get();
+            errorOtra.setText(falta);
+            errorOtra.setVisible(falta != null);
+            if (falta != null) {
                 return;
             }
             d.cerrar();

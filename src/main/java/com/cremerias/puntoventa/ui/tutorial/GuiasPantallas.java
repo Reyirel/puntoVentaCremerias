@@ -217,6 +217,9 @@ public final class GuiasPantallas {
                                     "La tabla muestra cuánto hay y lo que costó. Arriba, las pestañas «Con existencia» "
                                             + "y «Agotados» dicen cuántos hay de cada uno. Busca un producto escribiendo "
                                             + "su nombre o escaneándolo."),
+                            p("mdi2p-package-down", "«Lo que ya tenía»",
+                                    "Para empezar: carga la mercancía que ya había en el almacén o en una tienda, con lo que "
+                                            + "costó. No cuenta como compra ni como deuda. Cada producto se carga una vez por lugar."),
                             p("mdi2l-layers-outline", "«Ver entradas»",
                                     "Muestra cada compra por separado, con su costo y la fecha en que llegó. Al surtir "
                                             + "siempre sale primero lo más antiguo, para que nada se eche a perder."),
@@ -769,6 +772,21 @@ public final class GuiasPantallas {
                             p("mdi2a-alert-circle-outline", "Quien no vende",
                                     "A quien acomoda o limpia le saldría $0: a esa persona no le conviene solo comisión.")))),
 
+            Map.entry("quien-gana", new Guia("Quién gana",
+                    "Aquí ves la ganancia del mes separada: cuánto es del almacén y cuánto de cada tienda.",
+                    List.of(e("mdi2c-calendar-range", "Eliges el mes"),
+                            e("mdi2w-warehouse", "Lo que ganó el almacén"),
+                            e("mdi2s-storefront-outline", "Lo que ganó la tienda")),
+                    List.of(
+                            p("mdi2s-scale-balance", "Cómo se reparte",
+                                    "Algo costó $100, el almacén se lo dio a la tienda en $110 y ella lo vendió en $140: el almacén "
+                                            + "ganó $10 y la tienda $30. Juntos, $40."),
+                            p("mdi2t-trending-down", "Lo que se perdió",
+                                    "Se le descuenta a quien lo pagó. Lo que se pierde en la tienda es de la tienda; lo del camino, "
+                                            + "de quien elegiste al aclararlo."),
+                            p("mdi2c-cash-minus", "Faltan los gastos",
+                                    "Aquí todavía no se restan gastos ni sueldos. Eso está en «Cómo va» y en «Fin de mes». "
+                                            + "Tampoco entra lo que venden los choferes: eso se ve en «Rutas y camiones».")))),
             Map.entry("comparar", new Guia("Comparar",
                     "Aquí ves si cada tienda vende más o menos que antes, en dinero y en kilos.",
                     List.of(e("mdi2c-calendar-range", "Eliges el mes"),
