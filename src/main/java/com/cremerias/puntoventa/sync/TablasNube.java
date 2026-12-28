@@ -23,7 +23,7 @@ final class TablasNube {
             "surtido_encargados", "sobrantes_surtido", "fotos_surtido",
             "caducidades_lote", "claves_sat", "productos_con_caducidad", "componentes_paquete", "paquetes_armados",
             "limites_sucursal", "suspensiones_sucursal", "ordenes_reabastecimiento", "reglas_comision", "comisiones_ganancia",
-            "vigencias_comision",
+            "vigencias_comision", "condiciones_comision",
             "metas_sucursal", "cargas_combustible", "gastos", "nomina_semanal", "pagos_personal", "horarios", "bloqueos_acceso",
             "tolerancias_horario", "dias_especiales", "rechazos_acceso", "configuracion_general",
             "alertas_sucursal", "bitacora", "sesiones", "bitacora_accesos");
@@ -35,7 +35,8 @@ final class TablasNube {
     static final java.util.Set<String> QUIZA_NO_ESTAN = java.util.Set.of("comisiones_ganancia", "surtido_encargados",
             "sobrantes_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "paquetes_armados",
             "cargas_combustible", "pagos_personal", "productos_con_caducidad", "suspensiones_sucursal", "ruta_ventas", "ruta_venta_detalle",
-            "tolerancias_horario", "dias_especiales", "rechazos_acceso", "vigencias_comision");
+            "tolerancias_horario", "dias_especiales", "rechazos_acceso", "vigencias_comision",
+            "condiciones_comision");
 
     /**
      * Suben pero no bajan: pesan mucho para tenerlas en todas las cajas y se piden al abrirlas. Llegan a la nube en la

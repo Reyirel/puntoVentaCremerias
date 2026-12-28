@@ -104,6 +104,9 @@ public final class GuiasPantallas {
                                     "Va en grupos: primero lo urgente, luego lo que se arregla en un momento y "
                                             + "lo que se captura con la nota en la mano. Toca una tarjeta y te lleva "
                                             + "a resolverlo; empieza por «Empieza aquí»."),
+                            p("mdi2b-bell-cog-outline", "«Elegir avisos»",
+                                    "Junto a «Por hacer»: apaga los que no te sirvan, como los productos sin código. Lo urgente siempre avisa. "
+                                            + "El botón dice cuántos están apagados."),
                             p("mdi2c-cash-lock", "Cajas sin su corte",
                               "Si una caja sigue abierta desde otro día, sale en «Atiende primero». Toca «Ver cuáles» y pulsa «Hacer corte» en esa caja."),
                             p("mdi2b-barcode-scan", "Productos sin código o sin categoría",
@@ -153,6 +156,9 @@ public final class GuiasPantallas {
                             p("mdi2t-tag-text-outline", "Etiquetas de precio",
                                     "En el menú ⋯ del producto, «Imprimir etiqueta de precio». Para varias a "
                                             + "la vez, usa «Marcar varios» y luego «Etiquetas»."),
+                            p("mdi2c-calendar-clock", "Etiqueta «Con su caducidad y su lote»",
+                                    "Enciéndelo al imprimir: sale una etiqueta por cada entrada que queda en la tienda, con su precio y su fecha. "
+                                            + "Lo que no tiene fecha sale sin ella."),
                             p("mdi2m-microsoft-excel", "Muchos de una vez: «Subir desde Excel»",
                                     "Baja la plantilla, escribe un producto por renglón y súbela. Antes de crear algo te dice "
                                             + "cuántos son nuevos y qué falta corregir."),
@@ -718,6 +724,14 @@ public final class GuiasPantallas {
                             p("mdi2c-calendar-range", "«Vale solo en unas fechas»",
                                     "Enciéndelo al crearla o al editarla, por ejemplo para diciembre. Si ya no la vas a dar, ponle «Hasta»: "
                                             + "lo que ya ganaron se queda para pagarlo. No la borres."),
+                            p("mdi2p-package-variant-closed", "«Qué cuenta»: por caja o por pieza",
+                                    "Al elegir un producto que se vende de varias formas, puedes contar solo una: por ejemplo, $20 por cada caja de 12."),
+                            p("mdi2a-account-group-outline", "«La ganan entre todos los de la tienda»",
+                                    "Se suma lo que venden todos y el premio se divide entre quienes vendieron: en «Partes iguales» o «Según lo que vendió cada quien»."),
+                            p("mdi2a-arrow-collapse-up", "«Ponerle un tope»",
+                                    "Lo más que se le paga a cada quien en el periodo, aunque venda mucho más."),
+                            p("mdi2n-numeric-1-circle-outline", "«No se junta con otras»",
+                                    "Enciéndelo en dos o más comisiones: si alguien gana varias en el mismo periodo, solo se le paga la que más le deja."),
                             p("mdi2t-target", "«Cuánto les falta»",
                                     "Cómo va cada quien con su meta de hoy, de la semana o del mes, y cuánto le falta."),
                             p("mdi2c-calculator", "«Comisiones ganadas»",
@@ -761,6 +775,8 @@ public final class GuiasPantallas {
                                             + "Así no se puede registrar su compra sin decirla."),
                             p("mdi2c-calendar-edit", "Lo que ya tenías",
                                     "En «Sin fecha» está el resto de tu mercancía. Toca un renglón para ponerle su fecha."),
+                            p("mdi2t-tag-text-outline", "Ponla en la etiqueta",
+                                    "En «Productos», menú ⋯, «Imprimir etiqueta de precio» y enciende «Con su caducidad y su lote»."),
                             p("mdi2s-sale", "Si está por caducar",
                                     "Mándalo a la tienda donde se vende más o baja su precio en «Productos por sucursal»."),
                             p("mdi2t-trash-can-outline", "Si ya caducó",

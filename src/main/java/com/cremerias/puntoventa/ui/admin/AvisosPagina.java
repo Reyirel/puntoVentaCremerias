@@ -1,10 +1,12 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import atlantafx.base.controls.ToggleSwitch;
 import com.cremerias.puntoventa.model.AvisoSinVenta;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.repository.OrdenRepository;
 import com.cremerias.puntoventa.service.AccesoService;
 import com.cremerias.puntoventa.service.SinVentaService;
+import com.cremerias.puntoventa.service.admin.AlertaService.Aviso;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
@@ -52,7 +54,10 @@ public class AvisosPagina extends Pagina {
                               List<com.cremerias.puntoventa.service.admin.ReportesService.PagoPendiente> pagos,
                               List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas,
                               int pagosTienda, int canceladosQueLlegaron, int deTemporada,
-                              List<AccesoService.Bloqueo> rechazados) {
+                              List<AccesoService.Bloqueo> rechazados, java.util.Set<Aviso> apagados) {
+        boolean ve(Aviso x) {
+            return !apagados.contains(x);
+        }
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
@@ -66,6 +71,7 @@ public class AvisosPagina extends Pagina {
     private final Cargador cargaHoy = new Cargador();
     private PrimerosPasos primeros;
     private final javafx.scene.layout.FlowPane tarjetas = new javafx.scene.layout.FlowPane(12, 12);
+    private final Button elegirAvisos = Ui.boton("Elegir avisos", "mdi2b-bell-cog-outline", "flat", "small");
     private VBox porHacer;
     private VBox secciones;
     private VBox panelSinVenta;
@@ -113,8 +119,13 @@ public class AvisosPagina extends Pagina {
         tituloPorHacer.getStyleClass().add("inicio-seccion");
         Label ayudaPorHacer = new Label("Lo que está pendiente. Da clic para resolverlo.");
         ayudaPorHacer.getStyleClass().add("inicio-seccion-ayuda");
-        HBox encabezado = new HBox(10, tituloPorHacer, ayudaPorHacer);
-        encabezado.setAlignment(Pos.BASELINE_LEFT);
+        Region espacio = new Region();
+        HBox.setHgrow(espacio, Priority.ALWAYS);
+        ayudaPorHacer.setMinWidth(0);
+        elegirAvisos.setMinWidth(Region.USE_PREF_SIZE);
+        elegirAvisos.setOnAction(e -> elegirAvisos());
+        HBox encabezado = new HBox(10, tituloPorHacer, ayudaPorHacer, espacio, elegirAvisos);
+        encabezado.setAlignment(Pos.CENTER_LEFT);
         tarjetas.setId("por-hacer");
         tarjetas.getChildren().add(EstadoVacio.cargando("Revisando pendientes…"));
         porHacer = new VBox(10, encabezado, tarjetas);
@@ -220,7 +231,7 @@ public class AvisosPagina extends Pagina {
                 a.admin().credito().porConfirmar(a.admin().sucursales().tiendas(), a.usuario()).size(),
                 a.admin().recepciones().canceladosQueLlegaron().size(),
                 (int) a.admin().sobrantesTemporada().listar(a.usuario()).stream().map(s -> s.producto().id()).distinct().count(),
-                a.ctx().auth().accesos().rechazadosHoy()), p -> {
+                a.ctx().auth().accesos().rechazadosHoy(), a.admin().alertas().apagados()), p -> {
                     ultimos = p;
                     pintar(p);
                 },
@@ -239,7 +250,7 @@ public class AvisosPagina extends Pagina {
         }
         secciones.getChildren().setAll(nodos);
         tablaSinVenta.setDatos(p.sinVenta());
-        if (p.sinVenta().isEmpty()) {
+        if (p.sinVenta().isEmpty() || !p.ve(Aviso.SIN_VENTA)) {
             mostrar(panelSinVenta, false);
         }
         pintarPorHacer();
@@ -274,6 +285,8 @@ public class AvisosPagina extends Pagina {
         if (p == null) {
             return;
         }
+        elegirAvisos.setText(p.apagados().isEmpty() ? "Elegir avisos" : "Elegir avisos (" + p.apagados().size()
+                + palabra(p.apagados().size(), " apagado)", " apagados)"));
         List<Tarea> t = new ArrayList<>();
         if (!p.bloqueos().isEmpty()) {
             t.add(new Tarea(Grupo.URGENTE, p.bloqueos().size(), palabra(p.bloqueos().size(), "persona quiere entrar fuera de su horario",
@@ -320,7 +333,7 @@ public class AvisosPagina extends Pagina {
                     "producto ya caducó o caduca en estos 7 días", "productos ya caducaron o caducan en estos 7 días"),
                     "Ver cuáles", () -> a.irA().accept("caducidades")));
         }
-        if (p.deTemporada() > 0) {
+        if (p.deTemporada() > 0 && p.ve(Aviso.TEMPORADA)) {
             t.add(new Tarea(Grupo.RAPIDO, p.deTemporada(), palabra(p.deTemporada(),
                     "producto de temporada ya terminó y todavía queda", "productos de temporada ya terminaron y todavía quedan"),
                     "Decidir qué hacer", () -> a.irA().accept("sobra#temporada")));
@@ -333,43 +346,43 @@ public class AvisosPagina extends Pagina {
             t.add(new Tarea(Grupo.URGENTE, hoy.envios(), palabra(hoy.envios(), "venta de un camión no se pudo registrar",
                     "ventas de los camiones no se pudieron registrar"), "Revisar", () -> a.irA().accept("rutas")));
         }
-        if (p.porAcabarse() > 0) {
+        if (p.porAcabarse() > 0 && p.ve(Aviso.POR_ACABARSE)) {
             t.add(new Tarea(Grupo.RAPIDO, p.porAcabarse(), palabra(p.porAcabarse(),
                     "producto se acaba en menos de " + DIAS_POR_ACABARSE + " días",
                     "productos se acaban en menos de " + DIAS_POR_ACABARSE + " días"), "Ver qué pedir",
                     () -> DialogoQuePedir.abrir(a)));
         }
-        if (p.sinCodigo() > 0) {
+        if (p.sinCodigo() > 0 && p.ve(Aviso.SIN_CODIGO)) {
             t.add(new Tarea(Grupo.RAPIDO, p.sinCodigo(), palabra(p.sinCodigo(),
                     "producto por pieza sin código de barras: no se puede escanear",
                     "productos por pieza sin código de barras: no se pueden escanear"), "Escanear sus códigos",
                     () -> DialogoCompletarDatos.abrir(a, DialogoCompletarDatos.Que.CODIGO, this::alMostrar)));
         }
-        if (p.sinCategoria() > 0) {
+        if (p.sinCategoria() > 0 && p.ve(Aviso.SIN_CATEGORIA)) {
             t.add(new Tarea(Grupo.RAPIDO, p.sinCategoria(), palabra(p.sinCategoria(),
                     "producto sin categoría: no sale en los botones de la caja",
                     "productos sin categoría: no salen en los botones de la caja"), "Ponerles categoría",
                     () -> DialogoCompletarDatos.abrir(a, DialogoCompletarDatos.Que.CATEGORIA, this::alMostrar)));
         }
-        if (!p.dosFormas().isEmpty()) {
+        if (!p.dosFormas().isEmpty() && p.ve(Aviso.DOS_FORMAS)) {
             t.add(new Tarea(Grupo.RAPIDO, p.dosFormas().size(), palabra(p.dosFormas().size(),
                     "marca o categoría está escrita de dos formas",
                     "marcas o categorías están escritas de dos formas"), "Juntarlas",
                     () -> DialogoJuntarEscritos.abrir(a, p.dosFormas(), this::alMostrar)));
         }
-        if (!p.pagos().isEmpty()) {
+        if (!p.pagos().isEmpty() && p.ve(Aviso.PAGOS_DEL_MES)) {
             t.add(new Tarea(Grupo.CAPTURAR, p.pagos().size(), palabra(p.pagos().size(),
                     "pago de cada mes sin registrar (renta, luz…)",
                     "pagos de cada mes sin registrar (renta, luz…)"), "Registrarlos",
                     () -> DialogoPagosFijos.abrir(a, p.pagos(), java.time.YearMonth.now(), this::alMostrar)));
         }
-        if (p.sinCosto() > 0) {
+        if (p.sinCosto() > 0 && p.ve(Aviso.SIN_COSTO)) {
             t.add(new Tarea(Grupo.CAPTURAR, p.sinCosto(), palabra(p.sinCosto(),
                     "producto sin compra registrada: no se sabe cuánto se gana",
                     "productos sin compra registrada: no se sabe cuánto se gana"), "Registrar su compra",
                     () -> a.irA().accept("compras#nueva")));
         }
-        if (!p.sinVenta().isEmpty()) {
+        if (!p.sinVenta().isEmpty() && p.ve(Aviso.SIN_VENTA)) {
             t.add(new Tarea(Grupo.SEGUIR, p.sinVenta().size(), palabra(p.sinVenta().size(), "producto no se vende desde hace días",
                     "productos no se venden desde hace días"), "Ver cuáles", () -> {
                         mostrar(panelSinVenta, true);
@@ -622,6 +635,50 @@ public class AvisosPagina extends Pagina {
     }
 
     /** El plazo de «productos sin venta» de cada sucursal, en una ventanita (antes ocupaba el inicio). */
+    private void elegirAvisos() {
+        if (ultimos == null) {
+            return;
+        }
+        Dialogo d = new Dialogo("Elegir avisos", "Apaga los que no quieras ver en «Por hacer».", "mdi2b-bell-cog-outline", Dialogo.Tono.ACENTO);
+        d.setPrefWidth(500);
+        java.util.Map<Aviso, ToggleSwitch> llaves = new java.util.EnumMap<>(Aviso.class);
+        VBox lista = new VBox(12);
+        for (Aviso x : Aviso.values()) {
+            ToggleSwitch llave = new ToggleSwitch(x.toString());
+            llave.setLabelPosition(javafx.geometry.HorizontalDirection.RIGHT);
+            llave.setSelected(ultimos.ve(x));
+            llaves.put(x, llave);
+            lista.getChildren().add(llave);
+        }
+        Label ayuda = Ui.texto("Lo urgente siempre avisa: quien no pudo entrar, cortes, pedidos, pagos de las tiendas, surtidos que no llegaron "
+                + "bien, choferes y lo que va a caducar. Vale para todas tus computadoras.", "campo-ayuda");
+        ayuda.setWrapText(true);
+        d.setContenido(lista, ayuda);
+        d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        Button guardar = d.agregarBoton("Guardar", "mdi2c-check", () -> {
+            java.util.Set<Aviso> apagados = java.util.EnumSet.noneOf(Aviso.class);
+            llaves.forEach((x, llave) -> {
+                if (!llave.isSelected()) {
+                    apagados.add(x);
+                }
+            });
+            d.enviar(() -> {
+                a.admin().alertas().guardarApagados(apagados, a.usuario());
+                return null;
+            }, r -> {
+                d.cerrar();
+                a.avisos().exito(apagados.isEmpty() ? "Todos los avisos están encendidos"
+                        : Texto.plural(apagados.size(), "aviso apagado", "avisos apagados"));
+                a.refrescarContadores().run();
+                alMostrar();
+            });
+        }, "accent");
+        d.setAlConfirmar(guardar::fire);
+        d.setAlCancelar(d::cerrar);
+        d.vigilarCambios(llaves.values().toArray(Node[]::new));
+        a.dialogos().mostrar(d);
+    }
+
     private void cambiarPlazo() {
         List<Sucursal> sucursales = ultimos == null ? List.of() : ultimos.sucursales();
         if (sucursales.isEmpty()) {

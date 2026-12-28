@@ -1,6 +1,7 @@
 package com.cremerias.puntoventa.ui.admin;
 
 import atlantafx.base.controls.ToggleSwitch;
+import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Sucursal;
@@ -192,7 +193,7 @@ public class ComisionesPagina extends Pagina {
         barra.agregar(Ui.texto("Las metas de hoy, de esta semana y de este mes, con lo vendido hasta ahora.", "campo-ayuda"));
         avances = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         barra.exportar(avances, "Avance de las metas");
-        avances.texto("Empleado", ComisionService.Avance::usuario).flexible(160);
+        avances.texto("Quién", ComisionService.Avance::usuario).flexible(160);
         avances.dosLineas("Meta", x -> x.regla().nombre(), x -> x.regla().descripcion()).flexible(230);
         avances.texto("Periodo", ComisionService.Avance::periodo).ancho(190);
         avances.texto("Lleva", ComisionService.Avance::lleva).ancho(118);
@@ -453,6 +454,61 @@ public class ComisionesPagina extends Pagina {
         bloqueFechas.visibleProperty().bind(soloFechas.selectedProperty());
         bloqueFechas.managedProperty().bind(bloqueFechas.visibleProperty());
 
+        // Lo que casi nunca se usa va al final y apagado.
+        ComisionService.Extras antes = nueva ? ComisionService.Extras.NINGUNO : r.extras();
+        ToggleSwitch enEquipo = new ToggleSwitch("La ganan entre todos los de la tienda");
+        enEquipo.setSelected(antes.reparto() != null);
+        ComboBox<ComisionService.Reparto> reparto = new ComboBox<>(FXCollections.observableArrayList(ComisionService.Reparto.values()));
+        reparto.setValue(antes.reparto() == null ? ComisionService.Reparto.IGUAL : antes.reparto());
+        ToggleSwitch conTope = new ToggleSwitch("Ponerle un tope");
+        conTope.setSelected(antes.topeCentavos() > 0);
+        CampoDinero tope = new CampoDinero().normal();
+        if (antes.topeCentavos() > 0) {
+            tope.setCentavos(antes.topeCentavos());
+        }
+        ToggleSwitch soloLaMejor = new ToggleSwitch("No se junta con otras");
+        soloLaMejor.setSelected(antes.soloLaMejor());
+        Formulario.Campo campoTope = Formulario.campo("Lo más que se le paga a cada quien en el periodo", tope);
+        tope.textProperty().addListener((o, x, y) -> campoTope.setError(null));
+        VBox bloqueEquipo = new VBox(6, Formulario.campo("Cómo se reparte", reparto),
+                Ui.texto("Se suma lo que venden todos en la tienda y el premio se divide entre quienes vendieron ahí. "
+                        + "Cada tienda lleva su propia cuenta.", "campo-ayuda"));
+        Label ayudaMejor = Ui.texto("Si alguien gana varias comisiones con esto encendido en el mismo periodo, solo se le paga la que "
+                + "más le deja. Enciéndelo en todas las que no quieras pagar juntas.", "campo-ayuda");
+        ayudaMejor.setWrapText(true);
+        for (var par : java.util.Map.of(enEquipo, bloqueEquipo, conTope, campoTope, soloLaMejor, ayudaMejor).entrySet()) {
+            Node n = par.getValue();
+            n.visibleProperty().bind(par.getKey().selectedProperty());
+            n.managedProperty().bind(n.visibleProperty());
+        }
+        empleado.disableProperty().bind(enEquipo.selectedProperty());
+        enEquipo.selectedProperty().addListener((o, x, si) -> {
+            if (si) {
+                empleado.setValue(todos);
+            }
+        });
+        // Solo sale en los productos que se venden de varias formas (pieza, caja de 12…).
+        Presentacion cualquiera = new Presentacion(null, null, "Todo lo que venda de este producto", false, BigDecimal.ONE, null, false, true, null);
+        ComboBox<Presentacion> presentacion = new ComboBox<>(FXCollections.observableArrayList(cualquiera));
+        presentacion.setConverter(Combos.de(Presentacion::nombre));
+        presentacion.setValue(cualquiera);
+        presentacion.setMaxWidth(Double.MAX_VALUE);
+        Runnable llenarPresentaciones = () -> {
+            ProductoCatalogo p = SelectorProducto.valor(producto);
+            List<Presentacion> suyas = p == null ? List.of() : p.presentaciones().stream()
+                    .filter(k -> k.activo() || k.id().equals(antes.presentacionId())).toList();
+            List<Presentacion> opciones = new ArrayList<>(List.of(cualquiera));
+            if (suyas.size() > 1 || suyas.stream().anyMatch(k -> k.id().equals(antes.presentacionId()))) {
+                opciones.addAll(suyas);
+            }
+            if (!opciones.equals(presentacion.getItems())) {
+                presentacion.getItems().setAll(opciones);
+                presentacion.setValue(opciones.stream().filter(k -> k.id() != null && k.id().equals(antes.presentacionId()))
+                        .findFirst().orElse(cualquiera));
+            }
+        };
+        llenarPresentaciones.run();
+
         Formulario.Campo campoNombre = Formulario.opcional("Nombre", nombre);
         Formulario.Campo campoCantidad = Formulario.campo("Cantidad", new VBox());
         VBox contenedorCantidad = (VBox) campoCantidad.getChildren().get(1);
@@ -463,7 +519,9 @@ public class ComisionesPagina extends Pagina {
         campoProducto.managedProperty().bind(campoProducto.visibleProperty());
         Formulario.Campo campoMedida = Formulario.campo("Medir en", medida);
         campoMedida.managedProperty().bind(campoMedida.visibleProperty());
-        VBox bloqueProducto = new VBox(12, todoJunto, campoProducto, Formulario.fila(campoMedida, campoCantidad));
+        Formulario.Campo campoPresentacion = Formulario.campo("Qué cuenta", presentacion);
+        campoPresentacion.managedProperty().bind(campoPresentacion.visibleProperty());
+        VBox bloqueProducto = new VBox(12, todoJunto, campoProducto, campoPresentacion, Formulario.fila(campoMedida, campoCantidad));
         Formulario.Campo campoImporte = Formulario.campo("Importe vendido para ganar la comisión", importeMeta);
         VBox bloqueImporte = new VBox(12, campoImporte);
         Formulario.Campo campoComision = Formulario.campo("Comisión", comision);
@@ -479,14 +537,20 @@ public class ComisionesPagina extends Pagina {
         Runnable actualizar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             Unidad u = p == null ? Unidad.PZA : p.unidad();
-            if (u == Unidad.KG && medida.getValue() == ComisionService.Medida.UNIDADES) {
-                medida.setValue(ComisionService.Medida.GRAMOS);
-            }
             boolean puedeTodo = tipo.getValue() == ComisionService.Tipo.META_CANTIDAD;
             boolean todo = puedeTodo && todoJunto.isSelected();
             todoJunto.setVisible(puedeTodo);
             campoProducto.setVisible(!todo);
-            campoMedida.setVisible(!todo);
+            Presentacion elegida = presentacion.getValue();
+            boolean porPresentacion = !todo && elegida != null && elegida.id() != null;
+            campoPresentacion.setVisible(!todo && presentacion.getItems().size() > 1);
+            if (porPresentacion && medida.getValue() != ComisionService.Medida.UNIDADES) {
+                medida.setValue(ComisionService.Medida.UNIDADES);
+            } else if (!porPresentacion && u == Unidad.KG && medida.getValue() == ComisionService.Medida.UNIDADES) {
+                medida.setValue(ComisionService.Medida.GRAMOS);
+            }
+            campoMedida.setVisible(!todo && !porPresentacion);
+            ((Label) piezas.getChildren().get(1)).setText(porPresentacion ? "× " + elegida.nombre() : "pzas");
             if (todo && medida.getValue() != ComisionService.Medida.GRAMOS) {
                 medida.setValue(ComisionService.Medida.GRAMOS);
             }
@@ -575,6 +639,7 @@ public class ComisionesPagina extends Pagina {
         Unidad[] unidadElegida = {nueva ? null : r.unidad()};
         producto.valueProperty().addListener((o, x, y) -> {
             campoProducto.setError(null);
+            llenarPresentaciones.run();
             // Cada producto empieza en lo suyo: lo que se pesa, en kilos; lo demás, por pieza («10» son 10 leches,
             // no 10 gramos). Lo que ya se eligió a mano se respeta mientras no cambie de unidad.
             ProductoCatalogo p = SelectorProducto.valor(producto);
@@ -588,6 +653,7 @@ public class ComisionesPagina extends Pagina {
             }
             actualizar.run();
         });
+        presentacion.valueProperty().addListener((o, x, y) -> actualizar.run());
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
         comision.textProperty().addListener((o, x, y) -> campoComision.setError(null));
         if (!nueva) {
@@ -596,7 +662,7 @@ public class ComisionesPagina extends Pagina {
             } else if (r.medida() == ComisionService.Medida.GRAMOS) {
                 gramos.setGramos(r.cantidadMeta());
             } else if (r.unidad() != null) {
-                cantidad.setText(Cantidades.aCaptura(r.unidad(), r.cantidadMeta()));
+                cantidad.setText(Cantidades.aCaptura(antes.presentacionId() != null ? Unidad.PZA : r.unidad(), r.cantidadMeta()));
             }
             comision.setCentavos(r.comisionCentavos());
         }
@@ -606,7 +672,8 @@ public class ComisionesPagina extends Pagina {
                         Formulario.fila(campoComision, Formulario.campo("Periodo", periodo)), soloFechas, bloqueFechas),
                 Formulario.seccionSeparada("A quién aplica", null,
                         Formulario.fila(Formulario.campo("Empleado", empleado), Formulario.campo("Sucursal", sucursal)),
-                        campoNombre, activa));
+                        campoNombre, activa),
+                Formulario.seccionSeparada("Si lo necesitas", null, enEquipo, bloqueEquipo, conTope, campoTope, soloLaMejor, ayudaMejor));
         Runnable guardar = () -> {
             LocalDate empieza = soloFechas.isSelected() ? valeDesde.getValue() : null;
             LocalDate termina = soloFechas.isSelected() ? valeHasta.getValue() : null;
@@ -614,6 +681,16 @@ public class ComisionesPagina extends Pagina {
                 d.mostrarError("Elige desde o hasta qué día vale, o apaga «Vale solo en unas fechas».");
                 return;
             }
+            if (conTope.isSelected() && tope.centavosOCero() <= 0) {
+                campoTope.setError("Escribe el tope o apágalo.");
+                return;
+            }
+            boolean cuentaPresentacion = campoPresentacion.isVisible() && presentacion.getValue() != null
+                    && presentacion.getValue().id() != null && (tipo.getValue() == ComisionService.Tipo.META_CANTIDAD
+                    || tipo.getValue() == ComisionService.Tipo.POR_CANTIDAD);
+            var extras = new ComisionService.Extras(cuentaPresentacion ? presentacion.getValue().id() : null,
+                    cuentaPresentacion ? presentacion.getValue().nombre() : null, enEquipo.isSelected() ? reparto.getValue() : null,
+                    conTope.isSelected() ? tope.centavosOCero() : 0, soloLaMejor.isSelected());
             if (tipo.getValue() == ComisionService.Tipo.POR_GANANCIA) {
                 BigDecimal parte = porcentaje.getText() == null || porcentaje.getText().isBlank() ? BigDecimal.ZERO
                         : new BigDecimal(porcentaje.getText().strip().replace(',', '.'));
@@ -626,7 +703,7 @@ public class ComisionesPagina extends Pagina {
                         : "Por ganancia: " + (k.id() == null ? "todos los productos" : k.nombre());
                 var regla = ComisionService.Regla.porGanancia(nueva ? null : r.id(), nueva ? null : r.folio(), suNombre,
                         parte, k.id(), k.id() == null ? null : k.nombre(), periodo.getValue(), empleado.getValue().id(),
-                        null, sucursal.getValue().id(), null, activa.isSelected()).conFechas(empieza, termina);
+                        null, sucursal.getValue().id(), null, activa.isSelected()).conFechas(empieza, termina).con(extras);
                 a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + suNombre,
                         () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
                 return;
@@ -646,7 +723,7 @@ public class ComisionesPagina extends Pagina {
                 return;
             }
             BigDecimal meta = medida.getValue() == ComisionService.Medida.GRAMOS ? gramos.gramos().orElse(null)
-                    : p == null ? null : Cantidades.desdeCaptura(p.unidad(), cantidad.getText()).orElse(null);
+                    : p == null ? null : Cantidades.desdeCaptura(cuentaPresentacion ? Unidad.PZA : p.unidad(), cantidad.getText()).orElse(null);
             // Sin nombre se le pone solo: «Meta de producto: Queso Oaxaca».
             String llamada = nombre.getText() != null && !nombre.getText().isBlank() ? nombre.getText().strip()
                     : todo ? "Kilos vendidos" : tipo.getValue().nombre() + (p == null || tipo.getValue() == ComisionService.Tipo.META_TOTAL ? ""
@@ -655,7 +732,7 @@ public class ComisionesPagina extends Pagina {
                     tipo.getValue(), medida.getValue(), p == null ? null : p.id(), p == null ? null : p.nombre(),
                     p == null ? null : p.unidad(), meta, importeMeta.centavosOCero(), comision.centavosOCero(),
                     periodo.getValue(), empleado.getValue().id(), null, sucursal.getValue().id(), null, activa.isSelected())
-                    .conFechas(empieza, termina);
+                    .conFechas(empieza, termina).con(extras);
             a.guardar(d, (nueva ? "Comisión creada: " : "Comisión actualizada: ") + llamada,
                     () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
         };
@@ -667,7 +744,7 @@ public class ComisionesPagina extends Pagina {
         activa.setVisible(!nueva);
         activa.setManaged(!nueva);
         d.vigilarCambios(nombre, tipo, todoJunto, producto, medida, gramos, cantidad, importeMeta, comision, porcentaje, categoria, periodo, empleado,
-                sucursal, activa, soloFechas, valeDesde, valeHasta);
+                sucursal, activa, soloFechas, valeDesde, valeHasta, presentacion, enEquipo, reparto, conTope, tope, soloLaMejor);
         a.dialogos().mostrar(d);
     }
 }

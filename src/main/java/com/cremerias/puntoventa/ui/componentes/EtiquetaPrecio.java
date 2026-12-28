@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.ui.componentes;
 
 import com.cremerias.puntoventa.model.Producto;
 import com.cremerias.puntoventa.model.Unidad;
+import com.cremerias.puntoventa.service.admin.CaducidadService;
 import com.cremerias.puntoventa.util.Dinero;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.BitMatrix;
@@ -24,8 +25,12 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Scale;
 import javafx.stage.Window;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * La etiqueta que se pone en el anaquel o en el refrigerador: el nombre, el precio en grande y el código de
@@ -38,35 +43,76 @@ public final class EtiquetaPrecio {
     static final double ALTO = 104;
     private static final double SEPARACION = 6;
 
+    /**
+     * Lo que dice una etiqueta.
+     *
+     * @param lote   folio de la entrada; nulo si no se imprime
+     * @param caduca nulo si no se imprime o no se sabe
+     */
+    public record Etiqueta(Producto producto, long precioCentavos, String lote, LocalDate caduca) {
+        public static Etiqueta sencilla(Producto p) {
+            return new Etiqueta(p, p.precioCentavos(), null, null);
+        }
+    }
+
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-MX"));
+
     private EtiquetaPrecio() {
     }
 
-    public static Region crear(Producto p) {
+    /**
+     * Una por cada entrada que todavía tiene la tienda, con su precio y su fecha. Lo que no tiene existencia lleva
+     * una sencilla.
+     *
+     * @param entradas lo que hay en esa tienda, por lote
+     */
+    public static List<Etiqueta> conCaducidad(List<Producto> productos, Map<String, CaducidadService.Entrada> entradas) {
+        List<Etiqueta> etiquetas = new ArrayList<>();
+        for (Producto p : productos) {
+            List<Etiqueta> suyas = p.tramos().stream().filter(t -> entradas.containsKey(t.loteId())).map(t -> {
+                CaducidadService.Entrada e = entradas.get(t.loteId());
+                return new Etiqueta(p, t.precioCentavos(), e.folio(), e.caduca());
+            }).toList();
+            etiquetas.addAll(suyas.isEmpty() ? List.of(Etiqueta.sencilla(p)) : suyas);
+        }
+        return etiquetas;
+    }
+
+    public static Region crear(Etiqueta etiqueta) {
+        Producto p = etiqueta.producto();
         Label nombre = new Label(p.nombre());
         nombre.setWrapText(true);
         nombre.setMaxHeight(32);
         nombre.setMinHeight(0);
         nombre.setAlignment(Pos.CENTER);
         nombre.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: black; -fx-text-alignment: center;");
-        Label precio = new Label(Dinero.formatear(p.precioCentavos()));
+        Label precio = new Label(Dinero.formatear(etiqueta.precioCentavos()));
         precio.setMinHeight(Region.USE_PREF_SIZE);
         precio.setStyle("-fx-font-family: 'Inter Bold'; -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: black;"
                 + " -fx-padding: -6 0 -6 0;");
         VBox caja = new VBox(1, nombre, precio);
-        if (p.unidad() == Unidad.KG) {
-            Label por = new Label("por kilo");
+        // En un renglón, para que quepa junto con el código de barras.
+        String detalle = (p.unidad() == Unidad.KG ? "por kilo" : "")
+                + (etiqueta.caduca() == null ? "" : (p.unidad() == Unidad.KG ? " · " : "") + "Caduca " + FECHA.format(etiqueta.caduca()).replace(".", ""));
+        if (!detalle.isEmpty()) {
+            Label por = new Label(detalle);
             por.setMinHeight(Region.USE_PREF_SIZE);
-            por.setStyle("-fx-font-size: 10px; -fx-text-fill: black;");
+            por.setStyle("-fx-font-size: 10px; -fx-text-fill: black;" + (etiqueta.caduca() == null ? "" : " -fx-font-weight: bold;"));
             caja.getChildren().add(por);
         }
+        String pie = etiqueta.lote() == null ? "" : "Lote " + etiqueta.lote();
         if (p.codigoBarras() != null && !p.codigoBarras().isBlank()) {
             Node barras = barras(p.codigoBarras());
             if (barras != null) {
-                Label numero = new Label(p.codigoBarras());
-                numero.setMinHeight(Region.USE_PREF_SIZE);
-                numero.setStyle("-fx-font-size: 7px; -fx-text-fill: black;");
-                caja.getChildren().addAll(barras, numero);
+                caja.getChildren().add(barras);
+                pie = p.codigoBarras() + (pie.isEmpty() ? "" : "  ·  " + pie);
             }
+        }
+        if (!pie.isEmpty()) {
+            Label numero = new Label(pie);
+            numero.setMinHeight(Region.USE_PREF_SIZE);
+            numero.setStyle("-fx-font-size: 7px; -fx-text-fill: black;");
+            caja.getChildren().add(numero);
         }
         caja.setAlignment(Pos.CENTER);
         caja.setMinSize(ANCHO, ALTO);
@@ -118,7 +164,7 @@ public final class EtiquetaPrecio {
      * @param rollo en el papel de los tickets; si no, en hojas
      * @return el problema, o null si se imprimieron; vacío si la persona canceló
      */
-    public static String imprimir(List<Producto> productos, boolean rollo, Window ventana) {
+    public static String imprimir(List<Etiqueta> productos, boolean rollo, Window ventana) {
         PrinterJob trabajo = PrinterJob.createPrinterJob();
         if (trabajo == null) {
             return "No hay ninguna impresora instalada en este equipo.";
@@ -144,13 +190,13 @@ public final class EtiquetaPrecio {
                 : impresora.getDefaultPageLayout();
     }
 
-    static List<Node> paginas(List<Producto> productos, double ancho, double alto) {
+    static List<Node> paginas(List<Etiqueta> productos, double ancho, double alto) {
         int[] caben = caben(ancho, alto);
         double escala = Math.min(1, ancho / ANCHO); // un rollo más angosto las encoge en lugar de cortarlas
         List<Node> paginas = new ArrayList<>();
         for (int i = 0; i < productos.size(); i += caben[0] * caben[1]) {
             Group grupo = new Group();
-            List<Producto> estas = productos.subList(i, Math.min(productos.size(), i + caben[0] * caben[1]));
+            List<Etiqueta> estas = productos.subList(i, Math.min(productos.size(), i + caben[0] * caben[1]));
             for (int j = 0; j < estas.size(); j++) {
                 Region e = crear(estas.get(j));
                 e.relocate((j % caben[0]) * (ANCHO + SEPARACION), (j / caben[0]) * (ALTO + SEPARACION));

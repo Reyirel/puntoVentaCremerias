@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
+import com.cremerias.puntoventa.repository.CondicionComisionRepository;
 import com.cremerias.puntoventa.repository.PagoPersonalRepository;
 import com.cremerias.puntoventa.repository.PagoPersonalRepository.Bono;
 import com.cremerias.puntoventa.repository.VentaRepository;
@@ -104,7 +105,45 @@ public class ComisionService {
         }
     }
 
-    /** Regla de comisión. usuarioId/sucursalId nulos = aplica a todos. */
+    /** Cómo se divide entre el equipo lo que ganaron juntos. */
+    public enum Reparto {
+        IGUAL("Partes iguales"), SEGUN_VENTA("Según lo que vendió cada quien");
+
+        private final String nombre;
+
+        Reparto(String nombre) {
+            this.nombre = nombre;
+        }
+
+        @Override
+        public String toString() {
+            return nombre;
+        }
+    }
+
+    /** Con esto termina la condición de las que no se juntan; así también se reconocen las ya pagadas. */
+    private static final String SOLO_LA_MEJOR = " · solo se paga la mejor";
+
+    /**
+     * Lo que se le puede agregar a cualquier comisión.
+     *
+     * @param presentacionId solo cuenta lo vendido en esa presentación (por caja); nulo: cualquiera
+     * @param reparto        nulo: cada quien gana lo suyo; si no, la meta es de toda la tienda junta y se divide entre
+     *                       quienes vendieron ahí en el periodo
+     * @param topeCentavos   lo más que se le paga a cada persona en el periodo; 0: sin tope
+     * @param soloLaMejor    si alguien gana varias de estas en el mismo periodo, solo se le paga la que más le deja
+     */
+    public record Extras(String presentacionId, String presentacion, Reparto reparto, long topeCentavos, boolean soloLaMejor) {
+
+        public static final Extras NINGUNO = new Extras(null, null, null, 0, false);
+
+        private String texto() {
+            return (reparto == null ? "" : reparto == Reparto.IGUAL ? " · en equipo, partes iguales" : " · en equipo, según lo que vendió cada quien")
+                    + (topeCentavos > 0 ? " · hasta " + Dinero.formatear(topeCentavos) + " por persona" : "")
+                    + (soloLaMejor ? SOLO_LA_MEJOR : "");
+        }
+    }
+
     /**
      * Regla de comisión. usuarioId/sucursalId nulos = aplica a todos.
      * {@code cantidadMeta} está en gramos si la medida es GRAMOS, o en unidades base si es UNIDADES.
@@ -114,14 +153,18 @@ public class ComisionService {
                         String producto, Unidad unidad, BigDecimal cantidadMeta, long importeMetaCentavos,
                         long comisionCentavos, Periodo periodo, String usuarioId, String usuario, String sucursalId,
                         String sucursal, boolean activo, BigDecimal porcentaje, String categoriaId, String categoria,
-                        LocalDate desde, LocalDate hasta) {
+                        LocalDate desde, LocalDate hasta, Extras extras) {
+
+        public Regla {
+            extras = extras == null ? Extras.NINGUNO : extras;
+        }
 
         public Regla(String id, String folio, String nombre, Tipo tipo, Medida medida, String productoId,
                      String producto, Unidad unidad, BigDecimal cantidadMeta, long importeMetaCentavos,
                      long comisionCentavos, Periodo periodo, String usuarioId, String usuario, String sucursalId,
                      String sucursal, boolean activo) {
             this(id, folio, nombre, tipo, medida, productoId, producto, unidad, cantidadMeta, importeMetaCentavos,
-                    comisionCentavos, periodo, usuarioId, usuario, sucursalId, sucursal, activo, null, null, null, null, null);
+                    comisionCentavos, periodo, usuarioId, usuario, sucursalId, sucursal, activo, null, null, null, null, null, null);
         }
 
         /** @param categoriaId null para todos los productos */
@@ -130,13 +173,23 @@ public class ComisionService {
                                         String usuario, String sucursalId, String sucursal, boolean activo) {
             return new Regla(id, folio, nombre, Tipo.POR_GANANCIA, Medida.UNIDADES, null, null, null, null, 0, 0,
                     periodo, usuarioId, usuario, sucursalId, sucursal, activo, porcentaje, categoriaId, categoria,
-                    null, null);
+                    null, null, null);
+        }
+
+        public Regla con(Extras nuevos) {
+            return new Regla(id, folio, nombre, tipo, medida, productoId, producto, unidad, cantidadMeta, importeMetaCentavos,
+                    comisionCentavos, periodo, usuarioId, usuario, sucursalId, sucursal, activo, porcentaje, categoriaId,
+                    categoria, desde, hasta, nuevos);
+        }
+
+        public boolean enEquipo() {
+            return extras.reparto() != null;
         }
 
         public Regla conFechas(LocalDate nuevoDesde, LocalDate nuevoHasta) {
             return new Regla(id, folio, nombre, tipo, medida, productoId, producto, unidad, cantidadMeta, importeMetaCentavos,
                     comisionCentavos, periodo, usuarioId, usuario, sucursalId, sucursal, activo, porcentaje, categoriaId,
-                    categoria, nuevoDesde, nuevoHasta);
+                    categoria, nuevoDesde, nuevoHasta, extras);
         }
 
         public boolean valeEn(LocalDate dia) {
@@ -170,11 +223,11 @@ public class ComisionService {
                 case POR_CANTIDAD -> Dinero.formatear(comisionCentavos) + " por cada " + meta() + " de " + producto;
                 case POR_GANANCIA -> porcentaje.stripTrailingZeros().toPlainString() + " % de lo que se gana en "
                         + (categoria == null ? "todo lo que venda" : categoria);
-            };
+            } + extras.texto();
         }
 
         private String meta() {
-            return medida == Medida.GRAMOS ? Masa.formatear(cantidadMeta) : Cantidades.formatear(unidad, cantidadMeta);
+            return enSuMedida(this, cantidadMeta);
         }
     }
 
@@ -245,7 +298,7 @@ public class ComisionService {
 
     private record Venta(String id, String usuarioId, String usuario, String sucursalId, LocalDate dia, long total,
                          Map<String, BigDecimal> cantidades, Map<String, BigDecimal> gramos,
-                         Map<String, Long> ganancias) {
+                         Map<String, BigDecimal> presentaciones, Map<String, Long> ganancias) {
     }
 
     private final Database database;
@@ -253,6 +306,7 @@ public class ComisionService {
     private final BitacoraRepository bitacora = new BitacoraRepository();
     private final PagoPersonalRepository pagos = new PagoPersonalRepository();
     private final VigenciaComisionRepository vigencias = new VigenciaComisionRepository();
+    private final CondicionComisionRepository condiciones = new CondicionComisionRepository();
 
     public ComisionService(Database database, String dispositivoId) {
         this.database = database;
@@ -286,6 +340,12 @@ public class ComisionService {
                 Map<String, VigenciaComisionRepository.Fechas> fechas = vigencias.todas(c);
                 lista.replaceAll(r -> fechas.containsKey(r.id())
                         ? r.conFechas(fechas.get(r.id()).desde(), fechas.get(r.id()).hasta()) : r);
+                Map<String, CondicionComisionRepository.Fila> extras = condiciones.todas(c);
+                lista.replaceAll(r -> {
+                    CondicionComisionRepository.Fila f = extras.get(r.id());
+                    return f == null ? r : r.con(new Extras(f.presentacionId(), f.presentacion(),
+                            f.reparto() == null ? null : Reparto.valueOf(f.reparto()), f.topeCentavos(), f.soloLaMejor()));
+                });
                 return lista;
             }
         });
@@ -380,6 +440,8 @@ public class ComisionService {
                 }
             }
             vigencias.poner(c, id, r.desde(), r.hasta(), quien.id());
+            condiciones.poner(c, id, new CondicionComisionRepository.Fila(r.extras().presentacionId(), null,
+                    r.enEquipo() ? r.extras().reparto().name() : null, r.extras().topeCentavos(), r.extras().soloLaMejor()), quien.id());
             return bitacora.registrar(c, nueva ? AccionBitacora.REGLA_COMISION_CREADA : AccionBitacora.REGLA_COMISION_EDITADA,
                     quien, dispositivoId, tabla(r), id, r.nombre().strip() + ": " + r.condicion()
                             + " (" + r.periodo().nombre().toLowerCase() + (r.activo() ? "" : ", inactiva") + ")", folio);
@@ -406,7 +468,8 @@ public class ComisionService {
 
     private static boolean pideLoMismo(Regla a, Regla b) {
         if (a.tipo() != b.tipo() || a.periodo() != b.periodo() || !java.util.Objects.equals(a.usuarioId(), b.usuarioId())
-                || !java.util.Objects.equals(a.sucursalId(), b.sucursalId())
+                || !java.util.Objects.equals(a.sucursalId(), b.sucursalId()) || a.enEquipo() != b.enEquipo()
+                || !java.util.Objects.equals(a.extras().presentacionId(), b.extras().presentacionId())
                 || seAcaba(a, b) || seAcaba(b, a)) {
             return false;
         }
@@ -523,8 +586,13 @@ public class ComisionService {
             List<Bono> suyos = bonos.stream().filter(b -> g.regla().id().equals(b.reglaId())
                     && g.usuarioId().equals(b.usuarioId()) && !b.fin().isBefore(g.inicio()) && !b.inicio().isAfter(g.fin())).toList();
             // Si la regla pasó de semanal a mensual, las semanas ya pagadas se restan: no se pagan otra vez.
-            long enOtrasFechas = suyos.stream().filter(b -> !g.mismoPeriodo(b)).mapToLong(Bono::importe).sum();
-            long queda = Math.max(0, g.comisionCentavos() - enOtrasFechas);
+            long yaPagado = suyos.stream().filter(b -> !g.mismoPeriodo(b)).mapToLong(Bono::importe).sum();
+            if (g.regla().extras().soloLaMejor()) {
+                // Ya se le pagó otra de las que no se juntan: esta solo completa lo que falte.
+                yaPagado += bonos.stream().filter(b -> !g.regla().id().equals(b.reglaId()) && g.usuarioId().equals(b.usuarioId())
+                        && g.mismoPeriodo(b) && noSeJunta(b)).mapToLong(Bono::importe).sum();
+            }
+            long queda = Math.max(0, g.comisionCentavos() - yaPagado);
             java.util.Optional<Bono> pagado = suyos.stream().filter(g::mismoPeriodo).findFirst();
             if (pagado.isPresent()) {
                 saldria.put(pagado.get().id(), queda);
@@ -538,13 +606,20 @@ public class ComisionService {
                 continue;
             }
             Regla r = reglas.stream().filter(x -> x.id().equals(b.reglaId())).findFirst().orElse(null);
-            boolean igual = r != null && r.esLaDe(b)
+            // Pagada, y luego otra de las que no se juntan salió mejor: no hay nada que descontarle.
+            boolean leGanoOtra = noSeJunta(b) && !saldria.containsKey(b.id()) && deHoy.stream().anyMatch(g -> g.mismoPeriodo(b)
+                    && g.usuarioId().equals(b.usuarioId()) && g.regla().extras().soloLaMejor());
+            boolean igual = r != null && !leGanoOtra && r.esLaDe(b)
                     && (r.usuarioId() == null || r.usuarioId().equals(b.usuarioId()))
                     && inicio(r.periodo(), b.fin()).equals(b.inicio()) && fin(r.periodo(), b.inicio()).equals(b.fin());
             lista.add(new Ganada(b.usuarioId(), b.usuario(), r, b.concepto(), b.condicion(), b.periodo(), b.inicio(), b.fin(),
                     b.logrado(), b.importe(), b.id(), igual ? saldria.getOrDefault(b.id(), 0L) - b.importe() : 0));
         }
         return lista;
+    }
+
+    private static boolean noSeJunta(Bono b) {
+        return b.condicion().contains(SOLO_LA_MEJOR);
     }
 
     /** Las metas activas de cada quien en el día, la semana o el mes que corre, también de quien aún no vende nada. */
@@ -570,6 +645,17 @@ public class ComisionService {
                 return lista;
             }
         });
+        Map<String, String> tiendas = database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT id, nombre FROM sucursales WHERE es_almacen = 0 "
+                    + "AND activo = 1 AND eliminado_en IS NULL ORDER BY nombre COLLATE NOCASE");
+                 ResultSet rs = ps.executeQuery()) {
+                Map<String, String> mapa = new LinkedHashMap<>();
+                while (rs.next()) {
+                    mapa.put(rs.getString(1), rs.getString(2));
+                }
+                return mapa;
+            }
+        });
         List<Avance> avances = new ArrayList<>();
         for (Regla r : metas) {
             Map<String, String> quienes = new LinkedHashMap<>();
@@ -577,6 +663,14 @@ public class ComisionService {
                     .filter(p -> r.sucursalId() == null || r.sucursalId().equals(p.sucursalId()))
                     .forEach(p -> quienes.put(p.id(), p.nombre()));
             List<Venta> suyas = ventas.stream().filter(v -> cuenta(r, v) && !v.dia().isBefore(inicio(r.periodo(), hoy))).toList();
+            if (r.enEquipo()) {
+                tiendas.forEach((id, nombre) -> {
+                    if (r.sucursalId() == null || r.sucursalId().equals(id)) {
+                        avances.add(avance("Todos en " + nombre, r, hoy, suyas.stream().filter(v -> v.sucursalId().equals(id)).toList()));
+                    }
+                });
+                continue;
+            }
             suyas.forEach(v -> quienes.putIfAbsent(v.usuarioId(), v.usuario()));
             quienes.forEach((id, nombre) -> avances.add(avance(nombre, r, hoy,
                     suyas.stream().filter(v -> v.usuarioId().equals(id)).toList())));
@@ -604,6 +698,10 @@ public class ComisionService {
 
     /** Los gramos son los que tenía el producto al venderse, no los de hoy. */
     private static BigDecimal cantidad(Regla regla, List<Venta> ventas) {
+        if (regla.extras().presentacionId() != null) {
+            return ventas.stream().map(v -> v.presentaciones().getOrDefault(regla.extras().presentacionId(), BigDecimal.ZERO))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
         return regla.productoId() == null
                 ? ventas.stream().flatMap(v -> v.gramos().values().stream()).reduce(BigDecimal.ZERO, BigDecimal::add)
                 : ventas.stream().map(v -> (regla.medida() == Medida.GRAMOS ? v.gramos() : v.cantidades())
@@ -611,12 +709,15 @@ public class ComisionService {
     }
 
     private static String enSuMedida(Regla regla, BigDecimal cantidad) {
+        if (regla.extras().presentacionId() != null) {
+            return cantidad.stripTrailingZeros().toPlainString() + " × «" + regla.extras().presentacion() + "»";
+        }
         return regla.medida() == Medida.GRAMOS ? Masa.formatear(cantidad) : Cantidades.formatear(regla.unidad(), cantidad);
     }
 
     /**
      * De qué ventas salió una comisión, ya sin lo que los clientes regresaron. Solo las que sumaron algo: con una meta de
-     * queso no salen los tickets sin queso. Vacía si la comisión se eliminó: ya no se sabe qué contaba.
+     * queso no salen los tickets sin queso. Si es en equipo, son las de toda su tienda. Vacía si la comisión se eliminó: ya no se sabe qué contaba.
      */
     public DeDonde deDonde(Ganada g, Usuario quien) {
         Permisos.exigirAdministrador(quien, "ver de qué ventas salió una comisión");
@@ -625,8 +726,11 @@ public class ComisionService {
             return new DeDonde(List.of(), null);
         }
         record Suma(Venta venta, BigDecimal valor) { }
-        List<Suma> suyas = ventas(g.inicio(), g.fin(), r.tipo() == Tipo.POR_GANANCIA).stream()
-                .filter(v -> v.usuarioId().equals(g.usuarioId()) && cuenta(r, v))
+        List<Venta> todas = ventas(g.inicio(), g.fin(), r.tipo() == Tipo.POR_GANANCIA).stream().filter(v -> cuenta(r, v)).toList();
+        java.util.Set<String> dondeVendio = todas.stream().filter(v -> v.usuarioId().equals(g.usuarioId())).map(Venta::sucursalId)
+                .collect(java.util.stream.Collectors.toSet());
+        List<Suma> suyas = todas.stream()
+                .filter(v -> r.enEquipo() ? dondeVendio.contains(v.sucursalId()) : v.usuarioId().equals(g.usuarioId()))
                 .map(v -> new Suma(v, aporta(r, v))).filter(x -> x.valor().signum() != 0).toList();
         List<Aporte> aportes = database.con(c -> {
             List<Aporte> lista = new ArrayList<>();
@@ -732,7 +836,7 @@ public class ComisionService {
         List<Venta> ventas = ventas(inicio, hasta, reglas.stream().anyMatch(r -> r.tipo() == Tipo.POR_GANANCIA));
         List<Ganada> ganadas = new ArrayList<>();
         for (Regla regla : reglas) {
-            // empleado → periodo → ventas. Una semana o un mes partidos se cuentan completos, donde terminan.
+            // empleado (o tienda, si es en equipo) → periodo → ventas. Una semana o un mes partidos se cuentan completos, donde terminan.
             Map<String, Map<String, List<Venta>>> grupos = new LinkedHashMap<>();
             for (Venta v : ventas) {
                 if (!cuenta(regla, v)) {
@@ -741,43 +845,104 @@ public class ComisionService {
                 if (!tocaPagar(regla.periodo(), v.dia(), desde, hasta, hoy)) {
                     continue;
                 }
-                grupos.computeIfAbsent(v.usuarioId(), k -> new LinkedHashMap<>())
+                grupos.computeIfAbsent(regla.enEquipo() ? v.sucursalId() : v.usuarioId(), k -> new LinkedHashMap<>())
                         .computeIfAbsent(periodo(regla.periodo(), v.dia()), k -> new ArrayList<>()).add(v);
             }
+            // Quien vendió en dos tiendas junta lo que le tocó en cada equipo.
+            Map<String, Ganada> suyas = new LinkedHashMap<>();
             for (Map<String, List<Venta>> porPeriodo : grupos.values()) {
-                for (Map.Entry<String, List<Venta>> e : porPeriodo.entrySet()) {
-                    List<Venta> lista = e.getValue();
-                    Venta una = lista.getFirst();
-                    switch (regla.tipo()) {
-                        case META_TOTAL -> {
-                            long total = lista.stream().mapToLong(Venta::total).sum();
-                            if (total >= regla.importeMetaCentavos()) {
-                                ganadas.add(Ganada.de(una, regla, Dinero.formatear(total), regla.comisionCentavos()));
-                            }
-                        }
-                        case POR_GANANCIA -> {
-                            long ganancia = lista.stream().mapToLong(v -> ganancia(regla, v)).sum();
-                            long comision = BigDecimal.valueOf(ganancia).multiply(regla.porcentaje())
-                                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValue();
-                            if (comision > 0) {
-                                ganadas.add(Ganada.de(una, regla, "Ganancia " + Dinero.formatear(ganancia), comision));
-                            }
-                        }
-                        case META_CANTIDAD, POR_CANTIDAD -> {
-                            BigDecimal cantidad = cantidad(regla, lista);
-                            long veces = regla.tipo() == Tipo.META_CANTIDAD
-                                    ? (cantidad.compareTo(regla.cantidadMeta()) >= 0 ? 1 : 0)
-                                    : cantidad.divide(regla.cantidadMeta(), 0, RoundingMode.DOWN).longValue();
-                            if (veces > 0) {
-                                ganadas.add(Ganada.de(una, regla, enSuMedida(regla, cantidad),
-                                        veces * regla.comisionCentavos()));
-                            }
-                        }
+                for (List<Venta> lista : porPeriodo.values()) {
+                    Resultado x = resultado(regla, lista);
+                    if (x == null) {
+                        continue;
                     }
+                    if (!regla.enEquipo()) {
+                        suyas.put(suyas.size() + "", Ganada.de(lista.getFirst(), regla, x.logrado(), conTope(regla, x.comision())));
+                        continue;
+                    }
+                    repartir(regla, lista, x.comision()).forEach((una, parte) -> suyas.merge(una.usuarioId() + "/"
+                            + inicio(regla.periodo(), una.dia()), Ganada.de(una, regla, "Entre todos: " + x.logrado(), conTope(regla, parte)),
+                            (a, b) -> Ganada.de(una, regla, a.logrado() + " y " + x.logrado(),
+                                    conTope(regla, a.comisionCentavos() + b.comisionCentavos()))));
                 }
             }
+            suyas.values().stream().filter(g -> g.comisionCentavos() > 0).forEach(ganadas::add);
         }
-        return ganadas;
+        return soloLaMejor(ganadas);
+    }
+
+    private record Resultado(String logrado, long comision) {
+    }
+
+    /** Lo que se gana con esas ventas; nulo si no alcanzó. */
+    private static Resultado resultado(Regla regla, List<Venta> lista) {
+        return switch (regla.tipo()) {
+            case META_TOTAL -> {
+                long total = lista.stream().mapToLong(Venta::total).sum();
+                yield total < regla.importeMetaCentavos() ? null : new Resultado(Dinero.formatear(total), regla.comisionCentavos());
+            }
+            case POR_GANANCIA -> {
+                long ganancia = lista.stream().mapToLong(v -> ganancia(regla, v)).sum();
+                long comision = BigDecimal.valueOf(ganancia).multiply(regla.porcentaje())
+                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValue();
+                yield comision <= 0 ? null : new Resultado("Ganancia " + Dinero.formatear(ganancia), comision);
+            }
+            case META_CANTIDAD, POR_CANTIDAD -> {
+                BigDecimal cantidad = cantidad(regla, lista);
+                long veces = regla.tipo() == Tipo.META_CANTIDAD
+                        ? (cantidad.compareTo(regla.cantidadMeta()) >= 0 ? 1 : 0)
+                        : cantidad.divide(regla.cantidadMeta(), 0, RoundingMode.DOWN).longValue();
+                yield veces <= 0 ? null : new Resultado(enSuMedida(regla, cantidad), veces * regla.comisionCentavos());
+            }
+        };
+    }
+
+    private static long conTope(Regla r, long comision) {
+        return r.extras().topeCentavos() > 0 ? Math.min(comision, r.extras().topeCentavos()) : comision;
+    }
+
+    /**
+     * Lo que ganó la tienda, dividido entre quienes vendieron ahí. Los centavos que no se pueden partir van uno a uno a
+     * los primeros por su id: la suma siempre da exacta y sale igual en todas las cajas.
+     *
+     * @return una venta de cada quien, para saber de quién es, y lo que le toca
+     */
+    private static Map<Venta, Long> repartir(Regla regla, List<Venta> lista, long comision) {
+        Map<String, Venta> quien = new java.util.TreeMap<>();
+        Map<String, BigDecimal> peso = new java.util.TreeMap<>();
+        for (Venta v : lista) {
+            quien.putIfAbsent(v.usuarioId(), v);
+            if (regla.extras().reparto() == Reparto.IGUAL) {
+                peso.put(v.usuarioId(), BigDecimal.ONE);
+            } else {
+                peso.merge(v.usuarioId(), aporta(regla, v), BigDecimal::add);
+            }
+        }
+        peso.values().removeIf(p -> p.signum() <= 0); // vendió con pérdida o le regresaron todo
+        BigDecimal suma = peso.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<String, Long> parte = new LinkedHashMap<>();
+        peso.forEach((id, p) -> parte.put(id, BigDecimal.valueOf(comision).multiply(p).divide(suma, 0, RoundingMode.DOWN).longValue()));
+        long sobra = comision - parte.values().stream().mapToLong(Long::longValue).sum();
+        for (Map.Entry<String, Long> e : parte.entrySet()) {
+            if (sobra-- <= 0) {
+                break;
+            }
+            e.setValue(e.getValue() + 1);
+        }
+        Map<Venta, Long> resultado = new LinkedHashMap<>();
+        parte.forEach((id, p) -> resultado.put(quien.get(id), p));
+        return resultado;
+    }
+
+    /** De las que no se juntan, a cada quien se le deja una por periodo: la que más le deja. */
+    private static List<Ganada> soloLaMejor(List<Ganada> ganadas) {
+        Map<String, Ganada> mejor = new java.util.HashMap<>();
+        for (Ganada g : ganadas) {
+            if (g.regla().extras().soloLaMejor()) {
+                mejor.merge(g.usuarioId() + "/" + g.inicio() + "/" + g.fin(), g, (a, b) -> b.comisionCentavos() > a.comisionCentavos() ? b : a);
+            }
+        }
+        return ganadas.stream().filter(g -> !g.regla().extras().soloLaMejor() || mejor.containsValue(g)).toList();
     }
 
     /**
@@ -842,6 +1007,7 @@ public class ComisionService {
                            - COALESCE((SELECT SUM(y.cantidad_base) FROM devolucion_venta_detalle y
                                        WHERE y.venta_detalle_id = d.id), 0) AS cantidad,
                            """ + VentaRepository.GRAMOS_VENDIDOS + """
+                           , d.presentacion_id, COALESCE(d.cantidad_base, d.cantidad) / d.cantidad AS factor
                     FROM ventas v
                     JOIN usuarios u ON u.id = v.usuario_id
                     JOIN venta_detalle d ON d.venta_id = v.id
@@ -855,7 +1021,7 @@ public class ComisionService {
                             try {
                                 return new Venta(id, rs.getString(2), rs.getString(3), rs.getString(4),
                                         Tiempo.leer(rs.getString(5)).atZone(zona).toLocalDate(), rs.getLong(6),
-                                        new LinkedHashMap<>(), new java.util.HashMap<>(), new java.util.HashMap<>());
+                                        new LinkedHashMap<>(), new java.util.HashMap<>(), new java.util.HashMap<>(), new java.util.HashMap<>());
                             } catch (java.sql.SQLException ex) {
                                 throw new IllegalStateException(ex);
                             }
@@ -864,6 +1030,10 @@ public class ComisionService {
                         v.cantidades().merge(rs.getString(7), cantidad, BigDecimal::add);
                         v.gramos().merge(rs.getString(7), cantidad.multiply(BigDecimal.valueOf(rs.getDouble(9))),
                                 BigDecimal::add);
+                        if (rs.getString(10) != null) {
+                            v.presentaciones().merge(rs.getString(10), cantidad.divide(BigDecimal.valueOf(rs.getDouble(11)), 3,
+                                    RoundingMode.HALF_UP), BigDecimal::add);
+                        }
                     }
                 }
             }
@@ -919,6 +1089,16 @@ public class ComisionService {
         if (r.desde() != null && r.hasta() != null && r.hasta().isBefore(r.desde())) {
             throw new IllegalArgumentException("Revisa las fechas: termina antes de empezar.");
         }
+        if (r.enEquipo() && r.usuarioId() != null) {
+            throw new IllegalArgumentException("Si es en equipo, no se elige a un solo empleado.");
+        }
+        if (r.extras().topeCentavos() < 0) {
+            throw new IllegalArgumentException("El tope debe ser mayor a cero.");
+        }
+        if (r.extras().presentacionId() != null && (r.productoId() == null || r.medida() != Medida.UNIDADES
+                || r.tipo() != Tipo.META_CANTIDAD && r.tipo() != Tipo.POR_CANTIDAD)) {
+            throw new IllegalArgumentException("Para contar por caja o paquete, elige el producto y mídelo en piezas.");
+        }
         if (r.tipo() == Tipo.POR_GANANCIA) {
             if (r.porcentaje() == null || r.porcentaje().signum() <= 0
                     || r.porcentaje().compareTo(BigDecimal.valueOf(100)) > 0) {
@@ -941,7 +1121,7 @@ public class ComisionService {
             if (r.cantidadMeta() == null || r.cantidadMeta().signum() <= 0) {
                 throw new IllegalArgumentException("Escribe la cantidad (gramos o piezas).");
             }
-            if (r.medida() == Medida.UNIDADES && r.unidad() == Unidad.KG) {
+            if (r.medida() == Medida.UNIDADES && r.unidad() == Unidad.KG && r.extras().presentacionId() == null) {
                 throw new IllegalArgumentException("Los productos por kilo se miden en gramos.");
             }
         }

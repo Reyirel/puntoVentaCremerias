@@ -435,7 +435,9 @@ public class AdminController implements ConMenuLateral {
             }
             return new Conteos(contexto.admin().ordenes().contarPendientes(),
                     contexto.ctx().auth().accesos().contarPendientes(),
-                    sinVentaGuardado, inventarioGuardado);
+                    contexto.admin().alertas().apagados().contains(
+                            com.cremerias.puntoventa.service.admin.AlertaService.Aviso.SIN_VENTA) ? 0 : sinVentaGuardado,
+                    inventarioGuardado);
         }, c -> {
             terminoDeContar();
             // Si cambió algo y se está viendo Avisos u Órdenes, la página se refresca sola.

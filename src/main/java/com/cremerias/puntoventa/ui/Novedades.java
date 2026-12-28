@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-zzzzzzzzzzz";
+    static final String EDICION = "2026-12-27-zzzzzzzzzzzz";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -57,6 +57,12 @@ final class Novedades {
         // Pocas y que cambian el día: una lista larga nadie la lee. Lo demás está en «¿Cómo se usa?» de cada pantalla.
         return List.of(
                 guias,
+                new Novedad("mdi2a-account-group-outline", "Comisiones en equipo, por caja o con tope",
+                        "En «Comisiones», al final de «Nueva comisión»: repártela entre la tienda, ponle un tope o di que no se junte con otras."),
+                new Novedad("mdi2t-tag-text-outline", "La caducidad en la etiqueta",
+                        "Al imprimir etiquetas enciende «Con su caducidad y su lote». También eliges cuántas de cada una."),
+                new Novedad("mdi2b-bell-cog-outline", "Apaga los avisos que no te sirven",
+                        "En el Inicio, «Elegir avisos». Lo urgente siempre avisa."),
                 new Novedad("mdi2f-file-pdf-box", "Listas más claras, en PDF y Excel",
                         "Arriba de cada lista: «PDF» para imprimir o mandar, «Excel» para hacer cuentas. El ticket también se lee mejor."),
                 new Novedad("mdi2c-call-split", "Si mandas menos de lo que piden",

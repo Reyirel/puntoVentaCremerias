@@ -13,13 +13,45 @@ import com.cremerias.puntoventa.util.Tiempo;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Clock;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Aviso de productos con existencia que no se han vendido: plazo en días de cada sucursal (para los
  * productos sin aviso propio) y la lista de pendientes para el administrador.
  */
 public class AlertaService {
+
+    /**
+     * Los avisos del Inicio que se pueden apagar: solo los que informan. Donde hay alguien esperando, dinero de por
+     * medio o producto por caducar no se apaga nada.
+     */
+    public enum Aviso {
+        POR_ACABARSE("Productos que se van a acabar"),
+        SIN_CODIGO("Productos sin código de barras"),
+        SIN_CATEGORIA("Productos sin categoría"),
+        DOS_FORMAS("Marcas o categorías escritas de dos formas"),
+        PAGOS_DEL_MES("Pagos de cada mes sin registrar (renta, luz…)"),
+        SIN_COSTO("Productos sin compra registrada"),
+        TEMPORADA("Productos de temporada que sobraron"),
+        SIN_VENTA("Productos que no se venden");
+
+        private final String nombre;
+
+        Aviso(String nombre) {
+            this.nombre = nombre;
+        }
+
+        @Override
+        public String toString() {
+            return nombre;
+        }
+    }
+
+    private static final String APAGADOS = "avisos.apagados";
 
     private final Database database;
     private final String dispositivoId;
@@ -30,6 +62,46 @@ public class AlertaService {
         this.database = database;
         this.dispositivoId = dispositivoId;
         this.sinVenta = new SinVentaService(database, reloj);
+    }
+
+    /** Los que se apagaron, para todas las computadoras. */
+    public Set<Aviso> apagados() {
+        return database.con(c -> {
+            Set<Aviso> apagados = EnumSet.noneOf(Aviso.class);
+            try (PreparedStatement ps = c.prepareStatement("SELECT valor FROM configuracion_general WHERE clave = ?")) {
+                ps.setString(1, APAGADOS);
+                try (ResultSet rs = ps.executeQuery()) {
+                    List<String> valores = rs.next() ? List.of(rs.getString(1).split(",")) : List.of();
+                    // Uno que esta versión no conozca se ignora.
+                    for (Aviso x : Aviso.values()) {
+                        if (valores.contains(x.name())) {
+                            apagados.add(x);
+                        }
+                    }
+                }
+            }
+            return apagados;
+        });
+    }
+
+    public void guardarApagados(Set<Aviso> apagados, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "elegir los avisos");
+        List<Aviso> lista = Arrays.stream(Aviso.values()).filter(apagados::contains).toList();
+        if (lista.equals(List.copyOf(apagados()))) {
+            return;
+        }
+        database.enTransaccion(c -> {
+            // El renglón lo crea la migración; cambiarlo es lo que lo manda a la nube.
+            try (PreparedStatement ps = c.prepareStatement("UPDATE configuracion_general SET valor = ?, actualizado_en = ? WHERE clave = ?")) {
+                ps.setString(1, lista.stream().map(Aviso::name).collect(Collectors.joining(",")));
+                ps.setString(2, Tiempo.ahora());
+                ps.setString(3, APAGADOS);
+                ps.executeUpdate();
+            }
+            return bitacora.registrar(c, AccionBitacora.CONFIGURACION, quien, dispositivoId, "configuracion_general", null,
+                    lista.isEmpty() ? "Avisos del Inicio: todos encendidos" : "Avisos del Inicio apagados: "
+                            + lista.stream().map(Aviso::toString).collect(Collectors.joining(", ")));
+        });
     }
 
     /** Días configurados para esa sucursal, o el valor por defecto si aún no se ha definido. */

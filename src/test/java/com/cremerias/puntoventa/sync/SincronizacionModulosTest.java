@@ -664,7 +664,8 @@ class SincronizacionModulosTest {
                 "escalas_precio", "proveedores", "devoluciones_venta", "surtido_encargados", "sobrantes_surtido",
                 "fotos_surtido", "caducidades_lote", "claves_sat", "componentes_paquete", "cargas_combustible",
                 "ruta_ventas", "pagos_personal", "productos_con_caducidad", "suspensiones_sucursal",
-                "tolerancias_horario", "dias_especiales", "rechazos_acceso", "vigencias_comision");
+                "tolerancias_horario", "dias_especiales", "rechazos_acceso", "vigencias_comision",
+                "condiciones_comision");
 
         private final Map<String, LinkedHashMap<String, ObjectNode>> tablas = new HashMap<>();
         private Instant reloj = Instant.now().minusSeconds(3600);

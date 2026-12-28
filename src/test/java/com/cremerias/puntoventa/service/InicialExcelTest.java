@@ -76,7 +76,7 @@ class InicialExcelTest extends EscenarioBase {
         admin.inventarioInicial().registrar(norte, r.lineas(), administrador);
         assertEquals(2, numero("SELECT COUNT(*) FROM lotes WHERE origen = 'INICIAL' AND sucursal_id = '" + norte.id() + "'"));
         assertEquals("2.5", consultar("SELECT cantidad_inicial FROM lotes WHERE origen = 'INICIAL' AND producto_id = '"
-                + queso.id() + "'"));
+                + queso.id() + "' AND sucursal_id = '" + norte.id() + "'"));
         var otra = servicio.revisar(norte, lista, administrador);
         assertEquals(0, otra.lineas().size());
         assertEquals(2, otra.yaEstaban());
