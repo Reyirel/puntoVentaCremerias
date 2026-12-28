@@ -141,14 +141,30 @@ public final class DialogoCorte {
 
         Label etiquetaContado = new Label("EFECTIVO CONTADO");
         etiquetaContado.getStyleClass().add("corte-contado-etiqueta");
-        VBox cajaContado = new VBox(2, etiquetaContado, totalContado, diferencia);
+        diferencia.setWrapText(true);
+        diferencia.setMinWidth(0);
+        VBox textosContado = new VBox(2, etiquetaContado, diferencia);
+        textosContado.setMinWidth(0);
+        textosContado.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(textosContado, Priority.ALWAYS);
+        totalContado.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        HBox cajaContado = new HBox(16, textosContado, totalContado);
         cajaContado.getStyleClass().add("corte-contado");
-        cajaContado.setAlignment(Pos.CENTER);
+        cajaContado.setAlignment(Pos.CENTER_LEFT);
 
-        VBox derecha = new VBox(14, titulo("Conteo de efectivo"), conteo, cajaContado, notas);
+        VBox derecha = new VBox(14, titulo("Conteo de efectivo"), conteo);
         HBox.setHgrow(derecha, Priority.ALWAYS);
         HBox cuerpo = new HBox(24, resumen, derecha);
         d.setContenido(cuerpo);
+        // Lo contado y las notas, siempre a la vista arriba de los botones: en pantallas bajas quedaban escondidos.
+        HBox abajo = new HBox(16, cajaContado, notas);
+        abajo.setAlignment(Pos.CENTER_LEFT);
+        cajaContado.setPrefWidth(480);
+        notas.setPrefWidth(480);
+        notas.setMinWidth(0);
+        HBox.setHgrow(cajaContado, Priority.ALWAYS);
+        HBox.setHgrow(notas, Priority.ALWAYS);
+        d.setAntesDelPie(abajo);
         recalcular.run();
 
         boolean[] avisadoSinConteo = {false};

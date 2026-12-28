@@ -21,7 +21,12 @@ public class Dialogos {
     private record Abierto(ModalPane modal, Dialogo dialogo) {
     }
 
+    /** Lo que tarda Windows, cuando más, en empezar a repetir una tecla apretada. */
+    private static final long REPETICION_MS = 1200;
+
     private final StackPane raiz;
+    /** Cuándo llegó el último Enter que todavía no se suelta; 0 si no hay ninguno apretado. */
+    private long enterDesde;
     private final List<Abierto> abiertos = new ArrayList<>();
     private java.util.function.Consumer<Boolean> alCambiarAbiertos = x -> { };
     private final List<Runnable> alQuedarSinAbiertos = new ArrayList<>();
@@ -102,6 +107,11 @@ public class Dialogos {
 
     /** Si el foco quedó fuera del diálogo activo, las teclas se mandan a él y no a la pantalla de atrás. */
     private void redirigirTeclado(KeyEvent e) {
+        if (enterSostenido(e, System.currentTimeMillis()) && !abiertos.isEmpty()
+                && !(raiz.getScene().getFocusOwner() instanceof javafx.scene.control.TextArea)) {
+            e.consume();
+            return;
+        }
         if (abiertos.isEmpty() || raiz.getScene() == null) {
             return;
         }
@@ -115,6 +125,27 @@ public class Dialogos {
             activo.teclas(e);
         }
         activo.enfocar();
+    }
+
+    /**
+     * Con Enter apretado, Windows lo repite muchas veces: cobraba y cerraba el cambio antes de poder leerlo. Cuenta
+     * solo la primera vez, hasta que se suelta la tecla. Si nunca se supo que se soltó (se cambió de programa), un
+     * Enter que llega más tarde vuelve a valer.
+     */
+    boolean enterSostenido(KeyEvent e, long ahora) {
+        if (e.getCode() != javafx.scene.input.KeyCode.ENTER) {
+            return false;
+        }
+        if (e.getEventType() == KeyEvent.KEY_RELEASED) {
+            enterDesde = 0;
+            return false;
+        }
+        if (e.getEventType() != KeyEvent.KEY_PRESSED) {
+            return false;
+        }
+        boolean repetido = enterDesde != 0 && ahora - enterDesde < REPETICION_MS;
+        enterDesde = ahora;
+        return repetido;
     }
 
     /** La burbuja del recorrido guiado maneja sus propias teclas: no se mandan al diálogo de atrás. */

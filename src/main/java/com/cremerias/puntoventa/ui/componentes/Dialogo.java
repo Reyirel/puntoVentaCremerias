@@ -45,6 +45,9 @@ public class Dialogo extends VBox {
     private static final long ENTER_DEL_LECTOR_MS = 400;
     /** Lo que ocupan el encabezado, los botones y el margen de la ventana. */
     private static final double ALTO_MARCO = 170;
+    /** Por debajo de este alto (Windows al 125 % en una laptop) la ventana se aprieta. */
+    private static final double ALTO_BAJA = 640;
+    private static final javafx.css.PseudoClass BAJA = javafx.css.PseudoClass.getPseudoClass("baja");
     private static long codigoLeido;
 
     private final VBox cuerpo = new VBox(16);
@@ -119,6 +122,9 @@ public class Dialogo extends VBox {
         sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
                 desplazable.maxHeightProperty().bind(escena.heightProperty().subtract(ALTO_MARCO));
+                pseudoClassStateChanged(BAJA, escena.getHeight() < ALTO_BAJA);
+                escena.heightProperty().addListener((x, y, alto) ->
+                        pseudoClassStateChanged(BAJA, alto.doubleValue() < ALTO_BAJA));
                 escena.focusOwnerProperty().addListener((x, y, foco) -> {
                     if (getScene() == escena) {
                         javafx.application.Platform.runLater(() -> mostrarCampo(foco));
@@ -159,6 +165,15 @@ public class Dialogo extends VBox {
      */
     public static void codigoLeido() {
         codigoLeido = System.currentTimeMillis();
+    }
+
+    /** Avisa si la pantalla es baja, al abrir y cada vez que cambia, para que la ventana acomode sus partes. */
+    public void setEnPantallaBaja(Consumer<Boolean> acomodar) {
+        getPseudoClassStates().addListener((javafx.collections.SetChangeListener<javafx.css.PseudoClass>) c -> {
+            if (BAJA.equals(c.getElementAdded()) || BAJA.equals(c.getElementRemoved())) {
+                acomodar.accept(c.wasAdded());
+            }
+        });
     }
 
     /** Un renglón que se queda fijo arriba de los botones aunque el contenido se desplace. */

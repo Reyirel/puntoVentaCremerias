@@ -1,6 +1,5 @@
 package com.cremerias.puntoventa.ui.caja;
 
-import atlantafx.base.util.Animations;
 import com.cremerias.puntoventa.model.Ticket;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
@@ -9,7 +8,6 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
-import javafx.util.Duration;
 
 /** Confirmación de la venta con el cambio en grande. */
 final class DialogoVentaExitosa {
@@ -43,7 +41,11 @@ final class DialogoVentaExitosa {
         for (Ticket.PagoTicket p : ticket.pagos()) {
             detalle.getChildren().add(fila(p.metodo().nombre(), Dinero.formatear(p.recibidoCentavos())));
         }
-        d.setContenido(caja, detalle);
+        Label seguir = new Label("Escanea el siguiente producto para seguir");
+        seguir.getStyleClass().add("texto-ayuda");
+        seguir.setMaxWidth(Double.MAX_VALUE);
+        seguir.setAlignment(Pos.CENTER);
+        d.setContenido(caja, detalle, seguir);
 
         Runnable terminar = () -> {
             d.cerrar();
@@ -78,9 +80,8 @@ final class DialogoVentaExitosa {
         d.setAlCancelar(terminar);
         d.setAlConfirmar(siguiente);
         d.setFocoInicial(nueva);
+        // Sin animación propia: el cambio se lee en cuanto sale.
         dialogos.mostrar(d);
-        Animations.pulse(monto, 1.08).playFromStart();
-        Animations.zoomIn(caja, Duration.millis(400)).playFromStart();
     }
 
     private static javafx.scene.layout.HBox fila(String izquierda, String derecha) {

@@ -291,14 +291,17 @@ public class CajaController {
                     return;
                 }
                 Producto p = item.producto();
-                Label nombre = new Label(p.nombre());
+                // «1 L» y «450 ml» no se parten entre dos renglones.
+                Label nombre = new Label(p.nombre().replaceAll("(?<=\\d) (?=\\S{1,4}$)", "\u00A0"));
                 nombre.getStyleClass().add("celda-producto-nombre");
-                Label detalle = new Label(descripcionCorta(p));
-                detalle.getStyleClass().add("celda-producto-detalle");
-                VBox textos = new VBox(2, nombre, detalle);
-                textos.setAlignment(Pos.CENTER_LEFT);
-                textos.setMinWidth(0);
-                HBox fila = new HBox(10, IconoCategoria.crear(p.categoria(), p.nombre(), 32), textos);
+                // Solo el nombre, en dos renglones si hace falta: el código salía cortado y se ve en la búsqueda.
+                nombre.setWrapText(true);
+                nombre.setMinWidth(0);
+                nombre.setMaxHeight(44);
+                Node dibujo = IconoCategoria.crear(p.categoria(), p.nombre(), 32);
+                dibujo.visibleProperty().bind(getTableColumn().widthProperty().greaterThan(NOMBRE_CON_DIBUJO));
+                dibujo.managedProperty().bind(dibujo.visibleProperty());
+                HBox fila = new HBox(10, dibujo, nombre);
                 fila.setAlignment(Pos.CENTER_LEFT);
                 setGraphic(fila);
             }
@@ -355,21 +358,16 @@ public class CajaController {
         });
 
         tablaCarrito.getColumns().setAll(List.of(numero, producto, precio, cantidad, importe, quitar));
-        // El producto se queda con el espacio que sobra, pero nunca menos de 200 px: si la pantalla es
-        // angosta (o la interfaz está agrandada), se encogen primero las demás columnas.
+        // El producto se queda con el espacio que sobra. Si la pantalla es angosta (o la interfaz está agrandada)
+        // ceden las demás columnas, cada una hasta donde todavía se ve completa: el botón «+» nunca se corta.
         List<TableColumn<LineaVenta, LineaVenta>> fijas = List.of(numero, precio, cantidad, importe, quitar);
-        double[] anchos = {48, 120, 170, 130, 60};
-        double sumaFijas = java.util.Arrays.stream(anchos).sum();
         tablaCarrito.widthProperty().addListener((o, a, b) -> {
             double disponible = b.doubleValue() - 24;
-            double factor = Math.max(0.6, Math.min(1, (disponible - 200) / sumaFijas));
-            double usado = 0;
+            double[] anchos = anchosDelCarrito(disponible);
             for (int i = 0; i < fijas.size(); i++) {
-                double ancho = Math.floor(anchos[i] * factor);
-                fijas.get(i).setPrefWidth(ancho);
-                usado += ancho;
+                fijas.get(i).setPrefWidth(anchos[i]);
             }
-            producto.setPrefWidth(Math.max(200, disponible - usado));
+            producto.setPrefWidth(Math.max(NOMBRE_MINIMO, disponible - java.util.Arrays.stream(anchos).sum()));
         });
 
         tablaCarrito.setRowFactory(t -> {
@@ -380,6 +378,25 @@ public class CajaController {
             resaltada.addListener((o, a, b) -> actualizar.run());
             return fila;
         });
+    }
+
+    /** Lo que quieren y lo menos que aceptan: número, precio, cantidad, importe y quitar. */
+    private static final double[] ANCHO_NORMAL = {48, 120, 170, 130, 60};
+    private static final double[] ANCHO_MINIMO = {42, 88, 134, 104, 44};
+    private static final double NOMBRE_COMODO = 240;
+    private static final double NOMBRE_MINIMO = 120;
+    /** Más angosto que esto, el dibujo le deja su lugar al nombre. */
+    private static final double NOMBRE_CON_DIBUJO = 210;
+
+    static double[] anchosDelCarrito(double disponible) {
+        double normal = java.util.Arrays.stream(ANCHO_NORMAL).sum();
+        double minimo = java.util.Arrays.stream(ANCHO_MINIMO).sum();
+        double parte = Math.clamp((disponible - NOMBRE_COMODO - minimo) / (normal - minimo), 0, 1);
+        double[] anchos = new double[ANCHO_NORMAL.length];
+        for (int i = 0; i < anchos.length; i++) {
+            anchos[i] = Math.floor(ANCHO_MINIMO[i] + (ANCHO_NORMAL[i] - ANCHO_MINIMO[i]) * parte);
+        }
+        return anchos;
     }
 
     private static TableColumn<LineaVenta, LineaVenta> columna(String titulo, double ancho) {
@@ -405,6 +422,7 @@ public class CajaController {
 
         CeldaPrecio() {
             valor.getStyleClass().add("celda-precio");
+            valor.setWrapText(true); // en una pantalla angosta «/kg» baja al siguiente renglón
             nivel.managedProperty().bind(nivel.visibleProperty());
             caja.setAlignment(Pos.CENTER_LEFT);
         }
@@ -1121,7 +1139,10 @@ public class CajaController {
         }
         tarjetaUltimo.setVisible(hayUltimo && necesita + ALTO_ULTIMO + SEPARACION <= alto);
         raiz.pseudoClassStateChanged(BAJA, necesita > alto);
-        raiz.pseudoClassStateChanged(MUY_BAJA, necesita - LO_QUE_GANA_BAJA > alto);
+        boolean muyBaja = necesita - LO_QUE_GANA_BAJA > alto;
+        raiz.pseudoClassStateChanged(MUY_BAJA, muyBaja);
+        etiquetaRenglones.setVisible(!muyBaja); // ya no caben tres renglones; los artículos se siguen viendo
+        etiquetaRenglones.setManaged(!muyBaja);
     }
 
     // =====================================================================

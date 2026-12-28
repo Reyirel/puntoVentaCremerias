@@ -2989,11 +2989,6 @@
     -fx-font-size: 16px;
 }
 
-.celda-producto-detalle {
-    -fx-font-size: 13px;
-    -fx-text-fill: -texto-secundario;
-}
-
 .celda-precio {
     -fx-text-fill: -texto-secundario;
 }
@@ -3151,7 +3146,7 @@
 }
 
 .total-etiqueta {
-    -fx-text-fill: rgba(255, 255, 255, 0.86);
+    -fx-text-fill: white;
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 15px;
 }
@@ -3160,7 +3155,7 @@
     -fx-text-fill: white;
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 13px;
-    -fx-background-color: rgba(255, 255, 255, 0.18);
+    -fx-background-color: rgba(0, 0, 0, 0.14);
     -fx-background-radius: 6;
     -fx-padding: 3 10 3 8;
     -fx-graphic-text-gap: 6;
@@ -3240,7 +3235,7 @@
 }
 
 .total-renglones {
-    -fx-text-fill: rgba(255, 255, 255, 0.82);
+    -fx-text-fill: white;
     -fx-font-size: 13px;
 }
 
@@ -3470,11 +3465,69 @@ HBox:con-pendientes .accion-texto {
 .cobro-total {
     -fx-background-color: -exito-solido;
     -fx-background-radius: 10;
-    -fx-padding: 16;
+    -fx-padding: 10 16 10 16;
+}
+
+/* Tres importes uno abajo del otro: más bajos que el de efectivo para que quepan. */
+.cobro-mixto .campo-dinero {
+    -fx-min-height: 42px;
+    -fx-pref-height: 42px;
+    -fx-font-size: 20px;
+}
+
+/* Ventana en una pantalla baja (Windows al 125 %): se aprietan los márgenes (Dialogo.ALTO_BAJA). */
+.dialogo:baja .dialogo-encabezado {
+    -fx-padding: 12 14 0 24;
+}
+
+.dialogo:baja .dialogo-cuerpo {
+    -fx-padding: 10 24 12 24;
+    -fx-spacing: 10;
+}
+
+.dialogo:baja .dialogo-pie {
+    -fx-padding: 8 24 8 24;
+}
+
+.dialogo:baja .dialogo-antes-del-pie {
+    -fx-padding: 0 24 8 24;
+}
+
+.dialogo:baja .cobro-total {
+    -fx-padding: 4 16 4 16;
+}
+
+.dialogo:baja .cobro-total-monto {
+    -fx-font-size: 32px;
+}
+
+.dialogo:baja .cobro-forma {
+    -fx-padding: 6 6 6 6;
+}
+
+.dialogo:baja .cobro-forma .ikonli-font-icon {
+    -fx-icon-size: 20px;
+}
+
+.dialogo:baja .cobro-resultado {
+    -fx-padding: 6 18 6 18;
+}
+
+.dialogo:baja .cobro-resultado-monto {
+    -fx-font-size: 28px;
+}
+
+.dialogo:baja .cobro-mixto .campo-dinero {
+    -fx-min-height: 38px;
+    -fx-pref-height: 38px;
+}
+
+.dialogo:baja .corte-contado {
+    -fx-padding: 6 14 6 14;
 }
 
 .cobro-total-etiqueta {
-    -fx-text-fill: rgba(255, 255, 255, 0.84);
+    -fx-text-fill: white;
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 13px;
 }
@@ -3572,7 +3625,7 @@ HBox:con-pendientes .accion-texto {
 }
 
 .exito-cambio-etiqueta {
-    -fx-text-fill: rgba(255, 255, 255, 0.86);
+    -fx-text-fill: white;
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 13px;
 }
@@ -3631,7 +3684,7 @@ HBox:con-pendientes .accion-texto {
 .corte-contado {
     -fx-background-color: -acento-suave;
     -fx-background-radius: 10;
-    -fx-padding: 14;
+    -fx-padding: 10 16 10 16;
 }
 
 .corte-contado-etiqueta {
@@ -3680,6 +3733,17 @@ HBox:con-pendientes .accion-texto {
 }
 .tabla-ventas .table-cell.columna-derecha {
     -fx-alignment: center-right;
+}
+
+/* El renglón elegido, en el naranja suave: en modo oscuro el gris de siempre no dejaba leerlo. */
+.tabla-ventas .table-row-cell:filled:selected,
+.tabla-ventas:focused .table-row-cell:filled:selected {
+    -fx-background-color: -borde-sutil, -acento, -acento-suave;
+    -fx-background-insets: 0, 0 0 1 0, 0 0 1 3;
+}
+
+.tabla-ventas .table-row-cell:filled:selected .table-cell {
+    -fx-text-fill: -texto;
 }
 
 .lista-espera .list-cell {

@@ -60,6 +60,8 @@ final class DialogoCobro {
 
     /** Un producto escaneado con el cobro abierto: el código caía en «Referencia» y su Enter cobraba la venta. */
     private final LecturaSuelta lectura = new LecturaSuelta();
+    /** Lo que cambia de lugar cuando la pantalla es baja (verdadero) o alcanza (falso). */
+    private final List<Consumer<Boolean>> acomodos = new ArrayList<>();
     private TextInputControl dondeCayo;
     private String loQueTenia;
 
@@ -73,9 +75,19 @@ final class DialogoCobro {
         etiquetaTotal.getStyleClass().add("cobro-total-etiqueta");
         Label montoTotal = new Label(Dinero.formatear(total));
         montoTotal.getStyleClass().add("cobro-total-monto");
-        VBox cajaTotal = new VBox(2, etiquetaTotal, montoTotal);
+        HBox cajaTotal = new HBox();
         cajaTotal.getStyleClass().add("cobro-total");
         cajaTotal.setAlignment(Pos.CENTER);
+        acomodos.add(baja -> {
+            javafx.scene.layout.Pane junto = baja ? new HBox(16, etiquetaTotal, montoTotal)
+                    : new VBox(2, etiquetaTotal, montoTotal);
+            if (junto instanceof HBox h) {
+                h.setAlignment(Pos.CENTER);
+            } else if (junto instanceof VBox v) {
+                v.setAlignment(Pos.CENTER);
+            }
+            cajaTotal.getChildren().setAll(junto);
+        });
 
         HBox selector = new HBox(10,
                 opcion(Forma.EFECTIVO, "Efectivo", "mdi2c-cash", "F1"),
@@ -102,6 +114,10 @@ final class DialogoCobro {
         dialogo.setContenido(cajaTotal, selector, panelForma);
         // El cambio, o lo que falta, siempre a la vista: en pantallas bajas lo de arriba se desplaza.
         dialogo.setAntesDelPie(resultado);
+        // Con Windows al 125 % no cabía todo: el total y las formas de pago van en un renglón para que los billetes y
+        // los tres campos de «Mixto» se vean sin bajar.
+        acomodos.forEach(a -> a.accept(false));
+        dialogo.setEnPantallaBaja(baja -> acomodos.forEach(a -> a.accept(baja)));
 
         for (CampoDinero campo : List.of(recibido, mixtoEfectivo, mixtoTarjeta, mixtoTransferencia)) {
             campo.textProperty().addListener((o, a, b) -> actualizar());
@@ -149,9 +165,18 @@ final class DialogoCobro {
         Label nombre = new Label(texto);
         Label kbd = new Label(tecla);
         kbd.getStyleClass().add("kbd");
-        VBox contenido = new VBox(6, icon, nombre, kbd);
-        contenido.setAlignment(Pos.CENTER);
-        ToggleButton boton = new ToggleButton(null, contenido);
+        ToggleButton boton = new ToggleButton();
+        acomodos.add(baja -> {
+            if (baja) {
+                HBox contenido = new HBox(8, icon, nombre);
+                contenido.setAlignment(Pos.CENTER);
+                boton.setGraphic(contenido);
+            } else {
+                VBox contenido = new VBox(6, icon, nombre, kbd);
+                contenido.setAlignment(Pos.CENTER);
+                boton.setGraphic(contenido);
+            }
+        });
         boton.setAccessibleText("Pagar con " + texto.toLowerCase() + " (" + tecla + ")");
         boton.getStyleClass().add("cobro-forma");
         boton.setUserData(valor);
@@ -234,7 +259,8 @@ final class DialogoCobro {
     }
 
     private Node panelMixto() {
-        GridPane grid = new GridPane(12, 10);
+        GridPane grid = new GridPane(12, 8);
+        grid.getStyleClass().add("cobro-mixto");
         String[][] filas = {{"Efectivo", "mdi2c-cash"}, {"Tarjeta", "mdi2c-credit-card-outline"},
                 {"Transferencia", "mdi2b-bank-transfer"}};
         CampoDinero[] campos = {mixtoEfectivo, mixtoTarjeta, mixtoTransferencia};

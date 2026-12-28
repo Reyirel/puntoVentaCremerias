@@ -30,6 +30,7 @@ public class Avisos {
     private final VBox contenedor = new VBox(10);
     private double margenInferior = 24;
     private boolean sobreDialogo;
+    private boolean unoALaVez;
 
     public Avisos() {
         contenedor.getStyleClass().add("avisos");
@@ -60,6 +61,11 @@ public class Avisos {
     public void setMargenInferior(double margen) {
         margenInferior = margen;
         colocar();
+    }
+
+    /** En la caja el aviso nuevo quita al anterior, para no tapar «Cobrar»; los de error se quedan hasta su hora. */
+    public void setUnoALaVez(boolean unoALaVez) {
+        this.unoALaVez = unoALaVez;
     }
 
     /**
@@ -167,6 +173,10 @@ public class Avisos {
         cerrar.setMaxSize(26, 26);
         aviso.getChildren().addAll(new FontIcon(icono), cuerpo, cerrar);
 
+        if (unoALaVez) {
+            contenedor.getChildren().removeIf(n -> !n.getStyleClass().contains("error")
+                    && !n.getStyleClass().contains("advertencia") || tono.equals("error") || tono.equals("advertencia"));
+        }
         contenedor.getChildren().add(aviso);
         if (contenedor.getChildren().size() > MAXIMO) {
             contenedor.getChildren().removeFirst();

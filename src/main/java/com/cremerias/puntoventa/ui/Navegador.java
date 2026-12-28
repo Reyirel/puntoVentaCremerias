@@ -206,7 +206,9 @@ public class Navegador {
         stage.setTitle("Cremería · " + sesion.usuario().rol().nombre());
         stage.setMaximized(true);
         // En la caja los avisos van arriba del botón «Cobrar»; en el panel, en la esquina.
-        avisos.setMargenInferior(sesion.usuario().rol() == Rol.ADMINISTRADOR ? 24 : 160);
+        boolean enCaja = sesion.usuario().rol() != Rol.ADMINISTRADOR;
+        avisos.setMargenInferior(enCaja ? 185 : 24);
+        avisos.setUnoALaVez(enCaja);
         mostrar(cargar("inicio-view.fxml"));
     }
 

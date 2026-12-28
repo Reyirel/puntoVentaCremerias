@@ -47,7 +47,7 @@ public final class TicketTexto {
         out.separador();
         out.agregar("Folio:  " + t.folio());
         out.agregar("Fecha:  " + fecha(t.fecha()));
-        out.agregar("Cajero: " + t.cajero());
+        out.dato("Cajero: ", t.cajero());
         if (t.cancelada()) {
             out.separador();
             out.centrar("*** VENTA CANCELADA ***", Enfasis.DESTACADO);
@@ -68,7 +68,7 @@ public final class TicketTexto {
         for (Ticket.PagoTicket p : t.pagos()) {
             out.ambos(p.metodo().nombre(), Dinero.formatear(p.recibidoCentavos()));
             if (p.referencia() != null && !p.referencia().isBlank()) {
-                out.agregar("  Ref: " + p.referencia());
+                out.dato("  Ref: ", p.referencia());
             }
         }
         if (t.cambioCentavos() > 0) {
@@ -126,10 +126,10 @@ public final class TicketTexto {
         out.centrar(sucursal, Enfasis.DESTACADO);
         out.centrar("CORTE DE CAJA", Enfasis.DESTACADO);
         out.separador();
-        out.agregar("Caja:     " + r.turno().dispositivoNombre());
-        out.agregar("Cajero:   " + r.turno().usuarioNombre());
+        out.dato("Caja:     ", r.turno().dispositivoNombre());
+        out.dato("Cajero:   ", r.turno().usuarioNombre());
         if (realizadoPor != null && !realizadoPor.isBlank() && !realizadoPor.equals(r.turno().usuarioNombre())) {
-            out.agregar("Corte:    " + realizadoPor);
+            out.dato("Corte:    ", realizadoPor);
         }
         out.agregar("Apertura: " + fecha(r.turno().abiertoEn()));
         out.agregar("Cierre:   " + fecha(cierre));
@@ -173,14 +173,14 @@ public final class TicketTexto {
         out.separador();
         out.agregar("Folio:    " + r.folio());
         out.agregar("Fecha:    " + fecha(r.fecha()));
-        out.agregar("Destino:  " + r.sucursal());
+        out.dato("Destino:  ", r.sucursal());
         out.agregar("Pago:     " + r.formaPago().nombre());
-        out.agregar("Surtió:   " + r.usuario());
+        out.dato("Surtió:   ", r.usuario());
         if (d.encargados().preparo() != null) {
-            out.agregar("Preparó:  " + d.encargados().preparo());
+            out.dato("Preparó:  ", d.encargados().preparo());
         }
         if (d.encargados().llevo() != null) {
-            out.agregar("Lo lleva: " + d.encargados().llevo());
+            out.dato("Lo lleva: ", d.encargados().llevo());
         }
         if (r.ordenFolio() != null) {
             out.agregar("Orden:    " + r.ordenFolio());
@@ -235,8 +235,8 @@ public final class TicketTexto {
         out.separador();
         out.agregar("Folio:    " + a.folio());
         out.agregar("Fecha:    " + fecha(a.fecha()));
-        out.agregar("Sucursal: " + a.sucursal().nombre());
-        out.agregar("Recibió:  " + a.usuario());
+        out.dato("Sucursal: ", a.sucursal().nombre());
+        out.dato("Recibió:  ", a.usuario());
         out.separador();
         out.ambos("Saldo anterior", Dinero.saldo(a.saldoAnterior()));
         out.ambos("ABONO", Dinero.formatear(a.montoCentavos()), Enfasis.GRANDE);
@@ -298,9 +298,9 @@ public final class TicketTexto {
         out.agregar("Folio:    " + d.folio());
         out.agregar("Ticket:   " + d.ventaFolio());
         out.agregar("Fecha:    " + fecha(d.fecha()));
-        out.agregar("Atendió:  " + d.usuario());
+        out.dato("Atendió:  ", d.usuario());
         if (d.autorizo() != null && !d.autorizo().equals(d.usuario())) {
-            out.agregar("Autorizó: " + d.autorizo());
+            out.dato("Autorizó: ", d.autorizo());
         }
         out.separador();
         for (com.cremerias.puntoventa.service.DevolucionService.Resultado.Renglon r : d.renglones()) {
@@ -357,6 +357,21 @@ public final class TicketTexto {
 
         void agregar(String texto, Enfasis enfasis) {
             lineas.add(new Linea(texto, enfasis));
+        }
+
+        /** Un nombre largo sigue en el renglón de abajo, alineado: un solo renglón de más encogía todo el ticket. */
+        void dato(String etiqueta, String valor) {
+            int libre = ANCHO - etiqueta.length();
+            String antes = etiqueta;
+            for (String linea : ajustar(valor == null ? "" : valor, libre)) {
+                for (int i = 0; i < linea.length(); i += libre) {
+                    agregar(antes + linea.substring(i, Math.min(linea.length(), i + libre)));
+                    antes = " ".repeat(etiqueta.length());
+                }
+            }
+            if (antes.equals(etiqueta)) {
+                agregar(etiqueta.stripTrailing());
+            }
         }
 
         void separador() {
