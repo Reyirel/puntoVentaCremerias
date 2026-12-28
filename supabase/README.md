@@ -39,6 +39,8 @@ Las migraciones están en [`migrations/`](migrations/) y se aplican en orden:
 | `…20261228090000_pagos_al_personal` | Tabla `pagos_personal`: semanas de sueldo y bonos ya pagados. Solo agrega |
 | `…20261229090000_carga_del_chofer` | Tablas `ruta_cargas` y `ruta_entregas_fallidas`: el chofer cuenta su carga antes de salir |
 | `…20261230090000_caducidad_obligatoria_y_suspender` | Tablas `productos_con_caducidad` (no entran sin fecha) y `suspensiones_sucursal` (lo que una tienda dejó de vender). Solo agrega; las cajas funcionan antes y después de aplicarla. |
+| `…20270102090000_carga_para_vender` | El chofer cuenta lo que lleva para vender y con eso queda recibido (ver `RUTA.md`) |
+| `…20270103090000_quien_gana` | Función `quien_gana(desde, hasta)`: la ganancia por sucursal y cuánto es del almacén, para la app móvil. Misma cuenta que `IndicadoresRepository`. Solo agrega |
 
 Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLite, `src/main/resources/db/migration`), para que la sincronización sea directa. Convenciones:
 
