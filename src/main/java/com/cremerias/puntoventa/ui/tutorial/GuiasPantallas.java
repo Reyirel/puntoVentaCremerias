@@ -873,17 +873,20 @@ public final class GuiasPantallas {
                                     "Abajo están los cortes de días pasados. Toca uno para ver su detalle.")))),
 
             Map.entry("sup.recepcion", new Guia("Recepción",
-                    "Cuando llega mercancía del almacén, aquí confirmas que llegó completa. Si algo faltó "
+                    "Cuando llega mercancía del almacén, aquí la cuentas y confirmas lo que llegó. Si algo faltó "
                             + "o se dañó, se descuenta de tu inventario y el administrador lo aclara.",
                     List.of(e("mdi2t-truck-outline", "Llega el chofer"),
                             e("mdi2t-truck-check-outline", "Pulsa «Recibir» en su surtido"),
-                            e("mdi2b-barcode-scan", "Compara con lo que bajó"),
+                            e("mdi2b-barcode-scan", "Cuenta lo que bajó"),
                             e("mdi2a-alert-outline", "Anota lo que faltó o se dañó"),
                             e("mdi2c-check-circle-outline", "Confirma")),
                     List.of(
                             p("mdi2t-truck-outline", "Elige el surtido",
                                     "La lista tiene los surtidos que te mandaron. Pulsa «Recibir» en el "
-                                            + "que llegó: sale con lo enviado ya escrito. Hasta que lo confirmes no se puede vender."),
+                                            + "que llegó. Hasta que lo confirmes no se puede vender."),
+                            p("mdi2c-clipboard-check-outline", "Cuenta cada producto",
+                                    "Escribe cuánto llegó bien, o pulsa «Llegó completo» en ese producto si ya lo contaste y "
+                                            + "está todo. Si no llegó nada, pon 0."),
                             p("mdi2b-barcode-scan", "«Verificar con escáner»",
                                     "Escanea cada producto que bajas del camión (o los códigos que te "
                                             + "enseña el teléfono del chofer). El sistema va contando y te dice si "
@@ -898,7 +901,7 @@ public final class GuiasPantallas {
                                     "Puedes agregar hasta 3 fotos, por ejemplo de una caja golpeada. Pásalas a la "
                                             + "computadora por WhatsApp o cable."),
                             p("mdi2c-check-circle-outline", "Confirma",
-                                    "Si todo llegó bien, pulsa «Llegó completo». Si anotaste algo distinto, "
+                                    "Cuando ya contaste todo, pulsa «Confirmar lo que llegó». Si anotaste algo distinto, "
                                             + "ese mismo botón dice «Confirmar con diferencias».")))),
 
             Map.entry("sup.devoluciones", new Guia("Devoluciones",

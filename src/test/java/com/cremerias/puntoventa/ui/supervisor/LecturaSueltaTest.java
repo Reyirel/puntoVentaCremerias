@@ -1,0 +1,46 @@
+package com.cremerias.puntoventa.ui.supervisor;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LecturaSueltaTest {
+
+    private final LecturaSuelta lectura = new LecturaSuelta();
+
+    private long escribir(String texto, long desde, long cada) {
+        long t = desde;
+        for (char c : texto.toCharArray()) {
+            lectura.tecla(String.valueOf(c), t);
+            t += cada;
+        }
+        return t;
+    }
+
+    @Test
+    void elLectorEscribeDeGolpe() {
+        long t = escribir("7501234000079", 1000, 10);
+        assertEquals("7501234000079", lectura.tomar(t));
+        assertNull(lectura.tomar(t), "cada lectura se toma una sola vez");
+    }
+
+    @Test
+    void unaPersonaEscribiendoLaCantidadNoEsUnCodigo() {
+        assertNull(lectura.tomar(escribir("12", 1000, 10)));
+        assertNull(lectura.tomar(escribir("1234567", 5000, 200)));
+        long t = escribir("7501234000079", 9000, 10);
+        assertNull(lectura.tomar(t + 2000), "el Enter llegó mucho después");
+    }
+
+    @Test
+    void loTecleadoAntesNoSeMezclaConElCodigo() {
+        escribir("12", 1000, 10);
+        assertTrue(lectura.tecla("7", 3000));
+        assertFalse(lectura.tecla("5", 3010));
+        assertFalse(lectura.tecla("\r", 3015));
+        assertEquals("7501234000079", lectura.tomar(escribir("01234000079", 3020, 10)));
+    }
+}

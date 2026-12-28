@@ -212,16 +212,20 @@ public final class RecorridosGuiados {
             Map.entry("sup.recepcion", Map.of(
                     "Elige el surtido", Destino.hacer(boton("Recibir"),
                             "Pulsa «Recibir» en el surtido que llegó. Te enseño cómo se confirma.",
+                            mira(clase("recepcion-llego"), "mdi2c-clipboard-check-outline", "Cuenta cada producto",
+                                    "Escribe cuánto llegó bien, o pulsa «Llegó completo» en ese producto si ya lo contaste y "
+                                            + "está todo. Si no llegó nada, pon 0."),
                             mira(boton("Verificar con escáner"), "mdi2b-barcode-scan", "«Verificar con escáner»",
                                     "Escanea cada producto que bajas del camión (o los códigos que te enseña el teléfono "
                                             + "del chofer). El sistema va contando y te dice si está completo."),
                             mira(clase("recepcion-llego"), "mdi2a-alert-outline", "Si algo faltó o se dañó",
-                                    "Ya viene lo enviado: cámbialo solo si no llegó igual. Si faltó, marca por qué: «No llegó» o "
+                                    "Escribe solo lo que llegó bien y marca por qué faltó: «No llegó» o "
                                             + "«Llegó dañado». El administrador recibe el aviso para aclararlo."),
-                            mira(boton("Llegó completo"), "mdi2c-check-circle-outline", "Confirma",
-                                    "Si todo llegó bien, pulsa aquí. Con faltantes, este mismo botón dice «Confirmar "
+                            mira(boton("Confirmar lo que llegó"), "mdi2c-check-circle-outline", "Confirma",
+                                    "Cuando ya contaste todo, pulsa aquí. Con faltantes, este mismo botón dice «Confirmar "
                                             + "con diferencias»."),
-                            cerrarPractica("Llegó completo")),
+                            cerrarPractica("Confirmar lo que llegó")),
+                    "Cuenta cada producto", OMITIR,
                     "«Verificar con escáner»", OMITIR,
                     "Si algo faltó o se dañó", OMITIR,
                     "Si llegó de más o algo equivocado", OMITIR,

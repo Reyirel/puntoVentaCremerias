@@ -2515,7 +2515,9 @@
     -fx-font-family: "Inter SemiBold";
 }
 
-.campo-cantidad-surtido:error {
+.campo-cantidad-surtido:error,
+.recepcion-llego:error,
+.recepcion-danada:error {
     -fx-background-color: -peligro, -peligro-suave;
     -fx-background-insets: 0, 1;
 }

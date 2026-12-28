@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-27-zz";
+    static final String EDICION = "2026-12-27-zzz";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -38,8 +38,8 @@ final class Novedades {
         Novedad fondo = new Novedad("mdi2c-cash-multiple", "Di con cuánto empiezas",
                 "Al abrir tu turno escribes el dinero que hay para dar cambio. La siguiente vez ya sale escrito.");
         if (rol == Rol.SUPERVISOR) {
-            return List.of(new Novedad("mdi2t-truck-check-outline", "Primero recibe, luego vende",
-                    "Lo confirmas en «Recepción». Si unas llegaron dañadas y otras no llegaron, elige «Las dos cosas»."),
+            return List.of(new Novedad("mdi2t-truck-check-outline", "Cuenta lo que recibes",
+                    "En «Recepción» cada producto empieza sin contar: escribe cuánto llegó o pulsa «Llegó completo». Si unas llegaron dañadas y otras no llegaron, elige «Las dos cosas»."),
                     new Novedad("mdi2c-cash-clock", "Pagarle al almacén desde la caja",
                     "En «Efectivo» (F6) elige «Pago al almacén». Ahí ves cuánto debe la tienda y te da un comprobante."),
                     new Novedad("mdi2c-close-circle-outline", "Al cancelar una venta te pregunta",

@@ -105,8 +105,8 @@ public final class PasosTutorial {
                 "Al terminar, se cuenta el efectivo del cajón y se escribe. La sede principal revisa que cuadre.",
                 Ilustraciones::corte, menu("cortes", null)));
         pasos.add(new Paso("Recibe lo que manda el almacén",
-                "Cuando el almacén surte tu sucursal, el envío aparece en Recepción. Pulsa «Recibir» y confirma lo que "
-                        + "llegó; con «Verificar con escáner» el sistema lo compara con lo enviado. Si algo no llegó o "
+                "Cuando el almacén surte tu sucursal, el envío aparece en Recepción. Pulsa «Recibir» y cuenta lo que "
+                        + "llegó; con «Verificar con escáner» el sistema lo va contando. Si algo no llegó o "
                         + "llegó dañado, márcalo y el administrador recibe el aviso.",
                 Ilustraciones::recepcionEscaner, menu("recepcion", null)));
         pasos.add(new Paso("Devoluciones",

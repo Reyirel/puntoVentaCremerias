@@ -151,7 +151,7 @@ public class RecepcionVista {
 
     private void recibir(RecepcionSurtidoService.PorRecibir p) {
         String trajo = ctx.admin().llegadas().encargados(p.surtidoId()).llevo();
-        Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Ya viene lleno con lo enviado: cambia solo lo que no llegó igual."
+        Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Cuenta cada producto y anota cuánto llegó bien. Si está completo, pulsa «Llegó completo»."
                 + (trajo == null ? "" : " Lo trae " + trajo + "."), "mdi2t-truck-check-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(960);
         String recepcionId = Ids.nuevo();
@@ -175,7 +175,10 @@ public class RecepcionVista {
         // Lo que no llegó en buen estado: si no llegó o llegó dañado (la central lo ve al aclarar).
         List<javafx.scene.control.ComboBox<PorQue>> motivos = new ArrayList<>();
         List<TextField> danadas = new ArrayList<>();
-        Label resumen = new Label("Llegó completo.");
+        // «Llegó completo» de cada renglón: está mientras el producto sigue sin contar.
+        List<Button> completos = new ArrayList<>();
+        boolean[] faltoContar = new boolean[1];
+        Label resumen = new Label();
         // Lo que no venía en el surtido: producto → cuánto llegó. No entra a la existencia; decide la sede.
         java.util.Map<com.cremerias.puntoventa.model.ProductoCatalogo, BigDecimal> noVenia = new java.util.LinkedHashMap<>();
         List<String> fotos = new ArrayList<>();
@@ -183,13 +186,17 @@ public class RecepcionVista {
         Runnable recalcular = () -> {
             int faltan = 0;
             int invalidas = 0;
+            int sinContar = 0;
             int sobran = noVenia.size();
             for (int i = 0; i < p.lineas().size(); i++) {
                 RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
                 Optional<BigDecimal> llego = leer(l.unidad(), campos.get(i).getText());
                 BigDecimal dif = llego.map(x -> l.enviada().subtract(x)).orElse(null);
                 boolean invalida = llego.isEmpty();
-                campos.get(i).pseudoClassStateChanged(ERROR, invalida);
+                boolean pendiente = estaVacio(campos.get(i));
+                campos.get(i).pseudoClassStateChanged(ERROR, invalida && (!pendiente || faltoContar[0]));
+                completos.get(i).setVisible(pendiente);
+                diferencias.get(i).setVisible(!pendiente);
                 Label etiqueta = diferencias.get(i);
                 var motivo = motivos.get(i);
                 boolean conDiferencia = !invalida && dif.signum() > 0;
@@ -201,7 +208,9 @@ public class RecepcionVista {
                 if (!lasDos) {
                     danadas.get(i).pseudoClassStateChanged(ERROR, false);
                 }
-                if (invalida) {
+                if (pendiente) {
+                    sinContar++;
+                } else if (invalida) {
                     invalidas++;
                     Etiqueta.aplicar(etiqueta, "Escribe cuánto llegó", Etiqueta.Tono.PELIGRO);
                 } else if (dif.signum() == 0) {
@@ -216,26 +225,29 @@ public class RecepcionVista {
                 }
             }
             if (botonConfirmar[0] != null) {
-                botonConfirmar[0].setText(invalidas > 0 || faltan + sobran == 0 ? "Llegó completo" : "Confirmar con diferencias");
+                botonConfirmar[0].setText(sinContar + invalidas > 0 || faltan + sobran == 0 ? "Confirmar lo que llegó"
+                        : "Confirmar con diferencias");
             }
             resumen.setText(invalidas > 0 ? "Escribe cuánto llegó en los productos marcados. Si no llegó nada, pon 0."
-                    : faltan + sobran == 0 ? "Llegó completo." : (faltan == 0 ? "" : faltantes(faltan)
+                    : sinContar > 0 ? "Llevas contados " + (p.lineas().size() - sinContar) + " de " + p.lineas().size()
+                    + ". Si de algo no llegó nada, pon 0."
+                    : faltan + sobran == 0 ? "Ya contaste todo y llegó completo." : (faltan == 0 ? "" : faltantes(faltan)
                     + " Indica si no llegó o llegó dañado. ") + (sobran == 0 ? "" : "Aparta lo que llegó de más y no lo vendas "
                     + "todavía. ") + "La sede principal lo verá y decidirá.");
         };
+        java.util.function.BooleanSupplier[] tomarLectura = new java.util.function.BooleanSupplier[1];
         int fila = 1;
         for (RecepcionSurtidoService.LineaEnviada l : p.lineas()) {
             Label nombre = new Label(l.producto());
             nombre.getStyleClass().add("celda-principal");
             nombre.setWrapText(true);
             Label enviada = new Label(Cantidades.formatear(l.unidad(), l.enviada()));
-            TextField llego = new TextField(escribir(l.unidad(), l.enviada()));
+            TextField llego = new TextField();
             Campos.soloNumeros(llego, l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? 3 : 0);
             llego.setPrefColumnCount(6);
             llego.setAlignment(Pos.CENTER_RIGHT);
             llego.getStyleClass().add("recepcion-llego");
             llego.setAccessibleText("Cantidad que llegó de " + l.producto());
-            llego.textProperty().addListener((o, a, b) -> recalcular.run());
             // Al entrar al campo se selecciona el número: se escribe encima sin tener que borrar.
             llego.focusedProperty().addListener((o, a, enfocado) -> {
                 if (enfocado) {
@@ -247,6 +259,21 @@ public class RecepcionVista {
             HBox celda = new HBox(6, llego, unidadLlego);
             celda.setAlignment(Pos.CENTER_LEFT);
             Label diferencia = Etiqueta.de("Completo", Etiqueta.Tono.EXITO);
+            Button completo = Ui.boton("Llegó completo", "mdi2c-check", "small");
+            completo.setAccessibleText("Llegó completo: " + l.producto());
+            completo.setMinWidth(Region.USE_PREF_SIZE);
+            completo.setOnAction(e -> {
+                if (tomarLectura[0].getAsBoolean()) {
+                    return;
+                }
+                llego.setText(escribir(l.unidad(), l.enviada()));
+                // Al siguiente sin contar; el cursor queda en la cantidad, no en el botón, para no darlos por buenos de corrido.
+                campos.stream().filter(RecepcionVista::estaVacio).findFirst()
+                        .ifPresentOrElse(TextField::requestFocus, botonConfirmar[0]::requestFocus);
+            });
+            completos.add(completo);
+            javafx.scene.layout.StackPane estado = new javafx.scene.layout.StackPane(diferencia, completo);
+            estado.setAlignment(Pos.CENTER_LEFT);
             var motivo = new javafx.scene.control.ComboBox<>(javafx.collections.FXCollections.observableArrayList(
                     PorQue.values()));
             motivo.setValue(PorQue.NO_LLEGO);
@@ -255,11 +282,16 @@ public class RecepcionVista {
             motivo.setVisible(false);
             motivo.valueProperty().addListener((o, a, b) -> recalcular.run());
             campos.add(llego);
+            llego.textProperty().addListener((o, a, b) -> {
+                d.limpiarError();
+                recalcular.run();
+            });
             diferencias.add(diferencia);
             motivos.add(motivo);
             TextField danada = new TextField();
             Campos.soloNumeros(danada, l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? 3 : 0);
             danada.setPrefColumnCount(4);
+            danada.getStyleClass().add("recepcion-danada");
             danada.setAlignment(Pos.CENTER_RIGHT);
             danada.setAccessibleText("Cuánto llegó dañado de " + l.producto());
             danada.textProperty().addListener((o, a, b) -> danada.pseudoClassStateChanged(ERROR, false));
@@ -268,14 +300,14 @@ public class RecepcionVista {
             HBox filaDanada = new HBox(6, danada, unidadDanada);
             filaDanada.setAlignment(Pos.CENTER_LEFT);
             danadas.add(danada);
-            grid.addRow(fila++, nombre, enviada, celda, diferencia, new VBox(6, motivo, filaDanada));
+            grid.addRow(fila++, nombre, enviada, celda, estado, new VBox(6, motivo, filaDanada));
         }
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPrefViewportHeight(Math.min(300, 52 + 46.0 * p.lineas().size()));
         scroll.getStyleClass().add("scroll-surtido");
-        // Verificar con el lector: todo empieza en 0 y cada escaneo suma a su producto; al final se ve qué faltó.
+        // Verificar con el lector: cada escaneo suma a su producto. Lo ya contado se queda.
         List<com.cremerias.puntoventa.model.ProductoCatalogo> catalogo = ctx.admin().productos().listar();
         TextField escaner = new TextField();
         escaner.setPromptText("Escanea cada pieza que llegó y Enter  (12*código suma doce)");
@@ -294,23 +326,14 @@ public class RecepcionVista {
         bloqueEscaner.setManaged(false);
         Button verificar = new Button("Verificar con escáner", new org.kordamp.ikonli.javafx.FontIcon("mdi2b-barcode-scan"));
         verificar.getStyleClass().add("small");
-        verificar.setOnAction(e -> {
-            for (int i = 0; i < campos.size(); i++) {
-                campos.get(i).setText("0");
-            }
+        Runnable abrirEscaner = () -> {
             verificar.setVisible(false);
             verificar.setManaged(false);
             bloqueEscaner.setVisible(true);
             bloqueEscaner.setManaged(true);
-            lectura.setText("Todo quedó en 0: escanea lo que llegó.");
             escaner.requestFocus();
-        });
-        escaner.setOnAction(e -> {
-            String texto = escaner.getText();
-            if (texto == null || texto.isBlank()) {
-                return;
-            }
-            escaner.clear();
+        };
+        java.util.function.Consumer<String> sumarLeido = texto -> {
             var leida = com.cremerias.puntoventa.service.admin.LecturaCodigo.interpretar(texto, catalogo).orElse(null);
             if (leida == null) {
                 lectura.setText("✗ No hay un producto con el código o clave «" + texto.strip() + "».");
@@ -318,6 +341,12 @@ public class RecepcionVista {
             }
             if (leida.pidePeso()) {
                 lectura.setText(leida.producto().nombre() + " es a granel: escribe abajo el peso que llegó.");
+                for (int i = 0; i < p.lineas().size(); i++) {
+                    if (p.lineas().get(i).productoId().equals(leida.producto().id()) && estaVacio(campos.get(i))) {
+                        campos.get(i).requestFocus();
+                        break;
+                    }
+                }
                 return;
             }
             // Un producto puede venir en varias entradas: lo leído llena la primera y lo que sobre pasa a la siguiente.
@@ -339,13 +368,51 @@ public class RecepcionVista {
             List<BigDecimal> quedan = repartir(enviadas, llevan, leida.cantidadBase());
             RecepcionSurtidoService.LineaEnviada l = p.lineas().get(suyos.getFirst());
             for (int k = 0; k < suyos.size(); k++) {
-                if (quedan.get(k).compareTo(llevan.get(k)) != 0) {
+                if (quedan.get(k).compareTo(llevan.get(k)) != 0 || estaVacio(campos.get(suyos.get(k)))) {
                     campos.get(suyos.get(k)).setText(escribir(l.unidad(), quedan.get(k)));
                 }
             }
             lectura.setText("✓ " + l.producto() + " · van "
                     + Cantidades.formatear(l.unidad(), quedan.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) + " de "
                     + Cantidades.formatear(l.unidad(), enviadas.stream().reduce(BigDecimal.ZERO, BigDecimal::add)));
+        };
+        escaner.setOnAction(e -> {
+            String texto = escaner.getText();
+            if (texto != null && !texto.isBlank()) {
+                escaner.clear();
+                sumarLeido.accept(texto);
+            }
+        });
+        // Un código leído con el cursor en una cantidad o en un botón se cuenta; no se queda como cantidad ni confirma.
+        LecturaSuelta suelta = new LecturaSuelta();
+        TextField[] dondeCayo = new TextField[1];
+        String[] loQueTenia = new String[1];
+        d.addEventFilter(javafx.scene.input.KeyEvent.KEY_TYPED, e -> {
+            Node foco = d.getScene() == null ? null : d.getScene().getFocusOwner();
+            int i = campos.indexOf(foco);
+            if ((i >= 0 || foco instanceof javafx.scene.control.ButtonBase)
+                    && suelta.tecla(e.getCharacter(), System.currentTimeMillis())) {
+                dondeCayo[0] = i < 0 ? null : campos.get(i);
+                loQueTenia[0] = i < 0 ? null : campos.get(i).getText();
+            }
+        });
+        tomarLectura[0] = () -> {
+            String codigo = suelta.tomar(System.currentTimeMillis());
+            if (codigo == null) {
+                return false;
+            }
+            if (dondeCayo[0] != null) {
+                dondeCayo[0].setText(loQueTenia[0]);
+            }
+            abrirEscaner.run();
+            sumarLeido.accept(codigo);
+            return true;
+        };
+        verificar.setOnAction(e -> {
+            if (!tomarLectura[0].getAsBoolean()) {
+                abrirEscaner.run();
+                lectura.setText("Escanea cada pieza que llegó. Lo que ya contaste se queda.");
+            }
         });
         VBox bloqueNoVenia = bloqueNoVenia(d, p, catalogo, noVenia, campos, dibujarNoVenia, recalcular, agregarNoVenia);
         TextField notas = new TextField();
@@ -358,8 +425,21 @@ public class RecepcionVista {
         recalcular.run();
 
         Runnable confirmar = () -> {
+            if (tomarLectura[0].getAsBoolean()) {
+                return;
+            }
             if (!agregarNoVenia[0].getAsBoolean()) {
                 return; // ahí mismo dice qué falta
+            }
+            List<Integer> pendientes = java.util.stream.IntStream.range(0, campos.size())
+                    .filter(i -> estaVacio(campos.get(i))).boxed().toList();
+            if (!pendientes.isEmpty()) {
+                faltoContar[0] = true;
+                recalcular.run();
+                d.mostrarError((pendientes.size() == 1 ? "Falta contar " + p.lineas().get(pendientes.getFirst()).producto()
+                        : "Faltan por contar " + pendientes.size() + " productos") + ". Si no llegó nada, pon 0.");
+                campos.get(pendientes.getFirst()).requestFocus();
+                return;
             }
             List<RecepcionSurtidoService.LineaRecibida> lineas = new ArrayList<>();
             List<LlegadaSurtidoService.DeMas> deMas = new ArrayList<>();
@@ -418,13 +498,16 @@ public class RecepcionVista {
             });
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
-        botonConfirmar[0] = d.agregarBoton("Llegó completo", "mdi2c-check", confirmar, "accent");
+        botonConfirmar[0] = d.agregarBoton("Confirmar lo que llegó", "mdi2c-check", confirmar, "accent");
         recalcular.run();
         d.setAlCancelar(d::cerrar);
         // Enter en el escáner suma la pieza leída; nunca confirma la recepción.
         d.setAlConfirmar(() -> {
             if (d.getScene() != null && d.getScene().getFocusOwner() == escaner) {
                 escaner.getOnAction().handle(new javafx.event.ActionEvent(escaner, escaner));
+                return;
+            }
+            if (tomarLectura[0].getAsBoolean()) {
                 return;
             }
             // Enter en una cantidad pasa a la siguiente; registrar siempre es con el botón, nunca a media captura.
@@ -438,8 +521,7 @@ public class RecepcionVista {
         d.vigilarCambios(campos.toArray(TextField[]::new));
         d.vigilarCambios(motivos.toArray(javafx.scene.Node[]::new));
         d.vigilarCambios(notas);
-        // Casi siempre llega todo: el cursor empieza en el botón y basta un Enter.
-        d.setFocoInicial(botonConfirmar[0]);
+        d.setFocoInicial(campos.isEmpty() ? botonConfirmar[0] : campos.getFirst());
         dialogos.mostrar(d);
     }
 
@@ -556,6 +638,11 @@ public class RecepcionVista {
         c.setAlCancelar(c::cerrar);
         c.setFocoInicial(seguir);
         dialogos.mostrar(c);
+    }
+
+    /** Sin nada escrito el producto sigue sin contar; un 0 sí es una cuenta: no llegó nada. */
+    private static boolean estaVacio(TextField campo) {
+        return campo.getText() == null || campo.getText().isBlank();
     }
 
     private static String faltantes(int faltan) {
