@@ -96,6 +96,13 @@ abstract class EscenarioBase {
         return db.con(c -> new com.cremerias.puntoventa.repository.LoteRepository().existencia(c, productoId, sucursalId));
     }
 
+    /** Las versiones anteriores dejaban borrar una comisión ya pagada: lo que quedó así tiene que seguir cuadrando. */
+    void borradaPorUnaVersionAnterior(String reglaId) {
+        String ahora = com.cremerias.puntoventa.util.Tiempo.ahora();
+        db.con(c -> c.createStatement().executeUpdate("UPDATE reglas_comision SET eliminado_en = CASE WHEN activo = 0 THEN "
+                + "actualizado_en ELSE '" + ahora + "' END, activo = 0, actualizado_en = '" + ahora + "' WHERE id = '" + reglaId + "'"));
+    }
+
     String consultar(String sql) {
         return db.con(c -> {
             ResultSet rs = c.createStatement().executeQuery(sql);

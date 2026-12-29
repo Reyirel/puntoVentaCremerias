@@ -25,10 +25,6 @@ public enum Masa {
         this.gramos = new BigDecimal(gramos);
     }
 
-    public String simbolo() {
-        return simbolo;
-    }
-
     public BigDecimal aGramos(BigDecimal valor) {
         return valor.multiply(gramos);
     }

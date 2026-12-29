@@ -117,7 +117,7 @@ public class SurtidosPagina extends Pagina {
         diferencias.managedProperty().bind(diferencias.visibleProperty());
         diferencias.setVisible(false);
         diferencias.setOnAction(e -> diferencias());
-        VBox pagina = Ui.pagina("Surtidos a sucursales",
+        VBox pagina = Ui.pagina("Surtir sucursales",
                 "Lo que sale del almacén a cada tienda.", diferencias, tiendas, nuevo);
 
         ResumenMetricas resumen = new ResumenMetricas();

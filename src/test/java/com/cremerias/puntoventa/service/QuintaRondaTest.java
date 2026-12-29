@@ -123,7 +123,7 @@ class QuintaRondaTest extends EscenarioBase {
         venderAyer();
         comision("Vieja", "10", 1000);
         admin.comisiones().pagar(ganadas("Vieja"), administrador);
-        admin.comisiones().eliminar(regla("Vieja"), administrador);
+        borradaPorUnaVersionAnterior(regla("Vieja").id());
         comision("Igual", "10", 1000);
         assertEquals(0, porPagar("Igual"));
         admin.comisiones().eliminar(regla("Igual"), administrador);
@@ -137,7 +137,7 @@ class QuintaRondaTest extends EscenarioBase {
         comision("Una", "10", 1000);
         comision("Otra", "5", 750);
         admin.comisiones().pagar(ganadas("Una"), administrador);
-        admin.comisiones().eliminar(regla("Una"), administrador);
+        borradaPorUnaVersionAnterior(regla("Una").id());
         assertEquals(1500, porPagar("Otra"));
     }
 

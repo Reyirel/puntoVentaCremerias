@@ -227,7 +227,7 @@ public final class GuiasTareas {
                     "Alguien vendió $10,000 y ganó comisión, pero luego cancelaron $1,000: la comisión se calcula sobre $9,000.",
                     en("nomina", "Capturar la semana", "La semana", "Sale cada empleado con su último sueldo y los días que vino. Cambia lo que haga falta y guarda."),
                     en("comisiones#ganadas", "Comisiones ganadas", "Las comisiones", "Elige las fechas y toca una para ver de qué ventas salió. Lo cancelado y lo devuelto ya no cuenta."),
-                    y("Marcar todo pagado|@tabla", "Cuando ya pagaste", "Queda fijo aunque después cambies la meta. Si borras la comisión, el pago se queda, pero ya no puede enseñar sus tickets.")),
+                    y("Marcar todo pagado|@tabla", "Cuando ya pagaste", "Queda fijo aunque después cambies la meta. Una comisión ya pagada no se borra: si ya no la vas a dar, ponle fecha en «Hasta».")),
             tarea("ganancia", "mdi2c-chart-line", "Saber cuánto gané",
                     "Lo que queda después de pagar todo.", ADMIN,
                     "Si no anotas gastos y sueldos, va a parecer que ganaste más de lo que de verdad te queda.",

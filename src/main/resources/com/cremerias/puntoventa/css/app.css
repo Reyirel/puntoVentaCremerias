@@ -2316,7 +2316,6 @@
     -fx-text-fill: -texto-secundario;
 }
 
-.kpi-contexto.positivo { -fx-text-fill: -exito; }
 .kpi-contexto.negativo { -fx-text-fill: -peligro; }
 
 .kpi.sin-dato .kpi-valor {

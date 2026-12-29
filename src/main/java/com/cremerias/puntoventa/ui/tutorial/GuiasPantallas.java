@@ -295,7 +295,7 @@ public final class GuiasPantallas {
                                     "Pasa cuando dos cajas sin internet venden las mismas últimas piezas. Sale un aviso "
                                             + "arriba que dice qué producto contar: pulsa «Contar» y escribe lo que hay.")))),
 
-            Map.entry("surtidos", new Guia("Surtidos a sucursales",
+            Map.entry("surtidos", new Guia("Surtir sucursales",
                     "Aquí mandas mercancía del almacén a las tiendas y a los camiones. Es el corazón del trabajo "
                             + "diario del almacén.",
                     List.of(e("mdi2p-plus-circle-outline", "«Nuevo surtido» y eliges la sucursal"),
@@ -554,7 +554,7 @@ public final class GuiasPantallas {
                             p("mdi2u-update", "Sin actualizar",
                                     "Tiene una versión vieja del sistema. Conviene instalarle la nueva.")))),
 
-            Map.entry("credito", new Guia("Crédito de sucursales",
+            Map.entry("credito", new Guia("Lo que deben",
                     "Cuando surtes a una tienda, la tienda le queda debiendo al almacén. Aquí ves "
                             + "cuánto debe cada una y registras lo que paga.",
                     List.of(e("mdi2t-truck-delivery-outline", "Surtes a la tienda"),
@@ -734,7 +734,7 @@ public final class GuiasPantallas {
                                             + "sola categoría, por ejemplo quesos."),
                             p("mdi2c-calendar-range", "«Vale solo en unas fechas»",
                                     "Está en «Más opciones», por ejemplo para diciembre. Si ya no la vas a dar, ponle «Hasta»: "
-                                            + "lo que ya ganaron se queda para pagarlo. No la borres."),
+                                            + "lo que ya ganaron se queda para pagarlo. Bórrala solo si la hiciste por error."),
                             p("mdi2p-package-variant-closed", "«Qué cuenta»: por caja o por pieza",
                                     "Al elegir un producto que se vende de varias formas, puedes contar solo una: por ejemplo, $20 por cada caja de 12."),
                             p("mdi2a-account-group-outline", "«La ganan entre todos los de la tienda»",

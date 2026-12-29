@@ -233,10 +233,6 @@ public final class TicketTexto {
         return out;
     }
 
-    public static String abono(com.cremerias.puntoventa.service.admin.CreditoService.Abono a) {
-        return construirAbono(a).texto();
-    }
-
     public static List<Linea> lineasAbono(com.cremerias.puntoventa.service.admin.CreditoService.Abono a) {
         return construirAbono(a).lineas();
     }

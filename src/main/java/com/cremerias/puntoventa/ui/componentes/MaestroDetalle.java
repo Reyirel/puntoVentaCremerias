@@ -28,7 +28,6 @@ public class MaestroDetalle extends StackPane {
     private final ReadOnlyBooleanWrapper acopladoAbierto = new ReadOnlyBooleanWrapper(false);
     private final ReadOnlyBooleanWrapper tablaReducida = new ReadOnlyBooleanWrapper(false);
     private Runnable alCerrar = () -> { };
-    private boolean modoAcoplado = true;
     private double anchoCompleto = Double.MAX_VALUE;
 
     /**
@@ -137,7 +136,6 @@ public class MaestroDetalle extends StackPane {
         detalle.setMaxWidth(ancho);
         boolean acoplar = cabeAcoplado();
         if (!abierto.get()) {
-            modoAcoplado = acoplar;
             actualizarReducida();
             return;
         }
@@ -161,12 +159,7 @@ public class MaestroDetalle extends StackPane {
                 getChildren().addAll(velo, flotante);
             }
         }
-        modoAcoplado = acoplar;
         acopladoAbierto.set(acoplar);
         actualizarReducida();
-    }
-
-    public boolean acoplado() {
-        return modoAcoplado;
     }
 }

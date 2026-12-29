@@ -80,7 +80,7 @@ public class CreditoPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        VBox pagina = Ui.pagina("Crédito de sucursales",
+        VBox pagina = Ui.pagina("Lo que deben",
                 "Lo que cada sucursal le debe al almacén: sube cuando recibe sus surtidos y baja cuando paga.");
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total por cobrar").principal();

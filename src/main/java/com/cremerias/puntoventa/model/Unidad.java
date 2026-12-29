@@ -5,23 +5,13 @@ import java.math.RoundingMode;
 
 public enum Unidad {
 
-    PZA("pza", 0),
-    KG("kg", 3);
+    PZA(0),
+    KG(3);
 
-    private final String abreviatura;
     private final int decimales;
 
-    Unidad(String abreviatura, int decimales) {
-        this.abreviatura = abreviatura;
+    Unidad(int decimales) {
         this.decimales = decimales;
-    }
-
-    public String abreviatura() {
-        return abreviatura;
-    }
-
-    public int decimales() {
-        return decimales;
     }
 
     public boolean esGranel() {

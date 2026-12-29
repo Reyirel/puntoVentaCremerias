@@ -541,6 +541,11 @@ public class ComisionService {
         Permisos.exigirAdministrador(quien, "eliminar reglas de comisión");
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
+            // Lo pagado debe poder enseñar de qué tickets salió: una comisión con pagos se termina, no se borra.
+            if (pagos.tieneBonos(c, r.id())) {
+                throw new IllegalStateException("«" + r.nombre() + "» ya se pagó y no se borra, para que siempre se vea de qué "
+                        + "ventas salió. Si ya no la vas a dar, edítala y en «Más opciones» ponle fecha en «Hasta».");
+            }
             String ahora = Tiempo.ahora();
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE " + tabla(r) + " SET eliminado_en = CASE WHEN activo = 0 THEN actualizado_en ELSE ? END, activo = 0,"

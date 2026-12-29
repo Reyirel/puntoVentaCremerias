@@ -367,7 +367,7 @@ public class ComisionesPagina extends Pagina {
     /** Sin preguntar: el aviso trae «Deshacer» y queda en el historial. */
     private void eliminar(ComisionService.Regla r) {
         long[] perdido = new long[1];
-        a.enFondoConDeshacer(() -> "Comisión eliminada: " + r.nombre() + quedaba(perdido[0], "Toca «Deshacer»"),
+        a.enFondoConDeshacer(() -> "Comisión eliminada: " + r.nombre() + quedaba(perdido[0]),
                 () -> {
                     perdido[0] = a.admin().comisiones().sePerderia(r);
                     return a.admin().comisiones().eliminar(r, a.usuario());
@@ -375,20 +375,15 @@ public class ComisionesPagina extends Pagina {
                 "Comisión recuperada: " + r.nombre(), () -> a.admin().comisiones().restaurar(r, a.usuario()));
     }
 
-    /** Borrarla o apagarla quita de la lista lo que ya ganaron: se dice cuánto y cómo no perderlo. */
-    private static String quedaba(long centavos, String como) {
-        return centavos <= 0 ? "" : ". Quedaban " + Dinero.formatear(centavos) + " por pagar que ya no salen. " + como
+    /** Borrarla quita de la lista lo que ya ganaron: se dice cuánto y cómo no perderlo. */
+    private static String quedaba(long centavos) {
+        return centavos <= 0 ? "" : ". Quedaban " + Dinero.formatear(centavos) + " por pagar que ya no salen. Toca «Deshacer»"
                 + " y ponle fecha en «Hasta»: así se quedan para pagarlos.";
     }
 
-    /** Guarda y, si se apagó, avisa lo que deja de salir por pagar. */
     private void guardar(Dialogo d, ComisionService.Regla antes, ComisionService.Regla regla) {
-        long[] perdido = new long[1];
-        a.guardar(d, () -> (antes == null ? "Comisión creada: " : "Comisión actualizada: ") + regla.nombre()
-                + quedaba(perdido[0], "Vuelve a encenderla"), () -> {
-            perdido[0] = antes != null && !regla.activo() ? a.admin().comisiones().sePerderia(antes) : 0;
-            return a.admin().comisiones().guardar(regla, a.usuario());
-        }, this::alMostrar);
+        a.guardar(d, () -> (antes == null ? "Comisión creada: " : "Comisión actualizada: ") + regla.nombre(),
+                () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
     }
 
     private void formulario(ComisionService.Regla r) {
@@ -463,6 +458,7 @@ public class ComisionesPagina extends Pagina {
         sucursal.setConverter(Combos.sucursal());
         sucursal.setValue(nueva || r.sucursalId() == null ? todas
                 : sucursales.stream().filter(s -> r.sucursalId().equals(s.id())).findFirst().orElse(todas));
+        // Para terminarla solo hay una forma: la fecha en «Hasta». Este interruptor sale nada más en las que ya se habían apagado.
         ToggleSwitch activa = new ToggleSwitch("Comisión activa");
         activa.setSelected(nueva || r.activo());
 
@@ -773,8 +769,9 @@ public class ComisionesPagina extends Pagina {
         d.setAlCancelar(d::cerrar);
         // Lo único que hay que escribir va primero; el nombre se pone solo.
         d.setFocoInicial(nueva ? porcentaje : nombre);
-        activa.setVisible(!nueva);
-        activa.setManaged(!nueva);
+        boolean apagada = !nueva && !r.activo();
+        activa.setVisible(apagada);
+        activa.setManaged(apagada);
         d.vigilarCambios(nombre, tipo, todoJunto, producto, medida, gramos, cantidad, importeMeta, comision, porcentaje, categoria, periodo, empleado,
                 sucursal, activa, soloFechas, valeDesde, valeHasta, presentacion, enEquipo, reparto, conTope, tope, soloLaMejor);
         a.dialogos().mostrar(d);

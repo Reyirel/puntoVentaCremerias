@@ -161,7 +161,7 @@ class DineroYMercanciaTest extends EscenarioBase {
         comision(null, "Nueva", 6000, true);
         assertEquals(0, falta(lunes, domingo), "es como haberla editado: esa semana ya está pagada");
         Thread.sleep(5);
-        admin.comisiones().eliminar(vieja, administrador);
+        borradaPorUnaVersionAnterior(vieja.id());
         assertEquals(0, falta(lunes, domingo), "borrar la que ya estaba apagada no cambia nada");
     }
 

@@ -380,10 +380,6 @@ public class BarraHerramientas extends VBox {
         resultados.setText(texto);
     }
 
-    public Label resultados() {
-        return resultados;
-    }
-
     /** Quita todos los filtros (y la búsqueda). */
     public void limpiar() {
         limpiando = true;

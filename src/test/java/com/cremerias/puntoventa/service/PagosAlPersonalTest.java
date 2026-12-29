@@ -68,10 +68,22 @@ class PagosAlPersonalTest extends EscenarioBase {
         regla(r.id(), 1000, 99900, Periodo.SEMANAL);
         assertEquals(15000, semana().getFirst().comisionCentavos());
         assertEquals(0, semana().getFirst().diferencia(), "cambiar la regla no es deberle más");
-        admin.comisiones().eliminar(laRegla(), administrador);
+        borradaPorUnaVersionAnterior(laRegla().id());
         assertEquals(1, semana().size());
         assertEquals(15000, semana().getFirst().comisionCentavos());
         assertEquals("$150.00 al vender $10.00", semana().getFirst().condicion());
+    }
+
+    @Test
+    void unaComisionYaPagadaNoSeBorraYUnaSinPagosSi() {
+        regla(null, vendido, 15000, Periodo.SEMANAL);
+        admin.comisiones().pagar(semana(), administrador);
+        var error = assertThrows(IllegalStateException.class, () -> admin.comisiones().eliminar(laRegla(), administrador));
+        assertTrue(error.getMessage().contains("«Hasta»"), error.getMessage());
+        assertEquals(1, admin.comisiones().reglas().size(), "sigue en la lista");
+        admin.comisiones().quitarPagado(semana(), administrador);
+        admin.comisiones().eliminar(laRegla(), administrador);
+        assertEquals(0, admin.comisiones().reglas().size());
     }
 
     @Test
@@ -129,7 +141,7 @@ class PagosAlPersonalTest extends EscenarioBase {
         assertEquals(antes - 50000, queda(matriz.id(), lunes, domingo));
         assertEquals(enOtra, queda(almacen.id(), lunes, domingo));
         assertEquals(0, queda(matriz.id(), domingo.plusDays(1), domingo.plusDays(7)), "se cuenta en la semana que se ganó");
-        admin.comisiones().eliminar(laRegla(), administrador);
+        borradaPorUnaVersionAnterior(laRegla().id());
         assertEquals(antes - 50000, queda(matriz.id(), lunes, domingo), "aunque borren la comisión");
         admin.comisiones().quitarPagado(semana(), administrador);
         assertEquals(antes, queda(matriz.id(), lunes, domingo));

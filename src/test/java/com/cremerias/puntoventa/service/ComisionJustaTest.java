@@ -107,7 +107,7 @@ class ComisionJustaTest extends EscenarioBase {
         for (int i = 0; i < 2; i++) {
             assertEquals(5000, admin.comisiones().calcular(mes.atDay(1), mes.atEndOfMonth().isAfter(hoy) ? hoy : mes.atEndOfMonth()).stream()
                     .filter(g -> g.nombre().equals("Mensual")).mapToLong(Ganada::comisionCentavos).sum());
-            admin.comisiones().eliminar(semanal, administrador);
+            borradaPorUnaVersionAnterior(semanal.id());
         }
     }
 

@@ -309,10 +309,6 @@ public class PreciosService {
         });
     }
 
-    public List<Escala> escalasDeProducto(String productoId) {
-        return database.con(c -> precios.escalasDeProducto(c, productoId));
-    }
-
     /** Guarda una escala de mayoreo. Devuelve el folio. */
     public String guardarEscala(DatosEscala d, Usuario quien) {
         Permisos.exigirAdministrador(quien, "cambiar precios de mayoreo");
