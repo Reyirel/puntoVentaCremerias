@@ -92,6 +92,7 @@ public class GastosPagina extends Pagina {
                 IntStream.rangeClosed(0, 11).mapToObj(i -> YearMonth.now().minusMonths(i)).toList()));
         mes.setValue(YearMonth.now());
         mes.setConverter(Combos.mes());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(mes);
         mes.setAccessibleText("Mes");
         mes.valueProperty().addListener((o, x, y) -> cargar());
         tipo = new Segmentado<Tipo>().opcion(Tipo.TODOS, "Todos").opcion(Tipo.FIJOS, "Fijos").opcion(Tipo.VARIABLES, "Variables");
@@ -111,7 +112,7 @@ public class GastosPagina extends Pagina {
         columnaSucursal = tabla.texto("Sucursal", g -> nombres.getOrDefault(g.sucursalId(), "—")).ancho(240).columna();
         tabla.textoConIcono("Categoría", g -> g.categoria().nombre(), g -> icono(g.categoria())).ancho(200);
         columnaTipo = tabla.etiqueta("Tipo", Gasto::tipo, TipoGasto::nombre,
-                t -> t == TipoGasto.FIJO ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.INFO).ancho(116).columna();
+                t -> Etiqueta.Tono.NEUTRO).ancho(116).columna();
         tabla.dinero("Monto", Gasto::montoCentavos).ancho(130).clase("columna-fuerte");
         tabla.texto("Registró", Gasto::usuario).ancho(200);
         tabla.acciones(
@@ -249,6 +250,7 @@ public class GastosPagina extends Pagina {
         ComboBox<Sucursal> donde = new ComboBox<>(FXCollections.observableArrayList(
                 sucursal.getItems().stream().filter(x -> x.id() != null && x.activo()).toList()));
         donde.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(donde);
         donde.setPromptText("Elige de cuál es");
         donde.setMaxWidth(Double.MAX_VALUE);
         donde.setValue(!preguntar ? null : donde.getItems().size() == 1 ? donde.getItems().getFirst()

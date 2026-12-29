@@ -73,7 +73,7 @@ public class DistribuidoresPagina extends Pagina {
         tabla.setClave(Personal::usuarioId);
         tabla.dosLineas("Persona", p -> p.nombre() == null ? "—" : p.nombre(),
                 p -> p.usuario() == null ? null : "Usuario: " + p.usuario()).flexible(200);
-        tabla.etiqueta("Es", Personal::rolTexto, v -> v, v -> Etiqueta.Tono.INFO).ancho(130)
+        tabla.etiqueta("Es", Personal::rolTexto, v -> v, v -> Etiqueta.Tono.NEUTRO).ancho(130)
                 .ayuda("Chofer: vende y entrega. Almacén: firma la carga y el cierre.");
         tabla.texto("Ruta", p -> nombreRuta(p.sucursalId())).flexible(150);
         tabla.etiqueta("En el teléfono", p -> p.activo() ? "Puede entrar" : "Dado de baja", v -> v,

@@ -284,7 +284,9 @@ public class MenuLateral extends VBox {
         boton.setToggleGroup(grupo);
         boton.setAccessibleText(texto);
         fila.prefWidthProperty().bind(boton.widthProperty().subtract(8));
-        Tooltip ayuda = new Tooltip(texto);
+        Tooltip ayuda = new Tooltip(QueHace.pantalla(clave, texto));
+        ayuda.setWrapText(true);
+        ayuda.setMaxWidth(320);
         boton.setOnAction(e -> accion.run());
         opciones.getChildren().add(boton);
         porClave.put(clave, new Opcion(clave, texto, grupoEnCurso, icono, boton, nombre, detalle, contador, ayuda, punto));
@@ -369,7 +371,8 @@ public class MenuLateral extends VBox {
         o.punto().setVisible(n > 0 && compacto.get());
         String accesible = o.texto() + (n > 0 ? ", " + n + " pendientes" : "");
         o.boton().setAccessibleText(accesible);
-        o.ayuda().setText(n > 0 ? o.texto() + " (" + n + ")" : o.texto());
+        String ayuda = QueHace.pantalla(clave, o.texto());
+        o.ayuda().setText(n > 0 ? ayuda.replaceFirst("(?s)^[^\\n]*", "$0 (" + n + ")") : ayuda);
         Grupo g = grupos.get(o.grupo());
         if (g != null) {
             aplicarGrupo(g);
@@ -459,7 +462,7 @@ public class MenuLateral extends VBox {
             o.contador().setVisible(hay && !c);
             o.punto().setVisible(hay && c);
             o.contador().getStyleClass().remove("neutro");
-            o.boton().setTooltip(c ? o.ayuda() : null);
+            o.boton().setTooltip(o.ayuda());
             o.detalle().setVisible(!c && !o.detalle().getText().isBlank());
             altoSegunDetalle(o);
         }

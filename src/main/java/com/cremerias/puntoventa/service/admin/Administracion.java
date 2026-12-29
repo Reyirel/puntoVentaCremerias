@@ -76,9 +76,9 @@ public class Administracion {
         this.asistencia = new AsistenciaService(database, reloj);
         this.control = new ControlService(database);
         this.sobrantesTemporada = new SobranteTemporadaService(database, reloj, dispositivoId, productos);
-        this.caducidades = new CaducidadService(database);
+        this.caducidades = new CaducidadService(database, dispositivoId);
         this.combustible = new CombustibleService(database, dispositivoId);
-        this.clavesSat = new ClaveSatService(database);
+        this.clavesSat = new ClaveSatService(database, dispositivoId);
         this.paquetes = new PaqueteService(database, dispositivoId, almacenId);
         this.listaExcel = new ListaExcelService(database, sucursales, precioEnTienda, limites);
         this.inicialExcel = new InicialExcelService(productos, inventarioInicial, caducidades, precios);

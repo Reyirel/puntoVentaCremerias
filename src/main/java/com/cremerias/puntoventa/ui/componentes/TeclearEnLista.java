@@ -2,13 +2,18 @@ package com.cremerias.puntoventa.ui.componentes;
 
 import javafx.animation.PauseTransition;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ListCell;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.util.Duration;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.List;
 
-/** En una lista larga (45 tiendas y rutas), teclear «men» salta a «La Merced de Mendoza» sin buscar a ojo. */
+/**
+ * Lista desplegable cómoda: una palomita marca la elegida y, en una larga (45 tiendas y rutas), teclear «men» salta a
+ * «La Merced de Mendoza» sin buscar a ojo.
+ */
 public final class TeclearEnLista {
 
     private static final String PUESTO = "teclearEnLista";
@@ -19,6 +24,9 @@ public final class TeclearEnLista {
     public static <T> void en(ComboBox<T> lista) {
         if (lista.isEditable() || lista.getProperties().putIfAbsent(PUESTO, Boolean.TRUE) != null) {
             return;
+        }
+        if (lista.getCellFactory() == null) {
+            lista.setCellFactory(l -> new Opcion<>(lista));
         }
         StringBuilder escrito = new StringBuilder();
         PauseTransition olvidar = new PauseTransition(Duration.seconds(1.2));
@@ -49,6 +57,26 @@ public final class TeclearEnLista {
                 escrito.setLength(0);
             }
         });
+    }
+
+    /** Un renglón de la lista: el hueco de la palomita se guarda siempre para que los textos queden parejos. */
+    private static final class Opcion<T> extends ListCell<T> {
+        private final ComboBox<T> lista;
+        private final FontIcon palomita = new FontIcon("mdi2c-check");
+
+        Opcion(ComboBox<T> lista) {
+            this.lista = lista;
+            getStyleClass().add("opcion-lista");
+            palomita.visibleProperty().bind(selectedProperty());
+        }
+
+        @Override
+        protected void updateItem(T valor, boolean vacio) {
+            super.updateItem(valor, vacio);
+            setText(vacio ? null : lista.getConverter() == null ? String.valueOf(valor)
+                    : lista.getConverter().toString(valor));
+            setGraphic(vacio ? null : palomita);
+        }
     }
 
     /** La primera con una palabra que empiece así; si no hay, la primera que lo tenga en medio; -1 si ninguna. */

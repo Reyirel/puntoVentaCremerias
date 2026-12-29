@@ -43,7 +43,7 @@ public class App extends Application {
     }
 
     private void iniciar(Stage stage) {
-        // Mientras la caja prepara su base (migraciones, respaldo), se ve el splash con su animación.
+        // Mientras la caja prepara su base (migraciones, respaldo), se ve el splash.
         Splash splash = new Splash();
         splash.mostrar();
         Thread hilo = new Thread(() -> {
@@ -51,13 +51,12 @@ public class App extends Application {
                 AppContext listo = AppContext.iniciar();
                 Platform.runLater(() -> {
                     contexto = listo;
-                    splash.setEstado("Listo");
                     splash.cerrar(() -> abrir(stage));
                 });
             } catch (Throwable e) {
                 // También errores graves (una librería que no carga): nunca dejar el splash a la vista sin salida.
                 log.error("No se pudo iniciar la aplicación", e);
-                Platform.runLater(() -> splash.cerrar(() -> fallo(stage, e)));
+                Platform.runLater(() -> splash.quitar(() -> fallo(stage, e)));
             }
         }, "inicio");
         // No es de fondo: si se cierra la app, primero termina de preparar la base (respaldo incluido).
@@ -79,6 +78,10 @@ public class App extends Application {
         navegador.mostrarLogin();
         stage.centerOnScreen();
         stage.show();
+        if (PrepararArranque.pedido()) {
+            PrepararArranque.correr(navegador, contexto);
+            return;
+        }
         if (respaldoPuesto == null) {
             respaldoPuesto = AppContext.respaldoTerminado();
         }

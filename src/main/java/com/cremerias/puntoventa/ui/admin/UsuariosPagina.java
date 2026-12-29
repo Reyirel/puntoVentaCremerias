@@ -104,7 +104,7 @@ public class UsuariosPagina extends Pagina {
         tabla.textoLargo("Sucursal", UsuarioService.Fila::sucursal).flexible(200);
         var columnaHorario = tabla.etiqueta("Horario", f -> f.usuario().rol() == Rol.ADMINISTRADOR ? 2 : f.tieneHorario() ? 0 : 1,
                 v -> v == 0 ? "Con horario" : v == 1 ? "A cualquier hora" : "Siempre (admin.)",
-                v -> v == 0 ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(150);
+                v -> Etiqueta.Tono.NEUTRO).ancho(150);
         var columnaEstado = tabla.etiqueta("Estado", UsuariosPagina::estado, e -> e.texto, e -> e.tono).ancho(136);
         var columnaAcciones = tabla.acciones(
                 Accion.<UsuarioService.Fila>boton("mdi2p-pencil-outline", "Editar", f -> formulario(f.usuario())),

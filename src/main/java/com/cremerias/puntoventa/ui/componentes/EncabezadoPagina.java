@@ -6,7 +6,6 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 /**
@@ -33,23 +32,6 @@ public class EncabezadoPagina extends HBox {
         textos.setMinWidth(0);
         textos.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(textos, Priority.ALWAYS);
-        // El ícono de la sección (el mismo del menú) en un cuadro naranja: cada pantalla se reconoce de un vistazo.
-        StackPane icono = new StackPane();
-        icono.getStyleClass().add("pagina-icono");
-        icono.managedProperty().bind(icono.visibleProperty());
-        var iconoActual = MenuLateral.iconoActualProperty();
-        Runnable pintarIcono = () -> {
-            String literal = iconoActual.get();
-            icono.setVisible(literal != null && !literal.isBlank());
-            if (icono.isVisible()) {
-                icono.getChildren().setAll(new org.kordamp.ikonli.javafx.FontIcon(literal));
-            }
-        };
-        javafx.beans.value.ChangeListener<String> alCambiarIcono = (o, x, y) -> pintarIcono.run();
-        iconoActual.addListener(new javafx.beans.value.WeakChangeListener<>(alCambiarIcono));
-        icono.getProperties().put("alCambiarIcono", alCambiarIcono);
-        pintarIcono.run();
-        getChildren().add(icono);
         setSpacing(Math.max(getSpacing(), 12));
         acciones.setAlignment(Pos.CENTER_RIGHT);
         acciones.setMinWidth(Region.USE_PREF_SIZE);
@@ -57,7 +39,7 @@ public class EncabezadoPagina extends HBox {
         // «¿Cómo se usa?»: abre la guía de la pantalla.
         if (com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.disponible()) {
             javafx.scene.control.Button ayuda = new javafx.scene.control.Button("¿Cómo se usa?",
-                    new org.kordamp.ikonli.javafx.FontIcon("mdi2h-help-circle-outline"));
+                    new org.kordamp.ikonli.javafx.FontIcon("mdi2b-book-open-variant"));
             ayuda.getStyleClass().addAll("flat", "boton-ayuda-pantalla");
             ayuda.setMinWidth(Region.USE_PREF_SIZE);
             ayuda.setFocusTraversable(false);

@@ -457,10 +457,10 @@ public class InicioController {
         MenuItem tutorial = new MenuItem("Ver tutorial", new FontIcon("mdi2s-school-outline"));
         tutorial.setOnAction(e -> mostrarTutorial(sesion, rol));
 
-        MenuItem guias = new MenuItem("Guías: ¿qué quieres hacer?", new FontIcon("mdi2m-map-marker-question-outline"));
+        MenuItem guias = new MenuItem("Guías: ¿qué quieres hacer?", new FontIcon("mdi2m-map-marker-path"));
         guias.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.elegirTarea());
 
-        MenuItem guia = new MenuItem("Cómo se usa esta pantalla", new FontIcon("mdi2h-help-circle-outline"));
+        MenuItem guia = new MenuItem("Cómo se usa esta pantalla", new FontIcon("mdi2b-book-open-variant"));
         guia.setOnAction(e -> com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.mostrarActual());
 
         MenuItem novedades = new MenuItem("Qué hay de nuevo", new FontIcon("mdi2s-star-four-points-outline"));

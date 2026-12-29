@@ -819,7 +819,7 @@ public final class GuiasPantallas {
                     List.of(
                             p("mdi2s-swap-horizontal", "«Mandar…»",
                                     "Abre el envío ya llenado: de qué tienda sale, a cuál llega y cuánto. Revísalo y pulsa «Mandar»."),
-                            p("mdi2h-help-circle-outline", "«Ninguna lo necesita»",
+                            p("mdi2s-storefront-outline", "«Ninguna lo necesita»",
                                     "Todas tienen suficiente. Baja su precio o espera antes de volver a comprar."),
                             p("mdi2c-calendar-plus", "«Vender unos días más»",
                                     "La tienda lo puede volver a vender hasta el día que digas. Si está abajo de su mínimo, lo puede volver a pedir. «Dar de baja» cuenta como pérdida y baja tu ganancia."),
@@ -834,7 +834,7 @@ public final class GuiasPantallas {
                     List.of(
                             p("mdi2c-calendar-week", "Revísalo cada semana",
                                     "Empieza en los últimos 7 días. Puedes cambiar las fechas y pasarlo a Excel."),
-                            p("mdi2a-account-question-outline", "«Sin anotar»",
+                            p("mdi2a-account-outline", "«Sin anotar»",
                                     "Al surtir, escribe quién lo preparó y quién lo lleva. Sin eso no se sabe con quién se repite."),
                             p("mdi2g-gavel", "«Falta aclarar»",
                                     "Se resuelve en «Lo que se mandó», con el botón «Lo que no llegó bien».")))),
@@ -912,18 +912,22 @@ public final class GuiasPantallas {
                             p("mdi2c-cash-plus", "Ganancia",
                                     "Lo cobrado menos lo que costó. En rojo, ese mayoreo te hace perder: revisa su precio en "
                                             + "«Ganancias y promociones»."),
-                            p("mdi2h-help-circle-outline", "«Sin costo»",
+                            p("mdi2c-currency-usd-off", "«Sin costo»",
                                     "Parte de esa mercancía entró sin costo. Captúralo en tus compras.")))),
 
             Map.entry("historial", new Guia("Historial",
-                    "Aquí queda todo lo que se hace en el sistema: quién lo hizo, cuándo y desde qué "
-                            + "sucursal. Sirve para aclarar dudas.",
+                    "Aquí queda todo lo que pasa: ventas, mercancía, precios, quién entró y quién salió. Dice "
+                            + "quién fue, cuándo y desde dónde. Sirve para aclarar dudas.",
                     List.of(e("mdi2g-gesture-tap", "Alguien hace algo"),
                             e("mdi2h-history", "Queda anotado"),
                             e("mdi2m-magnify", "Aquí lo buscas")),
                     List.of(
                             p("mdi2m-magnify", "Busca",
-                                    "Escribe un folio, un usuario o una palabra para encontrar la acción."),
+                                    "Escribe el nombre de una persona, un folio o un producto."),
+                            p("mdi2t-tab", "Elige de qué",
+                                    "Las pestañas de arriba separan ventas, mercancía, precios, personas y pagos."),
+                            p("mdi2g-gesture-tap", "Toca un renglón",
+                                    "Ves qué productos llevaba, desde qué computadora se hizo y, si fue un cambio, qué decía antes."),
                             p("mdi2c-calendar-range", "Filtra por fecha",
                                     "Usa el botón de fechas para ver solo un día o una semana."),
                             p("mdi2l-lock-outline", "No se puede borrar",

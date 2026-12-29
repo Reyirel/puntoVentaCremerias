@@ -54,6 +54,7 @@ final class DialogoListaExcel {
         }
         tienda.setItems(FXCollections.observableArrayList(opciones));
         tienda.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(tienda);
         tienda.setAccessibleText("Sucursal de la lista");
         tienda.setPrefWidth(270);
         tienda.setValue(opciones.stream().filter(s -> preferida != null && s.id() != null && s.id().equals(preferida.id()))

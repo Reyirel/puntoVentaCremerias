@@ -187,6 +187,7 @@ final class LimitesVista {
         barra = new BarraHerramientas();
         sucursal = new ComboBox<>();
         sucursal.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setPromptText("Elige la sucursal");
         sucursal.setAccessibleText("Sucursal");
         barra.agregar(sucursal);
@@ -408,6 +409,7 @@ final class LimitesVista {
         d.setPrefWidth(480);
         ComboBox<Sucursal> origen = new ComboBox<>(FXCollections.observableArrayList(otras));
         origen.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(origen);
         origen.setMaxWidth(Double.MAX_VALUE);
         origen.setValue(otras.getFirst());
         d.setContenido(Formulario.campo("Copiar los de", origen));

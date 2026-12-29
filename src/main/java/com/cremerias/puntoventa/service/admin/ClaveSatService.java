@@ -16,7 +16,10 @@ public class ClaveSatService {
 
     private final Database database;
 
-    ClaveSatService(Database database) {
+    private final String dispositivoId;
+
+    ClaveSatService(Database database, String dispositivoId) {
+        this.dispositivoId = dispositivoId;
         this.database = database;
     }
 
@@ -41,8 +44,20 @@ public class ClaveSatService {
         String clave = validar(escrita);
         database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
-            if (!java.util.Objects.equals(clave, buscar(c, productoId).orElse(null))) {
+            String antes = buscar(c, productoId).orElse(null);
+            if (!java.util.Objects.equals(clave, antes)) {
                 poner(c, productoId, clave, quien.id());
+                String nombre;
+                try (PreparedStatement ps = c.prepareStatement("SELECT nombre FROM productos WHERE id = ?")) {
+                    ps.setString(1, productoId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        nombre = rs.next() ? rs.getString(1) : "Producto";
+                    }
+                }
+                new com.cremerias.puntoventa.repository.BitacoraRepository().registrar(c,
+                        com.cremerias.puntoventa.model.AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", productoId,
+                        nombre + (clave == null ? ": se le quitó la clave del SAT" : ": clave del SAT " + clave)
+                                + (antes == null ? "" : " (antes " + antes + ")"));
             }
             return null;
         });

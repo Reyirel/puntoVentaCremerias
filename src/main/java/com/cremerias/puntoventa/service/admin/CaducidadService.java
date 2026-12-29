@@ -37,7 +37,12 @@ public class CaducidadService {
     private final Database database;
     private final CaducidadRepository caducidades = new CaducidadRepository();
 
-    CaducidadService(Database database) {
+    private final String dispositivoId;
+    private final com.cremerias.puntoventa.repository.BitacoraRepository bitacora =
+            new com.cremerias.puntoventa.repository.BitacoraRepository();
+
+    CaducidadService(Database database, String dispositivoId) {
+        this.dispositivoId = dispositivoId;
         this.database = database;
     }
 
@@ -85,6 +90,9 @@ public class CaducidadService {
         database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
             caducidades.pedirSiempre(c, productoId, pedir, quien.id());
+            bitacora.registrar(c, com.cremerias.puntoventa.model.AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos",
+                    productoId, dato(c, "SELECT nombre FROM productos WHERE id = ?", productoId)
+                            + (pedir ? ": ahora siempre pide fecha de caducidad" : ": ya no pide fecha de caducidad"));
             return null;
         });
     }
@@ -106,8 +114,28 @@ public class CaducidadService {
                     }
                 }
             }
+            String antes = dato(c, "SELECT caduca_el FROM caducidades_lote WHERE id = ?", loteId);
             caducidades.poner(c, loteId, caduca, quien.id());
+            if (!java.util.Objects.equals(antes, caduca == null ? null : caduca.toString())) {
+                bitacora.registrar(c, com.cremerias.puntoventa.model.AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId,
+                        "productos", dato(c, "SELECT producto_id FROM lotes WHERE id = ?", loteId),
+                        dato(c, "SELECT p.nombre || ' en ' || s.nombre FROM lotes l JOIN productos p ON p.id = l.producto_id"
+                                + " JOIN sucursales s ON s.id = l.sucursal_id WHERE l.id = ?", loteId)
+                                + (caduca == null ? ": se le quitó la fecha de caducidad" : ": caduca el " + FECHA.format(caduca))
+                                + (antes == null ? "" : " (antes " + FECHA.format(LocalDate.parse(antes)) + ")"));
+            }
             return null;
         });
+    }
+
+    private static final java.time.format.DateTimeFormatter FECHA = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private static String dato(java.sql.Connection c, String sql, String id) throws java.sql.SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
     }
 }

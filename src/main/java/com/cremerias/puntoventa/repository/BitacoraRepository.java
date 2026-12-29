@@ -59,6 +59,11 @@ public class BitacoraRepository {
         return folio;
     }
 
+    /** Con o sin acento da igual: la vocal puede ser cualquiera de las dos. */
+    static String patron(String palabra) {
+        return "%" + (palabra.length() < 4 ? palabra : palabra.replaceAll("(?iu)[aeiouáéíóúü]", "_")) + "%";
+    }
+
     private static boolean conocida(String accion) {
         for (AccionBitacora a : AccionBitacora.values()) {
             if (a.name().equals(accion)) {
@@ -85,8 +90,7 @@ public class BitacoraRepository {
         // Las palabras en cualquier orden, cada una en cualquiera de los datos.
         for (String palabra : texto == null || texto.isBlank() ? new String[0] : texto.strip().split("\\s+")) {
             sql.append(" AND (b.folio LIKE ? OR b.descripcion LIKE ? OR b.entidad_id LIKE ? OR u.nombre_completo LIKE ?)");
-            // Con o sin acento da igual: la vocal puede ser cualquiera de las dos.
-            String patron = "%" + (palabra.length() < 4 ? palabra : palabra.replaceAll("(?iu)[aeiouáéíóúü]", "_")) + "%";
+            String patron = patron(palabra);
             for (int i = 0; i < 4; i++) {
                 parametros.add(patron);
             }

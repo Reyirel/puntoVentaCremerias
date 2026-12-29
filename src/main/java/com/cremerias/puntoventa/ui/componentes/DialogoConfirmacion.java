@@ -12,7 +12,7 @@ public final class DialogoConfirmacion {
     public static void mostrar(Dialogos dialogos, String titulo, String mensaje, String textoConfirmar,
                                boolean peligroso, Runnable alConfirmar) {
         Dialogo d = new Dialogo(titulo, null,
-                peligroso ? "mdi2a-alert-outline" : "mdi2h-help-circle-outline",
+                peligroso ? "mdi2a-alert-outline" : "mdi2i-information-outline",
                 peligroso ? Dialogo.Tono.PELIGRO : Dialogo.Tono.ACENTO);
         Label texto = new Label(mensaje);
         texto.setWrapText(true);

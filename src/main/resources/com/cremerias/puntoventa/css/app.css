@@ -6,7 +6,7 @@
 
    Escalas del sistema (ver también ui/componentes/Diseno.java):
      Espacio ....... 4 · 8 · 12 · 16 · 24 · 32
-     Radios ........ 4 etiquetas · 6 controles · 10 paneles · 12 diálogos
+     Radios ........ 12 etiquetas · 6 controles · 8 paneles · 12 diálogos
      Controles ..... 36 px (40 px en acciones principales de diálogo)
      Filas ......... 44 compacta · 48 normal · 56 amplia
      Texto ......... 12 / 13 secundario · 14 base · 15–18 títulos · 24 página
@@ -277,10 +277,14 @@
 }
 
 .combo-box-base > .arrow-button {
-    -fx-padding: 0 12 0 8;
+    -fx-padding: 0 10 0 4;
 }
 
-.combo-box-base > .arrow-button > .arrow {
+/* Flecha fina, igual en las listas y en los botones que abren un menú. */
+.combo-box-base > .arrow-button > .arrow,
+.menu-button > .arrow-button > .arrow {
+    -fx-shape: "M1 0 L5 4 L9 0 L10 1 L5 6 L0 1 Z";
+    -fx-padding: 3 5 3 5;
     -fx-background-color: -texto-secundario;
 }
 
@@ -294,9 +298,11 @@
 .date-picker-popup {
     -fx-background-color: -borde, -superficie;
     -fx-background-insets: 0, 1;
-    -fx-background-radius: 6, 5;
+    -fx-background-radius: 10, 9;
     -fx-effect: dropshadow(gaussian, -sombra-fuerte, 18, 0, 0, 6);
 }
+
+.combo-box-popup > .list-view { -fx-padding: 5; }
 
 .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
     -fx-padding: 8 12 8 12;
@@ -313,6 +319,21 @@
     -fx-background-color: -acento-suave;
     -fx-text-fill: -texto;
 }
+
+/* La elegida se reconoce por su palomita; el fondo queda para el renglón donde está el cursor. */
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .opcion-lista {
+    -fx-background-radius: 6;
+    -fx-graphic-text-gap: 8;
+    -fx-padding: 8 16 8 8;
+}
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .opcion-lista:filled:selected {
+    -fx-background-color: transparent;
+    -fx-font-family: "Inter Medium";
+}
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .opcion-lista:filled:hover {
+    -fx-background-color: -superficie-hover;
+}
+.opcion-lista .ikonli-font-icon { -fx-icon-size: 16px; -fx-icon-color: -acento-texto; }
 
 /* Buscador de productos sin coincidencias: lo dice en la misma lista. */
 .combo-box-popup > .list-view > .placeholder > .campo-ayuda {
@@ -770,9 +791,8 @@
 
 /* ---------- Navegación lateral grafito ---------- */
 .nav-lateral {
-    -fx-background-color: -nav;
-    -fx-background-radius: 0 18 18 0;
-    -fx-effect: dropshadow(gaussian, -nav-sombra, 22, 0, 5, 0);
+    -fx-background-color: -borde, -nav;
+    -fx-background-insets: 0, 0 1 0 0;
     -fx-min-width: 244;
     -fx-pref-width: 244;
     -fx-max-width: 244;
@@ -1001,28 +1021,8 @@
 .encabezado-pagina {
     -fx-spacing: 16;
     -fx-alignment: center-left;
-    -fx-background-color: -superficie;
-    -fx-background-radius: 14;
-    -fx-border-color: -borde-sutil;
-    -fx-border-radius: 14;
-    -fx-padding: 11 18 11 16;
-    -fx-effect: dropshadow(gaussian, -sombra, 10, 0, 0, 2);
-}
-
-/* Ícono de la pantalla en su cuadro naranja suave, a la izquierda del título: acompaña, no compite con el botón. */
-.pagina-icono {
-    -fx-background-color: -acento-suave;
-    -fx-background-radius: 12;
-    -fx-min-width: 42;
-    -fx-min-height: 42;
-    -fx-max-width: 42;
-    -fx-max-height: 42;
-    -fx-alignment: center;
-}
-
-.pagina-icono .ikonli-font-icon {
-    -fx-icon-color: -acento-texto;
-    -fx-icon-size: 22px;
+    -fx-background-color: transparent;
+    -fx-padding: 0;
 }
 
 .pagina-titulo {
@@ -1058,10 +1058,9 @@
 /* Panel blanco genérico */
 .panel {
     -fx-background-color: -superficie;
-    -fx-background-radius: 14;
-    -fx-border-color: -borde-sutil;
-    -fx-border-radius: 14;
-    -fx-effect: dropshadow(gaussian, -sombra, 14, 0, 0, 3);
+    -fx-background-radius: 8;
+    -fx-border-color: -borde;
+    -fx-border-radius: 8;
 }
 
 .panel-encabezado {
@@ -1086,45 +1085,57 @@
     -fx-spacing: 12;
 }
 
+/* Historial: el icono dice de qué fue; rojo solo si se canceló, se quitó o no dejó entrar. */
+.suceso { -fx-spacing: 10; -fx-alignment: center-left; }
+.suceso > .ikonli-font-icon { -fx-icon-size: 18px; -fx-icon-color: -texto-secundario; }
+.suceso.peligro > .ikonli-font-icon { -fx-icon-color: -peligro; }
+.suceso.peligro .celda-principal { -fx-text-fill: -peligro; }
+
+/* Productos que hay que contar: una sola tarjeta con un renglón por producto. */
+.por-contar { -fx-padding: 0 0 6 0; }
+.por-contar-icono { -fx-icon-size: 22px; -fx-icon-color: -aviso; }
+.por-contar-producto { -fx-font-family: "Inter Medium"; -fx-font-size: 14px; -fx-text-fill: -texto; }
+.por-contar-renglon {
+    -fx-alignment: center-left;
+    -fx-padding: 8 16 8 16;
+    -fx-border-color: -borde-sutil transparent transparent transparent;
+}
+
 /* ---------- Resumen de métricas ---------- */
-/* Cada número en su propia tarjeta blanca, redondeada y con sombra suave. */
+/* Una sola franja sobre la ventana, separada con rayas: los números se leen de corrido, sin cajas. */
 .resumen-metricas {
     -fx-background-color: transparent;
-    -fx-spacing: 7;
+    -fx-spacing: 16;
     -fx-padding: 0;
 }
 
 .metrica {
-    -fx-background-color: -superficie;
-    -fx-background-radius: 14;
-    -fx-border-color: -borde-sutil;
-    -fx-border-radius: 14;
-    -fx-effect: dropshadow(gaussian, -sombra, 14, 0, 0, 3);
-    -fx-padding: 9 16 10 16;
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6;
+    -fx-padding: 4 0 5 0;
     -fx-spacing: 1;
     -fx-alignment: center-left;
 }
 
 .metrica-separador {
-    -fx-min-width: 0;
-    -fx-max-width: 0;
-    -fx-opacity: 0;
+    -fx-background-color: -borde-fuerte;
+    -fx-background-insets: 6 0 6 0;
+    -fx-min-width: 1;
+    -fx-max-width: 1;
 }
 
 .metrica-accion {
     -fx-cursor: hand;
-    -fx-background-radius: 8;
 }
 
 .metrica-accion:hover {
-    -fx-background-color: -superficie;
-    -fx-border-color: -acento-borde;
-    -fx-effect: dropshadow(gaussian, -sombra-fuerte, 18, 0, 0, 5);
+    -fx-background-color: -superficie-presionada;
 }
 
 .metrica-accion:focused {
     -fx-border-color: -acento;
-    -fx-border-radius: 14;
     -fx-border-width: 2;
 }
 
@@ -1166,10 +1177,9 @@
 /* ---------- Panel de tabla: barra de herramientas + tabla ---------- */
 .panel-tabla {
     -fx-background-color: -superficie;
-    -fx-background-radius: 14;
-    -fx-border-color: -borde-sutil;
-    -fx-border-radius: 14;
-    -fx-effect: dropshadow(gaussian, -sombra, 14, 0, 0, 3);
+    -fx-background-radius: 8;
+    -fx-border-color: -borde;
+    -fx-border-radius: 8;
 }
 
 .barra-herramientas {
@@ -1299,9 +1309,8 @@
 
 /* Encabezado de tabla tranquilo, con su raya abajo: el naranja se guarda para lo que se toca o lo que urge. */
 .tabla-datos > .column-header-background {
-    -fx-background-color: -borde-fuerte, -superficie-presionada;
+    -fx-background-color: -borde-fuerte, -superficie-sutil;
     -fx-background-insets: 0, 0 0 1 0;
-    -fx-background-radius: 6 6 0 0;
 }
 
 .tabla-datos > .column-header-background .column-header,
@@ -1312,9 +1321,9 @@
 }
 
 .tabla-datos .column-header .label {
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Inter Medium";
     -fx-font-size: 13px;
-    -fx-text-fill: -texto;
+    -fx-text-fill: -texto-secundario;
     -fx-padding: 0 12 0 12;
     -fx-alignment: center-left;
 }
@@ -1345,11 +1354,6 @@
     -fx-background-insets: 0, 0 0 1 0;
     -fx-padding: 0;
     -fx-text-fill: -texto;
-}
-
-/* Renglones alternados: la vista no se brinca de uno a otro en las tablas anchas. */
-.tabla-datos .table-row-cell:filled:odd {
-    -fx-background-color: -borde-sutil, -superficie-sutil;
 }
 
 .tabla-datos .table-row-cell:empty {
@@ -1532,44 +1536,43 @@
 
 /* ---------- Etiquetas de estado ---------- */
 .etiqueta {
-    -fx-background-radius: 4;
-    -fx-padding: 2 8 2 7;
+    -fx-background-radius: 12;
+    -fx-padding: 2 10 2 10;
     -fx-font-family: "Inter Medium";
     -fx-font-size: 13px;
-    -fx-graphic-text-gap: 6;
-    -fx-min-height: 22;
+    -fx-graphic-text-gap: 5;
+    -fx-min-height: 24;
     -fx-background-color: -neutro-suave;
     -fx-text-fill: -neutro;
 }
 
-.etiqueta .punto-etiqueta {
-    -fx-fill: -neutro;
-}
-
 .etiqueta .ikonli-font-icon {
-    -fx-icon-size: 13px;
+    -fx-icon-size: 15px;
     -fx-icon-color: -neutro;
 }
 
 .etiqueta.exito { -fx-background-color: -exito-suave; -fx-text-fill: -exito; }
-.etiqueta.exito .punto-etiqueta { -fx-fill: -exito; }
 .etiqueta.exito .ikonli-font-icon { -fx-icon-color: -exito; }
 
 .etiqueta.aviso { -fx-background-color: -aviso-suave; -fx-text-fill: -aviso; }
-.etiqueta.aviso .punto-etiqueta { -fx-fill: -aviso; }
 .etiqueta.aviso .ikonli-font-icon { -fx-icon-color: -aviso; }
 
 .etiqueta.peligro { -fx-background-color: -peligro-suave; -fx-text-fill: -peligro; }
-.etiqueta.peligro .punto-etiqueta { -fx-fill: -peligro; }
 .etiqueta.peligro .ikonli-font-icon { -fx-icon-color: -peligro; }
 
 .etiqueta.info { -fx-background-color: -info-suave; -fx-text-fill: -info; }
-.etiqueta.info .punto-etiqueta { -fx-fill: -info; }
 .etiqueta.info .ikonli-font-icon { -fx-icon-color: -info; }
 
 .etiqueta.acento { -fx-background-color: -acento-suave; -fx-text-fill: -acento-texto; }
-.etiqueta.acento .punto-etiqueta { -fx-fill: -acento-texto; }
 .etiqueta.acento .ikonli-font-icon { -fx-icon-color: -acento-texto; }
+
+/* En las listas solo lleva cuadro lo que falta o necesita atención: lo normal y lo ya hecho se leen sin él. */
+.table-cell .etiqueta.de-estado.neutro,
+.table-cell .etiqueta.de-estado.exito {
+    -fx-background-color: transparent;
+    -fx-padding: 2 0 2 0;
+}
+.table-cell .etiqueta.de-estado.neutro { -fx-text-fill: -texto-secundario; }
 
 .etiqueta.tachado {
     -fx-strikethrough: true;
@@ -2665,59 +2668,32 @@
     -fx-background-color: -superficie;
 }
 
+/* La misma marca que el arranque: naranja liso, el queso y el nombre. */
 .login-marca {
-    /* El mismo naranja del saludo de Inicio: se reconoce el sistema desde la entrada. */
-    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, -acento, #7A3505);
-    -fx-padding: 48 56 48 56;
-}
-
-.login-marca .decoracion {
-    -fx-fill: transparent;
-    -fx-stroke: rgba(255, 255, 255, 0.12);
-    -fx-stroke-width: 1;
-}
-
-.login-marca .decoracion-suave {
-    -fx-fill: rgba(255, 255, 255, 0.06);
+    -fx-background-color: -acento;
+    -fx-padding: 48;
 }
 
 .marca-logo {
-    -fx-background-color: rgba(255, 255, 255, 0.18);
-    -fx-background-radius: 16;
-    -fx-padding: 14;
-}
-
-.marca-logo .ikonli-font-icon {
     -fx-icon-color: white;
-    -fx-icon-size: 34px;
+    -fx-icon-size: 88px;
 }
 
 .marca-titulo {
     -fx-text-fill: white;
     -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 40px;
+    -fx-font-size: 38px;
+    -fx-padding: 14 0 0 0;
 }
 
 .marca-subtitulo {
-    -fx-text-fill: rgba(255, 255, 255, 0.85);
+    -fx-text-fill: white;
     -fx-font-size: 18px;
 }
 
 .marca-saludo {
     -fx-text-fill: white;
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 26px;
-}
-
-.marca-fecha {
-    -fx-text-fill: rgba(255, 255, 255, 0.92);
-    -fx-font-size: 16px;
-}
-
-.marca-lema {
-    -fx-text-fill: rgba(255, 255, 255, 0.92);
     -fx-font-size: 15px;
-    -fx-line-spacing: 3px;
 }
 
 .login-panel {
@@ -3375,9 +3351,9 @@ HBox:con-pendientes .accion-texto {
 .aviso-ofertar {
     -fx-background-color: -superficie;
     -fx-background-radius: 10;
-    -fx-border-color: -aviso-borde;
+    -fx-border-color: -borde;
     -fx-border-radius: 10;
-    -fx-border-width: 1.5;
+    -fx-border-width: 1;
     -fx-padding: 12 14 12 14;
     -fx-alignment: center-left;
     -fx-cursor: hand;
@@ -3392,17 +3368,13 @@ HBox:con-pendientes .accion-texto {
 /* Recién llegaron productos para ofertar: se resalta unos segundos en lugar de un aviso que tape «Cobrar». */
 .aviso-ofertar.recien {
     -fx-background-color: -aviso-suave;
-    -fx-border-color: -aviso;
-    -fx-border-width: 2.5;
-    -fx-effect: dropshadow(gaussian, -aviso, 10, 0.2, 0, 0);
+    -fx-border-color: -aviso-borde;
 }
 
 .aviso-ofertar-icono {
-    -fx-background-color: -aviso-suave;
-    -fx-background-radius: 8;
-    -fx-min-width: 36;
+    -fx-min-width: 28;
     -fx-min-height: 36;
-    -fx-max-width: 36;
+    -fx-max-width: 28;
     -fx-max-height: 36;
 }
 
@@ -4144,35 +4116,18 @@ HBox:con-pendientes .accion-texto {
    Splash de entrada (mientras la caja prepara su base)
    =================================================================== */
 .splash {
-    -fx-background-color: -superficie;
-    -fx-background-radius: 18;
-    -fx-border-color: -borde-sutil;
-    -fx-border-radius: 18;
-    -fx-padding: 34 40 30 40;
+    -fx-background-color: -acento;
+    -fx-background-radius: 20;
+    -fx-padding: 48 40 34 40;
     -fx-effect: dropshadow(gaussian, rgba(17, 24, 39, 0.22), 28, 0.15, 0, 8);
 }
 .splash-raiz { -fx-padding: 30; }
-.splash-logo {
-    -fx-background-color: -acento;
-    -fx-background-radius: 20;
-    -fx-min-width: 84; -fx-min-height: 84; -fx-max-width: 84; -fx-max-height: 84;
-    -fx-alignment: center;
-}
-.splash-logo-icono { -fx-icon-color: #FFFFFF; }
-.splash-nombre { -fx-font-family: "Inter SemiBold"; -fx-font-size: 28px; -fx-text-fill: -texto; }
-.splash-lema { -fx-font-size: 14px; -fx-text-fill: -texto-secundario; }
-.splash-categoria {
-    -fx-background-color: -superficie-sutil;
-    -fx-background-radius: 10;
-    -fx-min-width: 36; -fx-min-height: 36; -fx-max-width: 36; -fx-max-height: 36;
-    -fx-alignment: center;
-}
-.splash-categoria-icono { -fx-icon-color: -texto-tenue; }
-.splash-categoria:activa { -fx-background-color: -acento-suave; }
-.splash-categoria:activa .splash-categoria-icono { -fx-icon-color: -acento-texto; }
-.splash-barra { -fx-background-color: -superficie-sutil; -fx-background-radius: 3; }
-.splash-barra-relleno { -fx-background-color: -acento; -fx-background-radius: 3; }
-.splash-estado { -fx-font-size: 13px; -fx-text-fill: -texto-secundario; }
+.splash-logo { -fx-icon-color: #FFFFFF; }
+.splash-nombre { -fx-font-family: "Inter SemiBold"; -fx-font-size: 30px; -fx-text-fill: #FFFFFF; }
+.splash-lema { -fx-font-size: 15px; -fx-text-fill: #FFFFFF; }
+.splash-barra { -fx-background-color: rgba(255, 255, 255, 0.28); }
+.splash-barra-relleno { -fx-background-color: #FFFFFF; }
+.splash-estado { -fx-font-size: 13px; -fx-text-fill: #FFFFFF; }
 
 .texto-peligro {
     -fx-text-fill: -peligro;
@@ -4204,11 +4159,11 @@ HBox:con-pendientes .accion-texto {
 
 
 .boton-ayuda-pantalla {
-    -fx-text-fill: -acento-texto;
+    -fx-text-fill: -texto-secundario;
 }
 
 .boton-ayuda-pantalla .ikonli-font-icon {
-    -fx-icon-color: -acento-texto;
+    -fx-icon-color: -texto-secundario;
 }
 
 /* ── Recorrido guiado sobre la pantalla real ───────────────────────────── */
@@ -4426,11 +4381,8 @@ HBox:con-pendientes .accion-texto {
 
 /* «¿Primera vez aquí? Mira cómo se usa»: se ofrece en lugar de abrirse sola. */
 .boton-ayuda-pantalla.nueva {
-    -fx-background-color: transparent;
-    -fx-background-radius: 999;
-    -fx-border-color: -acento-borde;
-    -fx-border-radius: 999;
-    -fx-padding: 6 14 6 12;
+    -fx-text-fill: -acento-texto;
+    -fx-underline: true;
 }
 
 /* La acción principal de cada fila lleva su nombre escrito. */
@@ -4621,9 +4573,8 @@ HBox:con-pendientes .accion-texto {
 
 /* «Ventas del turno» en la caja: el mismo encabezado que el resto de las tablas. */
 .tabla-ventas > .column-header-background {
-    -fx-background-color: -borde-fuerte, -superficie-presionada;
+    -fx-background-color: -borde-fuerte, -superficie-sutil;
     -fx-background-insets: 0, 0 0 1 0;
-    -fx-background-radius: 6 6 0 0;
 }
 
 .tabla-ventas > .column-header-background .column-header,

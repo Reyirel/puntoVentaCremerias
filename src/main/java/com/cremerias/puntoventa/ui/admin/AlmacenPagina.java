@@ -384,6 +384,7 @@ public class AlmacenPagina extends Pagina {
         List<Sucursal> ubicaciones = a.admin().sucursales().ubicaciones();
         ComboBox<Sucursal> ubicacion = new ComboBox<>(FXCollections.observableArrayList(ubicaciones));
         ubicacion.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(ubicacion);
         TablaDatos<LoteRepository.Lote> lista = new TablaDatos<>(Diseno.Densidad.COMPACTA);
         lista.setClave(LoteRepository.Lote::id);
         lista.dosLineas("Entrada", l -> l.folio() == null ? Formatos.origenLote(l.origen()) : l.folio(),

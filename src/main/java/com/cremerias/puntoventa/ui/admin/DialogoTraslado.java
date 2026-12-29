@@ -243,6 +243,7 @@ final class DialogoTraslado {
     private static ComboBox<Sucursal> tiendas(List<Sucursal> tiendas, String ayuda) {
         ComboBox<Sucursal> combo = new ComboBox<>(FXCollections.observableArrayList(tiendas));
         combo.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(combo);
         combo.setMaxWidth(Double.MAX_VALUE);
         combo.setPromptText(ayuda);
         return combo;

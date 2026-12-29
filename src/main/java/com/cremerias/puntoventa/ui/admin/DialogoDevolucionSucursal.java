@@ -64,6 +64,7 @@ final class DialogoDevolucionSucursal {
         String devolucionId = Ids.nuevo();
         ComboBox<Sucursal> origen = new ComboBox<>(FXCollections.observableArrayList(datos.sucursales()));
         origen.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(origen);
         origen.setMaxWidth(Double.MAX_VALUE);
         origen.setPromptText("Elige la sucursal");
         if (datos.sucursales().size() == 1) {

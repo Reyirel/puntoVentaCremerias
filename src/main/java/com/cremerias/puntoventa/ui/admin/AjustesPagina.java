@@ -128,7 +128,8 @@ public class AjustesPagina extends Pagina {
 
         VBox vistaAjustes = construirAjustes();
         VBox vistaTransformaciones = construirTransformaciones();
-        porContar = new VBox(Diseno.ESPACIO_S);
+        porContar = new VBox();
+        porContar.getStyleClass().addAll("panel", "por-contar");
         porContar.managedProperty().bind(porContar.visibleProperty());
         porContar.setVisible(false);
         StackPane zona = new StackPane(vistaAjustes);
@@ -237,6 +238,7 @@ public class AjustesPagina extends Pagina {
         String ajusteId = Ids.nuevo();
         ComboBox<Sucursal> lugar = new ComboBox<>(FXCollections.observableArrayList(ubicaciones));
         lugar.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(lugar);
         lugar.setMaxWidth(Double.MAX_VALUE);
         lugar.setValue(ubicacionFija != null ? ubicacionFija : ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
         Formulario.Campo campoLugar = Formulario.campo("Lugar", lugar);
@@ -441,6 +443,7 @@ public class AjustesPagina extends Pagina {
         String id = Ids.nuevo();
         ComboBox<Sucursal> lugar = new ComboBox<>(FXCollections.observableArrayList(ubicaciones));
         lugar.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(lugar);
         lugar.setMaxWidth(Double.MAX_VALUE);
         lugar.setValue(ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
         ComboBox<ProductoCatalogo> origen = SelectorProducto.crear(productos);
@@ -642,20 +645,42 @@ public class AjustesPagina extends Pagina {
      * Dos cajas sin conexión vendieron las mismas últimas piezas. No se esconde ni se corrige solo: podría ser
      * mercancía perdida, así que se dice qué contar y con un botón se arregla.
      */
-    private HBox avisoPorContar(ReconciliacionService.Negativo n) {
-        HBox aviso = Formulario.nota("mdi2a-alert-outline", n.soloLotes()
-                ? n.producto() + " en " + n.sucursal() + ": se vendió más de lo que había sin caducar. Cuenta cuánto hay."
-                : n.producto() + " en " + n.sucursal() + ": se vendieron "
-                        + com.cremerias.puntoventa.util.Cantidades.formatear(n.unidad(), n.existencia().negate())
-                        + " más de lo registrado. Cuenta cuánto hay.", "aviso");
-        aviso.setAlignment(Pos.CENTER_LEFT);
-        javafx.scene.control.Button boton = Ui.boton("Contar", "mdi2c-clipboard-edit-outline");
+    private void pintarPorContar(List<ReconciliacionService.Negativo> faltan, int cuantos) {
+        Label titulo = new Label(faltan.size() == 1 ? "Cuenta este producto" : "Cuenta estos " + faltan.size() + " productos");
+        titulo.getStyleClass().add("panel-titulo");
+        Label porque = new Label("Se vendió más de lo que había registrado.");
+        porque.getStyleClass().add("panel-descripcion");
+        porque.setWrapText(true);
+        org.kordamp.ikonli.javafx.FontIcon icono = new org.kordamp.ikonli.javafx.FontIcon("mdi2a-alert-circle-outline");
+        icono.getStyleClass().add("por-contar-icono");
+        HBox encabezado = new HBox(icono, new VBox(1, titulo, porque));
+        encabezado.getStyleClass().add("panel-encabezado");
+        porContar.getChildren().setAll(encabezado);
+        faltan.stream().limit(cuantos).map(this::renglonPorContar).forEach(porContar.getChildren()::add);
+        if (faltan.size() > cuantos) {
+            Button verTodos = Ui.boton("Ver los otros " + (faltan.size() - cuantos), "mdi2c-chevron-down", "flat");
+            verTodos.setOnAction(e -> pintarPorContar(faltan, Integer.MAX_VALUE));
+            porContar.getChildren().add(verTodos);
+        }
+    }
+
+    private HBox renglonPorContar(ReconciliacionService.Negativo n) {
+        Label producto = new Label(n.producto());
+        producto.getStyleClass().add("por-contar-producto");
+        Label detalle = new Label(n.sucursal() + " · " + (n.soloLotes() ? "se vendió más de lo que había sin caducar"
+                : com.cremerias.puntoventa.util.Cantidades.formatear(n.unidad(), n.existencia().negate()) + " de más"));
+        detalle.getStyleClass().add("panel-descripcion");
+        detalle.setWrapText(true);
+        VBox textos = new VBox(1, producto, detalle);
+        textos.setMinWidth(0);
+        HBox.setHgrow(textos, Priority.ALWAYS);
+        Button boton = Ui.boton("Contar", "mdi2c-clipboard-edit-outline");
         boton.setMinWidth(Region.USE_PREF_SIZE);
+        boton.setAccessibleText("Contar " + n.producto() + " en " + n.sucursal());
         boton.setOnAction(e -> contar(n));
-        Region hueco = new Region();
-        HBox.setHgrow(hueco, Priority.ALWAYS);
-        aviso.getChildren().addAll(hueco, boton);
-        return aviso;
+        HBox renglon = new HBox(12, textos, boton);
+        renglon.getStyleClass().add("por-contar-renglon");
+        return renglon;
     }
 
     /** Solo pide cuánto hay: la resta la hace el sistema. */
@@ -761,12 +786,7 @@ public class AjustesPagina extends Pagina {
             transformaciones.setDatos(datos.transformaciones());
             // Solo sale cuando hay algo que contar.
             List<ReconciliacionService.Negativo> faltan = datos.negativos();
-            porContar.getChildren().setAll(faltan.stream().limit(3).map(this::avisoPorContar).toList());
-            if (faltan.size() > 3) {
-                Button verTodos = Ui.boton("Ver los otros " + (faltan.size() - 3), "mdi2c-chevron-down", "flat");
-                verTodos.setOnAction(e -> porContar.getChildren().setAll(faltan.stream().map(this::avisoPorContar).toList()));
-                porContar.getChildren().add(verTodos);
-            }
+            pintarPorContar(faltan, 3);
             porContar.setVisible(!datos.negativos().isEmpty());
             filtrarAjustes();
             filtrarTransformaciones();

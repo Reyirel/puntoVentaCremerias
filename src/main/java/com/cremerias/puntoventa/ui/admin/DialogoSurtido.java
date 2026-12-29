@@ -77,7 +77,7 @@ final class DialogoSurtido {
     private static void preguntarPorElResto(AdminContexto a, List<String> cortos,
                                             java.util.function.Consumer<String> alElegir) {
         int mas = cortos.size() - 8;
-        Dialogo d = new Dialogo("¿Y lo que falta?", null, "mdi2h-help-circle-outline", Dialogo.Tono.ACENTO);
+        Dialogo d = new Dialogo("¿Y lo que falta?", null, "mdi2c-clipboard-list-outline", Dialogo.Tono.ACENTO);
         Label texto = new Label("Mandas menos de lo que pidió la tienda:\n\n• "
                 + String.join("\n• ", cortos.stream().limit(8).toList()) + (mas > 0 ? "\n• y " + mas + " más" : "")
                 + "\n\nSi lo dejas pedido, sigue en «Lo que piden» para mandarlo después. Si ya no hace falta, "
@@ -443,6 +443,7 @@ final class DialogoSurtido {
 
         ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(destinos));
         sucursal.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setPromptText("Elige la sucursal");
         if (sucursalFija != null) {
             sucursal.getItems().stream().filter(s -> s.id().equals(sucursalFija.id())).findFirst().ifPresent(sucursal::setValue);

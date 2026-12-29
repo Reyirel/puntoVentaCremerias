@@ -90,12 +90,17 @@ final class Formatos {
                 .collect(Collectors.joining(" · "));
     }
 
-    /** Sucursal con su código para distinguir nombres repetidos: "Cremería Centro (CENTRO)". */
+    /** Sucursal con su código para distinguir nombres repetidos: «Cremería Bernal (S24)». Si el nombre ya lo dice, no se repite. */
     static String sucursal(Sucursal s) {
         if (s == null) {
             return "—";
         }
-        return s.codigo() == null || s.codigo().isBlank() ? s.nombre() : s.nombre() + " (" + s.codigo() + ")";
+        if (s.codigo() == null || s.codigo().isBlank()) {
+            return s.nombre();
+        }
+        String nombre = com.cremerias.puntoventa.ui.componentes.Texto.normalizar(s.nombre()).replaceAll("[^a-z0-9ñ]", "");
+        String codigo = com.cremerias.puntoventa.ui.componentes.Texto.normalizar(s.codigo()).replaceAll("[^a-z0-9ñ]", "");
+        return codigo.length() > 2 && nombre.endsWith(codigo) ? s.nombre() : s.nombre() + " (" + s.codigo() + ")";
     }
 
     /** Movimiento de inventario en palabras. */

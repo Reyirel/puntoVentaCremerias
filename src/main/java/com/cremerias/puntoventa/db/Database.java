@@ -5,6 +5,8 @@ import org.sqlite.SQLiteConfig;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 /**
  * Acceso a la base de datos local SQLite.
@@ -17,6 +19,11 @@ public class Database {
     private final Path archivo;
     private final SQLiteConfig config;
     private final SQLiteConfig configInmediata;
+
+    /** Cuántas conexiones de lectura se guardan abiertas: las que ocupan a la vez las pantallas y la sincronización. */
+    private static final int GUARDADAS = 3;
+    private final Deque<Connection> libres = new ArrayDeque<>();
+    private boolean reusar;
 
     public Database(Path archivo) {
         this.archivo = archivo;
@@ -44,12 +51,68 @@ public class Database {
         return config.createConnection("jdbc:sqlite:" + archivo.toAbsolutePath());
     }
 
+    /**
+     * Desde aquí las lecturas reutilizan conexiones abiertas: abrir una cuesta más que casi cualquier consulta, y una
+     * pantalla de la oficina hace decenas. Guardar sigue abriendo la suya. Se llama ya que la base quedó en su lugar
+     * (respaldos y migraciones listos) y se termina con {@link #soltar}.
+     */
+    public void reusarLecturas() {
+        synchronized (libres) {
+            reusar = true;
+        }
+    }
+
+    /** Cierra lo que esté guardado; lo que siga en uso se cierra al terminar. La base se puede seguir usando. */
+    public void soltar() {
+        synchronized (libres) {
+            reusar = false;
+            libres.forEach(Database::cerrar);
+            libres.clear();
+        }
+    }
+
     /** Ejecuta una operación de solo lectura (o de una sola sentencia). */
     public <T> T con(SqlFunction<T> operacion) {
-        try (Connection conexion = abrir()) {
-            return operacion.aplicar(conexion);
+        try {
+            Connection conexion = tomar();
+            boolean bien = false;
+            try {
+                T resultado = operacion.aplicar(conexion);
+                bien = conexion.getAutoCommit();
+                return resultado;
+            } finally {
+                devolver(conexion, bien);
+            }
         } catch (SQLException e) {
             throw new DatabaseException("Error en la base de datos local", e);
+        }
+    }
+
+    private Connection tomar() throws SQLException {
+        synchronized (libres) {
+            if (!libres.isEmpty()) {
+                return libres.pop();
+            }
+        }
+        return abrir();
+    }
+
+    /** Una que falló o quedó a medias no se guarda: la siguiente consulta empieza con una limpia. */
+    private void devolver(Connection conexion, boolean bien) {
+        synchronized (libres) {
+            if (bien && reusar && libres.size() < GUARDADAS) {
+                libres.push(conexion);
+                return;
+            }
+        }
+        cerrar(conexion);
+    }
+
+    private static void cerrar(Connection conexion) {
+        try {
+            conexion.close();
+        } catch (SQLException e) {
+            // Lo leído ya se leyó: no poder cerrarla no cambia el resultado.
         }
     }
 

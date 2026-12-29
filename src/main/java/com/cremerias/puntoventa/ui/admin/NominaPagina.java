@@ -100,6 +100,7 @@ public class NominaPagina extends Pagina {
                 IntStream.rangeClosed(0, 11).mapToObj(i -> YearMonth.now().minusMonths(i)).toList()));
         mes.setValue(mesDeLaSemana(LocalDate.now()));
         mes.setConverter(Combos.mes());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(mes);
         mes.setAccessibleText("Mes");
         mes.valueProperty().addListener((o, x, y) -> cargar());
 

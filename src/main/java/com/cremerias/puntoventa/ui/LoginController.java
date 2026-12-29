@@ -48,9 +48,7 @@ public class LoginController {
 
     @FXML private HBox raiz;
     @FXML private StackPane panelMarca;
-    @FXML private VBox contenidoMarca;
     @FXML private Label saludo;
-    @FXML private Label fecha;
     @FXML private Label titulo;
     @FXML private Label subtitulo;
     @FXML private VBox personas;
@@ -58,6 +56,7 @@ public class LoginController {
     @FXML private Label elegidaIniciales;
     @FXML private Label elegidaNombre;
     @FXML private Label elegidaRol;
+    @FXML private Button noSoyYo;
     @FXML private Button otraPersona;
     @FXML private VBox bloqueUsuario;
     @FXML private VBox bloquePassword;
@@ -77,6 +76,8 @@ public class LoginController {
     private List<Usuario> conocidas = List.of();
     /** A quien se tocó en la lista; nula si se escribe el usuario. */
     private Usuario persona;
+    /** Ya se pulsó «Entrar» y se está revisando: un segundo Enter no lo repite. */
+    private boolean entrando;
 
     public LoginController(Navegador navegador) {
         this.navegador = navegador;
@@ -106,16 +107,27 @@ public class LoginController {
         conocidas = navegador.contexto().preferencias().personasDelEquipo();
         conocidas.forEach(u -> personas.getChildren().add(tarjeta(u)));
         otraPersona.setOnAction(e -> {
-            if (persona != null && conocidas.size() > 1) {
-                elegirDeLaLista();
-            } else if (persona == null && !personas.isVisible()) {
+            if (entrando) {
+                return;
+            }
+            if (personas.isVisible()) {
+                escribirUsuario();
+            } else {
                 volver();
+            }
+        });
+        noSoyYo.setOnAction(e -> {
+            if (entrando) {
+                return;
+            }
+            if (conocidas.size() > 1) {
+                elegirDeLaLista();
             } else {
                 escribirUsuario();
             }
         });
         formulario.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.ESCAPE && otraPersona.isVisible() && !personas.isVisible()) {
+            if (e.getCode() == KeyCode.ESCAPE && !conocidas.isEmpty() && !personas.isVisible() && !entrando) {
                 volver();
                 e.consume();
             }
@@ -124,9 +136,8 @@ public class LoginController {
 
         Platform.runLater(() -> {
             enfocar();
-            Animations.fadeInUp(formulario, Duration.millis(450)).playFromStart();
-            if (panelMarca.isVisible()) {
-                Animations.fadeInLeft(contenidoMarca, Duration.millis(600)).playFromStart();
+            if (!com.cremerias.puntoventa.ui.componentes.Diseno.movimientoReducido()) {
+                Animations.fadeIn(formulario, Duration.millis(180)).playFromStart();
             }
         });
     }
@@ -155,9 +166,8 @@ public class LoginController {
         elegidaIniciales.setText(u.iniciales());
         elegidaNombre.setText(u.nombreCompleto());
         elegidaRol.setText(u.rol().nombre());
-        acomodar("Hola, " + u.nombreCompleto().strip().split("\\s+")[0], "Escribe tu contraseña.", false, false);
+        acomodar("Hola, " + u.nombreCompleto().strip().split("\\s+")[0], null, false, false);
         recordarUsuario.setSelected(true);
-        otraPersona.setText("No soy yo");
     }
 
     private void escribirUsuario() {
@@ -171,15 +181,17 @@ public class LoginController {
     private void acomodar(String queHacer, String detalle, boolean lista, boolean escribir) {
         titulo.setText(queHacer);
         subtitulo.setText(detalle);
+        subtitulo.setVisible(detalle != null);
         personas.setVisible(lista);
         elegida.setVisible(!lista && !escribir);
         bloqueUsuario.setVisible(escribir);
         bloquePassword.setVisible(!lista);
-        recordarUsuario.setVisible(!lista);
+        // Quien ya sale en la lista ya está recordado: no se le pregunta otra vez.
+        recordarUsuario.setVisible(escribir);
         botonEntrar.setVisible(!lista);
         botonEntrar.setDefaultButton(!lista);
         ayuda.setVisible(!lista);
-        otraPersona.setVisible(!conocidas.isEmpty());
+        otraPersona.setVisible(lista || escribir && !conocidas.isEmpty());
         campoPassword.setText("");
         ocultarError();
         Platform.runLater(this::enfocar);
@@ -225,9 +237,9 @@ public class LoginController {
     private void ponerSaludo() {
         LocalDateTime ahora = LocalDateTime.now();
         int hora = ahora.getHour();
-        saludo.setText(hora < 12 ? "Buenos días" : hora < 19 ? "Buenas tardes" : "Buenas noches");
+        String cuando = hora < 12 ? "Buenos días" : hora < 19 ? "Buenas tardes" : "Buenas noches";
         String dia = ahora.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.of("es", "MX")));
-        fecha.setText(Character.toUpperCase(dia.charAt(0)) + dia.substring(1));
+        saludo.setText(cuando + ", es " + dia);
     }
 
     private void configurarMostrarPassword() {
@@ -239,6 +251,7 @@ public class LoginController {
             campoPassword.setRevealPassword(mostrar);
             ojo.setIconLiteral(mostrar ? "mdi2e-eye-off-outline" : "mdi2e-eye-outline");
         });
+        javafx.scene.control.Tooltip.install(ojo, new javafx.scene.control.Tooltip("Muestra u oculta lo que escribes"));
         campoPassword.setRight(ojo);
     }
 
@@ -253,6 +266,9 @@ public class LoginController {
 
     @FXML
     private void onEntrar() {
+        if (entrando) {
+            return;
+        }
         String usuario = persona != null ? persona.usuario() : campoUsuario.getText();
         String clave = campoPassword.getPassword();
         char[] password = clave.toCharArray();
@@ -260,6 +276,11 @@ public class LoginController {
         if (usuario.isBlank()) {
             mostrarError("Escribe tu usuario.");
             campoUsuario.requestFocus();
+            return;
+        }
+        if (password.length == 0 && campoUsuario.isFocused()) {
+            // Enter después del usuario pasa a la contraseña, sin regañar.
+            campoPassword.requestFocus();
             return;
         }
         if (password.length == 0) {
@@ -462,13 +483,17 @@ public class LoginController {
     }
 
     private void ocupado(boolean ocupado) {
-        formulario.setDisable(ocupado);
+        // No se apaga la pantalla entera: parpadeaba en gris y se perdía el lugar donde se escribía.
+        entrando = ocupado;
+        formulario.setMouseTransparent(ocupado);
+        campoUsuario.setEditable(!ocupado);
+        campoPassword.setEditable(!ocupado);
         if (ocupado) {
             ProgressIndicator progreso = new ProgressIndicator();
             progreso.setPrefSize(18, 18);
             progreso.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
             botonEntrar.setGraphic(progreso);
-            botonEntrar.setText("Verificando…");
+            botonEntrar.setText("Entrando…");
         } else {
             botonEntrar.setGraphic(new FontIcon("mdi2l-login"));
             botonEntrar.setText("Entrar");

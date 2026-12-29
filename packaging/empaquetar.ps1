@@ -77,6 +77,7 @@ Write-Host "`n== Generando app-image (carpeta portable con Java incluido) =="
 Remove-Item -Recurse -Force "target\dist\image" -ErrorAction SilentlyContinue
 & $jpackage `
     --type app-image `
+    --jlink-options "--strip-debug --no-man-pages --no-header-files --generate-cds-archive" `
     --input "target\app-input" `
     --dest "target\dist\image" `
     --name $nombre `
@@ -89,20 +90,46 @@ Remove-Item -Recurse -Force "target\dist\image" -ErrorAction SilentlyContinue
     --description "Punto de venta Cremerias Chinos"
 if ($LASTEXITCODE -ne 0) { throw "Fallo jpackage (app-image)" }
 
+# Arranque rapido: se abre una vez con datos aparte, recorre las pantallas sola y Java guarda lo que cargo.
+# Si algo falla aqui, la caja sirve igual: solo abre un poco mas lento.
+Write-Host "`n== Preparando el arranque rapido (se abre y se cierra sola, no la toques) =="
+$carpeta = Join-Path $root "target\dist\image\$nombre"
+$cfg = Join-Path $carpeta "app\$nombre.cfg"
+$guardado = Join-Path $carpeta "app\arranque.jsa"
+$datosAparte = Join-Path $root "target\arranque-datos"
+Remove-Item -Recurse -Force $datosAparte -ErrorAction SilentlyContinue
+# Java revisa la hora de cada archivo y el instalador solo guarda segundos pares: se deja la misma en todos.
+Get-ChildItem (Join-Path $carpeta "app") -Filter *.jar | ForEach-Object { $_.IsReadOnly = $false; $_.LastWriteTime = [datetime]"2026-01-01T12:00:00" }
+$antes = $env:JAVA_TOOL_OPTIONS
+try {
+    $env:JAVA_TOOL_OPTIONS = "-XX:ArchiveClassesAtExit=`"$guardado`" -Dcremerias.prepararArranque=true -Dcremerias.soloLocal=true `"-Dcremerias.home=$datosAparte`""
+    $abierta = Start-Process (Join-Path $carpeta "$nombre.exe") -PassThru
+    if (-not $abierta.WaitForExit(90000)) { taskkill /T /F /PID $abierta.Id | Out-Null }
+} finally {
+    $env:JAVA_TOOL_OPTIONS = $antes
+}
+if (Test-Path $guardado) {
+    # Dentro de la carpeta instalada; si no le sirve a esa computadora, Java lo ignora y abre normal.
+    $texto = [IO.File]::ReadAllText($cfg)
+    $texto = $texto.Replace("[JavaOptions]", "[JavaOptions]`r`njava-options=-XX:SharedArchiveFile=`$APPDIR\arranque.jsa")
+    [IO.File]::WriteAllText($cfg, $texto, (New-Object Text.UTF8Encoding $false))
+    Write-Host "Arranque rapido listo"
+} else {
+    Write-Warning "No se pudo preparar el arranque rapido. La caja sirve igual, solo abre un poco mas lento."
+}
+
 Write-Host "`nListo: target\dist\image\$nombre\$nombre.exe"
 if ($Prueba) { Write-Host "Usuario: admin   Contrasena: admin123" }
 
 if ($Instalador) {
     Write-Host "`n== Generando instalador .exe (requiere WiX Toolset) =="
     Remove-Item -Recurse -Force "target\dist\installer" -ErrorAction SilentlyContinue
+    # Sale de la carpeta que ya se armo arriba, con su arranque rapido.
     & $jpackage `
         --type exe `
-        --input "target\app-input" `
+        --app-image "target\dist\image\$nombre" `
         --dest "target\dist\installer" `
         --name $nombre `
-        @opcionesJava `
-        --main-jar $appJar.Name `
-        --main-class "com.cremerias.puntoventa.Launcher" `
         --icon "packaging\icon.ico" `
         --app-version $version `
         --vendor "Cremerias Chinos" `

@@ -2,15 +2,18 @@ package com.cremerias.puntoventa.ui.componentes;
 
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Control;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.text.Text;
 import javafx.util.Duration;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
- * Un texto cortado con «…» se lee completo al poner el mouse encima. Un solo filtro en la ventana sirve para
+ * Al poner el mouse encima, un texto cortado con «…» se lee completo y un botón cuyo nombre deja duda dice qué hace
+ * ({@link QueHace}); el que solo tiene un ícono dice su nombre. Un solo filtro en la ventana sirve para
  * todas las etiquetas, botones y celdas, también las que aparezcan después; donde la pantalla ya puso su
  * propia ayuda no se agrega otra.
  */
@@ -34,29 +37,45 @@ public final class TextoCompleto {
         });
     }
 
-    /** Le pone de ayuda su texto completo mientras esté cortado, y se la quita cuando ya cabe. */
+    /** Le pone de ayuda su texto completo mientras esté cortado, o qué hace; se la quita cuando ya no aplica. */
     static void revisar(Labeled etiqueta) {
         Tooltip ayuda = etiqueta.getTooltip();
         boolean nuestra = ayuda != null && ayuda.getProperties().containsKey(TextoCompleto.class);
         if (!nuestra && tieneAyuda(etiqueta)) {
             return;
         }
-        if (!cortado(etiqueta)) {
+        String texto = mensaje(etiqueta);
+        if (texto == null) {
             if (nuestra) {
                 etiqueta.setTooltip(null);
             }
             return;
         }
         if (nuestra) {
-            ayuda.setText(etiqueta.getText());
+            ayuda.setText(texto);
             return;
         }
-        Tooltip nueva = new Tooltip(etiqueta.getText());
+        Tooltip nueva = new Tooltip(texto);
         nueva.getProperties().put(TextoCompleto.class, Boolean.TRUE);
         nueva.setWrapText(true);
         nueva.setMaxWidth(420);
         nueva.setShowDelay(Duration.millis(350));
         etiqueta.setTooltip(nueva);
+    }
+
+    /** Lo que conviene decir de este texto o botón, o {@code null} si se entiende solo. */
+    static String mensaje(Labeled etiqueta) {
+        String completo = cortado(etiqueta) ? etiqueta.getText() : null;
+        if (!(etiqueta instanceof ButtonBase)) {
+            return completo;
+        }
+        boolean sinNombre = etiqueta.getText() == null || etiqueta.getText().isBlank();
+        // Con contenido propio (una tarjeta, un renglón) ya se lee; solo falta cuando es un ícono suelto.
+        if (sinNombre) {
+            return etiqueta.getGraphic() instanceof FontIcon ? etiqueta.getAccessibleText() : null;
+        }
+        String hace = QueHace.de(etiqueta.getText());
+        return completo == null ? hace : hace == null ? completo : completo + "\n" + hace;
     }
 
     /** La suya o la de la celda o el botón donde está. */

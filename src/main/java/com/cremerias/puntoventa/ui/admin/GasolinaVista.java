@@ -72,6 +72,7 @@ final class GasolinaVista {
         camion.setAccessibleText("Camión");
         camion.setValue(TODOS);
         mes.setConverter(Combos.mes());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(mes);
         mes.setAccessibleText("Mes");
         mes.setValue(YearMonth.now());
         camion.valueProperty().addListener((o, x, y) -> filtrar());

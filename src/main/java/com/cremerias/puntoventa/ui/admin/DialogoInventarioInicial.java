@@ -75,6 +75,7 @@ final class DialogoInventarioInicial {
         d.setPrefWidth(680);
         ComboBox<Sucursal> lugar = new ComboBox<>(FXCollections.observableArrayList(datos.lugares()));
         lugar.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(lugar);
         lugar.setMaxWidth(Double.MAX_VALUE);
         lugar.setPromptText("¿Dónde está?");
         lugar.setId("inicial-lugar");

@@ -187,6 +187,7 @@ final class DialogoConteo {
 
         ComboBox<Sucursal> lugar = new ComboBox<>(FXCollections.observableArrayList(ubicaciones));
         lugar.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(lugar);
         lugar.setMaxWidth(Double.MAX_VALUE);
         lugar.setValue(ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
 

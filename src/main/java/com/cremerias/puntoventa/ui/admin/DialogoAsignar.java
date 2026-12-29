@@ -133,6 +133,7 @@ final class DialogoAsignar {
 
         sucursal = new ComboBox<>(FXCollections.observableArrayList(activas));
         sucursal.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setPromptText("Elige la sucursal");
         sucursal.setMaxWidth(Double.MAX_VALUE);
         sucursal.setId("asignar-sucursal");

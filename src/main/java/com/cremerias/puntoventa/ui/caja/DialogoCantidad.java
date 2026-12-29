@@ -149,6 +149,15 @@ final class DialogoCantidad {
         // En lo demás del sistema el peso va en gramos: «250» aquí casi siempre quiso decir 250 g.
         String[] confirmado = {null};
         Runnable aceptar = () -> {
+            // Pasaron otro producto por el lector con esta ventana abierta: eran 750,123 kg de queso.
+            if (pareceCodigo(campo.getText())) {
+                campo.clear();
+                error.setText("Eso es un código, no una cantidad. Termina con " + producto.nombre()
+                        + " y luego pasa el otro producto.");
+                error.setVisible(true);
+                campo.requestFocus();
+                return;
+            }
             Optional<BigDecimal> valor = cantidad.get();
             if (valor.isEmpty()) {
                 error.setText(granel ? "Escribe cuánto quiere, más de cero." : "Escribe una cantidad mayor a cero.");
@@ -181,6 +190,11 @@ final class DialogoCantidad {
         d.setAlConfirmar(aceptar);
         d.setFocoInicial(campo);
         dialogos.mostrar(d);
+    }
+
+    /** Siete cifras o más antes del punto: nadie vende eso, es el lector de códigos. */
+    static boolean pareceCodigo(String texto) {
+        return texto != null && texto.strip().matches("[\\d,]{7,}(\\.\\d*)?");
     }
 
     /** «0.250 kg = 250 g»: la báscula y la gente hablan en gramos. De un kilo en adelante no hace falta. */

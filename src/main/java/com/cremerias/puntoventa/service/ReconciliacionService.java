@@ -144,8 +144,8 @@ public class ReconciliacionService {
             String nombre = nombre(c, productoId);
             Unidad unidad = unidad(c, productoId);
             return bitacora.registrar(c, AccionBitacora.AJUSTE_INVENTARIO, quien, dispositivoId, "lotes", referencia,
-                    nombre + ": se reacomodaron " + Cantidades.formatear(unidad, faltante)
-                            + " de lotes en negativo a los lotes con existencia (la existencia total no cambia)");
+                    nombre + ": se acomodaron " + Cantidades.formatear(unidad, faltante)
+                            + " que se habían vendido de una entrada ya vacía. Lo que hay no cambia.");
         });
     }
 

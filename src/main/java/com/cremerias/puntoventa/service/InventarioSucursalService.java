@@ -99,44 +99,47 @@ public class InventarioSucursalService {
      * con su mínimo y máximo, igual que en «Mínimos y máximos» del administrador.
      */
     public List<Fila> listar(String sucursalId) {
-        return database.con(c -> {
-            Map<String, List<LoteRepository.Lote>> lotesPorProducto = new HashMap<>();
-            for (LoteRepository.Lote lote : lotes.deSucursal(c, sucursalId)) {
-                lotesPorProducto.computeIfAbsent(lote.productoId(), k -> new ArrayList<>()).add(lote);
-            }
-            Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
-            Map<String, BigDecimal[]> limites = limites(c, sucursalId);
-            Map<String, BigDecimal> existencias = existencias(c, sucursalId);
-            Map<String, BigDecimal> vienen = lotes.enCamino(c, sucursalId);
-            Map<String, BigDecimal> caducado = lotes.caducado(c, sucursalId);
+        return database.con(c -> listar(c, sucursalId, lotes.deSucursal(c, sucursalId)));
+    }
 
-            java.util.Set<String> suspendidos = new com.cremerias.puntoventa.repository.SuspensionRepository()
-                    .deSucursal(c, sucursalId);
-            List<Fila> filas = new ArrayList<>();
-            for (ProductoCatalogo p : productos.listar(c)) {
-                List<LoteRepository.Lote> suyos = lotesPorProducto.get(p.id());
-                // Uno deshabilitado, o que la tienda dejó de vender, se sigue viendo mientras le quede mercancía: si no, se perdería de vista.
-                boolean suspendido = suspendidos.contains(p.id());
-                if (p.activo() && !suspendido ? suyos == null && !limites.containsKey(p.id())
-                        : existencias.getOrDefault(p.id(), BigDecimal.ZERO).signum() <= 0) {
-                    continue;
-                }
-                List<Precio> preciosProducto = new ArrayList<>();
-                for (Presentacion pr : p.presentaciones()) {
-                    PreciosLote.Tramos tramos = pr.activo() && suyos != null
-                            ? PreciosLote.de(suyos, precios, pr.id()) : null;
-                    if (tramos != null) {
-                        preciosProducto.add(new Precio(pr, tramos.precioActual()));
-                    }
-                }
-                BigDecimal[] l = limites.getOrDefault(p.id(), new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-                BigDecimal viene = vienen.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3));
-                filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3)).subtract(viene), l[0], l[1],
-                        List.copyOf(preciosProducto), suyos != null, suspendido, viene,
-                        caducado.getOrDefault(p.id(), BigDecimal.ZERO)));
+    private List<Fila> listar(Connection c, String sucursalId, List<LoteRepository.Lote> deLaSucursal)
+            throws SQLException {
+        Map<String, List<LoteRepository.Lote>> lotesPorProducto = new HashMap<>();
+        for (LoteRepository.Lote lote : deLaSucursal) {
+            lotesPorProducto.computeIfAbsent(lote.productoId(), k -> new ArrayList<>()).add(lote);
+        }
+        Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
+        Map<String, BigDecimal[]> limites = limites(c, sucursalId);
+        Map<String, BigDecimal> existencias = existencias(c, sucursalId);
+        Map<String, BigDecimal> vienen = lotes.enCamino(c, sucursalId);
+        Map<String, BigDecimal> caducado = lotes.caducado(c, sucursalId);
+
+        java.util.Set<String> suspendidos = new com.cremerias.puntoventa.repository.SuspensionRepository()
+                .deSucursal(c, sucursalId);
+        List<Fila> filas = new ArrayList<>();
+        for (ProductoCatalogo p : productos.listar(c)) {
+            List<LoteRepository.Lote> suyos = lotesPorProducto.get(p.id());
+            // Uno deshabilitado, o que la tienda dejó de vender, se sigue viendo mientras le quede mercancía: si no, se perdería de vista.
+            boolean suspendido = suspendidos.contains(p.id());
+            if (p.activo() && !suspendido ? suyos == null && !limites.containsKey(p.id())
+                    : existencias.getOrDefault(p.id(), BigDecimal.ZERO).signum() <= 0) {
+                continue;
             }
-            return filas;
-        });
+            List<Precio> preciosProducto = new ArrayList<>();
+            for (Presentacion pr : p.presentaciones()) {
+                PreciosLote.Tramos tramos = pr.activo() && suyos != null
+                        ? PreciosLote.de(suyos, precios, pr.id()) : null;
+                if (tramos != null) {
+                    preciosProducto.add(new Precio(pr, tramos.precioActual()));
+                }
+            }
+            BigDecimal[] l = limites.getOrDefault(p.id(), new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            BigDecimal viene = vienen.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3));
+            filas.add(new Fila(p, existencias.getOrDefault(p.id(), BigDecimal.ZERO.setScale(3)).subtract(viene), l[0], l[1],
+                    List.copyOf(preciosProducto), suyos != null, suspendido, viene,
+                    caducado.getOrDefault(p.id(), BigDecimal.ZERO)));
+        }
+        return filas;
     }
 
     /**
@@ -207,16 +210,17 @@ public class InventarioSucursalService {
      */
     public List<FilaDetallada> listarDetallado(Usuario quien, Sucursal sucursal, LocalDate desde, LocalDate hasta) {
         validarAdmin(quien);
-        List<Fila> base = listar(sucursal.id());
         ZoneId zona = ZoneId.systemDefault();
         Instant inicio = desde.atStartOfDay(zona).toInstant();
         Instant fin = hasta.plusDays(1).atStartOfDay(zona).toInstant();
         Instant ahora = Instant.now();
         return database.con(c -> {
+            List<LoteRepository.Lote> deLaSucursal = lotes.deSucursal(c, sucursal.id());
+            List<Fila> base = listar(c, sucursal.id(), deLaSucursal);
             Map<String, Long> valorPorProducto = new HashMap<>();
             Map<String, Long> valorEnCamino = new HashMap<>();
             java.util.Set<String> enPiso = lotes.idsEnPiso(c, sucursal.id());
-            for (LoteRepository.Lote l : lotes.deSucursal(c, sucursal.id())) {
+            for (LoteRepository.Lote l : deLaSucursal) {
                 (enPiso.contains(l.id()) ? valorPorProducto : valorEnCamino).merge(l.productoId(), l.valor(), Long::sum);
             }
             Map<String, VentaProducto> vendido = vendidoPorProducto(c, sucursal.id(), inicio, fin);

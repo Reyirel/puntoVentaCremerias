@@ -75,6 +75,7 @@ public class MayoreoPagina extends Pagina {
                 IntStream.rangeClosed(0, 11).mapToObj(i -> YearMonth.now().minusMonths(i)).toList()));
         mes.setValue(YearMonth.now());
         mes.setConverter(Combos.mes());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(mes);
         mes.setAccessibleText("Mes");
         mes.valueProperty().addListener((o, x, y) -> cargar());
         barra = new BarraHerramientas();

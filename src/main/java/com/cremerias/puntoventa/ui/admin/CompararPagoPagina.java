@@ -64,6 +64,7 @@ public class CompararPagoPagina extends Pagina {
         // El mes en curso todavía no tiene todas sus ventas ni sueldos.
         mes.setValue(YearMonth.now().minusMonths(1));
         mes.setConverter(Combos.mes());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(mes);
         mes.setAccessibleText("Mes");
         mes.valueProperty().addListener((o, x, y) -> cargar());
         porcentaje = new TextField("5");

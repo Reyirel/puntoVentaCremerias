@@ -234,6 +234,7 @@ public final class AppContext implements AutoCloseable {
             respaldos.respaldarSiCorresponde();
             avisar.run();
         }, 1, 1, TimeUnit.HOURS);
+        database.reusarLecturas();
         return nuevo;
     }
 
@@ -468,5 +469,6 @@ public final class AppContext implements AutoCloseable {
         respaldoDiario.shutdown();
         sesionActual.obtener().ifPresent(s -> auth.cerrarSesion(s, "CIERRE_APLICACION"));
         sincronizador.close();
+        database.soltar();
     }
 }

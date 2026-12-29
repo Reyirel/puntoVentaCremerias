@@ -358,7 +358,7 @@ public class BarraHerramientas extends VBox {
     }
 
     /** Las listas de tiendas, igual de anchas en todas las pantallas. */
-    public static final double ANCHO_SUCURSAL = 210;
+    public static final double ANCHO_SUCURSAL = 224;
 
     private <T> void configurarCombo(ComboBox<T> combo, Function<T, String> texto) {
         TeclearEnLista.en(combo);

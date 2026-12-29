@@ -406,6 +406,7 @@ public class PreciosPagina extends Pagina {
         }
         ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(conTodas()));
         sucursal.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setMaxWidth(Double.MAX_VALUE);
         sucursal.setValue(TODAS);
 
@@ -722,6 +723,7 @@ public class PreciosPagina extends Pagina {
         campoPrecio.managedProperty().bind(campoPrecio.visibleProperty());
         ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(conTodas()));
         sucursal.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setValue(TODAS);
         sucursal.setMaxWidth(Double.MAX_VALUE);
         DatePicker desde = new DatePicker(LocalDate.now());

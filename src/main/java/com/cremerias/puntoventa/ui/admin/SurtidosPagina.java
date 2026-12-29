@@ -140,10 +140,10 @@ public class SurtidosPagina extends Pagina {
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
-        barra.buscador("Buscar folio o sucursal");
+        barra.buscador("Folio o sucursal");
         barra.agregar(periodo);
         sucursal = barra.filtro("Sucursal", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre() : Formatos.sucursal(s));
-        sucursal.setPrefWidth(172);
+        sucursal.setPrefWidth(204);
         sucursal.valueProperty().addListener((o, x, y) -> cargar());
         pago = barra.filtroAdicional("Pago", new ComboBox<>(FXCollections.observableArrayList(Pago.values())), Pago.TODOS, p -> p.texto);
         pago.setValue(Pago.TODOS);
@@ -166,7 +166,7 @@ public class SurtidosPagina extends Pagina {
                 + Texto.plural(s.productos(), "producto", "productos")).flexible(160)
                 .exportar(s -> s.sucursal() + (codigo(s.sucursalId()) == null ? "" : " · " + codigo(s.sucursalId())));
         var columnaPago = tabla.etiqueta("Pago", SurtidoService.Resumen::formaPago, f -> f.nombre(),
-                f -> f == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(112);
+                f -> Etiqueta.Tono.NEUTRO).ancho(112);
         var columnaEstado = tabla.etiqueta("Recepción", this::estado, e -> switch (e) {
                     case CON_DIFERENCIA -> "Con diferencia";
                     case ACLARADO -> "Aclarado";
@@ -366,8 +366,7 @@ public class SurtidosPagina extends Pagina {
         String destino = s.sucursal() + (codigo(s.sucursalId()) == null ? "" : " (" + codigo(s.sucursalId()) + ")");
         detalle.setTitulo("Surtido " + s.folio(), destino + " · " + Formatos.fechaHora(s.fecha()));
         List<Node> etiquetas = new ArrayList<>();
-        etiquetas.add(Etiqueta.de(s.formaPago().nombre(),
-                s.formaPago() == SurtidoService.FormaPago.CREDITO ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO));
+        etiquetas.add(Etiqueta.de(s.formaPago().nombre(), Etiqueta.Tono.NEUTRO));
         etiquetas.add(Etiqueta.de(estado(s).nombre(), tono(estado(s))));
         if (s.ordenFolio() != null) {
             etiquetas.add(Etiqueta.simple("Pedido " + s.ordenFolio(), Etiqueta.Tono.NEUTRO));

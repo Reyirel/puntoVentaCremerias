@@ -462,6 +462,7 @@ public class ComisionesPagina extends Pagina {
                 .filter(u -> u.rol() != Rol.ADMINISTRADOR).forEach(empleados::add);
         ComboBox<Usuario> empleado = new ComboBox<>(FXCollections.observableArrayList(empleados));
         empleado.setConverter(Combos.usuario());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(empleado);
         empleado.setValue(nueva || r.usuarioId() == null ? todos
                 : empleados.stream().filter(u -> r.usuarioId().equals(u.id())).findFirst().orElse(todos));
         Sucursal todas = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
@@ -470,6 +471,7 @@ public class ComisionesPagina extends Pagina {
         sucursales.addAll(a.admin().sucursales().listar());
         ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(sucursales));
         sucursal.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setValue(nueva || r.sucursalId() == null ? todas
                 : sucursales.stream().filter(s -> r.sucursalId().equals(s.id())).findFirst().orElse(todas));
         // Para terminarla solo hay una forma: la fecha en «Hasta». Este interruptor sale nada más en las que ya se habían apagado.

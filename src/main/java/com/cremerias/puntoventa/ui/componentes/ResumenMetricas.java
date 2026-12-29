@@ -3,7 +3,6 @@ package com.cremerias.puntoventa.ui.componentes;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -85,7 +84,6 @@ public class ResumenMetricas extends HBox {
             getChildren().add(i++, separador);
         }
         Metrica m = new Metrica(etiqueta);
-        HBox.setHgrow(m, Priority.ALWAYS);
         getChildren().add(i, m);
         aplicar();
         return m;

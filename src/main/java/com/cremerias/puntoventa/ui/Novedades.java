@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-28";
+    static final String EDICION = "2026-12-29";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -29,8 +29,6 @@ final class Novedades {
                 "Escribe las palabras en cualquier orden y sin acentos: «oaxaca queso» encuentra «Queso Oaxaca».");
         Novedad deshacer = new Novedad("mdi2u-undo", "Ctrl + Z deshace",
                 "Cuando un aviso diga «Deshacer», también puedes pulsar Ctrl + Z.");
-        Novedad coma = new Novedad("mdi2n-numeric", "«2,5» ya es dos y medio",
-                "En cantidades y dinero la coma vale igual que el punto. Antes no entraba y quedaba 25.");
         Novedad entrar = new Novedad("mdi2a-account-circle-outline", "Entrar es tocar tu nombre",
                 "Quien ya entró en esta computadora sale en la lista: tocas tu nombre y solo pones tu contraseña.");
         Novedad corte = new Novedad("mdi2c-calculator-variant-outline", "El corte es solo contar",
@@ -39,6 +37,8 @@ final class Novedades {
                 "Al abrir tu turno escribes el dinero que hay para dar cambio. La siguiente vez ya sale escrito.");
         Novedad guias = new Novedad("mdi2s-school-outline", "Guías: dime qué quieres hacer",
                 "Abajo, junto a «Atajos», o con Ctrl + G. Eliges qué quieres hacer, te lleva y te señala cada botón. También se imprimen.");
+        Novedad cursor = new Novedad("mdi2c-cursor-default-outline", "Pon el cursor y te dice qué hace",
+                "Si no sabes para qué es un botón, una pestaña o una opción del menú, deja el cursor encima un momento.");
         if (rol == Rol.SUPERVISOR) {
             return List.of(guias, new Novedad("mdi2t-truck-check-outline", "Cuenta lo que recibes",
                     "En «Recepción» cada producto empieza sin contar: escribe cuánto llegó o pulsa «Llegó completo». Si unas llegaron dañadas y otras no llegaron, elige «Las dos cosas»."),
@@ -49,10 +49,10 @@ final class Novedades {
                     new Novedad("mdi2t-truck-check-outline", "Recibir: también lo que llegó de más",
                     "Anota lo que sobró o lo que no venía, y agrega fotos si algo llegó mal. La sede principal decide."), fondo, corte, new Novedad("mdi2s-storefront-outline", "Las existencias las corrige la sede",
                     "Si algo no cuadra o se echó a perder, avisa a la sede principal. Tú vendes, recibes, devuelves y "
-                            + "haces cortes."), entrar, buscar);
+                            + "haces cortes."), entrar, cursor);
         }
         if (rol != Rol.ADMINISTRADOR) {
-            return List.of(guias, fondo, corte, entrar, coma, buscar, deshacer);
+            return List.of(guias, fondo, corte, entrar, cursor, buscar, deshacer);
         }
         // Seis a lo mucho: una lista larga nadie la lee. Al agregar una se quita otra; todo está en «¿Cómo se usa?».
         return List.of(
@@ -63,10 +63,9 @@ final class Novedades {
                         "Lo de las tiendas y también lo que lleva para vender. Si algo falta no sale hasta que le contestes en «Rutas y camiones», pestaña «Entregas»."),
                 new Novedad("mdi2c-cash-clock", "La tienda debe solo lo que recibió",
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
-                new Novedad("mdi2c-cash-plus", "Mayoreo según lo que compran",
-                        "En «Ganancias y promociones», pestaña «Mayoreo», elige «Por importe»: el precio baja desde cierta compra en pesos."),
-                new Novedad("mdi2b-bell-cog-outline", "Apaga los avisos que no te sirven",
-                        "En el Inicio, «Elegir avisos». Lo urgente siempre avisa."));
+                cursor,
+                new Novedad("mdi2h-history", "El Historial ya junta todo",
+                        "Ventas, mercancía, precios, gastos y quién entró. Toca un renglón para ver qué cambió, quién fue y en qué computadora."));
     }
 
     static void mostrar(Dialogos dialogos, Rol rol) {

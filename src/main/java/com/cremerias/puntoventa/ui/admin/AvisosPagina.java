@@ -798,6 +798,7 @@ public class AvisosPagina extends Pagina {
                 "mdi2c-cog-outline", Dialogo.Tono.ACENTO);
         ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(sucursales));
         sucursal.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setMaxWidth(Double.MAX_VALUE);
         TextField dias = new TextField();
         Campos.soloNumeros(dias, 0);

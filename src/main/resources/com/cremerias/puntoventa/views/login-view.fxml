@@ -12,7 +12,6 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.shape.Circle?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <HBox fx:id="raiz" styleClass="login" xmlns:fx="http://javafx.com/fxml"
@@ -20,27 +19,12 @@
 
     <!-- Panel de marca -->
     <StackPane fx:id="panelMarca" styleClass="login-marca" HBox.hgrow="ALWAYS" minWidth="400" prefWidth="560">
-        <Circle styleClass="decoracion" radius="220" StackPane.alignment="TOP_RIGHT" translateX="120" translateY="-120"/>
-        <Circle styleClass="decoracion" radius="160" StackPane.alignment="BOTTOM_LEFT" translateX="-70" translateY="80"/>
-        <Circle styleClass="decoracion-suave" radius="70" StackPane.alignment="BOTTOM_RIGHT" translateX="-60" translateY="-110"/>
-
-        <VBox fx:id="contenidoMarca" styleClass="marca-contenido" spacing="30" maxWidth="420"
-              maxHeight="-Infinity" alignment="CENTER_LEFT">
-            <StackPane styleClass="marca-logo" maxWidth="-Infinity" maxHeight="-Infinity">
-                <FontIcon iconLiteral="mdi2c-cheese" iconSize="46"/>
-            </StackPane>
-            <VBox spacing="2">
-                <Label text="Cremería" styleClass="marca-titulo"/>
-                <Label text="Punto de venta" styleClass="marca-subtitulo"/>
-            </VBox>
-            <VBox spacing="2">
-                <Label fx:id="saludo" styleClass="marca-saludo"/>
-                <Label fx:id="fecha" styleClass="marca-fecha"/>
-            </VBox>
-            <Label styleClass="marca-lema" wrapText="true"
-                   text="Si se va el internet, puedes seguir vendiendo: todo se guarda aquí."/>
+        <VBox fx:id="contenidoMarca" maxHeight="-Infinity" alignment="CENTER">
+            <FontIcon iconLiteral="mdi2c-cheese" iconSize="88" styleClass="marca-logo"/>
+            <Label text="Cremería" styleClass="marca-titulo"/>
+            <Label text="Punto de venta" styleClass="marca-subtitulo"/>
         </VBox>
-
+        <Label fx:id="saludo" styleClass="marca-saludo" StackPane.alignment="BOTTOM_CENTER"/>
     </StackPane>
 
     <!-- Formulario -->
@@ -73,10 +57,15 @@
 
             <HBox fx:id="elegida" styleClass="login-elegida" spacing="14" alignment="CENTER_LEFT">
                 <Label fx:id="elegidaIniciales" styleClass="login-avatar"/>
-                <VBox spacing="1" minWidth="0">
+                <VBox spacing="1" minWidth="0" HBox.hgrow="ALWAYS">
                     <Label fx:id="elegidaNombre" styleClass="login-persona-nombre"/>
                     <Label fx:id="elegidaRol" styleClass="login-persona-rol"/>
                 </VBox>
+                <Button fx:id="noSoyYo" text="No soy yo" styleClass="flat, login-otra" minWidth="-Infinity">
+                    <tooltip>
+                        <Tooltip text="Regresa para entrar con otra persona"/>
+                    </tooltip>
+                </Button>
             </HBox>
 
             <VBox fx:id="bloqueUsuario" spacing="8">
@@ -102,7 +91,11 @@
                 </Label>
             </VBox>
 
-            <CheckBox fx:id="recordarUsuario" text="Recordarme en esta computadora"/>
+            <CheckBox fx:id="recordarUsuario" text="Recordarme en esta computadora">
+                <tooltip>
+                    <Tooltip text="Pone tu nombre en la lista de la entrada: la próxima vez solo escribes tu contraseña"/>
+                </tooltip>
+            </CheckBox>
 
             <Button fx:id="botonEntrar" text="Entrar" onAction="#onEntrar" defaultButton="true"
                     maxWidth="Infinity" styleClass="accent, large, boton-entrar">

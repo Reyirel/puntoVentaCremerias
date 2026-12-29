@@ -224,6 +224,7 @@ final class PromocionesVista {
                 .sorted((x, y) -> Texto.ORDEN.compare(x.nombre(), y.nombre())).toList());
         ComboBox<Sucursal> sucursal = new ComboBox<>(FXCollections.observableArrayList(opciones));
         sucursal.setConverter(Combos.sucursal());
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setValue(TODAS);
         sucursal.setMaxWidth(Double.MAX_VALUE);
 
