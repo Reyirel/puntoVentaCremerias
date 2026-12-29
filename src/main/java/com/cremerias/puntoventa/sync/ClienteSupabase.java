@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.sync;
 
+import com.cremerias.puntoventa.util.HoraConfiable;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -27,9 +28,7 @@ public class ClienteSupabase implements Nube {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    /** Una hora más mal puesta que esto ya hace que se pierdan cambios (la nube cree que son viejos). */
-    private static final Duration RELOJ_TOLERADO = Duration.ofMinutes(5);
-    private volatile Duration desfaseReloj = Duration.ZERO;
+    private final HoraConfiable hora = new HoraConfiable();
 
     private String token;
     private Instant venceToken = Instant.EPOCH;
@@ -107,21 +106,24 @@ public class ClienteSupabase implements Nube {
 
     private HttpResponse<String> enviar(HttpRequest peticion) throws IOException {
         HttpResponse<String> respuesta = Peticiones.enviar(http, peticion);
-        respuesta.headers().firstValue("Date").flatMap(f -> desfase(f, Instant.now())).ifPresent(d -> desfaseReloj = d);
+        respuesta.headers().firstValue("Date").flatMap(ClienteSupabase::fecha).ifPresent(n -> hora.confirmar(n, Instant.now()));
         return respuesta;
     }
 
     @Override
     public Duration desfaseReloj() {
-        return desfaseReloj;
+        return hora.desfase(Instant.now());
     }
 
-    static java.util.Optional<Duration> desfase(String fechaDeLaNube, Instant aqui) {
+    /** Lo que se sabe de la hora de verdad por lo que contesta la nube. */
+    public HoraConfiable hora() {
+        return hora;
+    }
+
+    static java.util.Optional<Instant> fecha(String fechaDeLaNube) {
         try {
-            Instant nube = java.time.ZonedDateTime.parse(fechaDeLaNube,
-                    java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
-            Duration d = Duration.between(nube, aqui);
-            return java.util.Optional.of(d.abs().compareTo(RELOJ_TOLERADO) > 0 ? d : Duration.ZERO);
+            return java.util.Optional.of(java.time.ZonedDateTime.parse(fechaDeLaNube,
+                    java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant());
         } catch (RuntimeException e) {
             return java.util.Optional.empty();
         }

@@ -22,9 +22,11 @@ import org.kordamp.ikonli.javafx.FontIcon;
  */
 public class Avisos {
 
-    private static final Duration DURACION = Duration.seconds(4);
+    private static final Duration DURACION = Duration.seconds(6);
+    /** Uno largo dura más: unas 12 letras por segundo, para quien lee despacio. */
+    private static final double LETRAS_POR_SEGUNDO = 12;
     private static final Duration DURACION_CON_ACCION = Duration.seconds(12);
-    private static final Duration DURACION_ERROR = Duration.seconds(7);
+    private static final Duration DURACION_ERROR = Duration.seconds(12);
     private static final int MAXIMO = 4;
 
     private final VBox contenedor = new VBox(10);
@@ -173,9 +175,6 @@ public class Avisos {
         cerrar.setTooltip(new Tooltip("Cerrar"));
         cerrar.setOnAction(e -> quitar.run());
         cerrar.setFocusTraversable(false);
-        cerrar.setPrefSize(26, 26);
-        cerrar.setMinSize(26, 26);
-        cerrar.setMaxSize(26, 26);
         aviso.getChildren().addAll(new FontIcon(icono), cuerpo, cerrar);
 
         if (unoALaVez) {
@@ -188,7 +187,8 @@ public class Avisos {
         }
         Diseno.entrarDesdeAbajo(aviso);
 
-        PauseTransition espera = new PauseTransition(duracion);
+        PauseTransition espera = new PauseTransition(Duration.seconds(Math.max(duracion.toSeconds(),
+                mensaje.length() / LETRAS_POR_SEGUNDO)));
         espera.setOnFinished(e -> {
             if (Diseno.movimientoReducido()) {
                 quitar.run();

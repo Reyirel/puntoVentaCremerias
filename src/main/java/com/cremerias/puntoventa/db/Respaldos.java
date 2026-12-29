@@ -183,22 +183,95 @@ public class Respaldos {
             if (!sana(copia)) {
                 continue;
             }
+            String fecha = copia.getFileName().toString().replaceAll("\\D+(\\d{8}_\\d{6}).*", "$1");
             Path nueva = base.resolveSibling(base.getFileName() + ".restaurando");
             Files.copy(copia, nueva, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             // Antes de ponerla en su lugar: si se va la luz a la mitad, no queda una base que repita folios.
             saltarFolios(nueva, SALTO_FOLIOS * (1 + vecesRestaurada(base, carpeta)));
-            String marca = "danada_" + LocalDateTime.now().format(FORMATO) + "_";
-            // Con los archivos auxiliares de la base dañada, la restaurada también se dañaría.
-            for (String fin : new String[] {"", "-wal", "-shm"}) {
-                Path viejo = base.resolveSibling(base.getFileName() + fin);
-                if (Files.exists(viejo)) {
-                    Files.move(viejo, carpeta.resolve(marca + viejo.getFileName()));
-                }
+            try (var canal = java.nio.channels.FileChannel.open(nueva, java.nio.file.StandardOpenOption.WRITE)) {
+                canal.force(true);
             }
-            Files.move(nueva, base);
-            String fecha = copia.getFileName().toString().replaceAll("\\D+(\\d{8}_\\d{6}).*", "$1");
+            // Con este nombre ya está completa: si se va la luz de aquí en adelante, al abrir se termina de poner.
+            Path lista = base.resolveSibling(base.getFileName() + LISTA + fecha);
+            Files.move(nueva, lista, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            apartarDanada(base, carpeta, lista);
+            Files.move(lista, base);
             log.warn("La base estaba dañada: se puso el respaldo {}", copia);
             return java.util.Optional.of(LocalDateTime.parse(fecha, FORMATO));
+        }
+        return java.util.Optional.empty();
+    }
+
+    private static final String LISTA = ".lista_";
+
+    /**
+     * Guarda aparte la base dañada con sus archivos auxiliares (con ellos la restaurada también se dañaría). La base
+     * va al final, y si Windows no deja mover uno (lo tiene otro programa) todo regresa a su lugar.
+     */
+    private static void apartarDanada(Path base, Path carpeta, Path lista) throws IOException {
+        String marca = "danada_" + LocalDateTime.now().format(FORMATO) + "_";
+        java.util.Deque<Path[]> movidos = new java.util.ArrayDeque<>();
+        try {
+            for (String fin : new String[] {"-wal", "-shm", ""}) {
+                Path viejo = base.resolveSibling(base.getFileName() + fin);
+                Path aparte = carpeta.resolve(marca + viejo.getFileName());
+                if (Files.exists(viejo)) {
+                    Files.move(viejo, aparte);
+                    movidos.push(new Path[] {viejo, aparte});
+                } else if (fin.isEmpty()) {
+                    // No había base: la marca cuenta esta restauración, para que los folios salten más la próxima vez.
+                    Files.createFile(aparte);
+                }
+            }
+        } catch (IOException e) {
+            for (Path[] m : movidos) {
+                try {
+                    Files.move(m[1], m[0]);
+                } catch (IOException x) {
+                    e.addSuppressed(x);
+                }
+            }
+            Files.deleteIfExists(lista);
+            throw e;
+        }
+    }
+
+    /** Falta el archivo de la caja, pero hay respaldos: abrir una vacía escondería que algo se perdió. */
+    public static class FaltaBase extends RuntimeException {
+        FaltaBase() {
+            super("No está el archivo donde la caja guarda sus datos.");
+        }
+    }
+
+    /**
+     * Al arrancar, antes de abrir la base: si al poner un respaldo se fue la luz a la mitad, lo termina de poner.
+     *
+     * @return de cuándo es el respaldo que se terminó de poner, si había uno
+     */
+    public static java.util.Optional<LocalDateTime> terminarRestauracion(Path base, Path carpeta) throws IOException {
+        List<Path> listas;
+        try (Stream<Path> archivos = Files.list(base.toAbsolutePath().getParent())) {
+            listas = archivos.filter(p -> p.getFileName().toString().startsWith(base.getFileName() + LISTA))
+                    .filter(p -> !p.getFileName().toString().matches(".*-(wal|shm|journal)"))
+                    .sorted(Comparator.reverseOrder()).toList();
+        }
+        if (!Files.exists(base)) {
+            for (Path lista : listas) {
+                if (sana(lista)) {
+                    Files.move(lista, base);
+                    log.warn("Se terminó de poner el respaldo {}", lista);
+                    return java.util.Optional.of(LocalDateTime.parse(lista.getFileName().toString()
+                            .substring((base.getFileName() + LISTA).length()), FORMATO));
+                }
+            }
+            if (new Respaldos(null, carpeta).deVerdad().stream().anyMatch(Respaldos::sana)) {
+                throw new FaltaBase();
+            }
+            return java.util.Optional.empty();
+        }
+        // La base sigue en su lugar: esa copia quedó de un intento que no se hizo.
+        for (Path lista : listas) {
+            Files.deleteIfExists(lista);
         }
         return java.util.Optional.empty();
     }

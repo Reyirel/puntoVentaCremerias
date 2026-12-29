@@ -80,6 +80,7 @@ final class DialogoTemporada {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             Temporada nueva = new Temporada(desde.getValue(), hasta.getValue(),

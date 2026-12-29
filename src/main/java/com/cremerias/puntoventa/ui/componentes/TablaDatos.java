@@ -629,6 +629,9 @@ public class TablaDatos<T> {
 
         public Columna<V> clase(String clase) {
             columna.getStyleClass().add(clase);
+            if ("columna-fuerte".equals(clase) && columna.getMinWidth() >= 96) {
+                columna.setMinWidth(106); // en negrita ocupa más: «$2,420.00» salía cortado
+            }
             return this;
         }
 

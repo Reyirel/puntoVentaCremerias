@@ -134,6 +134,67 @@ class RespaldosTest {
         assertTrue(archivos().stream().anyMatch(p -> p.getFileName().toString().startsWith("danada_")));
     }
 
+    private static int usuarios(Path base) {
+        return new Database(base).con(c -> {
+            try (var rs = c.createStatement().executeQuery("SELECT COUNT(*) FROM contadores WHERE clave = 'PRUEBA'")) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        });
+    }
+
+    @Test
+    void siNoSePuedeQuitarLaDanadaTodoQuedaComoEstaba() throws IOException {
+        db.con(c -> c.createStatement().executeUpdate("INSERT INTO contadores (clave, valor) VALUES ('PRUEBA', 7)"));
+        respaldos.respaldar();
+        Path guardados = carpeta.resolve("respaldos");
+        Path base = carpeta.resolve("otra.db");
+        Files.writeString(base, "dañada".repeat(500));
+        // Un nombre ya ocupado hace fallar el último movimiento, como un archivo que tiene otro programa.
+        Path wal = Files.writeString(carpeta.resolve("otra.db-wal"), "ventas sin subir");
+        String hora = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(java.time.LocalDateTime.now());
+        for (int s = 0; s < 6; s++) {
+            Files.createDirectories(guardados.resolve("danada_" + java.time.LocalDateTime.parse(hora,
+                    java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")).plusSeconds(s).format(
+                    java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + "_otra.db"));
+        }
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> Respaldos.restaurar(base, guardados));
+        assertTrue(Files.readString(base).startsWith("dañada"), "Sigue la de antes");
+        assertEquals("ventas sin subir", Files.readString(wal));
+        assertTrue(Respaldos.terminarRestauracion(base, guardados).isEmpty());
+        assertTrue(Files.exists(base));
+    }
+
+    @Test
+    void siSeFueLaLuzAlPonerElRespaldoAlAbrirSeTermina() throws IOException {
+        db.con(c -> c.createStatement().executeUpdate("INSERT INTO contadores (clave, valor) VALUES ('PRUEBA', 7)"));
+        Path copia = respaldos.respaldar();
+        Path base = carpeta.resolve("otra.db");
+        Files.copy(copia, carpeta.resolve("otra.db.lista_20261201_080000"));
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 1, 8, 0),
+                Respaldos.terminarRestauracion(base, carpeta.resolve("respaldos")).orElseThrow());
+        assertEquals(1, usuarios(base));
+    }
+
+    @Test
+    void siFaltaLaBaseYHayRespaldosNoAbreUnaVacia() throws IOException {
+        Path base = carpeta.resolve("otra.db");
+        assertTrue(Respaldos.terminarRestauracion(base, carpeta.resolve("respaldos")).isEmpty(), "Caja nueva, sin respaldos");
+        db.con(c -> c.createStatement().executeUpdate("INSERT INTO contadores (clave, valor) VALUES ('PRUEBA', 7)"));
+        respaldos.respaldar();
+        org.junit.jupiter.api.Assertions.assertThrows(Respaldos.FaltaBase.class,
+                () -> Respaldos.terminarRestauracion(base, carpeta.resolve("respaldos")));
+        assertTrue(Respaldos.restaurar(base, carpeta.resolve("respaldos")).isPresent());
+        assertEquals(1, usuarios(base));
+    }
+
+    @Test
+    void unProgramaViejoNoAbreUnaBaseMasNueva() {
+        db.con(c -> c.createStatement().executeUpdate(
+                "INSERT INTO schema_migraciones (version, archivo, checksum) VALUES (99, 'V99__futura.sql', 'x')"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> new Migraciones(db).aplicar());
+    }
+
     @Test
     void guardaLosUltimosSieteYUnoPorSemanaDelMes() throws IOException {
         java.time.LocalDate hoy = java.time.LocalDate.now();

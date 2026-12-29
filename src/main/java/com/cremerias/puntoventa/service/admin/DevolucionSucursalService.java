@@ -249,40 +249,48 @@ public class DevolucionSucursalService {
     /**
      * Cuánto de lo que sale de una entrada nunca se le cobró a la tienda, porque apareció de más en un conteo. Lo que
      * apareció es lo primero que regresa: así, con lo que ya vendió, la tienda termina pagando justo lo que se le cobró.
-     * Un sobrante que solo compensa un faltante anterior sí se había cobrado.
+     * Un sobrante que solo compensa un faltante anterior sí se había cobrado, aunque haya quedado en otra entrada: el
+     * faltante sale de la más vieja y el sobrante entra a la más nueva. Las entradas que nunca se cobraron no cuentan.
      *
      * @param conversionId la conversión en que se usó, o nulo si sale ahora
      */
     private static BigDecimal sinCobrar(Connection c, String loteId, BigDecimal cantidad, String conversionId)
             throws SQLException {
         BigDecimal libre = BigDecimal.ZERO;
-        List<BigDecimal[]> salidas = new ArrayList<>(); // {cantidad, lo que no se había cobrado}
+        record Salio(String loteId, BigDecimal cantidad, BigDecimal sinCobrar) {
+        }
+        List<Salio> salidas = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT tipo, cantidad, referencia_id FROM movimientos_inventario
-                WHERE lote_id = ? AND tipo IN ('AJUSTE', 'DEVOLUCION_SUCURSAL_SALIDA', 'TRANSFORMACION_SALIDA',
-                                               'CANCELACION_SURTIDO')
-                ORDER BY fecha, rowid""")) {
+                SELECT m.tipo, m.cantidad, m.referencia_id, m.lote_id FROM movimientos_inventario m
+                JOIN lotes l ON l.id = m.lote_id
+                JOIN lotes este ON este.id = ? AND l.producto_id = este.producto_id AND l.sucursal_id = este.sucursal_id
+                WHERE m.tipo IN ('AJUSTE', 'DEVOLUCION_SUCURSAL_SALIDA', 'TRANSFORMACION_SALIDA', 'CANCELACION_SURTIDO')
+                  AND (l.id = este.id OR l.origen <> 'INICIAL' AND NOT EXISTS (
+                          SELECT 1 FROM surtido_detalle d WHERE d.lote_destino_id = l.id AND NOT EXISTS (
+                              SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = d.surtido_id AND k.tipo = 'CARGO')))
+                ORDER BY m.fecha, m.rowid""")) {
             ps.setString(1, loteId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
+                    String suLote = rs.getString(4);
                     BigDecimal movio = BigDecimal.valueOf(rs.getDouble(2)).setScale(3, RoundingMode.HALF_UP);
                     if ("AJUSTE".equals(rs.getString(1))) {
                         libre = libre.add(movio);
                     } else if ("CANCELACION_SURTIDO".equals(rs.getString(1))) {
                         // No llegó a la otra tienda y volvió aquí: queda como antes de mandarla.
                         for (int i = salidas.size() - 1; i >= 0; i--) {
-                            if (salidas.get(i)[0].compareTo(movio) == 0) {
-                                libre = libre.add(salidas.remove(i)[1]);
+                            if (salidas.get(i).loteId().equals(suLote) && salidas.get(i).cantidad().compareTo(movio) == 0) {
+                                libre = libre.add(salidas.remove(i).sinCobrar());
                                 break;
                             }
                         }
                     } else {
                         BigDecimal suya = libre.max(BigDecimal.ZERO).min(movio.negate());
-                        if (conversionId != null && conversionId.equals(rs.getString(3))) {
+                        if (conversionId != null && conversionId.equals(rs.getString(3)) && suLote.equals(loteId)) {
                             return suya;
                         }
                         libre = libre.subtract(suya);
-                        salidas.add(new BigDecimal[]{movio.negate(), suya});
+                        salidas.add(new Salio(suLote, movio.negate(), suya));
                     }
                 }
             }

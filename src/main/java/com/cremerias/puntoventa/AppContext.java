@@ -11,6 +11,7 @@ import com.cremerias.puntoventa.repository.DispositivoRepository;
 import com.cremerias.puntoventa.repository.SesionRepository;
 import com.cremerias.puntoventa.repository.SucursalRepository;
 import com.cremerias.puntoventa.repository.UsuarioRepository;
+import com.cremerias.puntoventa.util.HoraConfiable;
 import com.cremerias.puntoventa.security.PasswordHasher;
 import com.cremerias.puntoventa.service.AjusteService;
 import com.cremerias.puntoventa.service.AuthService;
@@ -105,6 +106,12 @@ public final class AppContext implements AutoCloseable {
     }
 
     private static volatile boolean seguirConDano;
+    private static volatile java.time.LocalDateTime respaldoTerminado;
+
+    /** De cuándo es el respaldo que se terminó de poner al abrir, o nulo. */
+    public static java.time.LocalDateTime respaldoTerminado() {
+        return respaldoTerminado;
+    }
 
     /** La persona decidió seguir por ahora con la base dañada (para que suba lo que falta). */
     public static void seguirConDano() {
@@ -114,6 +121,11 @@ public final class AppContext implements AutoCloseable {
     /** @param reemplazarConLaNube la caja se acaba de conectar: lo que tenga se cambia por lo de la nube */
     private static AppContext iniciar(boolean reemplazarConLaNube) {
         AppPaths.crearDirectorios();
+        try {
+            Respaldos.terminarRestauracion(AppPaths.baseDeDatos(), AppPaths.respaldos()).ifPresent(f -> respaldoTerminado = f);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo terminar de poner el respaldo. Cierra otros programas y vuelve a abrir la caja.", e);
+        }
         Database database = new Database(AppPaths.baseDeDatos());
         log.info("Base de datos local: {}", database.archivo());
 
@@ -180,18 +192,27 @@ public final class AppContext implements AutoCloseable {
             throw new IllegalStateException("A este programa le falta la conexión con la nube y no se puede usar."
                     + " Instálalo otra vez con el instalador de la sede principal.");
         }
+        // Las entradas y salidas del personal van con la hora de verdad aunque alguien mueva la de Windows.
+        HoraConfiable hora = nube == null ? new HoraConfiable() : nube.hora();
+        try {
+            database.con(c -> new ConfigLocalRepository().obtener(c, ConfigLocalRepository.HORA_BUENA))
+                    .map(com.cremerias.puntoventa.util.Tiempo::leer).ifPresent(hora::recordar);
+        } catch (java.time.DateTimeException e) {
+            log.warn("La última hora guardada no se puede leer; se toma la de la nube cuando conteste", e);
+        }
+        Clock relojBueno = hora.corregido(Clock.systemDefaultZone());
         String dispositivoId = database.enTransaccion(c -> {
             // Esta terminal es una caja de sucursal (no el almacén).
             String sucursal = sucursalPrincipal(c).orElse(null);
             String id = new DispositivoRepository().obtenerOCrear(c, sucursal);
-            int huerfanas = new SesionRepository().cerrarHuerfanas(c, id);
+            int huerfanas = new SesionRepository().cerrarHuerfanas(c, id, relojBueno.instant());
             if (huerfanas > 0) {
                 log.warn("Se cerraron {} sesiones que quedaron abiertas (cierre inesperado)", huerfanas);
             }
             return id;
         });
 
-        AuthService auth = new AuthService(database, hasher, Clock.systemDefaultZone(), dispositivoId);
+        AuthService auth = new AuthService(database, hasher, relojBueno, dispositivoId);
         Sincronizador sincronizador = new Sincronizador(database, dispositivoId, nube, porConectar != null);
         sincronizador.iniciar();
         // Sin sucursal todavía: la caja carga el catálogo de la sucursal de quien entra.

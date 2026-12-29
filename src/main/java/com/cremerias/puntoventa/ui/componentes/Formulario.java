@@ -105,6 +105,16 @@ public final class Formulario {
         }
     }
 
+    /** Lleva el cursor al primer campo con error: en una ventana larga podía quedar fuera de la vista. */
+    public static void irAlPrimerError(javafx.scene.Parent ventana) {
+        ventana.lookupAll(".campo").stream().filter(n -> n instanceof Campo c && c.error.isVisible() && c.isManaged())
+                .map(n -> (Campo) n).min(java.util.Comparator.comparingDouble(c -> c.localToScene(0, 0).getY()))
+                .ifPresent(c -> {
+                    Node n = c.control instanceof HBox h && !h.getChildren().isEmpty() ? h.getChildren().getFirst() : c.control;
+                    n.requestFocus();
+                });
+    }
+
     public static Campo campo(String etiqueta, Node control) {
         return new Campo(etiqueta, control, false);
     }

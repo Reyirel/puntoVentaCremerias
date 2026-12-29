@@ -55,6 +55,7 @@ public class NominaService {
         return semanas;
     }
 
+    /** @param sucursalId nulo para todas las sucursales */
     public List<Nomina> listar(Usuario quien, String sucursalId, YearMonth mes) {
         validarAdmin(quien);
         return database.con(c -> nomina.listar(c, sucursalId, mes.atDay(1), mes.atEndOfMonth()));

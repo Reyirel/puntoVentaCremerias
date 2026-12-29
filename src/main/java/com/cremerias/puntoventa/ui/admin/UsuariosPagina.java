@@ -54,7 +54,7 @@ public class UsuariosPagina extends Pagina {
         }
     }
 
-    private static final String TODOS_ROLES = "Todos los roles";
+    private static final String TODOS_ROLES = "Todos los puestos";
 
     private final Cargador carga = new Cargador();
     private final Cargador cargaDetalle = new Cargador();
@@ -84,7 +84,7 @@ public class UsuariosPagina extends Pagina {
         Button nuevo = Ui.principal("Nuevo usuario", "mdi2p-plus");
         nuevo.setOnAction(e -> nuevo(null));
         VBox pagina = Ui.pagina("Usuarios y horarios",
-                "Cada empleado tiene un rol y una sucursal. Si tiene horario y no lo cumple, su acceso se bloquea.", nuevo);
+                "Cada empleado tiene un puesto y una sucursal. Si tiene horario y no lo cumple, su acceso se bloquea.", nuevo);
 
         barra = new BarraHerramientas();
         barra.buscador("Buscar nombre o usuario");
@@ -92,14 +92,14 @@ public class UsuariosPagina extends Pagina {
         for (Rol r : Rol.values()) {
             roles.add(r.nombre());
         }
-        rol = barra.filtro("Rol", new ComboBox<>(FXCollections.observableArrayList(roles)), TODOS_ROLES, r -> r);
+        rol = barra.filtro("Puesto", new ComboBox<>(FXCollections.observableArrayList(roles)), TODOS_ROLES, r -> r);
         rol.setValue(TODOS_ROLES);
         barra.setAlCambiar(this::filtrar);
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(f -> f.usuario().id());
         tabla.dosLineas("Empleado", f -> f.usuario().nombreCompleto(), f -> "Usuario: " + f.usuario().usuario()).flexible(220);
-        tabla.nodo("Rol", f -> Etiqueta.conIcono(f.usuario().rol().nombre(), f.usuario().rol().icono(), Etiqueta.Tono.NEUTRO))
+        tabla.nodo("Puesto", f -> Etiqueta.conIcono(f.usuario().rol().nombre(), f.usuario().rol().icono(), Etiqueta.Tono.NEUTRO))
                 .ancho(150).minimo(150).exportar(f -> f.usuario().rol().nombre());
         tabla.textoLargo("Sucursal", UsuarioService.Fila::sucursal).flexible(200);
         var columnaHorario = tabla.etiqueta("Horario", f -> f.usuario().rol() == Rol.ADMINISTRADOR ? 2 : f.tieneHorario() ? 0 : 1,
@@ -109,7 +109,8 @@ public class UsuariosPagina extends Pagina {
         var columnaAcciones = tabla.acciones(
                 Accion.<UsuarioService.Fila>boton("mdi2p-pencil-outline", "Editar", f -> formulario(f.usuario())),
                 Accion.<UsuarioService.Fila>boton("mdi2c-clock-edit-outline", "Horario",
-                        f -> DialogoHorario.mostrar(a, f.usuario(), this::cargar)),
+                        f -> DialogoHorario.mostrar(a, f.usuario(), this::cargar))
+                        .si(f -> f.usuario().rol() != Rol.ADMINISTRADOR),
                 Accion.<UsuarioService.Fila>menu("mdi2c-calendar-star", f -> "Días especiales…",
                         f -> DialogoDiasEspeciales.mostrar(a, f.usuario(), this::cargar)).si(UsuarioService.Fila::tieneHorario),
                 Accion.<UsuarioService.Fila>menu("mdi2k-key-outline", f -> "Cambiar contraseña…", f -> password(f.usuario())),
@@ -244,7 +245,11 @@ public class UsuariosPagina extends Pagina {
         Button app = Ui.secundario("Cuenta web", "mdi2w-web");
         app.setOnAction(x -> DialogoCuentasApp.mostrar(a, u));
         app.setAccessibleText("Cuenta web: correo y contraseña para la página web");
-        detalle.setAcciones(editar, verHorario, clave, app);
+        if (u.rol() == Rol.ADMINISTRADOR) {
+            detalle.setAcciones(editar, clave, app); // entra a cualquier hora: el horario no le aplica
+        } else {
+            detalle.setAcciones(editar, verHorario, clave, app);
+        }
 
         if (u.rol() != Rol.ADMINISTRADOR) {
             cargaDetalle.cargar(() -> new Tiempos(a.ctx().auth().accesos().horario(u.id()),
@@ -483,6 +488,7 @@ public class UsuariosPagina extends Pagina {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             Sucursal lugar = puesto.getValor() == Rol.ADMINISTRADOR ? almacen : sucursal.getValor();
@@ -570,7 +576,8 @@ public class UsuariosPagina extends Pagina {
             valido = false;
         }
         if (!valido) {
-            return;
+            com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
+                return;
         }
         String pinTexto = pin.getText();
         String rutaId = rutaCamion == null ? null : rutaCamion.id();

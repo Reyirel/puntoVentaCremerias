@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /**
  * Lo que un nombre ya dice que trae: «Yogurt 900 g» pesa 900 g y «Caja 12 pzas» trae 12. Así no se captura
- * dos veces. Solo se toma cuando es claro: si hay dos medidas («Paquete 6 pzas de 80 g y 90 g») o una
+ * dos veces. Solo se toma cuando es claro: si hay dos medidas o varias piezas («Paquete 6 pzas de 80 g») o una
  * fracción («1/2 kg») no se adivina nada.
  */
 public final class MedidaEnNombre {
@@ -18,11 +18,18 @@ public final class MedidaEnNombre {
     private static final Pattern PIEZAS = Pattern.compile(
             "(?<![\\p{L}\\d.,/])(\\d{1,5})\\s*(piezas?|pzas?|pzs?)(?![\\p{L}\\d])", SIN_ACENTOS);
 
+    /** «6 x 125 g», «250 g x 2», «4 de 100 g»: el peso es de cada uno, no del paquete. */
+    private static final Pattern VARIOS = Pattern.compile(
+            "\\d\\s*[x×]\\s*\\d|(?<!\\p{L})[x×]\\s*\\d|(?<![\\d.,/])\\d+\\s+de\\s+\\d", SIN_ACENTOS);
+
     private MedidaEnNombre() {
     }
 
     /** El peso que dice el nombre, en gramos. */
     public static Optional<BigDecimal> gramos(String nombre) {
+        if (nombre != null && (VARIOS.matcher(nombre).find() || PIEZAS.matcher(nombre).find())) {
+            return Optional.empty();
+        }
         return unica(PESO, nombre).map(m -> {
             boolean kilos = m.group(2).toLowerCase(java.util.Locale.ROOT).startsWith("k");
             String numero = m.group(1);

@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Documentos que solo puede registrar una computadora de la sucursal (p. ej. la recepción de un
@@ -36,8 +38,12 @@ public final class Apartados {
         return "de-mas:" + sobranteId;
     }
 
-    /** Resultado de apartar. */
-    public record Apartado(Estado estado, String otraCaja) {
+    /** Resultado de apartar. {@code nuevo}: se apartó en este momento (la nube sin actualizar no lo dice). */
+    public record Apartado(Estado estado, String otraCaja, boolean nuevo) {
+
+        public Apartado(Estado estado, String otraCaja) {
+            this(estado, otraCaja, false);
+        }
 
         public enum Estado {
             /** Esta computadora se quedó con el documento: puede registrarlo. */
@@ -60,16 +66,36 @@ public final class Apartados {
 
     /**
      * Aparta varios y se detiene en el primero que no se pudo. Van siempre en el mismo orden: si dos computadoras quieren
-     * los mismos, la que llega primero se queda con todos y no uno cada una.
+     * los mismos, la que llega primero se queda con todos y no uno cada una. Los que sí alcanzó a apartar los suelta: si
+     * no, otro día se avisaría que aquí se están haciendo.
      */
     public static Apartado apartarTodos(Nube nube, String dispositivoId, java.util.Collection<String> claves) {
+        List<String> apartados = new ArrayList<>();
         for (String clave : new java.util.TreeSet<>(claves)) {
             Apartado a = apartar(nube, dispositivoId, RECEPCION_SURTIDO, clave);
             if (a.estado() != Apartado.Estado.PARA_ESTA_CAJA) {
+                soltar(nube, dispositivoId, apartados);
                 return a;
+            }
+            if (a.nuevo()) {
+                apartados.add(clave);
             }
         }
         return new Apartado(nube == null ? Apartado.Estado.SIN_NUBE : Apartado.Estado.PARA_ESTA_CAJA, null);
+    }
+
+    private static void soltar(Nube nube, String dispositivoId, List<String> claves) {
+        if (claves.isEmpty()) {
+            return;
+        }
+        ObjectNode p = JSON.createObjectNode();
+        p.set("p_claves", JSON.valueToTree(claves));
+        p.put("p_dispositivo", dispositivoId);
+        try {
+            nube.rpc("soltar_documentos", p);
+        } catch (IOException | ErrorNube e) {
+            log.info("Quedaron apartados {}: {}", claves, e.getMessage());
+        }
     }
 
     public static Apartado apartar(Nube nube, String dispositivoId, String tipo, String clave) {
@@ -83,7 +109,7 @@ public final class Apartados {
         try {
             JsonNode r = nube.rpc("apartar_documento", p);
             if (r != null && r.path("mio").asBoolean(false)) {
-                return new Apartado(Apartado.Estado.PARA_ESTA_CAJA, null);
+                return new Apartado(Apartado.Estado.PARA_ESTA_CAJA, null, r.path("nuevo").asBoolean(false));
             }
             if (r != null && r.has("mio")) {
                 String nombre = r.path("nombre").asText("");

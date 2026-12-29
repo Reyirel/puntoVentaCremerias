@@ -196,10 +196,14 @@ public class AdminController implements ConMenuLateral {
             }
         });
         // En ventanas angostas (o con escalado alto) el menú se compacta solo, sin cambiar la preferencia.
+        // Lo que cabe contando el tamaño de la letra; el ancho de la ventana no cambia al agrandarla.
+        javafx.beans.value.ChangeListener<Number> alCambiarAncho = (x, antes, ancho) -> ajustarMenu(ancho.doubleValue());
         contenido.sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
-                escena.widthProperty().addListener((x, antes, ancho) -> ajustarMenu(ancho.doubleValue()));
-                ajustarMenu(escena.getWidth());
+                navegador.anchoUtilProperty().addListener(alCambiarAncho);
+                ajustarMenu(navegador.anchoUtilProperty().get());
+            } else {
+                navegador.anchoUtilProperty().removeListener(alCambiarAncho);
             }
         });
 

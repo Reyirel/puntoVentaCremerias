@@ -70,9 +70,10 @@ class DisenoDeLaCajaTest {
         propio.setAccessibleText("Piezas");
         Accesibilidad.recorrer(new VBox(new VBox(new Label("Contraseña"), clave), new VBox(conAyuda),
                 new VBox(soloCeros), new VBox(new Label("Otro"), propio)));
-        assertEquals("Contraseña", clave.getAccessibleText());
-        assertEquals("Referencia (opcional)", conAyuda.getAccessibleText());
-        assertNull(soloCeros.getAccessibleText(), "«0.00» no es un nombre");
-        assertEquals("Piezas", propio.getAccessibleText());
+        assertEquals("Contraseña", Accesibilidad.nombreDe(clave));
+        assertEquals("Referencia (opcional)", Accesibilidad.nombreDe(conAyuda));
+        assertEquals("", Accesibilidad.nombreDe(soloCeros), "«0.00» no es un nombre");
+        assertEquals("Piezas", Accesibilidad.nombreDe(propio));
+        assertNull(propio.getAccessibleText(), "Windows lo leería en lugar de lo escrito");
     }
 }

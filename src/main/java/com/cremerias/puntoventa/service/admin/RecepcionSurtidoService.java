@@ -526,7 +526,7 @@ public class RecepcionSurtidoService {
 
     /**
      * El administrador aclara una diferencia (idempotente por {@code aclaracionId}). Si regresó al almacén,
-     * entra en un lote nuevo con el mismo costo. Devuelve el folio.
+     * entra en un lote nuevo con el mismo costo; si venía de otra tienda, regresa a esa. Devuelve el folio.
      *
      * @param absorbeCentral la tienda no paga lo que no recibió bien. Si es falso y se perdió, se le cobra a precio interno
      *                       (lo que regresó al almacén nunca se le cobra)
@@ -548,7 +548,11 @@ public class RecepcionSurtidoService {
                 throw new IllegalStateException("Esa diferencia ya se aclaró.");
             }
             String folio = bitacora.siguienteFolio(c, AccionBitacora.ACLARACION_SURTIDO.prefijo(), dispositivoId);
-            if (decision == Decision.REINGRESO_ALMACEN) {
+            Optional<Traslado> traslado = decision == Decision.REINGRESO_ALMACEN ? traslado(c, diferencia.surtidoId())
+                    : Optional.empty();
+            if (traslado.isPresent()) {
+                regresarALaTienda(c, traslado.get(), diferencia, aclaracionId, folio, quien);
+            } else if (decision == Decision.REINGRESO_ALMACEN) {
                 String productoId;
                 long costoUnitario;
                 String loteOrigen;
@@ -602,10 +606,95 @@ public class RecepcionSurtidoService {
             return bitacora.registrar(c, AccionBitacora.ACLARACION_SURTIDO, quien, dispositivoId, "aclaraciones_surtido",
                     aclaracionId, "Surtido " + diferencia.surtidoFolio() + " · " + diferencia.producto() + " "
                             + Cantidades.formatear(diferencia.unidad(), diferencia.cantidad()) + ": "
-                            + decision.nombre().toLowerCase()
+                            + traslado.map(t -> "regresó a " + t.origen()).orElse(decision.nombre().toLowerCase())
                             + (acreditado > 0 ? " · se acreditaron " + Dinero.formatear(acreditado) : "")
                             + (cobrado > 0 ? " · lo paga la tienda: " + Dinero.formatear(cobrado) : ""), folio);
         });
+    }
+
+    /** La tienda de donde salió, si es un envío de tienda a tienda: ahí regresa lo que no llegó. */
+    public Optional<String> tiendaQueLoMando(String surtidoId) {
+        return database.con(c -> traslado(c, surtidoId).map(Traslado::origen));
+    }
+
+    /**
+     * Lo que no llegó de un envío entre tiendas se quedó en la que lo mandaba: vuelve a las entradas de donde salió y, si se
+     * le había descontado de su deuda, esa parte la vuelve a deber.
+     */
+    private void regresarALaTienda(Connection c, Traslado traslado, Diferencia diferencia, String aclaracionId, String folio,
+                                   Usuario quien) throws SQLException {
+        String productoId;
+        String loteLlegada;
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT producto_id, lote_id FROM recepcion_surtido_detalle WHERE id = ?")) {
+            ps.setString(1, diferencia.recepcionDetalleId());
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                productoId = rs.getString(1);
+                loteLlegada = rs.getString(2);
+            }
+        }
+        record Salida(String loteId, BigDecimal cabe) {
+        }
+        // Primero la que caduca el mismo día; lo que ya regresó de este envío no se vuelve a contar.
+        List<Salida> salidas = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT m.lote_id, -SUM(m.cantidad) - COALESCE((
+                           SELECT SUM(r.cantidad) FROM movimientos_inventario r
+                           JOIN aclaraciones_surtido a ON a.id = r.referencia_id
+                           JOIN recepcion_surtido_detalle d ON d.id = a.recepcion_detalle_id
+                           JOIN recepciones_surtido e ON e.id = d.recepcion_id
+                           WHERE r.lote_id = m.lote_id AND r.tipo = 'DIFERENCIA_SURTIDO' AND r.cantidad > 0
+                             AND e.surtido_id = ?), 0)
+                FROM movimientos_inventario m
+                LEFT JOIN caducidades_lote k ON k.id = m.lote_id
+                WHERE m.referencia_id = ? AND m.tipo = 'DEVOLUCION_SUCURSAL_SALIDA' AND m.producto_id = ?
+                GROUP BY m.lote_id
+                ORDER BY (k.caduca_el IS (SELECT caduca_el FROM caducidades_lote WHERE id = ?)) DESC, k.caduca_el DESC,
+                         m.lote_id""")) {
+            ps.setString(1, diferencia.surtidoId());
+            ps.setString(2, traslado.devolucionId());
+            ps.setString(3, productoId);
+            ps.setString(4, loteLlegada);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    salidas.add(new Salida(rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)).setScale(3, RoundingMode.HALF_UP)));
+                }
+            }
+        }
+        BigDecimal falta = diferencia.cantidad();
+        for (Salida s : salidas) {
+            BigDecimal aqui = falta.min(s.cabe());
+            if (aqui.signum() > 0) {
+                inventario.registrar(c, productoId, traslado.origenId(), s.loteId(), "DIFERENCIA_SURTIDO", aqui, aclaracionId,
+                        quien.id(), "Regresó del envío " + diferencia.surtidoFolio());
+                falta = falta.subtract(aqui);
+            }
+        }
+        if (falta.signum() > 0) {
+            throw new IllegalStateException(traslado.origen() + " no mandó tanto de " + diferencia.producto()
+                    + " en ese envío. Actualiza la lista y vuelve a intentar.");
+        }
+        if (traslado.descontadoCentavos() <= 0) {
+            return;
+        }
+        long total;
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT SUM(COALESCE(importe_interno_centavos, costo_total_centavos)) FROM surtido_detalle
+                WHERE surtido_id = ?""")) {
+            ps.setString(1, diferencia.surtidoId());
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                total = rs.getLong(1);
+            }
+        }
+        long vuelveADeber = proporcion(traslado.descontadoCentavos(), BigDecimal.valueOf(diferencia.internoCentavos()),
+                BigDecimal.valueOf(total));
+        if (vuelveADeber > 0) {
+            CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, traslado.origenId(), "CARGO",
+                    CreditoService.Concepto.DIFERENCIA_ENTREGA.name(), vuelveADeber, null, aclaracionId,
+                    "Se quedó con lo que no llegó a " + diferencia.sucursal(), quien.id());
+        }
     }
 
     // ================================================================== cancelación

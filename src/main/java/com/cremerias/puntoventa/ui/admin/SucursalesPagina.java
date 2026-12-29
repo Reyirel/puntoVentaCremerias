@@ -315,6 +315,7 @@ public class SucursalesPagina extends Pagina {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             String codigoTexto = codigo.getText().strip();

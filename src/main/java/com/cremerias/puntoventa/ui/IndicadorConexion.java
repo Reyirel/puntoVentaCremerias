@@ -112,7 +112,7 @@ public class IndicadorConexion extends HBox {
                 () -> !sincronizador.desfaseRelojProperty().get().isZero(), sincronizador.desfaseRelojProperty()));
         reloj.managedProperty().bind(reloj.visibleProperty());
         reloj.setFocusTraversable(false);
-        Tooltip porQue = new Tooltip("La fecha u hora de esta computadora está mal y algunos cambios se pueden perder.\n"
+        Tooltip porQue = new Tooltip("La fecha u hora de esta computadora está mal: las ventas quedan en otra hora o en otro día.\n"
                 + "Da clic derecho en el reloj de Windows, elige «Ajustar fecha y hora» y pon la hora automática\n"
                 + "(revisa también la zona horaria). El aviso se quita solo.");
         reloj.setTooltip(porQue);

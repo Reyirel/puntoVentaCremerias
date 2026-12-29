@@ -407,14 +407,15 @@ public class ComisionService {
         Permisos.exigirAdministrador(quien, "guardar reglas de comisión");
         validar(r);
         exigirSinRepetir(r);
+        String cambia = r.id() == null ? null : loQueYaNoSeCambia(r);
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
             String ahora = Tiempo.ahora();
             boolean nueva = r.id() == null;
             String id = nueva ? Ids.nuevo() : r.id();
-            if (!nueva && pagos.tieneBonos(c, id) && !r.periodo().name().equals(periodoGuardado(c, r))) {
-                throw new IllegalStateException("Esta comisión ya tiene pagos: su periodo no se cambia, porque se pagaría de más o "
-                        + "de menos. Ponle fecha en «Hasta» y crea otra que empiece al día siguiente.");
+            if (cambia != null && pagos.tieneBonos(c, id)) {
+                throw new IllegalStateException("Esta comisión ya tiene pagos: " + cambia + " no se cambia, porque se pagaría de "
+                        + "más o de menos. Ponle fecha en «Hasta» y crea otra que empiece al día siguiente.");
             }
             String folio = bitacora.siguienteFolio(c, AccionBitacora.REGLA_COMISION_CREADA.prefijo(), dispositivoId);
             if (r.tipo() == Tipo.POR_GANANCIA) {
@@ -453,13 +454,24 @@ public class ComisionService {
         });
     }
 
-    private static String periodoGuardado(Connection c, Regla r) throws java.sql.SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT periodo FROM " + tabla(r) + " WHERE id = ?")) {
-            ps.setString(1, r.id());
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getString(1) : null;
-            }
+    /** Qué se le quiere cambiar de lo que dice por qué ventas se paga; null si nada de eso cambia. */
+    private String loQueYaNoSeCambia(Regla r) {
+        Regla antes = reglas().stream().filter(x -> x.id().equals(r.id())).findFirst().orElse(null);
+        if (antes == null) {
+            return null;
         }
+        if (r.periodo() != antes.periodo()) {
+            return "su periodo";
+        }
+        if (!java.util.Objects.equals(r.productoId(), antes.productoId())
+                || !java.util.Objects.equals(r.categoriaId(), antes.categoriaId())
+                || !java.util.Objects.equals(r.extras().presentacionId(), antes.extras().presentacionId())) {
+            return "su producto";
+        }
+        if (!java.util.Objects.equals(r.usuarioId(), antes.usuarioId())) {
+            return "a quién se le paga";
+        }
+        return java.util.Objects.equals(r.sucursalId(), antes.sucursalId()) ? null : "su tienda";
     }
 
     /** Si ya se le pagó a alguien con ella: entonces su periodo no se cambia. */
@@ -633,17 +645,21 @@ public class ComisionService {
         List<Ganada> lista = new ArrayList<>();
         Map<String, Long> saldria = new java.util.HashMap<>(); // pago → lo que saldría hoy
         Map<String, Long> mejorHoy = new java.util.HashMap<>(); // persona y periodo → lo que deja hoy la mejor de las que no se juntan
+        Map<String, Long> compartido = compartidos(deHoy, bonos, reglas, reemplazos); // pago → lo que falta por descontar de él
         for (Ganada g : deHoy) {
             // Se borró y se hizo otra igual o sobre lo mismo: lo que se pagó con aquella cuenta como pagado con esta.
-            List<Bono> suyos = bonos.stream().filter(b -> (g.regla().id().equals(b.reglaId())
-                    || reglas.stream().noneMatch(x -> x.id().equals(b.reglaId()))
-                    && (g.regla().esLaDe(b) || reemplazos.contains(g.regla().id() + ">" + b.reglaId())))
-                    && g.usuarioId().equals(b.usuarioId()) && !b.fin().isBefore(g.inicio()) && !b.inicio().isAfter(g.fin())
-                    // Lo pagado por días en que esta todavía no valía (o ya no) es de otras ventas.
-                    && (g.regla().desde() == null || !b.fin().isBefore(g.regla().desde()))
-                    && (g.regla().hasta() == null || !b.inicio().isAfter(g.regla().hasta()))).toList();
+            List<Bono> suyos = bonos.stream().filter(b -> !compartido.containsKey(b.id()) && cubre(g, b, reglas, reemplazos)).toList();
             // Si la regla pasó de semanal a mensual, las semanas ya pagadas se restan: no se pagan otra vez.
             long yaPagado = suyos.stream().filter(b -> !g.mismoPeriodo(b)).mapToLong(Bono::importe).sum();
+            // Una se cambió por varias: lo que se pagó con aquella se descuenta una sola vez entre todas.
+            for (Bono b : bonos) {
+                if (compartido.getOrDefault(b.id(), 0L) > 0 && cubre(g, b, reglas, reemplazos)
+                        && !(g.regla().extras().soloLaMejor() && g.mismoPeriodo(b) && noSeJunta(b))) { // esa se resta abajo
+                    long parte = Math.min(compartido.get(b.id()), Math.max(0, g.comisionCentavos() - yaPagado));
+                    yaPagado += parte;
+                    compartido.merge(b.id(), -parte, Long::sum);
+                }
+            }
             if (g.regla().extras().soloLaMejor()) {
                 mejorHoy.put(grupo(g.usuarioId(), g.inicio(), g.fin()), Math.max(0, g.comisionCentavos() - yaPagado));
                 // Ya se le pagó otra de las que no se juntan: esta solo completa lo que falte.
@@ -680,6 +696,31 @@ public class ComisionService {
         return lista;
     }
 
+    /** Ese pago cuenta como de esta comisión: es suyo, o de una que se borró o apagó y que esta reemplaza. */
+    private static boolean cubre(Ganada g, Bono b, List<Regla> reglas, java.util.Set<String> reemplazos) {
+        return g.usuarioId().equals(b.usuarioId()) && !b.fin().isBefore(g.inicio()) && !b.inicio().isAfter(g.fin())
+                // Lo pagado por días en que esta todavía no valía (o ya no) es de otras ventas.
+                && (g.regla().desde() == null || !b.fin().isBefore(g.regla().desde()))
+                && (g.regla().hasta() == null || !b.inicio().isAfter(g.regla().hasta()))
+                && (g.regla().id().equals(b.reglaId()) || reglas.stream().noneMatch(x -> x.id().equals(b.reglaId()))
+                && !reemplazos.contains(g.regla().id() + "≠" + b.reglaId())
+                && (g.regla().esLaDe(b) || reemplazos.contains(g.regla().id() + ">" + b.reglaId())));
+    }
+
+    /** Los pagos de una comisión que se cambió por dos o más, con su importe. */
+    private static Map<String, Long> compartidos(List<Ganada> deHoy, List<Bono> bonos, List<Regla> reglas,
+                                                 java.util.Set<String> reemplazos) {
+        java.util.Set<String> activas = reglas.stream().map(Regla::id).collect(java.util.stream.Collectors.toSet());
+        Map<String, Long> compartidos = new java.util.HashMap<>();
+        for (Bono b : bonos) {
+            if (!activas.contains(b.reglaId()) && deHoy.stream().filter(g -> cubre(g, b, reglas, reemplazos))
+                    .map(g -> g.regla().id()).distinct().limit(2).count() > 1) {
+                compartidos.put(b.id(), b.importe());
+            }
+        }
+        return compartidos;
+    }
+
     private static String grupo(String usuarioId, LocalDate inicio, LocalDate fin) {
         return usuarioId + "/" + inicio + "/" + fin;
     }
@@ -696,9 +737,16 @@ public class ComisionService {
                                  Map<String, Long> diferencias) {
         List<Bono> iguales = suyos.stream().filter(b -> sigueIgual(b, reglas)).toList();
         long pagado = suyos.stream().mapToLong(Bono::importe).sum();
-        // Lo de una comisión que se cambió o se borró no se reclama: eso no fue por las ventas.
-        long cambiadas = pagado - iguales.stream().mapToLong(Bono::importe).sum();
-        long deMas = pagado - Math.max(mejorHoy, cambiadas);
+        long deIguales = iguales.stream().mapToLong(Bono::importe).sum();
+        // Lo de una comisión que se cambió o se borró no se reclama: eso no fue por las ventas. Solo cuenta si se pagó
+        // antes, porque entonces estas nada más completaron lo que faltaba.
+        String primera = iguales.stream().map(Bono::pagadoEn).min(String::compareTo).orElse("");
+        long cambiadasAntes = suyos.stream().filter(b -> !iguales.contains(b) && b.pagadoEn().compareTo(primera) < 0)
+                .mapToLong(Bono::importe).sum();
+        long deMas = deIguales + cambiadasAntes - Math.max(mejorHoy, cambiadasAntes);
+        if (deMas < 0) {
+            deMas = Math.min(0, pagado - mejorHoy); // lo que falta se cuenta contra todo lo pagado
+        }
         for (Bono b : iguales.stream().sorted(java.util.Comparator.comparing((Bono b) -> saldria.containsKey(b.id()))
                 .thenComparing(java.util.Comparator.comparingLong(Bono::importe).reversed()).thenComparing(Bono::id)).toList()) {
             if (deMas > 0) {
@@ -714,17 +762,18 @@ public class ComisionService {
     /**
      * "nueva>vieja": comisiones hechas después de borrar o apagar otra que contaba lo mismo (mismo tipo, producto o categoría y forma de
      * venderse), aunque ahora pague otra cantidad. Es como haberla editado. Dos que existieron a la vez no son reemplazo.
+     * "nueva≠vieja": cada una es de una tienda distinta, así que cuentan otras ventas aunque pidan lo mismo.
      */
     private static java.util.Set<String> reemplazos(Connection c) throws java.sql.SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 WITH r AS (
-                    SELECT id, tipo || '|' || medida || '|' || COALESCE(producto_id, '') AS que, creado_en, eliminado_en,
+                    SELECT id, tipo || '|' || medida || '|' || COALESCE(producto_id, '') AS que, creado_en, eliminado_en, sucursal_id,
                            COALESCE(eliminado_en, CASE WHEN activo = 0 THEN actualizado_en END) AS dejo_de_contar
                     FROM reglas_comision
                     UNION ALL
-                    SELECT id, 'POR_GANANCIA|' || COALESCE(categoria_id, ''), creado_en, eliminado_en,
+                    SELECT id, 'POR_GANANCIA|' || COALESCE(categoria_id, ''), creado_en, eliminado_en, sucursal_id,
                            COALESCE(eliminado_en, CASE WHEN activo = 0 THEN actualizado_en END) FROM comisiones_ganancia)
-                SELECT n.id || '>' || v.id FROM r n JOIN r v ON v.que = n.que AND v.dejo_de_contar <= n.creado_en
+                SELECT n.id || CASE WHEN n.sucursal_id <> v.sucursal_id THEN '≠' ELSE '>' END || v.id FROM r n JOIN r v ON v.que = n.que AND v.dejo_de_contar <= n.creado_en
                 LEFT JOIN condiciones_comision cn ON cn.id = n.id
                 LEFT JOIN condiciones_comision cv ON cv.id = v.id
                 WHERE n.eliminado_en IS NULL AND cn.presentacion_id IS cv.presentacion_id""");
@@ -846,9 +895,14 @@ public class ComisionService {
         }
         record Suma(Venta venta, BigDecimal valor) { }
         List<Venta> todas = ventas(g.inicio(), g.fin(), r.tipo() == Tipo.POR_GANANCIA).stream().filter(v -> cuenta(r, v)).toList();
-        // Las tiendas donde vendió; la que no llegó a la meta no le dejó nada, así que tampoco sale aquí.
-        java.util.Set<String> donde = todas.stream().filter(v -> v.usuarioId().equals(g.usuarioId())).map(Venta::sucursalId)
+        // Las tiendas donde le toca parte. Si ya no le toca en ninguna (se canceló algo después de pagarla), donde vendió.
+        java.util.Set<String> vendio = todas.stream().filter(v -> v.usuarioId().equals(g.usuarioId())).map(Venta::sucursalId)
                 .collect(java.util.stream.Collectors.toSet());
+        java.util.Set<String> conParte = !r.enEquipo() ? vendio : vendio.stream().filter(s -> repartir(r, todas.stream()
+                        .filter(v -> v.sucursalId().equals(s)).toList(), 0).keySet().stream().anyMatch(v -> v.usuarioId().equals(g.usuarioId())))
+                .collect(java.util.stream.Collectors.toSet());
+        java.util.Set<String> donde = conParte.isEmpty() ? vendio : conParte;
+        // La que no llegó a la meta no le dejó nada, así que tampoco sale aquí.
         java.util.Set<String> llegaron = donde.stream().filter(s ->
                         resultado(r, todas.stream().filter(v -> v.sucursalId().equals(s)).toList()) != null)
                 .collect(java.util.stream.Collectors.toSet());
@@ -1040,7 +1094,10 @@ public class ComisionService {
         for (Venta v : lista) {
             quien.putIfAbsent(v.usuarioId(), v);
             if (regla.extras().reparto() == Reparto.IGUAL) {
-                peso.put(v.usuarioId(), BigDecimal.ONE);
+                // A quien le regresaron todo lo que vendió no le toca.
+                if (v.total() > 0 || v.cantidades().values().stream().anyMatch(q -> q.signum() > 0)) {
+                    peso.put(v.usuarioId(), BigDecimal.ONE);
+                }
             } else {
                 peso.merge(v.usuarioId(), aporta(regla, v), BigDecimal::add);
             }

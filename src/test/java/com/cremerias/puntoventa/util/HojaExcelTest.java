@@ -54,6 +54,27 @@ class HojaExcelTest {
     }
 
     @Test
+    void enUnReporteLoQueLlevaUnidadTambienSeSuma() throws Exception {
+        Path archivo = carpeta.resolve("caducidades.xlsx");
+        HojaExcel.reporte(archivo, "Caducidades", null, List.of(List.of("Existencia", "Costo", "Pérdida", "Caduca"),
+                List.of("1,234.075 kg", "$1,012.34 / pza", "−$22.00", "31/12/2026"), List.of("24 pzas", "$5 kg", "-3 %", "Sin fecha")));
+        try (ZipFile zip = new ZipFile(archivo.toFile())) {
+            for (var parte : zip.stream().toList()) {
+                DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(zip.getInputStream(parte));
+            }
+            String hoja = new String(zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).readAllBytes(), "UTF-8");
+            assertTrue(hoja.contains("<c r=\"A5\" s=\"15\"><v>1234.075</v></c>"), hoja);
+            assertTrue(hoja.contains("<c r=\"B5\" s=\"23\"><v>1012.34</v></c>"));
+            assertTrue(hoja.contains("<c r=\"C5\" s=\"4\"><v>-22.00</v></c>"));
+            assertTrue(hoja.contains("<c r=\"D5\" s=\"6\"><v>46387.000000</v></c>"));
+            assertTrue(hoja.contains("<c r=\"A6\" s=\"18\"><v>24</v></c>"));
+            assertTrue(hoja.contains(">$5 kg</t>"));
+            assertTrue(hoja.contains("<c r=\"C6\" s=\"19\"><v>-3</v></c>"));
+            assertTrue(hoja.contains(">Sin fecha</t>"));
+        }
+    }
+
+    @Test
     void lasColumnasSiguenDespuesDeLaZ() {
         assertEquals("A", HojaExcel.columna(0));
         assertEquals("Z", HojaExcel.columna(25));

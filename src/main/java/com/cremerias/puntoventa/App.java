@@ -79,6 +79,9 @@ public class App extends Application {
         navegador.mostrarLogin();
         stage.centerOnScreen();
         stage.show();
+        if (respaldoPuesto == null) {
+            respaldoPuesto = AppContext.respaldoTerminado();
+        }
         if (respaldoPuesto != null) {
             avisarRespaldoPuesto(stage, respaldoPuesto);
             respaldoPuesto = null;
@@ -103,20 +106,26 @@ public class App extends Application {
 
     private void fallo(Stage stage, Throwable e) {
         if (com.cremerias.puntoventa.db.Respaldos.estaDanada(e)) {
-            ofrecerRespaldo(stage, e instanceof com.cremerias.puntoventa.db.Respaldos.DanoParcial);
+            ofrecerRespaldo(stage, "Se dañó el archivo donde la caja guarda sus datos", "Puede pasar si se fue la luz o falló "
+                    + "el disco.\n\nEl sistema guarda un respaldo cada día. Al usarlo, lo que se hizo después de ese respaldo y "
+                    + "no alcanzó a subir a la nube no va a aparecer. El archivo dañado se guarda aparte, por si se puede "
+                    + "rescatar.", e instanceof com.cremerias.puntoventa.db.Respaldos.DanoParcial);
+            return;
+        }
+        if (e instanceof com.cremerias.puntoventa.db.Respaldos.FaltaBase) {
+            ofrecerRespaldo(stage, "Falta el archivo donde la caja guarda sus datos", "Pudo borrarse, moverse o quedar a medias "
+                    + "al poner un respaldo.\n\nHay un respaldo guardado. Al usarlo, lo que se hizo después de ese respaldo y no "
+                    + "alcanzó a subir a la nube no va a aparecer.", false);
             return;
         }
         fallo(e);
     }
 
-    /** El archivo de la caja se dañó: con un botón se pone el último respaldo y se sigue trabajando. */
-    private void ofrecerRespaldo(Stage stage, boolean todaviaAbre) {
+    /** El archivo de la caja se dañó o falta: con un botón se pone el último respaldo y se sigue trabajando. */
+    private void ofrecerRespaldo(Stage stage, String titulo, String texto, boolean todaviaAbre) {
         ButtonType poner = new ButtonType("Usar el último respaldo", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
         ButtonType salir = new ButtonType("Cerrar", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
-        Alert alerta = new Alert(Alert.AlertType.WARNING, "Puede pasar si se fue la luz o falló el disco.\n\n"
-                + "El sistema guarda un respaldo cada día. Al usarlo, lo que se hizo después de ese respaldo y no alcanzó a "
-                + "subir a la nube no va a aparecer. El archivo dañado se guarda aparte, por si se puede rescatar.",
-                poner, salir);
+        Alert alerta = new Alert(Alert.AlertType.WARNING, texto, poner, salir);
         ButtonType seguir = new ButtonType("Seguir por ahora", javafx.scene.control.ButtonBar.ButtonData.OTHER);
         if (todaviaAbre) {
             alerta.setContentText(alerta.getContentText() + "\n\nLa caja todavía abre. Si hay ventas sin subir, elige «Seguir por ahora», "
@@ -124,7 +133,7 @@ public class App extends Application {
                     + "varios días: mientras esté dañada no se hacen respaldos.");
             alerta.getButtonTypes().add(1, seguir);
         }
-        alerta.setHeaderText("Se dañó el archivo donde la caja guarda sus datos");
+        alerta.setHeaderText(titulo);
         alerta.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         ButtonType elegido = alerta.showAndWait().orElse(salir);
         if (elegido == seguir) {

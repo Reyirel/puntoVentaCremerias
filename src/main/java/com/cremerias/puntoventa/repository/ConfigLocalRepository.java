@@ -9,6 +9,8 @@ import java.util.Optional;
 public class ConfigLocalRepository {
 
     public static final String ULTIMO_USUARIO = "login.ultimo_usuario";
+    /** La última hora que se supo por la nube: esta computadora no puede marcar una anterior. */
+    public static final String HORA_BUENA = "reloj.hora_buena";
     public static final String TEMA = "ui.tema";
     public static final String MOVIMIENTO_REDUCIDO = "ui.movimiento_reducido";
     public static final String MENU_COMPACTO = "ui.menu_compacto";

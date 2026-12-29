@@ -107,6 +107,13 @@ public class Migraciones {
     void aplicarHasta(int versionMaxima) {
         database.con(conexion -> {
             crearTablaControl(conexion);
+            try (Statement st = conexion.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(version), 0) FROM schema_migraciones")) {
+                if (rs.next() && rs.getInt(1) > version(MIGRACIONES.getLast())) {
+                    throw new IllegalStateException("En esta computadora ya se usó una versión más nueva del programa. "
+                            + "Cierra esta y ábrelo con el ícono nuevo.");
+                }
+            }
             for (String archivo : MIGRACIONES) {
                 if (version(archivo) <= versionMaxima) {
                     aplicarSiFalta(conexion, archivo);

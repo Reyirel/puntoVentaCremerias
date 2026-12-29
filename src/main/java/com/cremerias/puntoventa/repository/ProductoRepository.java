@@ -321,6 +321,41 @@ public class ProductoRepository {
                 WHERE pr.codigo_barras = ? AND pr.id <> ?""", codigo, excluirPresentacionId);
     }
 
+    /**
+     * Otro producto que ya se encuentra con ese número, sea su clave, su código de inventario o su código de barras: la
+     * caja y el almacén buscan en los tres, y con el mismo número en dos productos se cobraba uno y se surtía otro.
+     */
+    public Optional<String> usoDeNumero(Connection c, String numero, String productoId) throws SQLException {
+        String otro = "SELECT nombre FROM productos WHERE %s = ? COLLATE NOCASE AND id <> ?";
+        for (String sql : List.of(otro.formatted("clave"), otro.formatted("codigo_inventario"), """
+                SELECT p.nombre || ' · ' || pr.nombre FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id
+                WHERE pr.codigo_barras = ? AND p.id <> ?""")) {
+            Optional<String> usado = uso(c, sql, numero, productoId);
+            if (usado.isPresent()) {
+                return usado;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Los números con los que hoy se encuentra este producto. */
+    public java.util.Set<String> numerosDe(Connection c, String productoId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT clave FROM productos WHERE id = ?1 UNION SELECT codigo_inventario FROM productos WHERE id = ?1
+                UNION SELECT codigo_barras FROM presentaciones WHERE producto_id = ?1""")) {
+            ps.setString(1, productoId);
+            java.util.Set<String> numeros = new java.util.HashSet<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if (rs.getString(1) != null) {
+                        numeros.add(rs.getString(1).strip());
+                    }
+                }
+            }
+            return numeros;
+        }
+    }
+
     private static Optional<String> uso(Connection c, String sql, String valor, String excluir) throws SQLException {
         if (valor == null || valor.isBlank()) {
             return Optional.empty();

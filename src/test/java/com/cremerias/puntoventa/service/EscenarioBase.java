@@ -48,13 +48,39 @@ abstract class EscenarioBase {
     Sesion cajero;
     Usuario supervisor;
 
+    private static byte[] base;
+    private static java.time.LocalDate deCuando;
+
+    /** Armar la base (migraciones y ejemplo) es lo que más tarda: se arma una vez y cada prueba usa su propia copia. */
+    private static synchronized Path copiaDeLaBase(Path destino, PasswordHasher hasher) {
+        try {
+            if (base == null || !java.time.LocalDate.now().equals(deCuando)) {
+                Path original = java.nio.file.Files.createTempDirectory("base").resolve("original.db");
+                Database armada = new Database(original);
+                new Migraciones(armada).aplicar();
+                new DatosDemo(armada).cargarSiVacio(new DatosIniciales(armada, hasher).sembrarSiVacia());
+                // Copia completa aunque queden escrituras en el archivo aparte de SQLite.
+                Path entera = original.resolveSibling("entera.db");
+                armada.con(c -> c.createStatement().execute("VACUUM INTO '" + entera.toString().replace("'", "''") + "'"));
+                base = java.nio.file.Files.readAllBytes(entera);
+                deCuando = java.time.LocalDate.now();
+                java.nio.file.Files.deleteIfExists(entera);
+            }
+            return java.nio.file.Files.write(destino, base);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     @BeforeEach
     void prepararEscenario() {
-        db = new Database(carpeta.resolve("escenario.db"));
-        new Migraciones(db).aplicar();
         PasswordHasher hasher = new PasswordHasher(4);
-        String matrizId = new DatosIniciales(db, hasher).sembrarSiVacia();
-        new DatosDemo(db).cargarSiVacio(matrizId);
+        db = new Database(copiaDeLaBase(carpeta.resolve("escenario.db"), hasher));
+        String matrizId = db.con(c -> {
+            ResultSet rs = c.createStatement().executeQuery("SELECT id FROM sucursales WHERE codigo = 'MATRIZ'");
+            rs.next();
+            return rs.getString(1);
+        });
         dispositivo = db.con(c -> new DispositivoRepository().obtenerOCrear(c, matrizId));
         auth = new AuthService(db, hasher, Clock.systemDefaultZone(), dispositivo);
         admin = new Administracion(db, hasher, Clock.systemDefaultZone(), dispositivo);

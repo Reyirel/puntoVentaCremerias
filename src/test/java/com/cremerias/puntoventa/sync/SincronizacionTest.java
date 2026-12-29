@@ -471,11 +471,30 @@ class SincronizacionTest {
     }
 
     @Test
+    void laUltimaHoraQueDijoLaNubeSeGuardaParaCuandoNoHayaInternet() {
+        var cliente = new ClienteSupabase(new ConfigNube(java.net.URI.create("https://prueba.invalid"), "llave", "caja@prueba.local", "clave"));
+        try (var sincronizador = new Sincronizador(database, "caja", cliente, false)) {
+            sincronizador.guardarHora();
+            assertEquals(0, contar("SELECT COUNT(*) FROM config_local WHERE clave = 'reloj.hora_buena'"), "todavía no se sabe");
+            var nube = java.time.Instant.now().plus(java.time.Duration.ofHours(2));
+            cliente.hora().confirmar(nube, java.time.Instant.now());
+            sincronizador.guardarHora();
+        }
+        var alAbrir = new com.cremerias.puntoventa.util.HoraConfiable();
+        database.con(c -> new com.cremerias.puntoventa.repository.ConfigLocalRepository().obtener(c, "reloj.hora_buena"))
+                .map(com.cremerias.puntoventa.util.Tiempo::leer).ifPresent(alAbrir::recordar);
+        assertEquals(-120, Math.round(alAbrir.desfase(java.time.Instant.now()).toSeconds() / 60.0));
+    }
+
+    @Test
     void sabeSiLaHoraDeLaComputadoraEstaMal() {
         var aqui = java.time.Instant.parse("2026-12-27T18:00:00Z");
-        assertEquals(java.time.Duration.ofHours(-2), ClienteSupabase.desfase("Sun, 27 Dec 2026 20:00:00 GMT", aqui).orElseThrow());
-        assertEquals(java.time.Duration.ZERO, ClienteSupabase.desfase("Sun, 27 Dec 2026 18:03:00 GMT", aqui).orElseThrow());
-        assertTrue(ClienteSupabase.desfase("no es fecha", aqui).isEmpty());
+        var hora = new com.cremerias.puntoventa.util.HoraConfiable();
+        hora.confirmar(ClienteSupabase.fecha("Sun, 27 Dec 2026 20:00:00 GMT").orElseThrow(), aqui);
+        assertEquals(-120, Math.round(hora.desfase(aqui).toSeconds() / 60.0));
+        hora.confirmar(ClienteSupabase.fecha("Sun, 27 Dec 2026 18:03:00 GMT").orElseThrow(), aqui);
+        assertEquals(java.time.Duration.ZERO, hora.desfase(aqui));
+        assertTrue(ClienteSupabase.fecha("no es fecha").isEmpty());
     }
 
     private JsonNode ultimaDe(String tabla, String id) {
@@ -510,6 +529,30 @@ class SincronizacionTest {
         editar(id, "Cuatro", "2030-01-04T00:00:00.000Z");
         new Subida(database).subir(nube);
         assertEquals("2030-01-03T00:00:00.123Z", ultimaDe("usuarios", id).path("base").asText());
+    }
+
+    @Test
+    void loQueYaTeniaCapturadoDistintoEnOtraComputadoraSeAvisaYElAvisoSube() throws Exception {
+        conDatosDeEjemplo();
+        String lote = consultar("SELECT id FROM lotes LIMIT 1");
+        database.con(c -> c.createStatement().executeUpdate("UPDATE lotes SET origen = 'INICIAL' WHERE id = '" + lote + "'"));
+        String cantidad = consultar("SELECT cantidad_inicial + 2 FROM lotes WHERE id = '" + lote + "'");
+        new Subida(database).subir(nube);
+        String aviso = "SELECT COUNT(*) FROM bitacora WHERE accion = 'INICIAL_DISTINTO' AND entidad_id = '" + lote + "'";
+        for (int vez = 0; vez < 2; vez++) {
+            ObjectNode fila = JSON.createObjectNode();
+            fila.put("id", lote).put("sincronizado_en", "2099-01-01T00:00:0" + vez + "+00:00").put("origen", "INICIAL")
+                    .put("cantidad_inicial", Double.parseDouble(cantidad))
+                    .put("costo_unitario_centavos", Long.parseLong(consultar("SELECT costo_unitario_centavos FROM lotes WHERE id = '" + lote + "'")));
+            for (String col : List.of("folio", "producto_id", "sucursal_id", "fecha_ingreso", "creado_en")) {
+                fila.put(col, consultar("SELECT " + col + " FROM lotes WHERE id = '" + lote + "'"));
+            }
+            nube.tablas.put("lotes", new ArrayList<>(List.of(fila)));
+            new Bajada(database).bajar(nube);
+            assertEquals(1, contar(aviso), "una sola vez");
+        }
+        assertEquals(1, contar("SELECT COUNT(*) FROM sync_outbox WHERE tabla = 'bitacora' AND enviado_en IS NULL"));
+        assertEquals(1, new Subida(database).subir(nube));
     }
 
     @Test

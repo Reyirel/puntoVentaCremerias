@@ -57,7 +57,7 @@ import java.util.Optional;
  */
 public class AjustesPagina extends Pagina {
 
-    private static final Sucursal TODAS = new Sucursal(null, "", "Todas las ubicaciones", null, null, true, false);
+    private static final Sucursal TODAS = new Sucursal(null, "", "Todos los lugares", null, null, true, false);
 
     private enum Direccion { ENTRA, SALE }
 
@@ -164,7 +164,7 @@ public class AjustesPagina extends Pagina {
         metricaSobrante = resumen.agregar("Sobrantes (lo que costó)");
         barraAjustes = new BarraHerramientas();
         barraAjustes.buscador("Buscar folio o producto");
-        ubicacion = barraAjustes.filtro("Ubicación", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre()
+        ubicacion = barraAjustes.filtro("Lugar", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre()
                 : Formatos.sucursal(s));
         ubicacion.setValue(TODAS);
         ubicacion.valueProperty().addListener((o, x, y) -> cargar());
@@ -239,7 +239,7 @@ public class AjustesPagina extends Pagina {
         lugar.setConverter(Combos.sucursal());
         lugar.setMaxWidth(Double.MAX_VALUE);
         lugar.setValue(ubicacionFija != null ? ubicacionFija : ubicaciones.isEmpty() ? null : ubicaciones.getFirst());
-        Formulario.Campo campoLugar = Formulario.campo("Ubicación", lugar);
+        Formulario.Campo campoLugar = Formulario.campo("Lugar", lugar);
         // Con un solo lugar posible no hay nada que elegir: no se muestra.
         campoLugar.setVisible(ubicaciones.size() > 1);
         campoLugar.setManaged(ubicaciones.size() > 1);
@@ -564,7 +564,7 @@ public class AjustesPagina extends Pagina {
         }
         alCambiarDestino.run();
 
-        d.setContenido(Formulario.campo("Ubicación", lugar),
+        d.setContenido(Formulario.campo("Lugar", lugar),
                 Formulario.seccion(null, null, Formulario.fila(campoOrigen, campoCantidadOrigen),
                         Formulario.fila(campoDestino, campoCantidadDestino), campoEquivalencia),
                 resumen, seccionPrecios, Formulario.opcional("Nota", nota));
@@ -753,7 +753,13 @@ public class AjustesPagina extends Pagina {
             ajustes.setDatos(datos.ajustes());
             transformaciones.setDatos(datos.transformaciones());
             // Solo sale cuando hay algo que contar.
-            porContar.getChildren().setAll(datos.negativos().stream().map(this::avisoPorContar).toList());
+            List<ReconciliacionService.Negativo> faltan = datos.negativos();
+            porContar.getChildren().setAll(faltan.stream().limit(3).map(this::avisoPorContar).toList());
+            if (faltan.size() > 3) {
+                Button verTodos = Ui.boton("Ver los otros " + (faltan.size() - 3), "mdi2c-chevron-down", "flat");
+                verTodos.setOnAction(e -> porContar.getChildren().setAll(faltan.stream().map(this::avisoPorContar).toList()));
+                porContar.getChildren().add(verTodos);
+            }
             porContar.setVisible(!datos.negativos().isEmpty());
             filtrarAjustes();
             filtrarTransformaciones();

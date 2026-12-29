@@ -72,9 +72,13 @@ public final class LecturaCodigo {
                 }
             }
         }
-        for (ProductoCatalogo p : productos) {
-            if (igual(p.clave(), codigo) || igual(p.codigoInventario(), codigo)) {
-                return lectura(p, p.principal(), veces);
+        // Primero la clave en todos y luego el código de inventario: el mismo orden que la caja.
+        for (java.util.function.Function<ProductoCatalogo, String> campo : List.<java.util.function.Function<ProductoCatalogo, String>>of(
+                ProductoCatalogo::clave, ProductoCatalogo::codigoInventario)) {
+            for (ProductoCatalogo p : productos) {
+                if (igual(campo.apply(p), codigo)) {
+                    return lectura(p, p.principal(), veces);
+                }
             }
         }
         // Etiqueta de la báscula: trae la clave del producto y su peso, igual que en la caja.

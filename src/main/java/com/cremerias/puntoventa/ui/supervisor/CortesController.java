@@ -278,12 +278,34 @@ public class CortesController {
                 e -> tablaCortes.error("No se pudieron cargar los cortes.", Errores.mensaje(e), this::actualizar));
     }
 
+    private static final int ABIERTAS_A_LA_VISTA = 5;
+    private boolean verTodasAbiertas;
+
+    private static boolean deOtroDia(Turno t) {
+        return !t.abiertoEn().atZone(ZoneId.systemDefault()).toLocalDate().equals(LocalDate.now());
+    }
+
     private void pintar(Datos d) {
-        // Juntas las de la misma sucursal, y dentro de ella primero la que lleva más tiempo abierta.
-        listaAbiertas.getChildren().setAll(d.abiertas().stream()
-                .sorted(Comparator.comparing((ResumenTurno r) -> nombresSucursal.getOrDefault(r.turno().sucursalId(), ""))
+        // Primero las que se quedaron abiertas otro día; las demás, por sucursal.
+        List<GridPane> renglones = d.abiertas().stream()
+                .sorted(Comparator.comparing((ResumenTurno r) -> !deOtroDia(r.turno()))
+                        .thenComparing(r -> nombresSucursal.getOrDefault(r.turno().sucursalId(), ""))
                         .thenComparing(r -> r.turno().abiertoEn()))
-                .map(this::renglon).toList());
+                .map(this::renglon).toList();
+        // Con 30 cajas abiertas, los cortes ya hechos quedaban varias pantallas abajo.
+        boolean caben = verTodasAbiertas || renglones.size() <= ABIERTAS_A_LA_VISTA + 1;
+        listaAbiertas.getChildren().setAll(caben ? renglones : renglones.subList(0, ABIERTAS_A_LA_VISTA));
+        if (!caben) {
+            Button todas = new Button("Ver las otras " + (renglones.size() - ABIERTAS_A_LA_VISTA) + " cajas abiertas",
+                    new FontIcon("mdi2c-chevron-down"));
+            todas.getStyleClass().add("flat");
+            todas.setMaxWidth(Double.MAX_VALUE);
+            todas.setOnAction(e -> {
+                verTodasAbiertas = true;
+                pintar(d);
+            });
+            listaAbiertas.getChildren().add(todas);
+        }
         listaAbiertas.setVisible(!d.abiertas().isEmpty());
         sinAbiertas.setVisible(d.abiertas().isEmpty());
         contadorAbiertas.setText(String.valueOf(d.abiertas().size()));
@@ -325,7 +347,7 @@ public class CortesController {
     private GridPane renglon(ResumenTurno r) {
         Turno t = r.turno();
         boolean estaCaja = t.dispositivoId().equals(ctx.caja().dispositivoId());
-        boolean deOtroDia = !t.abiertoEn().atZone(ZoneId.systemDefault()).toLocalDate().equals(LocalDate.now());
+        boolean deOtroDia = deOtroDia(t);
 
         boolean conSucursal = esAdministrador && sucursalId == null;
         VBox caja = dato(conSucursal ? nombresSucursal.getOrDefault(t.sucursalId(), "") : t.dispositivoNombre(),
@@ -347,6 +369,8 @@ public class CortesController {
         int columna = 0;
         columna = poner(fila, columna, caja, 28, false);
         columna = poner(fila, columna, cajero, 26, false);
+        // «Desde el 27 dic, 06:30» se encimaba con lo vendido.
+        fila.getColumnConstraints().getLast().setMinWidth(160);
         if (esAdministrador) {
             long sinEfectivo = r.ventasTarjeta() + r.ventasTransferencia();
             VBox vendido = dato(Dinero.formatear(r.totalVentas()), numero

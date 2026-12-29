@@ -205,6 +205,7 @@ class Bajada {
         JsonNode ultima = null;
         List<String> repetidos = new ArrayList<>();
         List<String> volverASubir = new ArrayList<>();
+        List<com.cremerias.puntoventa.service.admin.InventarioInicialService.Distinto> distintos = new ArrayList<>();
         for (JsonNode fila : filas) {
             String id = fila.path(llave).asText();
             if (!sinSubir.contains(id)) {
@@ -213,8 +214,15 @@ class Bajada {
                     if (credenciales) {
                         guardarCredencial(c, id, fila.path("password_hash").asText(null));
                     } else {
+                        var distinto = tabla.equals("lotes") && fila.path("origen").asText().equals("INICIAL")
+                                ? com.cremerias.puntoventa.service.admin.InventarioInicialService.distinto(c, id,
+                                        fila.path("cantidad_inicial").decimalValue(),
+                                        fila.path("costo_unitario_centavos").asLong()) : null;
                         guardarFila(c, tabla, llave, fila);
                         versiones.anotar(c, tabla, id, fecha(fila));
+                        if (distinto != null) {
+                            distintos.add(distinto);
+                        }
                     }
                     c.releaseSavepoint(punto);
                     quitarDeEspera(c, tabla, id);
@@ -248,6 +256,10 @@ class Bajada {
         }
         for (String registro : volverASubir) {
             outbox.encolar(c, tabla, registro, Tiempo.ahora());
+        }
+        // Después de quitar lo encolado: este aviso sí nació aquí y tiene que subir.
+        for (var distinto : distintos) {
+            com.cremerias.puntoventa.service.admin.InventarioInicialService.anotar(c, distinto);
         }
         if (ultima != null) {
             config.guardar(c, PREFIJO_CURSOR + tabla,

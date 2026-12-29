@@ -246,7 +246,7 @@ public final class GuiasPantallas {
                                     "Si contaste y no coincide, corrige la existencia con su motivo (faltante, sobrante, "
                                             + "dañado…). Está en el menú ⋯ de su renglón y queda en Ajustes de inventario.")))),
 
-            Map.entry("compras", new Guia("Compras a proveedores",
+            Map.entry("compras", new Guia("Compras",
                     "Aquí registras la mercancía que llega de los proveedores. Al registrarla entra al almacén "
                             + "y su costo sirve para calcular los precios.",
                     List.of(e("mdi2t-truck-outline", "Llega el proveedor"),
@@ -336,7 +336,7 @@ public final class GuiasPantallas {
                                     "Se anota al surtir, abajo de los productos. Si se te pasó, está en el menú ⋯ del surtido. "
                                             + "Al tocar un surtido también ves las fotos que tomó la tienda.")))),
 
-            Map.entry("ordenes", new Guia("Pedidos de sucursales",
+            Map.entry("ordenes", new Guia("Lo que piden",
                     "Cuando un producto llega a su mínimo en una sucursal, el sistema pide solo lo que le "
                             + "falta. Aquí llegan esos pedidos y tú decides qué se manda.",
                     List.of(e("mdi2a-arrow-collapse-down", "Un producto llega a su mínimo"),
@@ -695,7 +695,7 @@ public final class GuiasPantallas {
                                             + "mandado sus datos), no se cuenta como falta.")))),
 
             Map.entry("nomina", new Guia("Nómina",
-                    "Aquí anotas el pago de cada empleado por semana (de lunes a domingo): su salario y "
+                    "Aquí anotas el pago de cada empleado por semana (de lunes a domingo): su sueldo y "
                             + "su comida.",
                     List.of(e("mdi2s-storefront-outline", "Eliges la sucursal y el mes"),
                             e("mdi2t-table-edit", "«Capturar la semana»"),
@@ -703,16 +703,17 @@ public final class GuiasPantallas {
                             e("mdi2c-content-save-outline", "Guardas")),
                     List.of(
                             p("mdi2s-storefront-outline", "Elige la sucursal y el mes",
-                                    "Están arriba de la lista, que muestra lo que ya se capturó en ese "
-                                            + "mes."),
+                                    "Están arriba de la lista. Al principio salen todas las sucursales, con lo que falta pagar "
+                                            + "hasta arriba."),
                             p("mdi2t-table-edit", "«Capturar la semana»",
                                     "Sale una tabla con todos los empleados y su último sueldo ya "
-                                            + "escrito: cambia lo que haga falta y pulsa «Guardar la semana»."),
+                                            + "escrito: cambia lo que haga falta y pulsa «Guardar la semana». Viendo todas las "
+                                            + "sucursales, al guardar una se abre la siguiente que falta."),
                             p("mdi2a-account-clock-outline", "Descontar faltas",
                                     "Junto a cada quien dice cuántos días vino. Si faltó, este botón le quita esos días "
                                             + "al sueldo. No se descuenta solo: tú decides."),
                             p("mdi2a-account-outline", "«Solo un empleado»",
-                                    "Para una sola persona: elige su semana y escribe su salario y su "
+                                    "Para una sola persona: elige su semana y escribe su sueldo y su "
                                             + "comida."),
                             p("mdi2c-cash-check", "«Marcar todo pagado»",
                                     "Cuando ya entregaste el dinero. Lo pagado queda fijo: para corregirlo, primero usa "
@@ -762,16 +763,16 @@ public final class GuiasPantallas {
                     List.of(
                             p("mdi2c-calendar-range", "Elige el periodo y la sucursal",
                                     "Elige el mes, el año o un rango de fechas. A la derecha están «Hoy» y «Esta "
-                                            + "semana» para verlos de un clic. Al principio eliges qué sucursal ver."),
+                                            + "semana» para verlos de un clic. Al principio sale todo el negocio; elige una sucursal para ver lo suyo."),
                             p("mdi2c-chart-line", "Las tarjetas de arriba",
-                                    "Cuánto se vendió, cuánto se ganó (la venta menos lo que costó) y cómo vas contra la "
+                                    "Con una sucursal elegida: lo que vendió, lo que ganó y cómo va contra la "
                                             + "meta. Más abajo, «Lo que te queda» ya descuenta gastos, nómina, comisiones pagadas y lo que se perdió (merma, caducado, dañado y faltante)."),
                             p("mdi2t-target", "Pon la meta del mes",
                                     "Pulsa «Capturar meta» y escribe cuánto quieres vender. También puedes poner meta de "
                                             + "kilos, de artículos por ticket y de ganancia."),
                             p("mdi2c-chart-bar", "Las gráficas",
-                                    "La venta por día o por mes y, hasta abajo, la comparación entre sucursales, para ver "
-                                            + "cuál va mejor.")))),
+                                    "La venta por día o por mes de la sucursal elegida. Con «Todas las sucursales» se comparan "
+                                            + "entre ellas, para ver cuál va mejor.")))),
 
             Map.entry("caducidades", new Guia("Caducidades",
                     "Aquí ves qué está por caducar y dónde está, a tiempo para venderlo.",

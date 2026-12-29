@@ -34,12 +34,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
-/** Salario y comida de cada empleado por semana, por sucursal. */
+/** Sueldo y comida de cada empleado por semana, por sucursal. */
 public class NominaPagina extends Pagina {
 
     private static final DateTimeFormatter SEMANA = DateTimeFormatter.ofPattern("d MMM yyyy", Formatos.ES);
 
+    private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
+
     private final Cargador carga = new Cargador();
+    private java.util.Map<String, String> nombres = java.util.Map.of();
+    private TablaDatos<Nomina>.Columna<String> columnaSucursal;
     private BarraHerramientas barra;
     private ComboBox<Sucursal> sucursal;
     private ComboBox<YearMonth> mes;
@@ -73,20 +77,22 @@ public class NominaPagina extends Pagina {
         capturar.setDisable(true);
         semanaCompleta = Ui.principal("Capturar la semana", "mdi2t-table-edit");
         semanaCompleta.setTooltip(new javafx.scene.control.Tooltip(
-                "Todos los empleados de la sucursal en una sola pantalla, con lo de su semana anterior ya escrito"));
+                "Cada sucursal en una sola pantalla, con lo de su semana anterior ya escrito; al guardar sigue la que falta"));
         semanaCompleta.setOnAction(e -> semanaCompleta());
         semanaCompleta.setDisable(true);
-        VBox pagina = Ui.pagina("Nómina", "Salario y comida de cada empleado por semana (de lunes a domingo).",
+        VBox pagina = Ui.pagina("Nómina", "Sueldo y comida de cada empleado por semana (de lunes a domingo).",
                 capturar, semanaCompleta);
 
         ResumenMetricas resumen = new ResumenMetricas();
         metricaTotal = resumen.agregar("Total del mes").principal();
         metricaFalta = resumen.agregar("Falta pagar");
-        metricaSalario = resumen.agregar("Salarios");
+        metricaSalario = resumen.agregar("Sueldos");
         metricaComida = resumen.agregar("Comida");
 
         sucursal = new ComboBox<>();
-        sucursal.setConverter(Combos.sucursal());
+        sucursal.setConverter(Combos.de(x -> x.id() == null ? x.nombre() : Formatos.sucursal(x)));
+        sucursal.setPrefWidth(BarraHerramientas.ANCHO_SUCURSAL);
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setPromptText("Elige la sucursal");
         sucursal.setAccessibleText("Sucursal");
         sucursal.valueProperty().addListener((o, x, y) -> cargar());
@@ -109,12 +115,13 @@ public class NominaPagina extends Pagina {
         barra.agregar(pagarTodo);
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
-        tabla.setClave(n -> n.usuarioId() + "/" + n.semanaInicio());
-        tabla.texto("Empleado", Nomina::usuario).flexible(220);
-        tabla.formato("Semana del", Nomina::semanaInicio, (n, v) -> SEMANA.format(v)).ancho(150);
-        tabla.dinero("Salario", Nomina::salarioCentavos).ancho(130);
-        tabla.dinero("Comida", Nomina::comidaCentavos).ancho(130);
-        tabla.dinero("Total", Nomina::total).ancho(130).clase("columna-fuerte");
+        tabla.setClave(n -> n.sucursalId() + "/" + n.usuarioId() + "/" + n.semanaInicio());
+        tabla.texto("Empleado", Nomina::usuario).flexible(200);
+        columnaSucursal = tabla.texto("Sucursal", n -> nombres.getOrDefault(n.sucursalId(), "")).ancho(180);
+        tabla.formato("Semana del", Nomina::semanaInicio, (n, v) -> SEMANA.format(v)).ancho(150).minimo(108);
+        tabla.dinero("Sueldo", Nomina::salarioCentavos).ancho(116);
+        tabla.dinero("Comida", Nomina::comidaCentavos).ancho(110);
+        tabla.dinero("Total", Nomina::total).ancho(116).clase("columna-fuerte");
         tabla.etiqueta("Estado", n -> n.pagada() ? 1 : 0, v -> v == 1 ? "Pagada" : "Por pagar",
                 v -> v == 1 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.AVISO).ancho(116);
         tabla.acciones(Accion.<Nomina>boton("mdi2c-cash-check", "Ya pagué", n -> pagar(List.of(n))).si(n -> !n.pagada()),
@@ -139,9 +146,14 @@ public class NominaPagina extends Pagina {
     public void alMostrar() {
         Cargador.ejecutar(() -> a.admin().sucursales().listar(), lista -> {
             Sucursal actual = sucursal.getValue();
-            sucursal.setItems(FXCollections.observableArrayList(lista));
-            Sucursal elegida = actual == null ? (lista.isEmpty() ? null : lista.getFirst())
-                    : lista.stream().filter(s -> s.id().equals(actual.id())).findFirst().orElse(null);
+            nombres = lista.stream().collect(java.util.stream.Collectors.toMap(Sucursal::id, Sucursal::nombre));
+            List<Sucursal> opciones = new java.util.ArrayList<>(lista);
+            if (lista.size() > 1) {
+                opciones.addFirst(TODAS);
+            }
+            sucursal.setItems(FXCollections.observableArrayList(opciones));
+            Sucursal elegida = opciones.stream().filter(s -> actual != null && java.util.Objects.equals(s.id(), actual.id()))
+                    .findFirst().orElse(opciones.isEmpty() ? null : opciones.getFirst());
             if (sucursal.getValue() == elegida) {
                 cargar();
             } else {
@@ -152,7 +164,7 @@ public class NominaPagina extends Pagina {
 
     private EstadoVacio sinCapturar() {
         return new EstadoVacio("mdi2a-account-cash-outline", "No hay nómina capturada en este mes.",
-                "Captura el salario y la comida de todos los empleados de la semana, en una sola pantalla.")
+                "Captura el sueldo y la comida de todos los empleados de la semana, en una sola pantalla.")
                 .accion("Capturar la semana", "mdi2t-table-edit", this::semanaCompleta);
     }
 
@@ -170,10 +182,11 @@ public class NominaPagina extends Pagina {
             return;
         }
         tabla.setVacio(sinCapturar()); // pudo quedarse diciendo «Primero crea una sucursal»
-        tabla.setVacio(sinCapturar());
+        columnaSucursal.columna().setVisible(s.id() == null);
         tabla.cargando("Cargando nómina…");
         carga.cargar(() -> a.admin().nomina().listar(a.usuario(), s.id(), m), lista -> {
-            tabla.setDatos(lista);
+            // Lo que falta pagar, arriba.
+            tabla.setDatos(lista.stream().sorted(java.util.Comparator.comparing((Nomina n) -> n.pagada() || n.total() <= 0)).toList());
             long salario = lista.stream().mapToLong(Nomina::salarioCentavos).sum();
             long comida = lista.stream().mapToLong(Nomina::comidaCentavos).sum();
             long empleados = lista.stream().map(Nomina::usuarioId).distinct().count();
@@ -181,7 +194,8 @@ public class NominaPagina extends Pagina {
                     .setContexto(Texto.plural(empleados, "empleado", "empleados"));
             List<Nomina> faltan = lista.stream().filter(n -> !n.pagada() && n.total() > 0).toList();
             metricaFalta.setValor(Dinero.formatear(faltan.stream().mapToLong(Nomina::total).sum()))
-                    .setContexto(!lista.isEmpty() && faltan.isEmpty() ? "Todo pagado" : null)
+                    .setContexto(!lista.isEmpty() && faltan.isEmpty() ? "Todo pagado" : s.id() != null || faltan.isEmpty() ? null
+                            : "En " + Texto.plural(faltan.stream().map(Nomina::sucursalId).distinct().count(), "sucursal", "sucursales"))
                     .setTono(faltan.isEmpty() ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.AVISO);
             metricaSalario.setValor(Dinero.formatear(salario)).setContexto(null);
             metricaComida.setValor(Dinero.formatear(comida)).setContexto(null);
@@ -191,11 +205,11 @@ public class NominaPagina extends Pagina {
 
     private void filtrar() {
         String t = barra.busqueda();
-        tabla.setFiltro(n -> Texto.contiene(t, n.usuario()));
+        tabla.setFiltro(n -> Texto.contiene(t, n.usuario(), nombres.get(n.sucursalId())));
         pagarTodo.setDisable(porPagar().isEmpty());
         barra.exportar(tabla, "Nómina");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros") + " · "
-                + Dinero.formatear(tabla.visibles().stream().mapToLong(Nomina::total).sum()));
+        barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros")
+                + (t.isBlank() ? "" : " · " + Dinero.formatear(tabla.visibles().stream().mapToLong(Nomina::total).sum())));
     }
 
     /** Lo que se ve en la lista, falta pagar y ya empezó. */
@@ -220,7 +234,8 @@ public class NominaPagina extends Pagina {
     private List<Usuario> empleadosDeSucursal(String sucursalId) {
         return a.admin().usuarios().listar().stream()
                 .map(f -> f.usuario())
-                .filter(u -> u.rol() != Rol.ADMINISTRADOR && sucursalId.equals(u.sucursalId()))
+                .filter(u -> u.rol() != Rol.ADMINISTRADOR && u.sucursalId() != null
+                        && (sucursalId == null || sucursalId.equals(u.sucursalId())))
                 .toList();
     }
 
@@ -230,7 +245,9 @@ public class NominaPagina extends Pagina {
         if (s == null) {
             return;
         }
-        List<Usuario> empleados = new java.util.ArrayList<>(empleadosDeSucursal(s.id()));
+        // Viendo todas, la sucursal es la de cada empleado.
+        java.util.function.Function<Usuario, String> lugar = u -> !nueva ? n.sucursalId() : s.id() != null ? s.id() : u.sucursalId();
+        List<Usuario> empleados = new java.util.ArrayList<>(empleadosDeSucursal(nueva ? s.id() : n.sucursalId()));
         if (!nueva && empleados.stream().noneMatch(u -> u.id().equals(n.usuarioId()))) {
             // Ya cambió de sucursal: su pago de aquí también se puede corregir.
             a.admin().usuarios().listar().stream().map(f -> f.usuario()).filter(u -> u.id().equals(n.usuarioId()))
@@ -238,11 +255,14 @@ public class NominaPagina extends Pagina {
         }
         List<LocalDate> semanas = NominaService.semanasDelMes(mes.getValue());
 
-        Dialogo d = new Dialogo(nueva ? "Nómina de un empleado" : "Editar nómina", Formatos.sucursal(s), "mdi2a-account-cash-outline",
+        Dialogo d = new Dialogo(nueva ? "Nómina de un empleado" : "Editar nómina",
+                nueva ? s.id() == null ? s.nombre() : Formatos.sucursal(s) : nombres.getOrDefault(n.sucursalId(), ""), "mdi2a-account-cash-outline",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
         ComboBox<Usuario> empleado = new ComboBox<>(FXCollections.observableArrayList(empleados));
-        empleado.setConverter(Combos.usuario());
+        empleado.setConverter(Combos.de(u -> u.nombreCompleto() + (nueva && s.id() == null
+                ? " · " + nombres.getOrDefault(u.sucursalId(), "") : "")));
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(empleado);
         ComboBox<LocalDate> semana = new ComboBox<>(FXCollections.observableArrayList(semanas));
         semana.setConverter(Combos.de(f -> "Semana del " + SEMANA.format(f)));
         CampoDinero salario = new CampoDinero().normal();
@@ -263,7 +283,7 @@ public class NominaPagina extends Pagina {
             if (u == null || sem == null) {
                 return;
             }
-            Optional<Nomina> ya = a.admin().nomina().capturada(a.usuario(), s.id(), u.id(), sem);
+            Optional<Nomina> ya = a.admin().nomina().capturada(a.usuario(), lugar.apply(u), u.id(), sem);
             poner(salario, ya.map(Nomina::salarioCentavos).orElse(0L));
             poner(comida, ya.map(Nomina::comidaCentavos).orElse(0L));
             boolean pagada = ya.isPresent() && ya.get().pagada();
@@ -299,7 +319,7 @@ public class NominaPagina extends Pagina {
             campoEmpleado.setError("Esta sucursal no tiene empleados: dalos de alta en Usuarios y horarios.");
         }
         d.setContenido(Formulario.fila(campoEmpleado, Formulario.campo("Semana", semana)), existente,
-                Formulario.fila(Formulario.campo("Salario", salario), Formulario.campo("Comida", comida)),
+                Formulario.fila(Formulario.campo("Sueldo", salario), Formulario.campo("Comida", comida)),
                 Formulario.resumen("Total de la semana", total));
 
         Runnable guardar = () -> {
@@ -312,11 +332,11 @@ public class NominaPagina extends Pagina {
             long sal = salario.centavosOCero();
             long com = comida.centavosOCero();
             if (nueva && sal + com == 0) {
-                d.mostrarError("Escribe el salario o la comida.");
+                d.mostrarError("Escribe el sueldo o la comida.");
                 return;
             }
             a.guardar(d, (nueva ? "Nómina capturada: " : "Nómina actualizada: ") + u.nombreCompleto(),
-                    () -> a.admin().nomina().guardar(a.usuario(), s.id(), u.id(), sem, sal, com), this::cargar);
+                    () -> a.admin().nomina().guardar(a.usuario(), lugar.apply(u), u.id(), sem, sal, com), this::cargar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
@@ -344,31 +364,59 @@ public class NominaPagina extends Pagina {
      * y se guarda. Lo que dejes en blanco no se guarda.
      */
     private void semanaCompleta() {
-        semanaCompleta(null);
-    }
-
-    /** Al guardar una tienda se ofrece la siguiente que falta, en la misma semana. */
-    private void ofrecerSiguiente(LocalDate sem) {
-        List<Sucursal> lugares = List.copyOf(sucursal.getItems());
-        Cargador.ejecutar(() -> lugares.stream().filter(Sucursal::activo).filter(x -> {
-            List<Usuario> suyos = empleadosDeSucursal(x.id()).stream().filter(Usuario::activo).toList();
-            return !suyos.isEmpty() && suyos.stream().noneMatch(u ->
-                    a.admin().nomina().capturada(a.usuario(), x.id(), u.id(), sem).isPresent());
-        }).findFirst(), falta -> falta.ifPresent(x -> a.avisos().conAccion("Falta la semana de " + x.nombre() + ".",
-                "Capturarla", () -> {
-                    sucursal.setValue(x);
-                    semanaCompleta(sem);
-                })), e -> { });
-    }
-
-    private void semanaCompleta(LocalDate propuesta) {
         Sucursal s = sucursal.getValue();
         if (s == null) {
             return;
         }
+        if (s.id() != null) {
+            semanaCompleta(s, null, 0);
+            return;
+        }
+        LocalDate sem = semanaDeHoy(NominaService.semanasDelMes(mes.getValue()));
+        sinCapturar(sem, faltan -> {
+            if (faltan.isEmpty()) {
+                a.avisos().info("Ya está capturada la semana del " + SEMANA.format(sem) + " en todas las sucursales. "
+                        + "Para otra semana o para corregir, elige la sucursal.");
+            } else {
+                semanaCompleta(faltan.getFirst(), sem, faltan.size() - 1);
+            }
+        });
+    }
+
+    /** Las sucursales con empleados a las que no se les ha capturado nada de esa semana. */
+    private void sinCapturar(LocalDate sem, java.util.function.Consumer<List<Sucursal>> alSaber) {
+        List<Sucursal> lugares = sucursal.getItems().stream().filter(x -> x.id() != null).toList();
+        Cargador.ejecutar(() -> lugares.stream().filter(Sucursal::activo).filter(x -> {
+            List<Usuario> suyos = empleadosDeSucursal(x.id()).stream().filter(Usuario::activo).toList();
+            return !suyos.isEmpty() && suyos.stream().noneMatch(u ->
+                    a.admin().nomina().capturada(a.usuario(), x.id(), u.id(), sem).isPresent());
+        }).toList(), alSaber::accept, e -> a.avisos().error("No se pudo ver qué sucursales faltan: " + AdminContexto.mensaje(e)));
+    }
+
+    /** Al guardar una tienda sigue la que falta: de corrido si se están viendo todas, o se ofrece si se eligió una. */
+    private void siguiente(LocalDate sem) {
+        sinCapturar(sem, faltan -> {
+            if (faltan.isEmpty()) {
+                return;
+            }
+            Sucursal x = faltan.getFirst();
+            if (sucursal.getValue() == null || sucursal.getValue().id() == null) {
+                semanaCompleta(x, sem, faltan.size() - 1);
+            } else {
+                a.avisos().conAccion("Falta la semana de " + x.nombre() + ".", "Capturarla", () -> {
+                    sucursal.setValue(x);
+                    semanaCompleta(x, sem, faltan.size() - 1);
+                });
+            }
+        });
+    }
+
+    /** @param despues cuántas sucursales faltan después de esta */
+    private void semanaCompleta(Sucursal s, LocalDate propuesta, int despues) {
         List<Usuario> empleados = empleadosDeSucursal(s.id()).stream().filter(Usuario::activo).toList();
         List<LocalDate> semanas = NominaService.semanasDelMes(mes.getValue());
-        Dialogo d = new Dialogo("Capturar la semana", Formatos.sucursal(s), "mdi2t-table-edit", Dialogo.Tono.ACENTO);
+        Dialogo d = new Dialogo("Capturar la semana", Formatos.sucursal(s) + (despues == 0 ? ""
+                : " · después faltan " + Texto.plural(despues, "sucursal", "sucursales")), "mdi2t-table-edit", Dialogo.Tono.ACENTO);
         d.setPrefWidth(800);
         if (empleados.isEmpty() || semanas.isEmpty()) {
             d.setContenido(Ui.texto("Esta sucursal no tiene empleados activos: dalos de alta en Usuarios y horarios.", "campo-ayuda"));
@@ -390,7 +438,7 @@ public class NominaPagina extends Pagina {
         }
         grid.getColumnConstraints().getFirst().setMinWidth(150);
         grid.getColumnConstraints().getFirst().setHgrow(javafx.scene.layout.Priority.ALWAYS);
-        String[] titulos = {"Empleado", "Salario", "Comida", "Total", ""};
+        String[] titulos = {"Empleado", "Sueldo", "Comida", "Total", ""};
         for (int i = 0; i < titulos.length; i++) {
             grid.add(Ui.texto(titulos[i], "grid-surtido-encabezado"), i, 0);
         }
@@ -403,7 +451,7 @@ public class NominaPagina extends Pagina {
         for (Usuario u : empleados) {
             CampoDinero sal = new CampoDinero().normal();
             CampoDinero com = new CampoDinero().normal();
-            sal.setAccessibleText("Salario de " + u.nombreCompleto());
+            sal.setAccessibleText("Sueldo de " + u.nombreCompleto());
             com.setAccessibleText("Comida de " + u.nombreCompleto());
             Label total = new Label();
             Runnable sumar = () -> {
@@ -493,7 +541,7 @@ public class NominaPagina extends Pagina {
                             || capturados.contains(e.getKey().id())).toList();
             if (aGuardar.isEmpty()) {
                 d.mostrarError(pagados.size() == campos.size() ? "Esta semana ya está pagada para todos."
-                        : "Escribe el salario o la comida de al menos un empleado.");
+                        : "Escribe el sueldo o la comida de al menos un empleado.");
                 return;
             }
             a.guardar(d, "Nómina de la semana guardada: " + Texto.plural(aGuardar.size(), "empleado", "empleados"), () -> {
@@ -504,7 +552,7 @@ public class NominaPagina extends Pagina {
                 return null;
             }, () -> {
                 cargar();
-                ofrecerSiguiente(sem);
+                siguiente(sem);
             });
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");

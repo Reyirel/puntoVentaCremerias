@@ -63,6 +63,7 @@ public class ComisionesPagina extends Pagina {
     private TablaDatos<ComisionService.Regla> reglas;
     private TablaDatos<ComisionService.Ganada> ganadas;
     private Button pagarTodo;
+    private Runnable filtrarGanadas;
     private DatePicker desde;
     private DatePicker hasta;
     private ResumenMetricas totales;
@@ -142,10 +143,11 @@ public class ComisionesPagina extends Pagina {
         HBox periodo = com.cremerias.puntoventa.ui.componentes.AtajosPeriodo.fila(del, desde, al, hasta);
         periodo.setAlignment(Pos.CENTER_LEFT);
         barraGanadas.agregar(periodo);
+        barraGanadas.buscador("Buscar empleado o comisión");
         pagarTodo = Ui.boton("Marcar todo pagado", "mdi2c-cash-check");
         pagarTodo.setTooltip(new javafx.scene.control.Tooltip(
-                "Las que ya terminaron y faltan de pagar en estas fechas. Lo pagado ya no cambia."));
-        pagarTodo.setOnAction(e -> pagar(ganadas.datos().stream().filter(g -> g.porPagar(LocalDate.now())).toList()));
+                "Las que ves en la lista, ya terminaron y faltan de pagar. Lo pagado ya no cambia."));
+        pagarTodo.setOnAction(e -> pagar(ganadas.visibles().stream().filter(g -> g.porPagar(LocalDate.now())).toList()));
         pagarTodo.setDisable(true);
         barraGanadas.agregar(pagarTodo);
         ganadas = new TablaDatos<>(Diseno.Densidad.NORMAL);
@@ -167,7 +169,15 @@ public class ComisionesPagina extends Pagina {
                         .si(ComisionService.Ganada::pagada));
         ganadas.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "Todavía no hay comisiones que mostrar.",
                 "Se calcula con las ventas registradas de cada empleado."));
+        ganadas.setSinResultados(EstadoVacio.sinResultados("No encontramos comisiones con esa búsqueda.", barraGanadas::limpiar));
         ganadas.setDatos(List.of());
+        // «Marcar todo pagado» paga solo lo que se ve.
+        filtrarGanadas = () -> {
+            String t = barraGanadas.busqueda();
+            ganadas.setFiltro(g -> com.cremerias.puntoventa.ui.componentes.Texto.contiene(t, g.usuario(), g.nombre()));
+            pagarTodo.setDisable(ganadas.visibles().stream().noneMatch(g -> g.porPagar(LocalDate.now())));
+        };
+        barraGanadas.setAlCambiar(filtrarGanadas);
         totales = new ResumenMetricas();
         totales.managedProperty().bind(totales.visibleProperty());
         totales.setVisible(false);
@@ -196,6 +206,10 @@ public class ComisionesPagina extends Pagina {
         BarraHerramientas barra = new BarraHerramientas();
         barra.agregar(Ui.texto("Las metas de hoy, de esta semana y de este mes, con lo vendido hasta ahora.", "campo-ayuda"));
         avances = new TablaDatos<>(Diseno.Densidad.AMPLIA);
+        barra.buscador("Buscar empleado o meta");
+        barra.setAlCambiar(() -> avances.setFiltro(x -> com.cremerias.puntoventa.ui.componentes.Texto.contiene(barra.busqueda(),
+                x.usuario(), x.regla().nombre())));
+        avances.setSinResultados(EstadoVacio.sinResultados("No encontramos metas con esa búsqueda.", barra::limpiar));
         barra.exportar(avances, "Avance de las metas");
         avances.texto("Quién", ComisionService.Avance::usuario).flexible(160);
         avances.dosLineas("Meta", x -> x.regla().nombre(), x -> x.regla().descripcion()).flexible(230);
@@ -294,7 +308,7 @@ public class ComisionesPagina extends Pagina {
                         .forEach(e -> totales.agregar(e.getKey()).setValor(Dinero.formatear(e.getValue())));
             }
             totales.setVisible(!porEmpleado.isEmpty());
-            pagarTodo.setDisable(lista.stream().noneMatch(g -> g.porPagar(LocalDate.now())));
+            filtrarGanadas.run();
         }, e -> ganadas.error("No se pudieron calcular las comisiones.", AdminContexto.mensaje(e), this::calcular));
     }
 
@@ -435,8 +449,8 @@ public class ComisionesPagina extends Pagina {
         periodo.setValue(nueva ? ComisionService.Periodo.SEMANAL : r.periodo());
         boolean yaSePago = !nueva && a.admin().comisiones().tienePagos(r);
         periodo.setDisable(yaSePago);
-        Label ayudaPeriodo = Ui.texto("Ya tiene pagos: su periodo no se cambia. Para usar otro, ponle a esta fecha en «Hasta» y crea "
-                + "una nueva que empiece al día siguiente.", "campo-ayuda");
+        Label ayudaPeriodo = Ui.texto("Ya tiene pagos: se puede cambiar cuánto se paga, pero no por qué producto, a quién ni cada cuándo. "
+                + "Para eso, ponle fecha en «Hasta» y crea una nueva que empiece al día siguiente.", "campo-ayuda");
         ayudaPeriodo.setWrapText(true);
         ayudaPeriodo.setVisible(yaSePago);
         ayudaPeriodo.setManaged(yaSePago);
@@ -749,6 +763,7 @@ public class ComisionesPagina extends Pagina {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             BigDecimal meta = medida.getValue() == ComisionService.Medida.GRAMOS ? gramos.gramos().orElse(null)

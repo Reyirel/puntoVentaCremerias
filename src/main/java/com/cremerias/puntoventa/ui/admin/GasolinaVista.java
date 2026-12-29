@@ -272,6 +272,7 @@ final class GasolinaVista {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             Carga datos = new Carga(nueva ? null : g.id(), nueva ? null : g.folio(), fecha.getValue(),

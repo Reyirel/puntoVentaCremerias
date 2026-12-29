@@ -143,9 +143,9 @@ public class BarraHerramientas extends VBox {
             }
         });
         buscador.textProperty().addListener((o, a, b) -> cambio());
-        // Lo bastante ancho para que se lea completo qué se puede buscar (hasta 380 px).
+        // Que los filtros quepan en un renglón: así se ven más filas de la tabla.
         int largo = ayuda == null ? 0 : ayuda.length();
-        buscador.setPrefWidth(Math.max(300, Math.min(380, 96 + largo * 7.4)));
+        buscador.setPrefWidth(Math.max(210, Math.min(340, 96 + largo * 7.4)));
         buscador.setMinWidth(220);
         izquierda.getChildren().addFirst(buscador);
         filtros.add(new Filtro("Búsqueda", () -> !buscador.getText().isBlank(), () -> buscador.getText().strip(),
@@ -168,6 +168,9 @@ public class BarraHerramientas extends VBox {
      */
     public <T> ComboBox<T> filtro(String nombre, ComboBox<T> combo, T todos, Function<T, String> texto) {
         configurarCombo(combo, texto);
+        if ("Sucursal".equals(nombre) || "Lugar".equals(nombre)) {
+            combo.setPrefWidth(ANCHO_SUCURSAL); // crecía hasta el nombre más largo
+        }
         // Sin etiqueta visible (el valor «Todas las sucursales» la sustituye): el lector de pantalla dice el filtro.
         combo.setAccessibleText("Filtrar por " + nombre.toLowerCase());
         combo.valueProperty().addListener((o, a, b) -> cambio());
@@ -354,7 +357,11 @@ public class BarraHerramientas extends VBox {
         izquierda.getChildren().add(masFiltros);
     }
 
+    /** Las listas de tiendas, igual de anchas en todas las pantallas. */
+    public static final double ANCHO_SUCURSAL = 210;
+
     private <T> void configurarCombo(ComboBox<T> combo, Function<T, String> texto) {
+        TeclearEnLista.en(combo);
         combo.setConverter(new StringConverter<>() {
             @Override
             public String toString(T valor) {

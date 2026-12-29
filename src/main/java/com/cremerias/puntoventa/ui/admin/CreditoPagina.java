@@ -75,7 +75,7 @@ public class CreditoPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Crédito";
+        return "Lo que deben";
     }
 
     @Override
@@ -92,8 +92,10 @@ public class CreditoPagina extends Pagina {
         saldos.nodo("Saldo", s -> {
             Label monto = new Label(Dinero.formatear(Math.abs(s.saldo())));
             monto.getStyleClass().add("celda-principal");
-            VBox v = new VBox(3, monto, s.saldo() > 0 ? Etiqueta.de("Debe", Etiqueta.Tono.AVISO)
-                    : Etiqueta.de(s.saldo() < 0 ? "A su favor" : "Al corriente", Etiqueta.Tono.EXITO));
+            VBox v = new VBox(3, monto);
+            if (s.saldo() <= 0) { // aquí casi todas deben: la etiqueta solo dice lo distinto
+                v.getChildren().add(Etiqueta.de(s.saldo() < 0 ? "A su favor" : "Al corriente", Etiqueta.Tono.EXITO));
+            }
             v.setAlignment(Pos.CENTER_RIGHT);
             return v;
         }).ancho(130).numero().orden(Comparator.comparingLong(CreditoService.Saldo::saldo))
@@ -220,7 +222,8 @@ public class CreditoPagina extends Pagina {
                 this::pintarPagos, e -> pintarPagos(List.of()));
         saldos.cargando("Cargando saldos…");
         carga.cargar(() -> a.admin().credito().saldos(a.admin().sucursales().listar()), lista -> {
-            saldos.setDatos(lista);
+            // La que más debe, arriba.
+            saldos.setDatos(lista.stream().sorted(Comparator.comparingLong(CreditoService.Saldo::saldo).reversed()).toList());
             long total = lista.stream().mapToLong(s -> Math.max(0, s.saldo())).sum();
             long conAdeudo = lista.stream().filter(s -> s.saldo() > 0).count();
             metricaTotal.setValor(Dinero.formatear(total))
@@ -228,8 +231,7 @@ public class CreditoPagina extends Pagina {
             metricaConAdeudo.setValor(conAdeudo)
                     .setContexto("De " + Texto.plural(lista.size(), "sucursal", "sucursales"));
             if (saldos.seleccionado() == null && !lista.isEmpty()) {
-                // La primera con adeudo, o la primera de la lista.
-                CreditoService.Saldo inicial = lista.stream().filter(s -> s.saldo() > 0).findFirst().orElse(lista.getFirst());
+                CreditoService.Saldo inicial = saldos.visibles().getFirst();
                 saldos.tabla().getSelectionModel().select(inicial);
             } else {
                 mostrar(saldos.seleccionado());

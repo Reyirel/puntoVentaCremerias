@@ -118,6 +118,7 @@ public final class RecorridoGuiado {
     private final AnimationTimer reloj;
     private Shape sombra;
     private int indice = -1;
+    private final javafx.event.EventHandler<KeyEvent> guardia;
     private Node objetivo;
     private boolean objetivoVisto;
     private long inicioPaso;
@@ -205,6 +206,18 @@ public final class RecorridoGuiado {
         }
         burbuja.getChildren().addAll(lienzo, contador, titulo, texto, pista, puntos, botones);
         burbuja.addEventFilter(KeyEvent.KEY_PRESSED, e -> conTeclado(e, salir));
+        // La pantalla de atrás puede quitarle el cursor (la caja lo regresa siempre a la búsqueda): mientras se lee un
+        // paso, lo que se teclee afuera no llega a la venta.
+        guardia = e -> {
+            if (!leyendo() || dialogo().apply(raiz) != null || dentroDeLaBurbuja(e.getTarget())) {
+                return;
+            }
+            if (e.getEventType() == KeyEvent.KEY_PRESSED) {
+                siguiente.requestFocus();
+                conTeclado(e, salir);
+            }
+            e.consume();
+        };
         burbuja.setManaged(false);
 
         capa.getChildren().addAll(anillo, burbuja);
@@ -250,6 +263,7 @@ public final class RecorridoGuiado {
         r.alSalir = alSalir;
         actual = r;
         raiz.getChildren().add(r.capa);
+        raiz.addEventFilter(KeyEvent.ANY, r.guardia);
         raiz.getChildren().addListener(r.alCambiarCapas);
         r.reloj.start();
         r.ir(0);
@@ -265,7 +279,22 @@ public final class RecorridoGuiado {
         return actual != null;
     }
 
+    /** Hay un paso que solo se lee tapando la pantalla: lo que se teclee es para él, no para lo de atrás. */
+    public static boolean leyendo() {
+        return actual != null && !actual.terminado && actual.indice >= 0 && actual.capa.isVisible()
+                && actual.pasos.get(actual.indice).modo() == Modo.VER;
+    }
+
     // ------------------------------------------------------------------ pasos
+
+    private boolean dentroDeLaBurbuja(Object n) {
+        for (Node x = n instanceof Node nodo ? nodo : null; x != null; x = x.getParent()) {
+            if (x == burbuja) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** Flechas para ir y venir, Enter para seguir y Esc para salir, sin soltar el teclado. */
     private void conTeclado(KeyEvent e, Button salir) {
@@ -645,6 +674,7 @@ public final class RecorridoGuiado {
         detenerEscena();
         raiz.getChildren().removeListener(alCambiarCapas);
         raiz.getChildren().remove(capa);
+        raiz.removeEventFilter(KeyEvent.ANY, guardia);
         if (actual == this) {
             actual = null;
         }
@@ -777,7 +807,7 @@ public final class RecorridoGuiado {
         String buscado = sinMarcas(inicio);
         return r -> ultimo(r, n -> (n instanceof TextInputControl t && sinMarcas(t.getPromptText()).startsWith(buscado))
                 || (n instanceof ComboBoxBase<?> c && (sinMarcas(c.getPromptText()).startsWith(buscado)
-                || sinMarcas(c.getAccessibleText()).startsWith(buscado))));
+                || sinMarcas(com.cremerias.puntoventa.ui.componentes.Accesibilidad.nombreDe(c)).startsWith(buscado))));
     }
 
     public static Function<Parent, Node> id(String id) {

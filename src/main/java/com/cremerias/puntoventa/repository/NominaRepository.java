@@ -16,6 +16,7 @@ import java.util.Optional;
 /** Salario y comida de cada empleado por semana (lunes de inicio), por sucursal. */
 public class NominaRepository {
 
+    /** @param sucursalId nulo para todas */
     public List<Nomina> listar(Connection c, String sucursalId, LocalDate desdeSemana, LocalDate hastaSemana)
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
@@ -24,7 +25,7 @@ public class NominaRepository {
                 FROM nomina_semanal n JOIN usuarios u ON u.id = n.usuario_id
                 LEFT JOIN pagos_personal p ON p.tipo = 'SUELDO' AND p.eliminado_en IS NULL
                      AND p.usuario_id = n.usuario_id AND p.sucursal_id = n.sucursal_id AND p.periodo_inicio = n.semana_inicio
-                WHERE n.sucursal_id = ? AND n.semana_inicio >= ? AND n.semana_inicio <= ?
+                WHERE (?1 IS NULL OR n.sucursal_id = ?1) AND n.semana_inicio >= ?2 AND n.semana_inicio <= ?3
                 ORDER BY n.semana_inicio, u.nombre_completo COLLATE NOCASE""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, desdeSemana.toString());

@@ -74,6 +74,8 @@ public class Sincronizador implements AutoCloseable {
     /** Cuándo avisó esta caja a la nube cómo está (se avisa cada minuto, no cada revisión). */
     private long ultimoReporteNanos;
     private boolean yaReporto;
+    private long horaGuardadaNanos;
+    private boolean yaGuardoHora;
     private boolean reporteFallido;
 
     /** @param porConectar sin nube todavía, pero se conecta sola al entrar un administrador */
@@ -284,6 +286,7 @@ public class Sincronizador implements AutoCloseable {
         if (nube == null) {
             return;
         }
+        guardarHora();
         if (!conectado) {
             publicar(false, porSubir, EstadoNube.SIN_CONEXION,
                     "Sin internet: todo se guarda en la caja y se sube al volver la conexión.");
@@ -351,6 +354,28 @@ public class Sincronizador implements AutoCloseable {
             reportarEstado(quedan, contarRechazados());
             publicar(true, quedan, EstadoNube.ERROR, String.valueOf(e.getMessage()));
         }
+    }
+
+    /** Cada minuto, también sin internet: al volver a abrir se sabe si la computadora quedó con una hora ya pasada. */
+    void guardarHora() {
+        long ahora = System.nanoTime();
+        if (yaGuardoHora && ahora - horaGuardadaNanos < INTERVALO_REPORTE.toNanos()) {
+            return;
+        }
+        nube.hora().alMenos().ifPresent(hora -> {
+            try {
+                database.con(c -> {
+                    new com.cremerias.puntoventa.repository.ConfigLocalRepository().guardar(c,
+                            com.cremerias.puntoventa.repository.ConfigLocalRepository.HORA_BUENA,
+                            com.cremerias.puntoventa.util.Tiempo.formatear(hora));
+                    return null;
+                });
+                yaGuardoHora = true;
+                horaGuardadaNanos = ahora;
+            } catch (RuntimeException e) {
+                log.warn("No se pudo guardar la última hora que dijo la nube", e);
+            }
+        });
     }
 
     /** Avisa a la nube que esta caja sigue viva, cada minuto. Si falla, no detiene la sincronización. */

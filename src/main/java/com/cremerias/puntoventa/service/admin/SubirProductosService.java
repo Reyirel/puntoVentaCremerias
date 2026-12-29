@@ -78,11 +78,14 @@ public class SubirProductosService {
         for (ProductoCatalogo p : productos.listar()) {
             usados.put("n" + llave(p.nombre()), p.nombre());
             if (p.clave() != null) {
-                usados.put("c" + p.clave(), p.nombre());
+                usados.put("#" + p.clave().strip(), p.nombre());
+            }
+            if (p.codigoInventario() != null) {
+                usados.put("#" + p.codigoInventario().strip(), p.nombre());
             }
             for (Presentacion pr : p.presentaciones()) {
                 if (pr.codigoBarras() != null) {
-                    usados.put("b" + pr.codigoBarras(), p.nombre());
+                    usados.put("#" + pr.codigoBarras().strip(), p.nombre());
                 }
             }
         }
@@ -116,10 +119,10 @@ public class SubirProductosService {
                 }
                 String codigo = dato(f, donde, "codigo de barras").replace(" ", "");
                 String clave = dato(f, donde, "clave corta");
-                repetido(usados, "b" + codigo, codigo, "El código ");
-                repetido(usados, "c" + clave, clave, "La clave ");
-                if (!enElArchivo.add("n" + llave(nombre)) || !codigo.isEmpty() && !enElArchivo.add("b" + codigo)
-                        || !clave.isEmpty() && !enElArchivo.add("c" + clave)) {
+                repetido(usados, "#" + codigo, codigo, "El código ");
+                repetido(usados, "#" + clave, clave, "La clave ");
+                if (!enElArchivo.add("n" + llave(nombre)) || !codigo.isEmpty() && !enElArchivo.add("#" + codigo)
+                        || !clave.isEmpty() && !clave.equals(codigo) && !enElArchivo.add("#" + clave)) {
                     throw new IllegalArgumentException("Está repetido en este archivo (nombre, código o clave).");
                 }
                 ProductoAdminService.Datos datos = datos(f, donde, nombre, codigo, clave);

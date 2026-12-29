@@ -146,7 +146,7 @@ public class ProductosPagina extends Pagina {
         tabla.producto("Producto", ProductoCatalogo::nombre, ProductosPagina::marcaCategoria, ProductoCatalogo::categoria).flexible(200);
         tabla.dosLineas("Código", p -> codigos(p).isEmpty() ? "—" : codigos(p).getFirst(),
                 p -> codigos(p).size() < 2 ? null : "Clave " + codigos(p).get(1))
-                .ancho(140).ayuda("El código de barras; debajo, la clave corta si tiene.");
+                .ancho(140).minimo(140).ayuda("El código de barras; debajo, la clave corta si tiene.");
         tabla.dosLineas("Se vende", p -> Formatos.seVende(p.unidad()), ProductosPagina::gramaje).ancho(140);
         tabla.nodo("Presentaciones", ProductosPagina::presentaciones).ancho(210)
                 .exportar(p -> String.join(" / ", p.presentaciones().stream().filter(Presentacion::activo)

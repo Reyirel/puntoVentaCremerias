@@ -65,6 +65,8 @@ public class AsistenciaPagina extends Pagina {
         sucursal = new ComboBox<>(FXCollections.observableArrayList(TODAS));
         sucursal.setConverter(Combos.sucursal());
         sucursal.setAccessibleText("Sucursal");
+        sucursal.setPrefWidth(BarraHerramientas.ANCHO_SUCURSAL);
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setValue(TODAS);
         sucursal.valueProperty().addListener((o, x, y) -> filtrar());
         desde = new DatePicker(LocalDate.now().minusDays(6));
@@ -145,7 +147,9 @@ public class AsistenciaPagina extends Pagina {
             datos.sucursales().stream().filter(s -> !s.esAlmacen()).forEach(opciones::add);
             sucursal.setItems(FXCollections.observableArrayList(opciones));
             sucursal.setValue(opciones.stream().filter(s -> elegida != null && elegida.equals(s.id())).findFirst().orElse(TODAS));
-            tabla.setDatos(datos.personas());
+            // Quien faltó o llegó tarde, arriba.
+            tabla.setDatos(datos.personas().stream().sorted(java.util.Comparator.comparingInt(Persona::faltas)
+                    .thenComparingInt(Persona::retardos).reversed()).toList());
             filtrar();
             if (maestro.estaAbierto()) {
                 if (tabla.seleccionado() != null) {

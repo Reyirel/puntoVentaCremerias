@@ -100,6 +100,9 @@ public class CompletarDatosService {
         database.enTransaccion(c -> {
             com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             var usado = productos.usoDeCodigo(c, limpio, p.presentacionId());
+            if (usado.isEmpty()) {
+                usado = productos.usoDeNumero(c, limpio, p.productoId());
+            }
             if (usado.isPresent()) {
                 throw new IllegalArgumentException("Ese código ya lo tiene " + usado.get() + ".");
             }

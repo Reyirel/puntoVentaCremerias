@@ -466,7 +466,7 @@ final class DialogoSurtido {
         cantidadNueva.setAlignment(Pos.CENTER_RIGHT);
         cantidadNueva.setPromptText("Cantidad");
         UnidadCaptura unidadNueva = new UnidadCaptura(cantidadNueva, null);
-        Button agregar = Ui.boton("Agregar", "mdi2p-plus", "accent");
+        Button agregar = Ui.boton("Agregar", "mdi2p-plus");
         agregar.setMinWidth(Region.USE_PREF_SIZE);
         Label errorCaptura = new Label();
         errorCaptura.getStyleClass().add("campo-error");
@@ -956,7 +956,7 @@ final class DialogoSurtido {
         // Solo aparece cuando sirve: una sucursal elegida con productos en su mínimo (antes era un botón gris sin explicación).
         String textoMinimos = "Agregar lo que le falta";
         Button llenarMinimos = new Button(textoMinimos, new FontIcon("mdi2a-arrow-collapse-up"));
-        llenarMinimos.getStyleClass().addAll("small", "accent");
+        llenarMinimos.getStyleClass().add("small");
         llenarMinimos.setMinWidth(Region.USE_PREF_SIZE);
         llenarMinimos.setTooltip(new javafx.scene.control.Tooltip(
                 "Agrega los productos de esta sucursal que llegaron a su mínimo, con lo que les falta para su máximo"));

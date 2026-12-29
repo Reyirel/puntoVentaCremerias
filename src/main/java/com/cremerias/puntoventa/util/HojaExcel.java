@@ -83,9 +83,17 @@ public final class HojaExcel {
     /** Con su aire: pegados a la orilla, un importe y el texto de al lado se leen juntos. */
     private static final String DERECHA = " horizontal=\"right\" indent=\"1\"";
     private static final String IZQUIERDA = " horizontal=\"left\" indent=\"1\"";
+    /** Cómo se ve cada unidad: el número se puede sumar y en la celda se sigue leyendo «1.5 kg». */
+    private static final List<String> UNIDADES = List.of("kg", "g", "pza", "pzas", "%", "día", "días", "/ kg", "/ pza");
+    private static final int PRIMERA_UNIDAD = 15;
+    private static final String FORMATOS = java.util.stream.IntStream.range(0, UNIDADES.size()).mapToObj(i ->
+            "<numFmt numFmtId=\"" + (167 + i) + "\" formatCode=\"" + (UNIDADES.get(i).startsWith("/") ? "&quot;$&quot;#,##0.00"
+                    : "General") + "&quot; " + UNIDADES.get(i) + "&quot;\"/>").collect(java.util.stream.Collectors.joining());
+    private static final String CON_UNIDAD = java.util.stream.IntStream.range(0, UNIDADES.size())
+            .mapToObj(i -> estilo(167 + i, 0, 0, DERECHA)).collect(java.util.stream.Collectors.joining());
     private static final String ESTILOS = XML + "<styleSheet xmlns=\"" + HOJA + "\">"
-            + "<numFmts count=\"3\"><numFmt numFmtId=\"164\" formatCode=\"&quot;$&quot;#,##0.00;[Red]\\-&quot;$&quot;#,##0.00\"/>"
-            + "<numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy\\ hh:mm\"/><numFmt numFmtId=\"166\" formatCode=\"dd/mm/yyyy\"/></numFmts>"
+            + "<numFmts count=\"12\"><numFmt numFmtId=\"164\" formatCode=\"&quot;$&quot;#,##0.00;[Red]\\-&quot;$&quot;#,##0.00\"/>"
+            + "<numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy\\ hh:mm\"/><numFmt numFmtId=\"166\" formatCode=\"dd/mm/yyyy\"/>" + FORMATOS + "</numFmts>"
             + "<fonts count=\"5\"><font><sz val=\"11\"/><color rgb=\"FF20242A\"/><name val=\"Calibri\"/></font>"
             + "<font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/></font>"
             + "<font><b/><sz val=\"18\"/><color rgb=\"FFB45309\"/><name val=\"Calibri\"/></font>"
@@ -94,12 +102,12 @@ public final class HojaExcel {
             + "<fills count=\"4\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>"
             + relleno("FFB45309") + relleno("FFFFD966") + "</fills>"
             + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"
-            + "<cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"15\">"
+            + "<cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"24\">"
             + estilo(0, 0, 0, "") + estilo(0, 1, 2, IZQUIERDA + " wrapText=\"1\"") + estilo(4, 0, 0, DERECHA) + estilo(49, 0, 0, IZQUIERDA)
             + estilo(164, 0, 0, DERECHA) + estilo(165, 0, 0, IZQUIERDA) + estilo(166, 0, 0, IZQUIERDA)
             + estilo(0, 2, 0, "") + estilo(0, 3, 0, "") + estilo(0, 1, 2, DERECHA + " wrapText=\"1\"")
             + estilo(0, 4, 3, IZQUIERDA + " wrapText=\"1\"") + estilo(0, 0, 0, IZQUIERDA + " wrapText=\"1\"")
-            + estilo(0, 0, 0, DERECHA) + estilo(0, 0, 0, IZQUIERDA) + estilo(0, 0, 0, DERECHA) + "</cellXfs>"
+            + estilo(0, 0, 0, DERECHA) + estilo(0, 0, 0, IZQUIERDA) + estilo(0, 0, 0, DERECHA) + CON_UNIDAD + "</cellXfs>"
             + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
             + "<dxfs count=\"3\">" + pinta("FFFFF6D6", "FFE5D48A") + pinta("FFFBF5EF", "FFDDD5CC") + pinta("FFFFFFFF", "FFDDD5CC")
             + "</dxfs></styleSheet>";
@@ -187,7 +195,7 @@ public final class HojaExcel {
                     texto(s, donde, v == null ? "" : v, paraLlenar.contains(c) ? TITULO_LLENAR
                             : !deTexto.contains(c) && esNumerica(filas, c) ? TITULO_NUMERO : TITULO_COLUMNA);
                 } else {
-                    celda(s, donde, v, deTexto.contains(c) && (titulo == null || !PESOS.matcher(v == null ? "" : v).matches()));
+                    celda(s, donde, titulo == null ? v : paraReporte(v), titulo != null, deTexto.contains(c) && (titulo == null || !PESOS.matcher(v == null ? "" : v).matches()));
                 }
             }
             s.append("</row>");
@@ -240,7 +248,23 @@ public final class HojaExcel {
     private static final Pattern MEDIDA = Pattern.compile("-?[\\d,.]+ ?(kg|g|pzas?|%|días?)");
     private static final Pattern DIA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}( \\d{2}:\\d{2})?");
 
-    private static void celda(StringBuilder s, String donde, String valor, boolean deTexto) {
+    private static final Pattern CON_SU_UNIDAD =
+            Pattern.compile("(-?)(\\$?)(\\d{1,3}(?:,\\d{3})+|\\d+)(\\.\\d+)? ?(kg|g|pzas?|%|días?|/ (?:kg|pza))");
+    private static final Pattern DIA_ESCRITO = Pattern.compile("(\\d{2})/(\\d{2})/(\\d{4})");
+
+    /** «−$22.00» con el signo largo de la pantalla y «31/12/2026» también son un importe y una fecha. */
+    private static String paraReporte(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        java.util.regex.Matcher dia = DIA_ESCRITO.matcher(valor);
+        if (dia.matches()) {
+            return dia.group(3) + "-" + dia.group(2) + "-" + dia.group(1);
+        }
+        return valor.matches("−\\$?[\\d,.]+.*") ? "-" + valor.substring(1) : valor;
+    }
+
+    private static void celda(StringBuilder s, String donde, String valor, boolean reporte, boolean deTexto) {
         if (valor == null || valor.isBlank() || valor.equals("—")) {
             return; // el guion de «sin dato» de la pantalla queda como celda vacía
         }
@@ -248,6 +272,16 @@ public final class HojaExcel {
             texto(s, donde, valor, TEXTO);
         } else if (PESOS.matcher(valor).matches()) {
             numero(s, donde, valor.replace("$", "").replace(",", ""), DINERO);
+        } else if (reporte && CON_SU_UNIDAD.matcher(valor).matches()) {
+            java.util.regex.Matcher m = CON_SU_UNIDAD.matcher(valor);
+            m.matches();
+            int unidad = UNIDADES.indexOf(m.group(5));
+            if (m.group(2).isEmpty() == m.group(5).startsWith("/")) {
+                texto(s, donde, valor, CANTIDAD); // «$5 kg» o «5 / kg»: no se sabe qué es
+            } else {
+                numero(s, donde, m.group(1) + m.group(3).replace(",", "") + (m.group(4) == null ? "" : m.group(4)),
+                        PRIMERA_UNIDAD + unidad);
+            }
         } else if (NUMERO.matcher(valor).matches()) {
             numero(s, donde, valor, valor.matches(".*\\.\\d{2}") ? DECIMAL : ENTERO);
         } else if (DIA.matcher(valor).matches()) {

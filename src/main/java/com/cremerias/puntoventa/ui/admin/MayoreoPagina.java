@@ -44,7 +44,7 @@ public class MayoreoPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Mayoreo";
+        return "Ventas de mayoreo";
     }
 
     @Override
@@ -54,7 +54,7 @@ public class MayoreoPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        VBox pagina = Ui.pagina("Mayoreo", "Lo que se vendió a precio de mayoreo, ya sin lo que regresaron los clientes.");
+        VBox pagina = Ui.pagina("Ventas de mayoreo", "Lo que se vendió a precio de mayoreo, ya sin lo que regresaron los clientes.");
         ResumenMetricas resumen = new ResumenMetricas();
         vendido = resumen.agregar("Vendido a mayoreo").principal();
         descuento = resumen.agregar("Descuento que diste");
@@ -63,6 +63,8 @@ public class MayoreoPagina extends Pagina {
         sucursal = new ComboBox<>(FXCollections.observableArrayList(TODAS));
         sucursal.setConverter(Combos.sucursal());
         sucursal.setAccessibleText("Sucursal");
+        sucursal.setPrefWidth(BarraHerramientas.ANCHO_SUCURSAL);
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.setValue(TODAS);
         sucursal.valueProperty().addListener((o, x, y) -> {
             if (!cambiandoOpciones) {

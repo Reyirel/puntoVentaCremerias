@@ -85,6 +85,8 @@ public class GastosPagina extends Pagina {
         sucursal.setConverter(Combos.de(x -> x.id() == null ? x.nombre() : Formatos.sucursal(x)));
         sucursal.setPromptText("Elige la sucursal");
         sucursal.setAccessibleText("Sucursal");
+        sucursal.setPrefWidth(BarraHerramientas.ANCHO_SUCURSAL);
+        com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(sucursal);
         sucursal.valueProperty().addListener((o, x, y) -> cargar());
         mes = new ComboBox<>(FXCollections.observableArrayList(
                 IntStream.rangeClosed(0, 11).mapToObj(i -> YearMonth.now().minusMonths(i)).toList()));
@@ -351,6 +353,7 @@ public class GastosPagina extends Pagina {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             if (nuevoGasto && !duplicadoAvisado[0]) {

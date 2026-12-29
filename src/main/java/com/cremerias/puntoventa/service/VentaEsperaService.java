@@ -61,10 +61,15 @@ public class VentaEsperaService {
     }
 
     public void autoguardar(String usuarioId, List<LineaVenta> lineas) {
+        autoguardar(usuarioId, lineas, null);
+    }
+
+    /** @param cambioId la devolución cuyo cambio es esta venta, o nulo */
+    public void autoguardar(String usuarioId, List<LineaVenta> lineas, String cambioId) {
         database.enTransaccion(c -> {
             repo.eliminarAutoguardado(c, usuarioId);
             if (!lineas.isEmpty()) {
-                repo.guardar(c, "AUTOGUARDADO", usuarioId, null, renglones(lineas), total(lineas), null);
+                repo.guardar(c, "AUTOGUARDADO", usuarioId, null, renglones(lineas), total(lineas), cambioId);
             }
             return null;
         });
@@ -75,6 +80,11 @@ public class VentaEsperaService {
             Optional<String> id = repo.autoguardado(c, usuarioId);
             return id.isPresent() ? Optional.of(repo.renglones(c, id.get())) : Optional.empty();
         });
+    }
+
+    /** La devolución de la que era cambio la venta autoguardada. */
+    public Optional<String> cambioAutoguardado(String usuarioId) {
+        return database.con(c -> repo.cambioAutoguardado(c, usuarioId));
     }
 
     private static List<Renglon> renglones(List<LineaVenta> lineas) {

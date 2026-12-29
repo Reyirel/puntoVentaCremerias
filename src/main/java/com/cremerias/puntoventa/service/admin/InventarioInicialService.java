@@ -5,6 +5,7 @@ import com.cremerias.puntoventa.model.AccionBitacora;
 import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.CaducidadRepository;
@@ -44,6 +45,14 @@ public class InventarioInicialService {
 
     /** Para no volver a escribir lo mismo en cada tienda: el último costo y los últimos precios de ese producto. */
     public record Sugerencia(boolean yaTiene, long costoCentavos, Map<String, Long> precios) {
+    }
+
+    /** Lo mismo capturado en dos computadoras con números distintos: aquí había uno y en la nube se quedó otro. */
+    public record Distinto(String loteId, String aqui, String quedo) {
+    }
+
+    /** Un {@link Distinto} que todavía no se cuenta ni se ajusta. */
+    public record PorRevisar(String sucursalId, String lugar, String producto, String detalle) {
     }
 
     private final Database database;
@@ -112,6 +121,85 @@ public class InventarioInicialService {
                             + Cantidades.formatear(una.producto().unidad(), una.cantidad()) : lineas.size() + " productos")
                             + " (costo " + Dinero.formatear(lineas.stream().mapToLong(l -> Dinero.importe(l.costoCentavos(),
                             l.cantidad())).sum()) + ")", folio);
+        });
+    }
+
+    /** Lo que se había capturado aquí, si no es lo que va a quedar; null si es igual o aquí no estaba. */
+    public static Distinto distinto(Connection c, String loteId, BigDecimal cantidad, long costoCentavos) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT l.cantidad_inicial, l.costo_unitario_centavos, p.unidad FROM lotes l JOIN productos p ON p.id = l.producto_id
+                WHERE l.id = ?""")) {
+            ps.setString(1, loteId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                Unidad unidad = Unidad.valueOf(rs.getString(3));
+                BigDecimal habia = unidad.normalizar(BigDecimal.valueOf(rs.getDouble(1)));
+                BigDecimal queda = unidad.normalizar(cantidad);
+                if (habia.compareTo(queda) == 0 && rs.getLong(2) == costoCentavos) {
+                    return null;
+                }
+                return new Distinto(loteId, Cantidades.formatear(unidad, habia) + " a " + Dinero.formatear(rs.getLong(2)),
+                        Cantidades.formatear(unidad, queda) + " a " + Dinero.formatear(costoCentavos));
+            }
+        }
+    }
+
+    /** Lo deja en el Historial de todas: quien lo capturó aquí cree que entró lo suyo. */
+    public static void anotar(Connection c, Distinto d) throws SQLException {
+        String dispositivo;
+        try (PreparedStatement ps = c.prepareStatement("SELECT id FROM dispositivo ORDER BY rowid LIMIT 1");
+             ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) {
+                return; // caja que apenas se está conectando: aquí nadie capturó nada
+            }
+            dispositivo = rs.getString(1);
+        }
+        String folio = new BitacoraRepository().siguienteFolio(c, AccionBitacora.INICIAL_DISTINTO.prefijo(), dispositivo);
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO bitacora (id, folio, fecha, usuario_id, sucursal_id, dispositivo_id, accion, entidad, entidad_id,
+                                      descripcion)
+                SELECT ?, ?, ?, l.usuario_id, l.sucursal_id, ?, ?, 'lotes', l.id,
+                       p.nombre || ' en ' || s.nombre || ': quedó ' || ? || ' cada uno, capturado en otra computadora. Aquí se'
+                       || ' había puesto ' || ? || '. Cuéntalo para saber cuál es'
+                FROM lotes l JOIN productos p ON p.id = l.producto_id JOIN sucursales s ON s.id = l.sucursal_id
+                WHERE l.id = ?""")) {
+            ps.setString(1, com.cremerias.puntoventa.util.Ids.nuevo());
+            ps.setString(2, folio);
+            ps.setString(3, Tiempo.ahora());
+            ps.setString(4, dispositivo);
+            ps.setString(5, AccionBitacora.INICIAL_DISTINTO.name());
+            ps.setString(6, d.quedo());
+            ps.setString(7, d.aqui());
+            ps.setString(8, d.loteId());
+            ps.executeUpdate();
+        }
+    }
+
+    /** Lo capturado distinto en dos computadoras, mientras nadie cuente ese lugar ni ajuste ese producto. */
+    public List<PorRevisar> porRevisar() {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT l.sucursal_id, s.nombre, p.nombre, b.descripcion FROM bitacora b
+                    JOIN lotes l ON l.id = b.entidad_id
+                    JOIN productos p ON p.id = l.producto_id JOIN sucursales s ON s.id = l.sucursal_id
+                    WHERE b.accion = ? AND b.entidad = 'lotes'
+                      AND NOT EXISTS (SELECT 1 FROM ajustes_inventario j WHERE j.producto_id = l.producto_id
+                                      AND j.sucursal_id = l.sucursal_id AND j.fecha > b.fecha)
+                      AND NOT EXISTS (SELECT 1 FROM bitacora n WHERE n.accion = 'CONTEO' AND n.entidad = ? || l.sucursal_id
+                                      AND n.fecha > b.fecha)
+                    GROUP BY l.id ORDER BY s.nombre, p.nombre""")) {
+                ps.setString(1, AccionBitacora.INICIAL_DISTINTO.name());
+                ps.setString(2, ConteoService.entidad(""));
+                try (ResultSet rs = ps.executeQuery()) {
+                    List<PorRevisar> lista = new java.util.ArrayList<>();
+                    while (rs.next()) {
+                        lista.add(new PorRevisar(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+                    }
+                    return lista;
+                }
+            }
         });
     }
 

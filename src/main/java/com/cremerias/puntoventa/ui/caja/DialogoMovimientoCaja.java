@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.service.admin.CreditoService.Cuenta;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
+import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.util.Dinero;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -34,7 +35,7 @@ final class DialogoMovimientoCaja {
     static void mostrar(Dialogos dialogos, long efectivoDisponible, boolean ciego, boolean pideAutorizacion,
                         java.util.List<String> proveedores, Cuenta cuenta,
                         Resultado alAceptar) {
-        Dialogo d = new Dialogo("Entrada / retiro de efectivo",
+        Dialogo d = new Dialogo("Meter o sacar efectivo",
                 ciego ? "Queda anotado para tu corte." : "Efectivo en caja: " + Dinero.formatear(efectivoDisponible), "mdi2s-swap-horizontal",
                 Dialogo.Tono.ACENTO);
 
@@ -76,8 +77,7 @@ final class DialogoMovimientoCaja {
                 concepto.getEditor().setText(esEntrada ? deEntrada.getFirst() : "");
             }
         });
-        concepto.setPromptText("Concepto");
-        concepto.setAccessibleText("Concepto");
+        concepto.setPromptText("Elige o escribe para qué");
         concepto.getStyleClass().add("campo-grande");
 
         // Al pagarle a un proveedor se dice a cuál: así la sede ve si el pago tiene su compra.
@@ -90,7 +90,8 @@ final class DialogoMovimientoCaja {
         TextField numeroNota = new TextField();
         numeroNota.setPromptText("Ej. 4521 (opcional)");
         numeroNota.setId("pago-nota");
-        VBox pago = new VBox(8, etiqueta("¿A quién le pagas?"), proveedor, etiqueta("Número de su nota o factura"), numeroNota);
+        Formulario.Campo campoProveedor = Formulario.campo("¿A quién le pagas?", proveedor);
+        VBox pago = new VBox(8, campoProveedor, Formulario.campo("Número de su nota o factura", numeroNota));
         pago.visibleProperty().bind(retiro.selectedProperty().and(concepto.getEditor().textProperty()
                 .isEqualTo(PagoProveedor.CONCEPTO)));
         pago.managedProperty().bind(pago.visibleProperty());
@@ -108,52 +109,46 @@ final class DialogoMovimientoCaja {
         nota.getStyleClass().add("texto-ayuda");
         nota.visibleProperty().bind(retiro.selectedProperty().and(new javafx.beans.property.SimpleBooleanProperty(pideAutorizacion)));
         nota.managedProperty().bind(nota.visibleProperty());
-        Label error = new Label();
-        error.getStyleClass().add("texto-error");
-        error.managedProperty().bind(error.visibleProperty());
-        error.setVisible(false);
-        concepto.getEditor().textProperty().addListener((o, x, y) -> error.setVisible(false));
-        monto.textProperty().addListener((o, x, y) -> error.setVisible(false));
+        Formulario.Campo campoMonto = Formulario.campo("Monto", monto);
+        Formulario.Campo campoConcepto = Formulario.campo("¿Para qué?", concepto);
+        concepto.getEditor().textProperty().addListener((o, x, y) -> campoConcepto.setError(null));
+        monto.textProperty().addListener((o, x, y) -> campoMonto.setError(null));
+        proveedor.getEditor().textProperty().addListener((o, x, y) -> campoProveedor.setError(null));
 
         d.setContenido(new HBox(entrada, retiro),
-                new VBox(8, etiqueta("Monto"), monto),
-                new VBox(8, etiqueta("Concepto"), concepto), pago, alAlmacen,
-                nota, error);
+                campoMonto,
+                campoConcepto, pago, alAlmacen,
+                nota);
 
         Runnable aceptar = () -> {
             String texto = concepto.getEditor().getText();
             long valor = monto.centavosOCero();
             if (valor <= 0) {
-                error.setText("Escribe un monto mayor a cero.");
-                error.setVisible(true);
+                campoMonto.setError("Escribe un monto mayor a cero.");
                 monto.requestFocus();
                 return;
             }
             if (entrada.isSelected() && valor > ENTRADA_RARA) {
-                error.setText("Es demasiado dinero para la caja: revisa lo que escribiste.");
-                error.setVisible(true);
+                campoMonto.setError("Es demasiado dinero para la caja: revisa lo que escribiste.");
                 monto.requestFocus();
                 return;
             }
             // Quien cuenta la caja a ciegas no debe averiguar aquí cuánto hay probando montos: si no alcanza, se le dice
             // al registrarlo, ya con autorización y con su nombre.
             if (!ciego && retiro.isSelected() && valor > efectivoDisponible) {
-                error.setText("Solo hay " + Dinero.formatear(efectivoDisponible) + " en efectivo en la caja.");
-                error.setVisible(true);
+                campoMonto.setError("Solo hay " + Dinero.formatear(efectivoDisponible) + " en efectivo en la caja.");
                 monto.requestFocus();
                 return;
             }
             if (texto == null || texto.isBlank()) {
-                error.setText("Escribe el concepto.");
-                error.setVisible(true);
+                campoConcepto.setError("Escribe para qué es.");
                 concepto.requestFocus();
                 return;
             }
             if (pago.isVisible()) {
                 PagoProveedor datos = PagoProveedor.de(proveedor.getEditor().getText(), numeroNota.getText());
                 if (datos.proveedor() == null) {
-                    error.setText("Escribe a qué proveedor le pagas.");
-                    error.setVisible(true);
+                    campoProveedor.setError("Escribe a qué proveedor le pagas.");
                     proveedor.requestFocus();
                     return;
                 }
@@ -181,11 +176,5 @@ final class DialogoMovimientoCaja {
             t.append("\nVienen en camino ").append(Dinero.formatear(c.enCamino())).append(": se deben hasta que los recibas.");
         }
         return t.toString();
-    }
-
-    private static Label etiqueta(String texto) {
-        Label l = new Label(texto);
-        l.getStyleClass().add("campo-etiqueta");
-        return l;
     }
 }

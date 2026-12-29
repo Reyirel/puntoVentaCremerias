@@ -60,7 +60,7 @@ public class ConteoService {
         this.dispositivoId = dispositivoId;
     }
 
-    private static String entidad(String lugarId) {
+    static String entidad(String lugarId) {
         return "conteo:" + lugarId;
     }
 

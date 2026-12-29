@@ -412,7 +412,7 @@ public class AlmacenPagina extends Pagina {
         VBox tablaPanel = new VBox(lista.tabla());
         tablaPanel.getStyleClass().add("panel-tabla");
         Diseno.recortarRedondeado(tablaPanel, Diseno.RADIO_PANEL);
-        d.setContenido(Formulario.campo("Ubicación", ubicacion), tablaPanel,
+        d.setContenido(Formulario.campo("Lugar", ubicacion), tablaPanel,
                 Ui.texto("Las que ya se acabaron salen en gris.",
                         "campo-ayuda"));
         d.agregarBoton("Cerrar", null, d::cerrar, "accent");

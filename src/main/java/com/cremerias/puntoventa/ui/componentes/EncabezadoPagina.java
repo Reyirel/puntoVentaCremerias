@@ -78,6 +78,7 @@ public class EncabezadoPagina extends HBox {
             pintar.run();
             getChildren().add(ayuda);
         }
+        acciones.managedProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(acciones.getChildren()));
         getChildren().add(acciones);
         setTitulo(titulo);
         setDescripcion(descripcion);

@@ -278,6 +278,7 @@ public class AccesoService {
         }
         vencerIntentos(c, usuario.id(), inicioDelDia);
         vencerRechazos(c, usuario.id(), inicioDelDia);
+        vencerDelFuturo(c, usuario.id());
         Optional<Bloqueo> pendiente = pendienteDe(c, usuario.id());
         if (pendiente.isPresent()) {
             return pendiente;
@@ -362,6 +363,20 @@ public class AccesoService {
             ps.setString(2, ahora);
             ps.setString(3, usuarioId);
             ps.setString(4, Tiempo.formatear(inicioDelDia));
+            ps.executeUpdate();
+        }
+    }
+
+    /** Un bloqueo de una hora que todavía no llega se puso aquí con el reloj adelantado: se vuelve a revisar su horario. */
+    private void vencerDelFuturo(Connection c, String usuarioId) throws SQLException {
+        Instant ahora = reloj.instant();
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE bloqueos_acceso SET estado = 'AUTORIZADO', autorizado_en = ?1, usado_en = ?1
+                WHERE usuario_id = ?2 AND estado = 'PENDIENTE' AND dispositivo_id = ?3 AND fecha > ?4""")) {
+            ps.setString(1, Tiempo.formatear(ahora));
+            ps.setString(2, usuarioId);
+            ps.setString(3, dispositivoId);
+            ps.setString(4, Tiempo.formatear(ahora.plus(com.cremerias.puntoventa.util.HoraConfiable.TOLERANCIA)));
             ps.executeUpdate();
         }
     }

@@ -38,7 +38,7 @@ public class Navegador {
      * Si al agrandar ya no cabría en el monitor, se agranda solo hasta donde cabe.
      */
     private static final double ANCHO_MINIMO = 1000;
-    private static final double ALTO_MINIMO = 660;
+    private static final double ALTO_MINIMO = 560;
 
     private final StackPane raiz = new StackPane();
     /** Raíz de la escena: la interfaz va dentro, escalada al tamaño elegido (diálogos y avisos incluidos). */
@@ -129,6 +129,17 @@ public class Navegador {
         fijarTamano(TAMANOS[Math.max(0, Math.min(TAMANOS.length - 1, actual + pasos))]);
     }
 
+    /** Si ese tamaño se ve más grande que el anterior en esta pantalla: en una chica, los últimos salían iguales. */
+    public boolean cabeTamano(int porcentaje) {
+        int antes = TAMANOS[0];
+        for (int t : TAMANOS) {
+            if (t < porcentaje) {
+                antes = t;
+            }
+        }
+        return porcentaje == TAMANOS[0] || factorMaximo() > antes / 100.0 + 0.02;
+    }
+
     public void fijarTamano(int porcentaje) {
         int nuevo = Math.max(TAMANOS[0], Math.min(TAMANOS[TAMANOS.length - 1], porcentaje));
         boolean cambio = nuevo != tamano;
@@ -154,6 +165,13 @@ public class Navegador {
         return Math.max(1, Math.min(lienzo.getWidth() / ANCHO_MINIMO, lienzo.getHeight() / ALTO_MINIMO));
     }
 
+    /** Cuánto cabe a lo ancho contando el tamaño de la letra: con letra grande cabe menos en la misma ventana. */
+    private final javafx.beans.property.ReadOnlyDoubleWrapper anchoUtil = new javafx.beans.property.ReadOnlyDoubleWrapper();
+
+    public javafx.beans.property.ReadOnlyDoubleProperty anchoUtilProperty() {
+        return anchoUtil.getReadOnlyProperty();
+    }
+
     /**
      * Aplica el tamaño elegido (limitado a lo que cabe) y hace que la interfaz escalada ocupe justo
      * la ventana: mide ventana ÷ escala. Se recalcula al cambiar el tamaño de la ventana.
@@ -167,6 +185,7 @@ public class Navegador {
         raiz.setMinSize(ancho, alto);
         raiz.setPrefSize(ancho, alto);
         raiz.setMaxSize(ancho, alto);
+        anchoUtil.set(ancho);
     }
 
     /** La caja se acaba de conectar a la nube: las pantallas siguen con los servicios nuevos. */

@@ -92,6 +92,18 @@ class CalendarioPersonalTest extends EscenarioBase {
         assertEquals(ReglasHorario.Motivo.LLEGADA_TARDE, entra(LUNES, "09:01").orElseThrow().motivo());
     }
 
+    /** Son las 9:40; con la hora de Windows en 8:55 antes entraba como si hubiera llegado a tiempo. */
+    @Test
+    void atrasarLaHoraDeLaComputadoraNoQuitaElRetardo() {
+        var hora = new com.cremerias.puntoventa.util.HoraConfiable();
+        hora.recordar(reloj(LUNES, "09:40").instant());
+        AuthService auth = new AuthService(db, new com.cremerias.puntoventa.security.PasswordHasher(4),
+                hora.corregido(reloj(LUNES, "08:55")), cajero.dispositivoId());
+        var bloqueo = db.enTransaccion(c -> auth.accesos().verificarEntrada(c, empleado)).orElseThrow();
+        assertEquals(ReglasHorario.Motivo.LLEGADA_TARDE, bloqueo.motivo());
+        assertTrue(bloqueo.detalle().contains("09:40"), bloqueo.detalle());
+    }
+
     @Test
     void laToleranciaValeHastaSuUltimoMinuto() {
         horario(10);

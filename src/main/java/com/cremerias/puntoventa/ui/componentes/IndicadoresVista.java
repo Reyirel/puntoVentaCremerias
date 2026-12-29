@@ -48,6 +48,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -124,6 +125,14 @@ public class IndicadoresVista {
     private TablaDatos<IndicadoresService.ConsolidadoFila> tablaConsolidado;
     private BarChart<Number, String> graficaSucursales;
     private StackPane zonaComparacion;
+    private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
+    private static final int EN_LA_GRAFICA = 10;
+    private Label tituloComparacion;
+    private VBox contenidoTodas;
+    private ResumenMetricas totales;
+    private ResumenMetricas.Metrica totalVenta;
+    private ResumenMetricas.Metrica totalGanancia;
+    private ResumenMetricas.Metrica totalQueda;
 
     public IndicadoresVista(IndicadoresService servicio, Usuario usuario,
                             Supplier<List<Sucursal>> sucursalesSeleccionables, Function<String, String> nombreSucursal,
@@ -150,9 +159,13 @@ public class IndicadoresVista {
         if (sucursalesSeleccionables != null) {
             Cargador.ejecutar(sucursalesSeleccionables::get, lista -> {
                 Sucursal actual = comboSucursal.getValue();
-                comboSucursal.setItems(FXCollections.observableArrayList(lista));
-                Sucursal elegida = actual == null ? (lista.isEmpty() ? null : lista.getFirst())
-                        : lista.stream().filter(s -> s.id().equals(actual.id())).findFirst().orElse(null);
+                List<Sucursal> opciones = new ArrayList<>(lista);
+                if (esAdmin && lista.size() > 1) {
+                    opciones.addFirst(TODAS);
+                }
+                comboSucursal.setItems(FXCollections.observableArrayList(opciones));
+                Sucursal elegida = opciones.stream().filter(s -> actual != null && Objects.equals(s.id(), actual.id()))
+                        .findFirst().orElse(opciones.isEmpty() ? null : opciones.getFirst());
                 if (comboSucursal.getValue() == elegida) {
                     cargar();
                 } else {
@@ -175,7 +188,11 @@ public class IndicadoresVista {
 
         contenido = new VBox(Diseno.ESPACIO_L, construirTarjetas(), construirEvolucion(), construirDetalle());
         if (esAdmin && sucursalesSeleccionables != null) {
-            contenido.getChildren().add(construirComparacion());
+            totales = new ResumenMetricas();
+            totalVenta = totales.agregar("Vendido");
+            totalGanancia = totales.agregar("Ganancia");
+            totalQueda = totales.agregar("Te queda").principal();
+            contenidoTodas = new VBox(Diseno.ESPACIO_L, totales, construirComparacion());
         }
         estadoCarga = Esqueleto.tarjetas("Calculando indicadores…");
         estadoCarga.setMinHeight(320);
@@ -199,6 +216,8 @@ public class IndicadoresVista {
         comboMes = new ComboBox<>(FXCollections.observableArrayList(MESES));
         comboMes.getSelectionModel().select(hoy.getMonthValue() - 1);
         comboMes.setAccessibleText("Mes");
+        comboMes.setMinWidth(Region.USE_PREF_SIZE); // cortado no se sabía qué mes ni qué año era
+        comboAnio.setMinWidth(Region.USE_PREF_SIZE);
         campoDesde = new DatePicker(hoy.withDayOfMonth(1));
         campoHasta = new DatePicker(hoy);
         for (DatePicker p : List.of(campoDesde, campoHasta)) {
@@ -242,7 +261,9 @@ public class IndicadoresVista {
                     return comboSucursal.getValue();
                 }
             });
+            TeclearEnLista.en(comboSucursal);
             comboSucursal.setPrefWidth(250);
+            comboSucursal.setMinWidth(150);
             comboSucursal.valueProperty().addListener((o, x, y) -> cargar());
             fila.getChildren().addFirst(comboSucursal);
         }
@@ -487,14 +508,16 @@ public class IndicadoresVista {
                 .numero().ancho(110).ayuda("Avance de la meta de venta del mes (solo si el periodo es un mes).");
         tablaConsolidado.formato("Avance total", f -> f.avanceTotalPonderado().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
                 .numero().ancho(110).oculta().ayuda("Todas sus metas juntas: venta, kilos, artículos por ticket y ganancia.");
-        tablaConsolidado.tabla().setPrefHeight(40 + 5 * 44 + 2);
+        tablaConsolidado.tabla().setPrefHeight(40 + 10 * 44 + 2);
         tablaConsolidado.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales activas.", null).compacto());
         VBox panelTabla = new VBox(tablaConsolidado.tabla());
         panelTabla.getStyleClass().add("panel-tabla");
         Diseno.recortarRedondeado(panelTabla, Diseno.RADIO_PANEL);
 
         zonaComparacion = new StackPane(graficaSucursales);
-        VBox panelGrafica = new VBox(cabeceraPanel("Lo vendido por sucursal"), zonaComparacion);
+        var cabecera = cabeceraPanel("Lo vendido por sucursal");
+        tituloComparacion = (Label) cabecera.getChildren().getFirst();
+        VBox panelGrafica = new VBox(cabecera, zonaComparacion);
         panelGrafica.getStyleClass().add("panel");
         zonaComparacion.setPadding(new Insets(0, 16, 8, 4));
         Label titulo = new Label("Comparación por sucursal");
@@ -526,6 +549,10 @@ public class IndicadoresVista {
         };
     }
 
+    private boolean verTodas() {
+        return comboSucursal != null && comboSucursal.getValue() == TODAS;
+    }
+
     private String sucursalActual() {
         return sucursalesSeleccionables != null
                 ? (comboSucursal.getValue() == null ? null : comboSucursal.getValue().id())
@@ -538,7 +565,7 @@ public class IndicadoresVista {
         }
         String sucursalId = sucursalActual();
         LocalDate[] rango = calcularRango();
-        if (sucursalId == null) {
+        if (sucursalId == null && !verTodas()) {
             zonaContenido.getChildren().setAll(new EstadoVacio("mdi2s-storefront-outline", "Primero crea una sucursal.",
                     "Se da de alta en «Sucursales». Cuando venda, aquí verás cómo va."));
             return;
@@ -552,6 +579,15 @@ public class IndicadoresVista {
         }
         LocalDate desde = rango[0];
         LocalDate hasta = rango[1];
+        if (verTodas()) {
+            carga.cancelar();
+            actualizando.setVisible(false);
+            periodoTexto.setText(textoPeriodo(desde, hasta, (int) (hasta.toEpochDay() - desde.toEpochDay()) + 1)
+                    + ". Elige una sucursal para ver su meta, sus kilos y su venta por día.");
+            zonaContenido.getChildren().setAll(contenidoTodas);
+            cargarConsolidado(desde, hasta);
+            return;
+        }
         actualizando.setVisible(cargado);
         carga.cargar(() -> new Datos(sucursalId, desde, hasta,
                 servicio.calcular(usuario, sucursalId, desde, hasta),
@@ -574,9 +610,6 @@ public class IndicadoresVista {
                 mostrarError(Errores.mensaje(e));
             }
         });
-        if (esAdmin && sucursalesSeleccionables != null) {
-            cargarConsolidado(desde, hasta);
-        }
     }
 
     private void mostrarError(String mensaje) {
@@ -588,7 +621,14 @@ public class IndicadoresVista {
         tablaConsolidado.cargando("Calculando la comparación…");
         cargaConsolidado.cargar(() -> servicio.calcularConsolidado(usuario, sucursalesSeleccionables.get(), desde, hasta),
                 filas -> {
-                    tablaConsolidado.setDatos(filas);
+                    tablaConsolidado.setDatos(filas.stream()
+                            .sorted(Comparator.comparingLong(IndicadoresService.ConsolidadoFila::ventaNeta).reversed()).toList());
+                    totalVenta.setValor(Dinero.formatear(filas.stream()
+                            .mapToLong(IndicadoresService.ConsolidadoFila::ventaNeta).sum()));
+                    totalGanancia.setValor(Dinero.formatear(filas.stream()
+                            .mapToLong(IndicadoresService.ConsolidadoFila::utilidadBruta).sum())).setContexto("La venta menos lo que costó");
+                    totalQueda.setValor(Dinero.formatear(filas.stream()
+                            .mapToLong(IndicadoresService.ConsolidadoFila::utilidadNeta).sum())).setContexto("Ya sin gastos ni sueldos");
                     boolean hayVentas = filas.stream().anyMatch(f -> f.ventaNeta() != 0);
                     if (!hayVentas) {
                         zonaComparacion.getChildren().setAll(new EstadoVacio("mdi2c-chart-bar",
@@ -596,8 +636,13 @@ public class IndicadoresVista {
                         return;
                     }
                     XYChart.Series<Number, String> serie = new XYChart.Series<>();
-                    List<IndicadoresService.ConsolidadoFila> ordenadas = new ArrayList<>(filas);
-                    ordenadas.sort(Comparator.comparingLong(IndicadoresService.ConsolidadoFila::ventaNeta));
+                    List<IndicadoresService.ConsolidadoFila> todas = new ArrayList<>(filas);
+                    todas.sort(Comparator.comparingLong(IndicadoresService.ConsolidadoFila::ventaNeta));
+                    // Las que más venden; todas están en la tabla de abajo.
+                    List<IndicadoresService.ConsolidadoFila> ordenadas =
+                            todas.subList(Math.max(0, todas.size() - EN_LA_GRAFICA), todas.size());
+                    tituloComparacion.setText(filas.size() > EN_LA_GRAFICA ? "Las " + EN_LA_GRAFICA + " que más venden"
+                            : "Lo vendido por sucursal");
                     for (IndicadoresService.ConsolidadoFila f : ordenadas) {
                         XYChart.Data<Number, String> dato = new XYChart.Data<>(f.ventaNeta() / 100.0, f.sucursal().nombre());
                         dato.nodeProperty().addListener((o, x, nodo) -> {
@@ -608,7 +653,7 @@ public class IndicadoresVista {
                         serie.getData().add(dato);
                     }
                     graficaSucursales.getData().setAll(List.of(serie));
-                    graficaSucursales.setPrefHeight(Math.max(160, 48 * filas.size() + 60));
+                    graficaSucursales.setPrefHeight(Math.max(160, 40 * ordenadas.size() + 60));
                     zonaComparacion.getChildren().setAll(graficaSucursales);
                 },
                 e -> tablaConsolidado.error("No se pudo calcular la comparación.", Errores.mensaje(e), () -> cargarConsolidado(desde, hasta)));

@@ -17,7 +17,7 @@ public class PagoPersonalRepository {
 
     /** Un bono pagado, con lo que decía su regla ese día. */
     public record Bono(String id, String usuarioId, String usuario, String reglaId, String concepto, String condicion,
-                       String periodo, LocalDate inicio, LocalDate fin, String logrado, long importe) {
+                       String periodo, LocalDate inicio, LocalDate fin, String logrado, long importe, String pagadoEn) {
     }
 
     public void pagarSueldo(Connection c, String sucursalId, String usuarioId, LocalDate lunes, String periodo,
@@ -147,7 +147,7 @@ public class PagoPersonalRepository {
     public List<Bono> bonos(Connection c, LocalDate desde, LocalDate hasta) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT p.id, p.usuario_id, u.nombre_completo, p.regla_id, p.concepto, p.condicion, p.periodo,
-                       p.periodo_inicio, p.periodo_fin, p.logrado, p.importe_centavos
+                       p.periodo_inicio, p.periodo_fin, p.logrado, p.importe_centavos, p.pagado_en
                 FROM pagos_personal p JOIN usuarios u ON u.id = p.usuario_id
                 WHERE p.tipo = 'BONO' AND p.eliminado_en IS NULL AND p.periodo_fin >= ? AND p.periodo_inicio <= ?
                 ORDER BY p.periodo_inicio, u.nombre_completo COLLATE NOCASE""")) {
@@ -158,7 +158,7 @@ public class PagoPersonalRepository {
                 while (rs.next()) {
                     lista.add(new Bono(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                             rs.getString(6), rs.getString(7), LocalDate.parse(rs.getString(8)),
-                            LocalDate.parse(rs.getString(9)), rs.getString(10), rs.getLong(11)));
+                            LocalDate.parse(rs.getString(9)), rs.getString(10), rs.getLong(11), rs.getString(12)));
                 }
                 return lista;
             }

@@ -29,16 +29,34 @@ class ApartadosTest {
             if (sinInternet) {
                 throw new IOException("sin red");
             }
+            if (funcion.equals("soltar_documentos")) {
+                p.path("p_claves").forEach(k -> duenos.remove(Apartados.RECEPCION_SURTIDO + "|" + k.asText(),
+                        p.path("p_dispositivo").asText()));
+                return JSON.valueToTree(1);
+            }
             String llave = p.path("p_tipo").asText() + "|" + p.path("p_clave").asText();
             String caja = p.path("p_dispositivo").asText();
+            boolean nuevo = !duenos.containsKey(llave);
             String dueno = duenos.computeIfAbsent(llave, k -> caja);
-            return JSON.createObjectNode().put("mio", dueno.equals(caja)).put("nombre", nombres.get(dueno));
+            return JSON.createObjectNode().put("nuevo", nuevo).put("mio", dueno.equals(caja)).put("nombre", nombres.get(dueno));
         }
 
         @Override
         public ArrayNode consultar(String consulta) {
             return JSON.createArrayNode();
         }
+    }
+
+    @Test
+    void siUnoYaLoTieneOtraSueltaLosQueAlcanzoAApartar() {
+        NubeConApartados nube = new NubeConApartados();
+        Apartados.apartarTodos(nube, "caja-1", java.util.List.of("pedido:b"));
+        Apartados.apartarTodos(nube, "caja-2", java.util.List.of("pedido:0"));
+        var r = Apartados.apartarTodos(nube, "caja-2", java.util.List.of("pedido:0", "pedido:a", "pedido:b", "pedido:c"));
+        assertEquals("Matriz · Caja 1", r.otraCaja());
+        assertTrue(Apartados.apartarTodos(nube, "caja-1", java.util.List.of("pedido:a", "pedido:b", "pedido:c")).puedeRegistrar());
+        assertFalse(Apartados.apartarTodos(nube, "caja-1", java.util.List.of("pedido:0")).puedeRegistrar(),
+                "el que ya era suyo de antes no se suelta");
     }
 
     @Test

@@ -29,7 +29,8 @@
     -nav-activo: #FFF1E5;
     -nav-texto: #3B4350;            /* 10.4:1 */
     -nav-texto-activo: #843C06;     /* 7.6:1 sobre la píldora */
-    -nav-titulo: #6B7480;           /* 4.8:1 */
+    -nav-titulo: #646D78;           /* 4.8:1 */
+    -borde-control: #8F8377;        /* 3:1: orilla de lo que se llena o se toca */
     -nav-borde: #EFE8E1;
     -nav-icono: #6B7480;
     -nav-icono-activo: #B45309;

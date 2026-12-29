@@ -55,7 +55,8 @@ public class AvisosPagina extends Pagina {
                               List<com.cremerias.puntoventa.service.admin.EscritosDosFormas> dosFormas,
                               int pagosTienda, int canceladosQueLlegaron, int deTemporada,
                               List<AccesoService.Bloqueo> rechazados, java.util.Set<Aviso> apagados,
-                              List<com.cremerias.puntoventa.service.admin.AvisoRespaldosService.SinRespaldo> sinRespaldo) {
+                              List<com.cremerias.puntoventa.service.admin.AvisoRespaldosService.SinRespaldo> sinRespaldo,
+                              List<com.cremerias.puntoventa.service.admin.InventarioInicialService.PorRevisar> inicialDistinto) {
         boolean ve(Aviso x) {
             return !apagados.contains(x);
         }
@@ -233,7 +234,7 @@ public class AvisosPagina extends Pagina {
                 a.admin().recepciones().canceladosQueLlegaron().size(),
                 (int) a.admin().sobrantesTemporada().listar(a.usuario()).stream().map(s -> s.producto().id()).distinct().count(),
                 a.ctx().auth().accesos().rechazadosHoy(), a.admin().alertas().apagados(),
-                a.admin().avisoRespaldos().pendientes()), p -> {
+                a.admin().avisoRespaldos().pendientes(), a.admin().inventarioInicial().porRevisar()), p -> {
                     ultimos = p;
                     pintar(p);
                 },
@@ -329,6 +330,11 @@ public class AvisosPagina extends Pagina {
         if (p.negativos() > 0) {
             t.add(new Tarea(Grupo.URGENTE, p.negativos(), palabra(p.negativos(), "producto se vendió de más: hay que contarlo",
                     "productos se vendieron de más: hay que contarlos"), "Contar", () -> a.irA().accept("ajustes")));
+        }
+        if (!p.inicialDistinto().isEmpty()) {
+            t.add(new Tarea(Grupo.URGENTE, p.inicialDistinto().size(), palabra(p.inicialDistinto().size(),
+                    "producto se capturó con dos cantidades distintas", "productos se capturaron con dos cantidades distintas"),
+                    "Ver cuáles", () -> verInicialDistinto(p.inicialDistinto())));
         }
         if (p.porCaducar() > 0) {
             t.add(new Tarea(Grupo.URGENTE, p.porCaducar(), palabra(p.porCaducar(),
@@ -433,6 +439,35 @@ public class AvisosPagina extends Pagina {
             columnas.add(columna);
         }
         tarjetas.getChildren().setAll(columnas);
+    }
+
+    private void verInicialDistinto(List<com.cremerias.puntoventa.service.admin.InventarioInicialService.PorRevisar> lista) {
+        Dialogo d = new Dialogo("Se capturó en dos computadoras", "«Lo que ya tenía» quedó con una sola de las dos cantidades",
+                "mdi2c-counter", Dialogo.Tono.ADVERTENCIA);
+        d.setPrefWidth(560);
+        VBox renglones = new VBox(14);
+        for (var x : lista) {
+            Label detalle = new Label(x.detalle() + ".");
+            detalle.getStyleClass().add("dialogo-texto");
+            detalle.setWrapText(true);
+            renglones.getChildren().add(detalle);
+        }
+        Label nota = new Label("El aviso se quita solo cuando cuentes ese lugar o ajustes el producto.");
+        nota.getStyleClass().add("texto-secundario");
+        nota.setWrapText(true);
+        javafx.scene.control.ScrollPane deslizar = new javafx.scene.control.ScrollPane(renglones);
+        deslizar.setFitToWidth(true);
+        deslizar.setMaxHeight(320);
+        d.setContenido(deslizar, nota);
+        d.agregarBoton("Cerrar", null, d::cerrar, "flat");
+        Runnable contar = () -> {
+            d.cerrar();
+            a.irA().accept("ajustes");
+        };
+        d.agregarBoton("Ir a contar", "mdi2c-counter", contar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(contar);
+        a.dialogos().mostrar(d);
     }
 
     private void verSinRespaldo(List<com.cremerias.puntoventa.service.admin.AvisoRespaldosService.SinRespaldo> cajas) {

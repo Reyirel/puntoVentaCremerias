@@ -121,9 +121,9 @@ public class Dialogo extends VBox {
         // En pantallas bajas el formulario se desplaza en lugar de salirse de la ventana.
         sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
-                desplazable.maxHeightProperty().bind(escena.heightProperty().subtract(ALTO_MARCO));
-                pseudoClassStateChanged(BAJA, escena.getHeight() < ALTO_BAJA);
-                escena.heightProperty().addListener((x, y, alto) ->
+                desplazable.maxHeightProperty().bind(alto(escena).subtract(ALTO_MARCO));
+                pseudoClassStateChanged(BAJA, alto(escena).get() < ALTO_BAJA);
+                alto(escena).addListener((x, y, alto) ->
                         pseudoClassStateChanged(BAJA, alto.doubleValue() < ALTO_BAJA));
                 escena.focusOwnerProperty().addListener((x, y, foco) -> {
                     if (getScene() == escena) {
@@ -143,6 +143,11 @@ public class Dialogo extends VBox {
         setAlCancelar(null);
     }
 
+    /** El alto que de verdad hay: con la letra más grande, la ventana mide menos de lo que dice la escena. */
+    private static javafx.beans.property.ReadOnlyDoubleProperty alto(javafx.scene.Scene escena) {
+        return escena.getRoot().lookup(".app-raiz") instanceof Region r ? r.heightProperty() : escena.heightProperty();
+    }
+
     /**
      * La tabla de la ventana se encoge en pantallas bajas para que lo que va debajo de ella quede a la vista.
      *
@@ -153,7 +158,7 @@ public class Dialogo extends VBox {
         sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
                 tabla.prefHeightProperty().bind(Bindings.createDoubleBinding(
-                        () -> Math.clamp(escena.getHeight() - ALTO_MARCO - resto, minimo, maximo), escena.heightProperty()));
+                        () -> Math.clamp(alto(escena).get() - ALTO_MARCO - resto, minimo, maximo), alto(escena)));
             }
         });
     }
@@ -184,7 +189,7 @@ public class Dialogo extends VBox {
         getChildren().add(getChildren().indexOf(pie), marco);
         sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
-                desplazable.maxHeightProperty().bind(escena.heightProperty().subtract(ALTO_MARCO)
+                desplazable.maxHeightProperty().bind(alto(escena).subtract(ALTO_MARCO)
                         .subtract(marco.heightProperty()));
             }
         });

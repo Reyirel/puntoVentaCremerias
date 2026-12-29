@@ -56,6 +56,20 @@ final class AltasSinCaja {
 
     /** Da de alta a un chofer (o almacén) en una sola vez: la persona y su PIN. */
     static String crearPersona(AdminContexto a, String nombre) {
+        // Su PIN se guarda en la nube: sin conexión quedaba creado a medias y al repetirlo salían dos.
+        a.ctx().sincronizador().nube();
+        if (!a.ctx().sincronizador().enLinea()) {
+            throw new IllegalStateException("Hace falta internet para dar de alta a " + nombre
+                    + ". No se guardó nada: inténtalo cuando arriba diga «Al día».");
+        }
+        String igual = com.cremerias.puntoventa.util.Busqueda.normalizar(nombre);
+        a.admin().usuarios().listar().stream().map(UsuarioService.Fila::usuario)
+                .filter(u -> u.activo() && com.cremerias.puntoventa.util.Busqueda.normalizar(u.nombreCompleto()).equals(igual))
+                .findFirst().ifPresent(u -> {
+                    throw new IllegalStateException("Ya hay alguien que se llama " + u.nombreCompleto() + " («" + u.usuario()
+                            + "»). Si es la misma persona, elígela de la lista en «Choferes»; si es otra,"
+                            + " escribe también su otro apellido.");
+                });
         String usuario = usuarioLibre(a, UsuariosPagina.sugerirUsuario(nombre));
         String sucursalId = a.admin().sucursales().almacen().map(s -> s.id())
                 .orElseGet(() -> a.admin().sucursales().activas().get(0).id());

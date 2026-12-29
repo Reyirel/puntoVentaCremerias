@@ -233,7 +233,7 @@ final class DialogoCompra {
         presentacionNueva.setMinWidth(150); // que se lea «Bolsa 10 pzas»: junto a los botones se quedaba en «P…»
         presentacionNueva.setVisible(false);
         presentacionNueva.setManaged(false);
-        Button agregar = Ui.boton("Agregar", "mdi2p-plus", "accent");
+        Button agregar = Ui.boton("Agregar", "mdi2p-plus");
         agregar.setMinWidth(Region.USE_PREF_SIZE);
         Label errorCaptura = new Label();
         errorCaptura.getStyleClass().add("campo-error");

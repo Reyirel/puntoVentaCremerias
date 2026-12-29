@@ -258,6 +258,7 @@ final class PromocionesVista {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             PreciosService.DatosEscala datos = PreciosService.DatosEscala.promocion(p.id(),

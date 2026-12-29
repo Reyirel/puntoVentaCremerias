@@ -4343,7 +4343,7 @@ HBox:con-pendientes .accion-texto {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 26px;
     -fx-text-fill: -texto;
-    -fx-min-width: 44;
+    -fx-min-width: 66;
 }
 
 .por-hacer-texto {
@@ -4679,3 +4679,44 @@ HBox:con-pendientes .accion-texto {
 /* Guías por tarea: cuántos pasos tiene cada una, o si ya se vio */
 .guia-estado { -fx-font-size: 12.5px; -fx-text-fill: -texto-secundario; }
 .guia-estado.vista { -fx-text-fill: -exito; -fx-font-family: "Inter SemiBold"; }
+
+/* ===== Tocar con el dedo: 44 px en lo que usa la tienda ===== */
+.button.button-icon.boton-cantidad { -fx-min-width: 40; -fx-pref-width: 40; -fx-max-width: 40; -fx-min-height: 44; -fx-pref-height: 44; -fx-max-height: 44; }
+.button.button-icon.boton-quitar { -fx-min-width: 40; -fx-pref-width: 40; -fx-max-width: 40; -fx-min-height: 44; -fx-pref-height: 44; -fx-max-height: 44; }
+.celda-cantidad-valor { -fx-min-width: 30; }
+.button.boton-peso { -fx-min-height: 44; -fx-pref-height: 44; }
+.button.button-icon.boton-cantidad-grande { -fx-min-width: 58; -fx-pref-width: 58; -fx-max-width: 58; -fx-min-height: 54; -fx-pref-height: 54; -fx-max-height: 54; }
+.button.chip-rapido { -fx-min-height: 44; -fx-pref-height: 44; }
+.dialogo:baja .button.chip-rapido { -fx-min-height: 38; -fx-pref-height: 38; }
+.dialogo-encabezado .button.boton-icono { -fx-min-width: 44; -fx-min-height: 44; -fx-pref-width: 44; -fx-pref-height: 44; -fx-max-width: 44; -fx-max-height: 44; }
+.dialogo-pie .button { -fx-min-height: 44; -fx-pref-height: 44; }
+.dialogo:baja .dialogo-pie .button { -fx-min-height: 40; -fx-pref-height: 40; }
+.boton-accion { -fx-min-height: 44; }
+.grid-acciones { -fx-vgap: 6; }
+.caja:baja .boton-accion { -fx-min-height: 38; }
+.corte-piezas { -fx-min-height: 44; -fx-pref-height: 44; }
+.dialogo:baja .corte-piezas { -fx-min-height: 36; -fx-pref-height: 36; }
+.menu-item { -fx-padding: 12 12 12 10; }
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell { -fx-padding: 12 12 12 12; }
+.notificacion .button.boton-icono { -fx-min-width: 44; -fx-min-height: 44; -fx-pref-width: 44; -fx-pref-height: 44; -fx-max-width: 44; -fx-max-height: 44; }
+/* Apagado: el texto de adentro ya no se apaga dos veces */
+.button:disabled .label, .toggle-button:disabled .label { -fx-opacity: 1; }
+/* «Cobrar» sin productos: gris legible */
+.boton-cobrar:disabled { -fx-opacity: 1; -fx-background-color: -neutro-suave; }
+.boton-cobrar:disabled .boton-cobrar-texto, .boton-cobrar:disabled .kbd { -fx-text-fill: -texto-secundario; }
+.boton-cobrar:disabled .ikonli-font-icon { -fx-icon-color: -texto-secundario; }
+/* Recepción: supervisora con el producto en la mano */
+.dialogo-cuerpo .button.small { -fx-min-height: 40; -fx-pref-height: 40; }
+.recepcion-llego { -fx-min-height: 40; -fx-pref-height: 40; }
+/* Menú angosto con pocas opciones (supervisor) */
+.nav-lateral.compacta.pocas .nav-opcion { -fx-min-height: 44; -fx-pref-height: 44; }
+/* Que se vea dónde está el teclado */
+.boton-cobrar:focus-visible { -fx-background-color: -texto, -superficie, -exito-solido; -fx-background-insets: -5, -3, 0; -fx-background-radius: 17, 15, 12; }
+.nav-grupo:focus-visible { -fx-background-color: -nav-foco, -nav-hover; -fx-background-insets: 0, 2; }
+.menu-item:focused { -fx-background-color: -acento-suave; }
+.menu-item:focused > .label { -fx-text-fill: -acento-texto; }
+/* Orilla de lo que se llena o se toca: 3 a 1 */
+.text-input { -color-input-border: -borde-control; }
+.combo-box-base { -fx-background-color: -borde-control, -superficie; }
+.check-box > .box, .radio-button > .radio { -fx-background-color: -borde-control, -superficie; }
+.left-pill, .right-pill { -fx-min-height: 44; }

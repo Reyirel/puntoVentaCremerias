@@ -29,6 +29,10 @@ class MedidaEnNombreTest {
         assertEquals("nada", gramos("Refresco 600 ml"));
         assertEquals("nada", gramos("Jamón 0 g"));
         assertEquals("nada", gramos(null));
+        for (String varias : java.util.List.of("Yogurt 6 x 125 g", "Yogurt 6x125 g", "Jamón 250 g x 2", "Paquete 4 de 100 g",
+                "Salchicha paquete 8 pzas de 50 g")) {
+            assertEquals("nada", gramos(varias), varias);
+        }
     }
 
     @Test

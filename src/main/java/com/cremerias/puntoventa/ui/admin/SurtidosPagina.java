@@ -649,14 +649,18 @@ public class SurtidosPagina extends Pagina {
                 "mdi2c-check-decagram-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
         Segmentado<RecepcionSurtidoService.Decision> decision = new Segmentado<>();
+        // Si lo mandó otra tienda, lo que no llegó regresa con ella y no al almacén.
+        String tienda = a.admin().recepciones().tiendaQueLoMando(dif.surtidoId()).orElse(null);
         for (RecepcionSurtidoService.Decision x : RecepcionSurtidoService.Decision.values()) {
-            decision.opcion(x, x.nombre());
+            decision.opcion(x, tienda != null && x == RecepcionSurtidoService.Decision.REINGRESO_ALMACEN
+                    ? "Se quedó en " + tienda : x.nombre());
         }
+        String regresa = tienda == null ? "La mercancía vuelve a la existencia del almacén (al costo con que salió)."
+                : "La mercancía vuelve a la existencia de " + tienda + ".";
         Label ayuda = Ui.texto("", "campo-ayuda");
         decision.valorProperty().addListener((o, x, y) -> ayuda.setText(y == RecepcionSurtidoService.Decision.REINGRESO_ALMACEN
-                ? "La mercancía vuelve a la existencia del almacén (al costo con que salió)."
-                : "La mercancía se perdió: no regresa a ningún inventario y baja la ganancia, al costo."));
-        ayuda.setText("La mercancía vuelve a la existencia del almacén (al costo con que salió).");
+                ? regresa : "La mercancía se perdió: no regresa a ningún inventario y baja la ganancia, al costo."));
+        ayuda.setText(regresa);
         if (danado) {
             // Lo dañado en el traslado normalmente no se puede volver a vender.
             decision.setValor(RecepcionSurtidoService.Decision.PERDIDA);

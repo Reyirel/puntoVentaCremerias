@@ -193,6 +193,7 @@ final class DialogoDevolucionSucursal {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             Sucursal s = origen.getValue();

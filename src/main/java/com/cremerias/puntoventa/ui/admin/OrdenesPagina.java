@@ -70,7 +70,7 @@ public class OrdenesPagina extends Pagina {
 
     @Override
     public String titulo() {
-        return "Pedidos de sucursales";
+        return "Lo que piden";
     }
 
     @Override
@@ -80,7 +80,7 @@ public class OrdenesPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        VBox pagina = Ui.pagina("Pedidos de sucursales",
+        VBox pagina = Ui.pagina("Lo que piden",
                 "Al llegar a su mínimo, cada sucursal pide sola lo que le falta para su máximo. Tú decides qué se le manda.");
         pestanas = new Pestanas();
         porAprobar = pestanas.agregar("Por surtir");
@@ -93,20 +93,20 @@ public class OrdenesPagina extends Pagina {
         pendientes = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         pendientes.setClave(OrdenRepository.Orden::id);
         pendientes.fecha("Llegó", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA_CORTA).ancho(120);
-        pendientes.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).ancho(160);
+        pendientes.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).flexible(180);
         pendientes.dosLineas("Producto", OrdenRepository.Orden::producto, OrdenRepository.Orden::folio).flexible(170);
         pendientes.cantidad("Le quedaba", OrdenRepository.Orden::existencia, o -> Unidad.valueOf(o.unidad()),
-                        o -> "Mínimo " + cantidad(o, o.minimo())).ancho(134)
+                        o -> "Mín. " + cantidad(o, o.minimo())).ancho(112).minimo(94)
                 .ayuda("Lo que tenía la sucursal cuando pidió, y el mínimo al que llegó.");
         pendientes.cantidad("Se pide", OrdenRepository.Orden::cantidadSugerida, o -> Unidad.valueOf(o.unidad()),
-                        o -> "Máximo " + cantidad(o, o.maximo())).ancho(134).clase("columna-fuerte")
+                        o -> "Máx. " + cantidad(o, o.maximo())).ancho(112).minimo(104).clase("columna-fuerte")
                 .ayuda("Lo que falta para llegar al máximo.");
-        pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(150)
+        pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(124).minimo(112)
                 .ayuda("Lo que hay para mandarle. Si no alcanza para todas las que lo piden, dice cuánto le toca a "
                         + "cada una según lo que pidió.");
         pendientes.nodo("", this::botonesDecision).ancho(170).minimo(170);
         pendientes.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay pedidos pendientes.",
-                "Llegan solas cuando un producto baja a su mínimo en una sucursal.").tono("exito")
+                "Llegan solos cuando un producto baja a su mínimo en una sucursal.").tono("exito")
                 .accion("Ver mínimos y máximos", "mdi2t-tune-vertical", () -> a.irA().accept("productos-sucursal#limites")));
         pendientes.setSinResultados(EstadoVacio.sinResultados("No encontramos pedidos con esa búsqueda.", barra::limpiar));
 
@@ -162,7 +162,7 @@ public class OrdenesPagina extends Pagina {
 
     private Node botonesDecision(OrdenRepository.Orden o) {
         boolean hay = enAlmacen(o).signum() > 0;
-        Button surtir = hay ? Ui.boton("Surtir…", "mdi2t-truck-delivery-outline", "accent", "small")
+        Button surtir = hay ? Ui.boton("Surtir…", "mdi2t-truck-delivery-outline", "small")
                 : Ui.boton("Comprar…", "mdi2c-cart-arrow-down", "small");
         surtir.setOnAction(e -> surtir(List.of(o)));
         surtir.setMinWidth(Region.USE_PREF_SIZE);
@@ -172,7 +172,7 @@ public class OrdenesPagina extends Pagina {
             surtir.setOnAction(e -> comprar(o));
         }
         Button rechazar = Ui.boton(null, "mdi2c-close-circle-outline", "flat", "danger", "small", "button-icon");
-        rechazar.setTooltip(new Tooltip("Rechazar la orden…"));
+        rechazar.setTooltip(new Tooltip("Rechazar el pedido…"));
         rechazar.setAccessibleText("Rechazar el pedido " + o.folio());
         rechazar.setMinWidth(Region.USE_PREF_SIZE);
         rechazar.setOnAction(e -> rechazar(o));
@@ -250,7 +250,7 @@ public class OrdenesPagina extends Pagina {
             tabla.setFiltro(o -> Texto.contiene(t, o.folio(), o.sucursal(), o.producto()));
         }
         TablaDatos<OrdenRepository.Orden> visible = porAprobar.isSelected() ? pendientes : atendidas;
-        barra.exportar(visible, "Pedidos de sucursales");
+        barra.exportar(visible, "Lo que piden");
         barra.setResultados(visible.mostrados() == visible.total() ? Texto.plural(visible.total(), "pedido", "pedidos")
                 : Texto.numero(visible.mostrados()) + " de " + Texto.plural(visible.total(), "pedido", "pedidos"));
     }
@@ -278,7 +278,7 @@ public class OrdenesPagina extends Pagina {
     private void rechazar(OrdenRepository.Orden o) {
         DialogoTexto.motivo(a.dialogos(), "Rechazar el pedido " + o.folio(),
                 o.sucursal() + " pide " + cantidad(o, o.cantidadSugerida()) + " de " + o.producto()
-                        + ". Se cierra sin surtir; si la sucursal sigue en su mínimo, más adelante se generará otra.",
+                        + ". Se cierra sin surtir; si la sucursal sigue en su mínimo, más adelante saldrá otro.",
                 "mdi2c-close-circle-outline", "Motivo del rechazo", "Ej. No hay existencia en el almacén",
                 "Rechazar pedido", java.util.List.of("No hay en el almacén", "Ya se le mandó", "Ya no lo vende"), motivo -> a.enFondo("Pedido " + o.folio() + " rechazado",
                         () -> a.admin().ordenes().rechazar(o, motivo, a.usuario()), this::alMostrar));

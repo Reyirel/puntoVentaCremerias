@@ -48,6 +48,36 @@ final class DialogoConteo {
     }
 
     private static final Map<String, Hoja> HOJAS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** También se guarda en esta computadora: entre imprimir y anotar se puede cerrar el programa. */
+    private static final String HOJA_GUARDADA = "conteo.hoja.";
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private static void recordar(AdminContexto a, String lugarId, Hoja hoja) {
+        var nodo = JSON.createObjectNode().put("cuando", hoja.cuando().toString());
+        var habia = nodo.putObject("habia");
+        hoja.habia().forEach((producto, cuanto) -> habia.put(producto, cuanto.toPlainString()));
+        a.ctx().database().con(c -> {
+            new com.cremerias.puntoventa.repository.ConfigLocalRepository().guardar(c, HOJA_GUARDADA + lugarId, nodo.toString());
+            return null;
+        });
+    }
+
+    /** La hoja que se imprimió para ese lugar; nulo si no hay o no se puede leer. */
+    private static Hoja hojaDe(AdminContexto a, String lugarId) {
+        try {
+            String guardada = a.ctx().database().con(c -> new com.cremerias.puntoventa.repository.ConfigLocalRepository()
+                    .obtener(c, HOJA_GUARDADA + lugarId)).orElse(null);
+            if (guardada == null) {
+                return null;
+            }
+            var nodo = JSON.readTree(guardada);
+            Map<String, BigDecimal> habia = new java.util.concurrent.ConcurrentHashMap<>();
+            nodo.path("habia").fields().forEachRemaining(x -> habia.put(x.getKey(), new BigDecimal(x.getValue().asText())));
+            return new Hoja(java.time.LocalDateTime.parse(nodo.path("cuando").asText()), habia);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException | RuntimeException e) {
+            return null;
+        }
+    }
 
     private record Resultado(int hechos, List<String> fallas) {
     }
@@ -192,10 +222,11 @@ final class DialogoConteo {
         Runnable[] recalcular = new Runnable[1];
         Runnable redibujar = () -> {
             grid.getChildren().clear();
-            String[] titulos = {"Producto", "Según el sistema", "Contado", "Diferencia", ""};
+            String[] titulos = {"Producto", "Sistema", "Contado", "Falta o sobra", ""};
             for (int i = 0; i < titulos.length && !renglones.isEmpty(); i++) {
                 Label t = new Label(titulos[i]);
                 t.getStyleClass().add("grid-surtido-encabezado");
+                t.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
                 grid.add(t, i, 0);
             }
             int r = 1;
@@ -206,6 +237,7 @@ final class DialogoConteo {
                 if (x.razon != null) {
                     quien.getChildren().add(Ui.texto(x.razon, "campo-ayuda"));
                 }
+                x.segunSistema.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
                 HBox contado = new HBox(6, x.contado, new UnidadCaptura(x.contado, x.producto.unidad()));
                 contado.setAlignment(Pos.CENTER_LEFT);
                 Button quitar = new Button(null, new FontIcon("mdi2t-trash-can-outline"));
@@ -411,7 +443,7 @@ final class DialogoConteo {
                 falta.contado.requestFocus();
                 return;
             }
-            Hoja hoja = HOJAS.get(s.id());
+            Hoja hoja = HOJAS.computeIfAbsent(s.id(), id -> hojaDe(a, id));
             if (hoja != null && hoja.cuando().isAfter(java.time.LocalDateTime.now().minusHours(20))) {
                 List<Renglon> movidos = contados.stream().filter(x -> hoja.habia().containsKey(x.producto.id())
                         && hoja.habia().get(x.producto.id()).compareTo(x.sistema) != 0).toList();
@@ -460,6 +492,7 @@ final class DialogoConteo {
                 Hoja usada = HOJAS.get(s.id());
                 if (usada != null) {
                     contados.forEach(x -> usada.habia().remove(x.producto.id()));
+                    recordar(a, s.id(), usada);
                 }
                 d.cerrar();
                 if (fallas.isEmpty() && hechos == 0) {
@@ -495,6 +528,7 @@ final class DialogoConteo {
                 renglones.values().forEach(x -> habia.put(x.producto.id(),
                         x.producto.unidad().normalizar(a.admin().almacen().existencia(x.producto.id(), donde))));
                 HOJAS.put(donde, new Hoja(java.time.LocalDateTime.now(), habia));
+                recordar(a, donde, HOJAS.get(donde));
             } else if (!problema.isEmpty()) {
                 d.mostrarError(problema);
             }

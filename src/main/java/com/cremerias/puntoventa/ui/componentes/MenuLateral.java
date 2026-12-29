@@ -269,6 +269,7 @@ public class MenuLateral extends VBox {
         punto.getStyleClass().add("nav-punto");
         punto.setVisible(false);
         StackPane conPunto = new StackPane(ico, punto);
+        conPunto.setMaxHeight(Region.USE_PREF_SIZE); // si no, el punto quedaba entre dos opciones
         StackPane.setAlignment(punto, Pos.TOP_RIGHT);
         punto.setTranslateX(4);
         punto.setTranslateY(-3);

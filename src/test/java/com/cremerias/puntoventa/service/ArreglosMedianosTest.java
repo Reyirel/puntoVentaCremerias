@@ -383,6 +383,28 @@ class ArreglosMedianosTest extends EscenarioBase {
     }
 
     @Test
+    void siSeQuitaElAbonoAManoElPagoQueSeDescartoVuelveASalir() {
+        debe(matriz, 200000);
+        var turno = caja.abrir(cajero, 200000);
+        var tiendas = List.of(matriz);
+        admin.credito().abonar(matriz, 40000, "uno", administrador);
+        admin.credito().abonar(matriz, 40000, "dos", administrador);
+        var uno = pagoDeCaja(turno, 40000, com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO);
+        admin.credito().descartar(uno, administrador);
+        var dos = pagoDeCaja(turno, 40000, com.cremerias.puntoventa.model.PagoAlmacen.CONCEPTO);
+        admin.credito().descartar(dos, administrador);
+        assertTrue(admin.credito().porConfirmar(tiendas, administrador).isEmpty());
+
+        admin.credito().quitarAbono(consultar("SELECT id FROM movimientos_credito WHERE nota = 'uno'"), "Error", administrador);
+        var otraVez = admin.credito().porConfirmar(tiendas, administrador);
+        assertEquals(1, otraVez.size(), "solo el del abono que se quitó");
+        assertEquals(160000, admin.credito().saldo(matriz.id()));
+        admin.credito().confirmar(otraVez.getFirst(), administrador);
+        assertEquals(120000, admin.credito().saldo(matriz.id()));
+        assertTrue(admin.credito().porConfirmar(tiendas, administrador).isEmpty());
+    }
+
+    @Test
     void elPagoAlAlmacenSeReconoceComoLoEscriban() {
         debe(matriz, 100000);
         var turno = caja.abrir(cajero, 200000);

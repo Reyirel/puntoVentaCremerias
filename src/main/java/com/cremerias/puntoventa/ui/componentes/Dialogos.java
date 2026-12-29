@@ -135,6 +135,11 @@ public class Dialogos {
             return;
         }
         e.consume();
+        // El resto de la misma tecla Tab (la letra y soltarla) llega antes de dar la vuelta: no regresa el cursor.
+        if (e.getCode() == javafx.scene.input.KeyCode.TAB && e.getEventType() == KeyEvent.KEY_RELEASED
+                || "\t".equals(e.getCharacter()) && e.getEventType() == KeyEvent.KEY_TYPED) {
+            return;
+        }
         if (e.getEventType() == KeyEvent.KEY_PRESSED) {
             activo.teclas(e);
         }

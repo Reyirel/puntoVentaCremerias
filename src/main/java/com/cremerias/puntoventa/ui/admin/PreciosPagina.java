@@ -557,6 +557,7 @@ public class PreciosPagina extends Pagina {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             boolean porProducto = "PRODUCTO".equals(alcance.getValor());
@@ -816,6 +817,7 @@ public class PreciosPagina extends Pagina {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             if (!conImporte && peso.pregunta(p, minima.textProperty(), otraVez[0])) {

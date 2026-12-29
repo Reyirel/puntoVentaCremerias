@@ -106,6 +106,16 @@ public class VentaEsperaRepository {
         }
     }
 
+    public Optional<String> cambioAutoguardado(Connection c, String usuarioId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT cambio_id FROM ventas_espera WHERE tipo = 'AUTOGUARDADO' AND usuario_id = ?")) {
+            ps.setString(1, usuarioId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.ofNullable(rs.getString(1)) : Optional.empty();
+            }
+        }
+    }
+
     public void eliminar(Connection c, String id) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("DELETE FROM ventas_espera WHERE id = ?")) {
             ps.setString(1, id);

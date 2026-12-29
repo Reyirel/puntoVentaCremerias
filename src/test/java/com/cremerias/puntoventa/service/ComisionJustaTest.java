@@ -1,11 +1,15 @@
 package com.cremerias.puntoventa.service;
 
+import com.cremerias.puntoventa.model.ProductoCatalogo;
+import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Ticket;
+import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.service.admin.ComisionService.Extras;
 import com.cremerias.puntoventa.service.admin.ComisionService.Ganada;
 import com.cremerias.puntoventa.service.admin.ComisionService.Medida;
 import com.cremerias.puntoventa.service.admin.ComisionService.Periodo;
 import com.cremerias.puntoventa.service.admin.ComisionService.Regla;
+import com.cremerias.puntoventa.service.admin.ComisionService.Reparto;
 import com.cremerias.puntoventa.service.admin.ComisionService.Tipo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,10 +29,13 @@ class ComisionJustaTest extends EscenarioBase {
     private static final Extras SOLA = new Extras(null, null, null, 0, true);
     private final LocalDate hoy = LocalDate.now();
     private com.cremerias.puntoventa.model.Turno turno;
+    private Sucursal norte;
 
     @BeforeEach
     void abrir() {
         turno = caja.abrir(cajero, 0);
+        admin.sucursales().guardar(null, "NORTE", "Cremería Norte", null, null, administrador);
+        norte = admin.sucursales().listar().stream().filter(s -> s.nombre().equals("Cremería Norte")).findFirst().orElseThrow();
     }
 
     private Ticket vende(String piezas, LocalDate dia) {
@@ -36,6 +43,14 @@ class ComisionJustaTest extends EscenarioBase {
         db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + dia + "T18:00:00.000Z' WHERE id = '"
                 + t.ventaId() + "'"));
         return t;
+    }
+
+    private void regresarTodo(Ticket t) {
+        DevolucionService devoluciones = new DevolucionService(db, dispositivo);
+        devoluciones.registrar(com.cremerias.puntoventa.util.Ids.nuevo(), t.ventaId(), List.of(new DevolucionService.LineaDevolucion(
+                        devoluciones.venta(t.ventaId()).renglones().getFirst().ventaDetalleId(), BigDecimal.ONE,
+                        DevolucionService.EstadoProducto.VENDIBLE)), DevolucionService.Tipo.DEVOLUCION,
+                DevolucionService.Metodo.EFECTIVO, "No lo quiso", turno, cajero.usuario(), supervisor);
     }
 
     private void cancela(Ticket t) {
@@ -109,6 +124,100 @@ class ComisionJustaTest extends EscenarioBase {
                     .filter(g -> g.nombre().equals("Mensual")).mapToLong(Ganada::comisionCentavos).sum());
             borradaPorUnaVersionAnterior(semanal.id());
         }
+    }
+
+    private long porPagar(LocalDate dia) {
+        return admin.comisiones().calcular(dia, dia).stream().filter(g -> !g.pagada()).mapToLong(Ganada::comisionCentavos).sum();
+    }
+
+    @Test
+    void siUnaSeCambiaPorDosLoPagadoSeDescuentaUnaSolaVez() {
+        LocalDate ayer = hoy.minusDays(1);
+        vende("10", ayer); // $200
+        Regla vieja = meta(null, "Vieja", 20000, 5000, Periodo.DIARIO, null, null, null);
+        paga(ayer, ayer, "Vieja");
+        borradaPorUnaVersionAnterior(vieja.id());
+        meta(null, "De cien", 10000, 2000, Periodo.DIARIO, null, null, null);
+        assertEquals(0, porPagar(ayer), "una sola la reemplaza: es como haberla editado");
+        meta(null, "De doscientos", 20000, 6000, Periodo.DIARIO, null, null, null);
+        assertEquals(3000, porPagar(ayer), "tocan $80 y ya se pagaron $50");
+        paga(ayer, ayer, "De cien", "De doscientos");
+        assertEquals(0, porPagar(ayer));
+        assertEquals(0, diferencia(ayer));
+    }
+
+    @Test
+    void laNuevaDeOtraTiendaNoReemplazaALaBorrada() {
+        LocalDate ayer = hoy.minusDays(1);
+        vende("10", ayer);
+        Ticket enNorte = vende("10", ayer);
+        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET sucursal_id = '" + norte.id() + "' WHERE id = '"
+                + enNorte.ventaId() + "'"));
+        Regla deMatriz = enTienda("Matriz", matriz.id(), 1000);
+        paga(ayer, ayer, "Matriz");
+        borradaPorUnaVersionAnterior(deMatriz.id());
+        enTienda("Norte", norte.id(), 3000);
+        assertEquals(3000, porPagar(ayer), "son otras ventas");
+        enTienda("Matriz otra vez", matriz.id(), 1000);
+        assertEquals(3000, porPagar(ayer), "la de Matriz ya se había pagado");
+    }
+
+    private Regla enTienda(String nombre, String sucursalId, long premio) {
+        admin.comisiones().guardar(new Regla(null, null, nombre, Tipo.META_TOTAL, Medida.UNIDADES, null, null, null, BigDecimal.ZERO,
+                20000, premio, Periodo.DIARIO, null, null, sucursalId, null, true), administrador);
+        return admin.comisiones().reglas().stream().filter(r -> r.nombre().equals(nombre)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void borrarUnaDeLasQueNoSeJuntanNoInventaUnaDiferencia() {
+        LocalDate ayer = hoy.minusDays(1);
+        Ticket t = vende("10", ayer);
+        meta(null, "A", 10000, 1000, Periodo.DIARIO, null, null, SOLA);
+        paga(ayer, ayer, "A");
+        Regla b = meta(null, "B", 20000, 2500, Periodo.DIARIO, null, null, SOLA);
+        paga(ayer, ayer, "B"); // completa $15
+        borradaPorUnaVersionAnterior(b.id());
+        assertEquals(0, diferencia(ayer), "nadie devolvió nada");
+        cancela(t);
+        assertEquals(-1000, diferencia(ayer), "la de A sí se pagó de más");
+    }
+
+    @Test
+    void enEquipoSoloCuentaDondeLeTocaParte() {
+        LocalDate ayer = hoy.minusDays(1);
+        Extras segunVendio = new Extras(null, null, Reparto.SEGUN_VENTA, 0, false);
+        vende("5", ayer);
+        Ticket regresado = vende("10", ayer);
+        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET usuario_id = '" + supervisor.id() + "' WHERE id = '"
+                + regresado.ventaId() + "'"));
+        // En Norte: el cajero solo un queso, y otra persona los refrescos que llegaron a la meta.
+        Ticket queso = vender(turno, articulo("Queso Oaxaca"), "1");
+        Ticket deOtro = vende("10", ayer);
+        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET sucursal_id = '" + norte.id() + "', fecha = '" + ayer
+                + "T18:00:00.000Z', usuario_id = CASE id WHEN '" + queso.ventaId() + "' THEN usuario_id ELSE '"
+                + supervisor.id() + "' END WHERE id IN ('" + queso.ventaId() + "', '" + deOtro.ventaId() + "')"));
+        cancela(regresado);
+        ProductoCatalogo refresco = catalogoAdmin("Refresco de cola 600 ml");
+        admin.comisiones().guardar(new Regla(null, null, "Equipo", Tipo.POR_CANTIDAD, Medida.UNIDADES, refresco.id(), null, Unidad.PZA,
+                BigDecimal.valueOf(5), 0, 1000, Periodo.DIARIO, null, null, null, null, true).con(segunVendio), administrador);
+        Ganada suya = admin.comisiones().calcular(ayer, ayer).stream().filter(g -> g.usuarioId().equals(cajero.usuario().id()))
+                .findFirst().orElseThrow();
+        assertEquals(1, admin.comisiones().deDonde(suya, administrador).ventas().size(), "lo de Norte no le dejó nada");
+    }
+
+    @Test
+    void enPartesIgualesNoLeTocaAQuienLeRegresaronTodo() {
+        LocalDate ayer = hoy.minusDays(1);
+        vende("10", ayer);
+        Ticket suyo = vende("1", ayer);
+        meta(null, "Equipo", 10000, 1000, Periodo.DIARIO, null, null, new Extras(null, null, Reparto.IGUAL, 0, false));
+        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET usuario_id = '" + supervisor.id() + "' WHERE id = '"
+                + suyo.ventaId() + "'"));
+        assertEquals(2, admin.comisiones().calcular(ayer, ayer).size());
+        regresarTodo(suyo);
+        List<Ganada> quedan = admin.comisiones().calcular(ayer, ayer);
+        assertEquals(1, quedan.size());
+        assertEquals(1000, quedan.getFirst().comisionCentavos());
     }
 
     @Test

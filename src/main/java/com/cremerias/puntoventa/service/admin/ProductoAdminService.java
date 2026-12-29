@@ -98,6 +98,17 @@ public class ProductoAdminService {
                 throw new IllegalArgumentException("El código de inventario " + codigoInventario + " ya lo usa "
                         + codigoInventarioUsado.get() + ".");
             }
+            // Solo lo que se está cambiando: un choque de antes no debe impedir corregir, por ejemplo, el precio.
+            java.util.Set<String> yaEranSuyos = d.id() == null ? java.util.Set.of() : productos.numerosDe(c, d.id());
+            for (String numero : java.util.stream.Stream.concat(java.util.stream.Stream.of(clave, codigoInventario),
+                    d.presentaciones().stream().map(Presentacion::codigoBarras)).filter(n -> n != null && !n.isBlank())
+                    .map(String::strip).filter(n -> !yaEranSuyos.contains(n)).toList()) {
+                var usado = productos.usoDeNumero(c, numero, d.id() == null ? "" : d.id());
+                if (usado.isPresent()) {
+                    throw new IllegalArgumentException("El número " + numero + " ya es de " + usado.get()
+                            + ". Usa otro: con el mismo, se cobraría uno y se surtiría el otro.");
+                }
+            }
             if (d.id() != null) {
                 // Sus códigos se sueltan primero: así uno puede pasar de una presentación a otra del mismo producto.
                 pasarCodigos(c, d);

@@ -112,10 +112,18 @@ public class CreditoService {
     private static final String SE_QUITO = "EXISTS (SELECT 1 FROM movimientos_credito q WHERE q.referencia_id = k.id "
             + "AND q.tipo = 'CARGO' AND q.concepto = 'AJUSTE')";
 
-    /** El retiro {@code m} todavía no lo confirma ni lo descarta la sede (o se confirmó y ese abono se quitó). */
+    /** Con esto termina lo que se anota al descartar un pago; sigue el folio del abono hecho a mano. */
+    private static final String EN_EL_ABONO = " en el abono ";
+
+    /** El folio del abono con el que se descartó en {@code b}; vacío si no se encontró cuál era. */
+    private static final String FOLIO_DEL_ABONO = "CASE WHEN instr(b.descripcion, '" + EN_EL_ABONO + "') > 0 THEN "
+            + "substr(b.descripcion, instr(b.descripcion, '" + EN_EL_ABONO + "') + " + EN_EL_ABONO.length() + ") END";
+
+    /** El retiro {@code m} no lo ha confirmado ni descartado la sede, o el abono con que se hizo ya se quitó. */
     private static final String SIN_CONFIRMAR = " NOT EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.referencia_id = m.id "
             + "AND NOT " + SE_QUITO + ") AND NOT EXISTS (SELECT 1 FROM bitacora b WHERE b.entidad_id = m.id "
-            + "AND b.entidad = 'movimientos_caja') ";
+            + "AND b.entidad = 'movimientos_caja' AND NOT EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.folio = "
+            + FOLIO_DEL_ABONO + " AND " + SE_QUITO + ")) ";
 
     /** La tienda no se entera cuando la sede quita un pago repetido: después de estos días ya no se le muestra. */
     private static final int DIAS_SIN_CONFIRMAR = 30;
@@ -342,16 +350,43 @@ public class CreditoService {
         });
     }
 
-    /** El pago ya se había abonado a mano: sale de la lista sin mover el saldo. */
+    /** El pago ya se había abonado a mano: sale de la lista sin mover el saldo. Si después se quita ese abono, vuelve a salir. */
     public String descartar(PagoPorConfirmar pago, Usuario quien) {
         Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
             exigirSinConfirmar(c, pago);
+            String abono = abonoAMano(c, pago);
             return bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_caja",
                     pago.movimientoId(), pago.sucursal().nombre() + ": el pago de " + Dinero.formatear(pago.montoCentavos())
-                            + " ya estaba anotado");
+                            + " ya estaba anotado" + (abono == null ? "" : EN_EL_ABONO + abono));
         });
+    }
+
+    /**
+     * El folio del abono a mano de esa tienda en que se anotó el pago: el del mismo importe o, si juntaron varios pagos en
+     * uno, el que todavía tiene lugar para este. Entre iguales, el de fecha más cercana.
+     */
+    private static String abonoAMano(Connection c, PagoPorConfirmar pago) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT k.folio FROM movimientos_credito k
+                WHERE k.sucursal_id = ?1 AND k.tipo = 'ABONO' AND k.concepto = 'PAGO' AND k.referencia_id IS NULL
+                  AND NOT """ + " " + SE_QUITO + """
+
+                  AND k.monto_centavos >= ?2 + (SELECT COALESCE(SUM(m.monto_centavos), 0)
+                      FROM turnos_caja t JOIN movimientos_caja m ON m.turno_id = t.id
+                      WHERE t.sucursal_id = ?1 AND m.tipo = 'RETIRO' AND EXISTS (
+                          SELECT 1 FROM bitacora b WHERE b.entidad_id = m.id AND b.entidad = 'movimientos_caja'
+                            AND k.folio = """ + " " + FOLIO_DEL_ABONO + """
+                ))
+                ORDER BY k.monto_centavos <> ?2, abs(julianday(k.fecha) - julianday(?3)) LIMIT 1""")) {
+            ps.setString(1, pago.sucursal().id());
+            ps.setLong(2, pago.montoCentavos());
+            ps.setString(3, Tiempo.formatear(pago.fecha()));
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
     }
 
     private static void exigirSinConfirmar(Connection c, PagoPorConfirmar pago) throws SQLException {

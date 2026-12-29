@@ -108,18 +108,19 @@ public class CierreMesPagina extends Pagina {
     }
 
     private void pintar(List<Cierre> lista) {
-        tabla.setDatos(lista);
+        // Primero las que no alcanzan.
+        tabla.setDatos(lista.stream().sorted(java.util.Comparator.comparingLong(Cierre::queda)).toList());
         barra.exportar(tabla, "Fin de mes");
         long total = lista.stream().mapToLong(Cierre::queda).sum();
         long faltaGastos = lista.stream().mapToLong(Cierre::gastosPorPagar).sum();
         long faltaNomina = lista.stream().mapToLong(Cierre::nominaPorPagar).sum();
         venta.setValor(Dinero.formatear(lista.stream().mapToLong(Cierre::venta).sum()))
                 .setContexto("Llevas " + Dinero.formatear(lista.stream().mapToLong(Cierre::vendido).sum()));
-        pagos.setValor(Dinero.formatear(faltaGastos + faltaNomina)).setContexto("Gastos fijos y sueldos");
+        pagos.setValor(Dinero.formatear(faltaGastos + faltaNomina)).setContexto("Gastos y sueldos");
         boolean sinSueldos = lista.stream().anyMatch(Cierre::sinSueldos);
         long mal = lista.stream().filter(c -> c.queda() < 0 && !c.sucursal().esAlmacen()).count();
         queda.setValor(Dinero.formatear(total)).setTono(total < 0 ? Etiqueta.Tono.PELIGRO : sinSueldos ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO)
-                .setContexto(mal > 0 ? "No alcanza en " + Texto.plural(mal, "sucursal", "sucursales")
+                .setContexto(mal > 0 ? "No alcanza en " + mal
                         : sinSueldos ? "Falta contar sueldos" : "Ya con todo pagado");
         if (maestro.estaAbierto()) {
             if (tabla.seleccionado() != null) {

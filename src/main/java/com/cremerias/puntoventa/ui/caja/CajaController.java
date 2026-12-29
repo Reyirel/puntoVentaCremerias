@@ -36,6 +36,7 @@ import com.cremerias.puntoventa.ui.componentes.Dialogos;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Impresion;
 import com.cremerias.puntoventa.ui.componentes.TicketTexto;
+import com.cremerias.puntoventa.ui.tutorial.RecorridoGuiado;
 import com.cremerias.puntoventa.util.Dinero;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -764,7 +765,7 @@ public class CajaController {
     // =====================================================================
 
     private void teclas(KeyEvent e) {
-        if (dialogos.hayAbierto()) {
+        if (dialogos.hayAbierto() || RecorridoGuiado.leyendo()) {
             return;
         }
         boolean campoVacio = campoBusqueda.getText() == null || campoBusqueda.getText().isEmpty();
@@ -806,7 +807,7 @@ public class CajaController {
 
     /** Si el foco no está en un campo, lo que se teclea (o escanea) va a la búsqueda. */
     private void escritura(KeyEvent e) {
-        if (dialogos.hayAbierto()) {
+        if (dialogos.hayAbierto() || RecorridoGuiado.leyendo()) {
             return;
         }
         String caracter = e.getCharacter();
@@ -1244,7 +1245,9 @@ public class CajaController {
 
     private void cancelarVenta() {
         if (carrito.vacio()) {
-            avisos.info("No hay una venta en curso.");
+            avisos.info(cambioPendiente == null ? "No hay una venta en curso."
+                    : "El cliente no se llevó nada a cambio: la siguiente venta ya es de otra persona.");
+            cambioPendiente = null;
             return;
         }
         DialogoConfirmacion.mostrar(dialogos, "¿Cancelar la venta en curso?",
@@ -1514,7 +1517,7 @@ public class CajaController {
 
     private void autoguardar() {
         try {
-            ctx.ventasEspera().autoguardar(sesion.usuario().id(), List.copyOf(carrito.lineas()));
+            ctx.ventasEspera().autoguardar(sesion.usuario().id(), List.copyOf(carrito.lineas()), cambioPendiente);
         } catch (RuntimeException e) {
             log.warn("No se pudo autoguardar la venta en curso", e);
         }
@@ -1958,7 +1961,7 @@ public class CajaController {
             }
             ctx.sincronizador().revisarAhora();
             avisos.exito("Empiezas con " + Dinero.formatear(fondo) + " para dar cambio.");
-            if (!dialogos.hayAbierto()) {
+            if (!dialogos.hayAbierto() && !RecorridoGuiado.leyendo()) {
                 enfocarBusqueda();
             }
         });
@@ -1970,6 +1973,7 @@ public class CajaController {
         ctx.ventasEspera().autoguardado(sesion.usuario().id()).ifPresent(renglones -> {
             // Con productos en pantalla no hay nada que recuperar: es la misma venta.
             if (!renglones.isEmpty() && carrito.vacio()) {
+                cambioPendiente = ctx.ventasEspera().cambioAutoguardado(sesion.usuario().id()).orElse(null);
                 restaurando = true;
                 List<String> cambios = cargarRenglones(renglones);
                 restaurando = false;

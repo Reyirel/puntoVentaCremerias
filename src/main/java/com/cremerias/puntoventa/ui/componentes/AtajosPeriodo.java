@@ -38,15 +38,20 @@ public final class AtajosPeriodo {
         boton.setAccessibleText("Elegir el periodo");
         boton.setTooltip(new Tooltip("Elegir el periodo"));
         boolean[] otras = {false};
+        String[] elegido = {null};
+        LocalDate[] calculado = {LocalDate.now()};
         Node[] calendarios = {del, desde, al, hasta};
         Runnable pintar = () -> {
             String nombre = null;
             for (var e : periodos(LocalDate.now()).entrySet()) {
-                if (e.getValue()[0].equals(desde.getValue()) && e.getValue()[1].equals(hasta.getValue())) {
+                // El día 1, «Hoy» y «Este mes» son las mismas fechas: se queda el que se tocó.
+                if (e.getValue()[0].equals(desde.getValue()) && e.getValue()[1].equals(hasta.getValue())
+                        && (nombre == null || e.getKey().equals(elegido[0]))) {
                     nombre = e.getKey();
-                    break;
                 }
             }
+            elegido[0] = nombre;
+            calculado[0] = LocalDate.now();
             boolean verCalendarios = otras[0] || nombre == null;
             for (Node n : calendarios) {
                 n.setVisible(verCalendarios);
@@ -60,6 +65,7 @@ public final class AtajosPeriodo {
                 otras[0] = false;
                 LocalDate[] fechas = periodos(LocalDate.now()).get(periodo);
                 fijar(desde, hasta, fechas[0], fechas[1]);
+                elegido[0] = periodo;
                 pintar.run();
             });
             boton.getItems().add(item);
@@ -77,6 +83,16 @@ public final class AtajosPeriodo {
         HBox fila = new HBox(8, boton, del, desde, al, hasta);
         fila.getChildren().addAll(extras);
         fila.setAlignment(Pos.CENTER_LEFT);
+        // Con la caja abierta de un día para otro, al volver a la pantalla «Hoy» es hoy, no ayer.
+        fila.sceneProperty().addListener((o, antes, ahora) -> {
+            String periodo = elegido[0];
+            if (ahora != null && periodo != null && !otras[0] && !LocalDate.now().equals(calculado[0])) {
+                LocalDate[] fechas = periodos(LocalDate.now()).get(periodo);
+                fijar(desde, hasta, fechas[0], fechas[1]);
+                elegido[0] = periodo;
+                pintar.run();
+            }
+        });
         return fila;
     }
 

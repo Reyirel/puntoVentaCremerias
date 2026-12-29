@@ -276,7 +276,10 @@ public class InicioController {
             int t = navegador.tamano();
             letra.setText("Letra: " + nombreTamano(t));
             letra.setAccessibleText("Tamaño de la letra: " + nombreTamano(t));
-            grupo.getToggles().forEach(o -> o.setSelected(o.getUserData().equals(t)));
+            grupo.getToggles().forEach(o -> {
+                o.setSelected(o.getUserData().equals(t));
+                ((MenuItem) o).setVisible(o.isSelected() || navegador.cabeTamano((Integer) o.getUserData()));
+            });
         };
         navegador.tamanoProperty().addListener((o, x, y) -> pintar.run());
         letra.setOnShowing(e -> pintar.run());

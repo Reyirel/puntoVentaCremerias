@@ -184,7 +184,8 @@ public class AuthService {
         }
 
         Usuario usuario = encontrado.get();
-        if (usuario.bloqueado(ahora)) {
+        // Uno que termina después de lo que dura se puso con la hora adelantada: ya no es cierto.
+        if (usuario.bloqueado(ahora) && !usuario.bloqueadoHasta().isAfter(ahora.plus(DURACION_BLOQUEO))) {
             bitacora.registrar(c, usuarioTexto, usuario.id(), dispositivoId, false, "BLOQUEADO");
             long minutos = Math.max(1, Duration.between(ahora, usuario.bloqueadoHasta()).toMinutes() + 1);
             return new Verificacion.Falla(Motivo.USUARIO_BLOQUEADO,
@@ -231,7 +232,7 @@ public class AuthService {
 
     public void cerrarSesion(Sesion sesion, String motivo) {
         database.enTransaccion(c -> {
-            sesiones.cerrar(c, sesion.id(), motivo);
+            sesiones.cerrar(c, sesion.id(), reloj.instant(), motivo);
             accesos.registrarSalida(c, sesion.usuario());
             return null;
         });

@@ -39,6 +39,8 @@ public final class ElegirUno<T> extends FlowPane {
         grupo.selectedToggleProperty().addListener((o, antes, ahora) -> {
             if (ahora == null && antes != null && grupo.getToggles().contains(antes) && valor.get() != null) {
                 antes.setSelected(true);
+            } else if (ahora != null) {
+                valor.set((T) ahora.getUserData()); // también cuando se elige con las flechas del teclado
             }
         });
         valor.addListener((o, antes, ahora) -> marcar());
@@ -80,6 +82,7 @@ public final class ElegirUno<T> extends FlowPane {
                 return null;
             }
         });
+        TeclearEnLista.en(combo);
         combo.setPromptText("Elige de la lista");
         combo.setVisibleRowCount(10);
         combo.setPrefWidth(320);

@@ -59,6 +59,7 @@ public class SupervisorController implements ConMenuLateral {
         this.navegador = navegador;
         this.sesion = navegador.contexto().sesionActual().obtener().orElseThrow();
         this.menu = new MenuLateral(navegador.contexto().nombreSucursal(sesion.usuario().sucursalId()));
+        menu.getStyleClass().add("pocas");
     }
 
     /** Se compacta o se abre solo al cruzar el ancho; mientras tanto, como lo deje la persona. */
@@ -110,10 +111,14 @@ public class SupervisorController implements ConMenuLateral {
         onCaja();
 
         // Con el menú completo, en una pantalla chica no se veían ni el importe ni el botón de quitar de la venta.
+        // Lo que cabe contando el tamaño de la letra; el ancho de la ventana no cambia al agrandarla.
+        javafx.beans.value.ChangeListener<Number> alCambiarAncho = (x, antes, ancho) -> ajustarMenu(ancho.doubleValue());
         contenido.sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
-                escena.widthProperty().addListener((x, antes, ancho) -> ajustarMenu(ancho.doubleValue()));
-                ajustarMenu(escena.getWidth());
+                navegador.anchoUtilProperty().addListener(alCambiarAncho);
+                ajustarMenu(navegador.anchoUtilProperty().get());
+            } else {
+                navegador.anchoUtilProperty().removeListener(alCambiarAncho);
             }
         });
 

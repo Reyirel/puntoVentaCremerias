@@ -82,6 +82,7 @@ class NominaServiceTest {
         assertEquals(160000L, n.salarioCentavos());
         assertEquals(25000L, n.comidaCentavos());
         assertEquals(185000L, n.total());
+        assertEquals(lista, nomina.listar(admin, null, YearMonth.of(2026, 10)), "Sin elegir sucursal salen todas");
     }
 
     @Test

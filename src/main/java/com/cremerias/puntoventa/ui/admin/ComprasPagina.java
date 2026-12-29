@@ -111,7 +111,7 @@ public class ComprasPagina extends Pagina {
                 nuevaCompra();
             }
         });
-        VBox pagina = Ui.pagina("Compras a proveedores",
+        VBox pagina = Ui.pagina("Compras",
                 "Lo que entra al almacén con su proveedor, nota y costo; y lo que se le regresa.", principal);
 
         Pestanas pestanas = new Pestanas();
@@ -238,7 +238,7 @@ public class ComprasPagina extends Pagina {
 
         compras = new TablaDatos<>(Diseno.Densidad.NORMAL);
         compras.setClave(CompraService.Resumen::id);
-        compras.fecha("Fecha", CompraService.Resumen::fecha, Formatos.FECHA_HORA).ancho(142);
+        compras.fecha("Fecha", CompraService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
         compras.dosLineas("Folio", CompraService.Resumen::folio,
                 c -> c.documento() == null ? null : "Nota " + c.documento()).ancho(170);
         compras.texto("Proveedor", CompraService.Resumen::proveedor).flexible(180);
@@ -406,7 +406,7 @@ public class ComprasPagina extends Pagina {
         barraPagos.setAlCambiar(this::filtrarPagos);
         pagos = new TablaDatos<>(Diseno.Densidad.NORMAL);
         pagos.setClave(CompraService.PagoEnCaja::id);
-        pagos.fecha("Fecha", CompraService.PagoEnCaja::fecha, Formatos.FECHA_HORA).ancho(142);
+        pagos.fecha("Fecha", CompraService.PagoEnCaja::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
         pagos.dosLineas("Proveedor", p -> p.proveedor() == null ? "No dijeron a quién" : p.proveedor(),
                 p -> p.nota() == null ? null : "Nota " + p.nota()).flexible(180);
         pagos.dosLineas("Salió de", CompraService.PagoEnCaja::sucursal, p -> p.cajero()
@@ -447,7 +447,7 @@ public class ComprasPagina extends Pagina {
         barraDevoluciones.setAlCambiar(this::filtrarDevoluciones);
         devoluciones = new TablaDatos<>(Diseno.Densidad.NORMAL);
         devoluciones.setClave(CompraService.DevolucionResumen::id);
-        devoluciones.fecha("Fecha", CompraService.DevolucionResumen::fecha, Formatos.FECHA_HORA).ancho(142);
+        devoluciones.fecha("Fecha", CompraService.DevolucionResumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
         devoluciones.dosLineas("Folio", CompraService.DevolucionResumen::folio,
                 d -> d.compraFolio() == null ? null : "De la compra " + d.compraFolio()).ancho(190);
         devoluciones.texto("Proveedor", CompraService.DevolucionResumen::proveedor).ancho(200);
@@ -601,6 +601,7 @@ public class ComprasPagina extends Pagina {
                 valido = false;
             }
             if (!valido) {
+                com.cremerias.puntoventa.ui.componentes.Formulario.irAlPrimerError(d);
                 return;
             }
             CompraService.Proveedor p = proveedor.getValue();

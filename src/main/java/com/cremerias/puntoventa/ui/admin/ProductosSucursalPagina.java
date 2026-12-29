@@ -185,6 +185,7 @@ public class ProductosSucursalPagina extends Pagina {
         }
         Label etiquetaPeriodo = new Label("Ventas del");
         etiquetaPeriodo.getStyleClass().add("etiqueta-filtro");
+        etiquetaPeriodo.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         Label al = new Label("al");
         al.getStyleClass().add("etiqueta-filtro");
         HBox periodo = new HBox(8, etiquetaPeriodo, desdeVendido, al, hastaVendido);
@@ -257,8 +258,9 @@ public class ProductosSucursalPagina extends Pagina {
                 this::cambiarPrecio).si(f -> !f.fila().precios().isEmpty())).columna());
 
         // Ventas y rotación
-        columnasVentas.add(tabla.cantidad("Vendido", FilaDetallada::cantidadVendida, f -> f.fila().producto().unidad())
-                .ancho(120).ayuda("Cantidad vendida en el periodo elegido.").columna());
+        vendido = tabla.cantidad("Vendido", FilaDetallada::cantidadVendida, f -> f.fila().producto().unidad())
+                .ancho(120).ayuda("Cantidad vendida en el periodo elegido.").columna();
+        columnasVentas.add(vendido);
         columnasVentas.add(secundaria(tabla.dinero("Importe vendido", FilaDetallada::importeVendidoCentavos).ancho(140)
                 .columna()));
         columnasVentas.add(tabla.formato("Ganancia", f -> f.gananciaCentavos() == null ? Long.MIN_VALUE : f.gananciaCentavos(),
@@ -266,8 +268,6 @@ public class ProductosSucursalPagina extends Pagina {
                                 : f.importeVendidoCentavos() == 0 ? "—" : "Sin costo")
                 .numero().ancho(120).ayuda("Lo vendido en el periodo menos lo que costó. No descuenta gastos ni sueldos.")
                 .columna());
-        columnasVentas.add(secundaria(tabla.fecha("Última venta", FilaDetallada::ultimaVenta, Formatos.FECHA).ancho(124)
-                .columna()));
         columnasVentas.add(tabla.formato("Días sin vender", f -> f.diasSinVenta() == null ? Long.MAX_VALUE : f.diasSinVenta(),
                         (f, v) -> f.diasSinVenta() == null ? "Nunca se ha vendido" : Texto.plural(v, "día", "días"))
                 .numero().ancho(150).columna());
@@ -372,6 +372,8 @@ public class ProductosSucursalPagina extends Pagina {
      * Muestra las columnas de la vista elegida. Primero todas, para medir lo que piden; si con el
      * detalle acoplado no caben, se quitan las secundarias (el panel las muestra).
      */
+    private TableColumn<FilaDetallada, ?> vendido;
+
     private void aplicarVista() {
         if (aplicandoVista) {
             return;
@@ -385,6 +387,14 @@ public class ProductosSucursalPagina extends Pagina {
             columnasInventario.forEach(c -> c.setVisible(v == Vista.INVENTARIO));
             columnasPrecios.forEach(c -> c.setVisible(v == Vista.PRECIOS));
             columnasVentas.forEach(c -> c.setVisible(v == Vista.VENTAS));
+            // Lo que más se vende, arriba; al salir, el orden de siempre.
+            var orden = tabla.tabla().getSortOrder();
+            if (v == Vista.VENTAS && orden.isEmpty()) {
+                vendido.setSortType(TableColumn.SortType.DESCENDING);
+                orden.add(vendido);
+            } else if (v != Vista.VENTAS) {
+                orden.remove(vendido);
+            }
             if (maestro != null) {
                 maestro.setAnchoCompleto(tabla.anchoNecesario());
                 if (maestro.tablaReducida()) {
