@@ -59,6 +59,23 @@ final class BarraVentana {
         }
     }
 
+    /** Si en Windows se apagaron los «efectos de animación» (Accesibilidad), la caja también se queda quieta. */
+    static boolean windowsSinAnimaciones() {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) {
+            return false;
+        }
+        try {
+            IntByReference encendidas = new IntByReference(1);
+            int obtenerAnimaciones = 0x1042; // SPI_GETCLIENTAREAANIMATION
+            int bien = Function.getFunction("user32", "SystemParametersInfoW")
+                    .invokeInt(new Object[] {obtenerAnimaciones, 0, encendidas, 0});
+            return bien != 0 && encendidas.getValue() == 0;
+        } catch (Throwable e) {
+            log.debug("No se pudo leer el ajuste de animaciones de Windows", e);
+            return false;
+        }
+    }
+
     /** La ventana de este programa con ese título (otro programa podría tener uno igual). */
     private static Pointer ventana(String titulo) {
         Function buscar = Function.getFunction("user32", "FindWindowExW");

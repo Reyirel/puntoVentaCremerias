@@ -500,7 +500,7 @@ public class UsuariosPagina extends Pagina {
             Rol rolElegido = puesto.getValor();
             String nombreTexto = nombre.getText();
             String usuarioTexto = usuario.getText();
-            a.guardar(d, (nuevo ? "Usuario creado: " : "Usuario actualizado: ") + nombreTexto.strip()
+            Runnable enviar = () -> a.guardar(d, (nuevo ? "Usuario creado: " : "Usuario actualizado: ") + nombreTexto.strip()
                             + " · " + rolElegido.nombre() + (lugar == null ? "" : " en " + lugar.nombre()),
                     () -> nuevo
                             ? a.admin().usuarios().crear(nombreTexto, usuarioTexto, clave, rolElegido, elegida, a.usuario())
@@ -516,9 +516,15 @@ public class UsuariosPagina extends Pagina {
                         } else if (rolElegido == Rol.ADMINISTRADOR && u.rol() != Rol.ADMINISTRADOR) {
                             // La que tenía pudo ser de 6: la de administrador abre todo y lleva 8.
                             a.avisos().conAccion("Ya es administrador. Ponle una contraseña nueva de 8 letras o números.",
-                                    "Cambiar contraseña", () -> password(u.conRol(Rol.ADMINISTRADOR)));
+                                    "Cambiar contraseña", () -> password(u.conRol(Rol.ADMINISTRADOR), true));
                         }
                     });
+            if (rolElegido == Rol.ADMINISTRADOR && (nuevo || u.rol() != Rol.ADMINISTRADOR)) {
+                DialogoClave.mostrar(a, "Confirma que eres tú", nombreTexto.strip()
+                        + " podrá ver y cambiar todo: dinero, precios y usuarios.", "Hacer administrador", enviar);
+            } else {
+                enviar.run();
+            }
         };
         Runnable guardar = () -> guardarYSeguir.accept(false);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
@@ -629,6 +635,11 @@ public class UsuariosPagina extends Pagina {
     private static final String AYUDA_PASSWORD = "Al menos " + UsuarioService.MINIMO_PASSWORD + " letras o números.";
 
     private void password(Usuario u) {
+        password(u, false);
+    }
+
+    /** @param clavePedida ya la escribió hace un momento, al hacerlo administrador */
+    private void password(Usuario u, boolean clavePedida) {
         Dialogo d = new Dialogo("Cambiar contraseña", u.nombreCompleto(), "mdi2k-key-outline", Dialogo.Tono.ACENTO);
         PasswordTextField password = new PasswordTextField();
         PasswordTextField confirmar = new PasswordTextField();
@@ -642,8 +653,15 @@ public class UsuariosPagina extends Pagina {
                 return;
             }
             char[] clave = password.getPassword().toCharArray();
-            a.guardar(d, "Contraseña cambiada: " + u.nombreCompleto(),
+            Runnable cambiar = () -> a.guardar(d, "Contraseña cambiada: " + u.nombreCompleto(),
                     () -> a.admin().usuarios().cambiarPassword(u, clave, a.usuario()), this::cargar);
+            if (u.rol() == Rol.ADMINISTRADOR && !clavePedida) {
+                // La de un administrador abre todo: que no la cambie quien encontró la computadora abierta.
+                DialogoClave.mostrar(a, "Confirma que eres tú", "Vas a cambiar la contraseña de un administrador.",
+                        "Cambiar contraseña", cambiar);
+            } else {
+                cambiar.run();
+            }
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar contraseña", "mdi2c-check", guardar, "accent");
@@ -654,7 +672,20 @@ public class UsuariosPagina extends Pagina {
         a.dialogos().mostrar(d);
     }
 
+    /** Se dice antes de pedir la contraseña, no después: si no, se confirma en balde. */
+    private boolean faltaSuCorte(Usuario u) {
+        if (!a.admin().usuarios().tieneCajaAbierta(u)) {
+            return false;
+        }
+        DialogoConfirmacion.aviso(a.dialogos(), "Primero haz su corte",
+                u.nombreCompleto() + " tiene su caja abierta. El corte se hace en la caja donde vende; después ya puedes quitarle el acceso.", false);
+        return true;
+    }
+
     private void cambiarActivo(Usuario u) {
+        if (u.activo() && faltaSuCorte(u)) {
+            return;
+        }
         DialogoConfirmacion.mostrar(a.dialogos(), (u.activo() ? "¿Deshabilitar a " : "¿Habilitar a ") + u.nombreCompleto() + "?",
                 u.activo() ? "No podrá iniciar sesión hasta que lo vuelvas a habilitar. Sus ventas y su historial se conservan."
                         : "Podrá volver a iniciar sesión.",
@@ -664,10 +695,13 @@ public class UsuariosPagina extends Pagina {
     }
 
     private void eliminar(Usuario u) {
-        DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar a " + u.nombreCompleto() + "?",
+        if (faltaSuCorte(u)) {
+            return;
+        }
+        DialogoClave.mostrar(a, "¿Eliminar a " + u.nombreCompleto() + "?",
                 "Ya no podrá entrar y no aparecerá en los listados. Sus ventas y acciones se conservan en el historial."
                         + (u.activo() ? " Si solo dejará de trabajar un tiempo, mejor deshabilítalo." : ""),
-                "Eliminar usuario", true,
+                "Eliminar usuario",
                 () -> a.enFondo("Usuario eliminado: " + u.nombreCompleto(),
                         () -> a.admin().usuarios().eliminar(u, a.usuario()), () -> {
                             maestro.cerrar();

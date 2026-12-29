@@ -395,8 +395,8 @@ public class SucursalesPagina extends Pagina {
             if (s.activo()) {
                 texto.append(" Si solo dejará de operar por un tiempo, mejor deshabilítala.");
             }
-            DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar " + s.nombre() + " (" + s.codigo() + ")?",
-                    texto.toString(), "Eliminar sucursal", true,
+            DialogoClave.mostrar(a, "¿Eliminar " + s.nombre() + " (" + s.codigo() + ")?",
+                    texto.toString(), "Eliminar sucursal",
                     () -> a.enFondo("Sucursal eliminada: " + s.nombre(),
                             () -> a.admin().sucursales().eliminar(s, a.usuario()), () -> {
                                 maestro.cerrar();

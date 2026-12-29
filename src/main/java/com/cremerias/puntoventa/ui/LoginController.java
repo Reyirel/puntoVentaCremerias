@@ -324,13 +324,12 @@ public class LoginController {
                 botonEntrar.setText(mensaje);
             }
         });
-        java.util.function.Consumer<Ingreso> terminar = i -> {
-            alTerminar(i);
+        java.util.function.Consumer<Ingreso> terminar = i -> alTerminar(i, () -> {
             if (i.resultado() instanceof ResultadoLogin.Exitoso ok
                     && ok.sesion().usuario().rol() == com.cremerias.puntoventa.model.Rol.ADMINISTRADOR) {
                 com.cremerias.puntoventa.ui.admin.ConexionNube.alEntrar(i.contexto(), usuario, clave);
             }
-        };
+        });
         tarea.setOnSucceeded(e -> {
             Ingreso i = tarea.getValue();
             if (i.decidir() == null || !i.decidir().administrador()) {
@@ -428,7 +427,7 @@ public class LoginController {
         return i != null ? i : new Ingreso(contexto, local, "Entraste, pero no hay internet para conectar esta computadora.");
     }
 
-    private void alTerminar(Ingreso ingreso) {
+    private void alTerminar(Ingreso ingreso, Runnable yaAdentro) {
         boolean recienConectada = ingreso.contexto() != navegador.contexto();
         if (recienConectada) {
             // La caja se acaba de conectar a la nube: todo sigue con los servicios nuevos.
@@ -440,14 +439,16 @@ public class LoginController {
         switch (ingreso.resultado()) {
             case ResultadoLogin.Exitoso exitoso -> {
                 navegador.contexto().preferencias().recordarPersona(exitoso.sesion().usuario().id(), recordarUsuario.isSelected());
-                navegador.mostrarInicio(exitoso.sesion());
-                if (ingreso.aviso() != null) {
-                    navegador.avisos().info(ingreso.aviso());
-                }
-                if (recienConectada) {
-                    navegador.avisos().info("Esta computadora quedó conectada a la nube. Si sus datos se cambiaron"
-                            + " por los de la nube, los que tenía quedaron en una copia en la carpeta «reserva».");
-                }
+                navegador.entrar(exitoso.sesion(), panelMarca, () -> {
+                    yaAdentro.run();
+                    if (ingreso.aviso() != null) {
+                        navegador.avisos().info(ingreso.aviso());
+                    }
+                    if (recienConectada) {
+                        navegador.avisos().info("Esta computadora quedó conectada a la nube. Si sus datos se cambiaron"
+                                + " por los de la nube, los que tenía quedaron en una copia en la carpeta «reserva».");
+                    }
+                });
             }
             case ResultadoLogin.Rechazado rechazado -> {
                 ocupado(false);

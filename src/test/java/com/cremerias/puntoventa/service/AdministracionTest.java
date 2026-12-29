@@ -722,6 +722,15 @@ class AdministracionTest {
     }
 
     @Test
+    void conSuCajaAbiertaSeSabeAntesDeEliminarYNoSeDeja() {
+        Sesion cajero = entrar("cajero", "cajero123");
+        assertFalse(admin.usuarios().tieneCajaAbierta(cajero.usuario()));
+        caja.abrir(cajero, 0);
+        assertTrue(admin.usuarios().tieneCajaAbierta(cajero.usuario()));
+        assertThrows(IllegalStateException.class, () -> admin.usuarios().eliminar(cajero.usuario(), administrador));
+    }
+
+    @Test
     void usuariosNoSeDuplicanYAlEliminarSeLiberaElNombre() {
         String folio = admin.usuarios().crear("Nuevo Cajero", "nuevo", "clave123".toCharArray(), Rol.CAJERO, matriz.id(),
                 administrador);

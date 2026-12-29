@@ -449,10 +449,18 @@ public class InicioController {
         tema.setSelected(navegador.temaOscuro());
         tema.setOnAction(e -> navegador.alternarTema());
 
-        CheckMenuItem movimiento = new CheckMenuItem("Modo ligero (computadora lenta)");
-        movimiento.setGraphic(new FontIcon("mdi2m-motion-pause-outline"));
-        movimiento.setSelected(navegador.movimientoReducido());
-        movimiento.setOnAction(e -> navegador.alternarMovimientoReducido());
+        javafx.scene.control.ToggleGroup comoSeMueve = new javafx.scene.control.ToggleGroup();
+        javafx.scene.control.RadioMenuItem solo = new javafx.scene.control.RadioMenuItem("Automático");
+        solo.setOnAction(e -> navegador.elegirMovimiento(null));
+        javafx.scene.control.RadioMenuItem animado = new javafx.scene.control.RadioMenuItem("Con animaciones");
+        animado.setOnAction(e -> navegador.elegirMovimiento(false));
+        javafx.scene.control.RadioMenuItem tranquilo = new javafx.scene.control.RadioMenuItem("Tranquilo (computadora lenta)");
+        tranquilo.setOnAction(e -> navegador.elegirMovimiento(true));
+        for (var m : java.util.List.of(solo, animado, tranquilo)) {
+            m.setToggleGroup(comoSeMueve);
+        }
+        javafx.scene.control.Menu movimiento = new javafx.scene.control.Menu("Animaciones",
+                new FontIcon("mdi2m-motion-outline"), solo, animado, tranquilo);
 
         MenuItem tutorial = new MenuItem("Ver tutorial", new FontIcon("mdi2s-school-outline"));
         tutorial.setOnAction(e -> mostrarTutorial(sesion, rol));
@@ -475,7 +483,12 @@ public class InicioController {
         menuUsuario.setOnShowing(e -> {
             guia.setDisable(!com.cremerias.puntoventa.ui.tutorial.GuiaPantalla.hayGuiaActual());
             tema.setSelected(navegador.temaOscuro());
-            movimiento.setSelected(navegador.movimientoReducido());
+            Boolean elegido = navegador.movimientoElegido().orElse(null);
+            comoSeMueve.selectToggle(elegido == null ? solo : elegido ? tranquilo : animado);
+            solo.setText(navegador.movimientoReducido() ? "Automático (ahora: tranquilo)" : "Automático (ahora: con animaciones)");
+            if (elegido != null) {
+                solo.setText("Automático (según esta computadora)");
+            }
         });
     }
 }

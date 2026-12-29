@@ -94,8 +94,7 @@ public class Navegador {
         BarraVentana.icono(stage);
         stage.showingProperty().addListener((o, a, visible) -> BarraVentana.pintar(stage, temaOscuro));
         BarraVentana.pintar(stage, temaOscuro);
-        Diseno.movimientoReducidoProperty().set(Diseno.movimientoReducido() || contexto.preferencias().movimientoReducido());
-        aplicarModoLigero();
+        revisarMovimiento();
         Impresion.configurar(contexto.preferencias().ticketEnNegritas(),
                 negritas -> this.contexto.preferencias().guardarTicketEnNegritas(negritas));
         tamano = Math.max(TAMANOS[0], Math.min(TAMANOS[TAMANOS.length - 1], contexto.preferencias().tamano()));
@@ -216,6 +215,8 @@ public class Navegador {
 
     public void mostrarLogin() {
         corteAlSalir = null;
+        sePierdeAlSalir = null;
+        seGuardaAlSalir = null;
         stage.setTitle("Cremería · Iniciar sesión");
         mostrar(cargar("login-view.fxml"));
     }
@@ -232,15 +233,65 @@ public class Navegador {
         mostrar(cargar("inicio-view.fxml"));
     }
 
-    /** Cierra la sesión; si por la hora se quedaría sin poder volver a entrar, primero se le avisa. */
+    private boolean conCortina;
+
+    /**
+     * Entra con la animación de bienvenida.
+     *
+     * @param desde el lado de la marca en la entrada, de donde sale
+     * @param luego lo que sigue ya con la pantalla puesta (avisos)
+     */
+    public void entrar(Sesion sesion, javafx.scene.Node desde, Runnable luego) {
+        Cortina.pasar(raiz, desde, () -> {
+            conCortina = !Diseno.movimientoReducido(); // la cortina ya hace la entrada: sin otro desvanecido encima
+            try {
+                mostrarInicio(sesion);
+            } finally {
+                conCortina = false;
+            }
+            luego.run();
+        }, fluida -> {
+            contexto.preferencias().anotarMovimiento(fluida, java.time.LocalDate.now());
+            revisarMovimiento();
+        });
+    }
+
+    /**
+     * Cierra la sesión, siempre preguntando: un clic de más sacaba a la persona. Una sola pregunta, la que
+     * importe: lo que se perdería, su caja abierta, la hora o, si no hay nada de eso, solo «¿Cerrar sesión?».
+     */
     public void cerrarSesion() {
+        String pierde = sePierdeAlSalir == null ? null : sePierdeAlSalir.get();
+        if (pierde != null) {
+            com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(dialogos, "¿Cerrar sesión?", pierde,
+                    "Cerrar sesión", true, this::salirRevisando);
+        } else if (faltaSuCorte() || horaDeSalida().isPresent()) {
+            salirRevisando();
+        } else {
+            com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(dialogos, "¿Cerrar sesión?",
+                    seGuarda().orElse("Para volver a entrar tocas tu nombre y pones tu contraseña."),
+                    "Cerrar sesión", false, this::salir);
+        }
+    }
+
+    /** Para quien ya dijo que se va (después de su corte): no se le pregunta otra vez. */
+    public void cerrarSesionSinPreguntar() {
+        salirRevisando();
+    }
+
+    private boolean faltaSuCorte() {
+        return corteAlSalir != null && dejaSuCajaAbierta();
+    }
+
+    private void salirRevisando() {
         Runnable seguir = () -> avisarSalidaAntes("Cerrar sesión", this::salir);
-        if (corteAlSalir == null || !dejaSuCajaAbierta()) {
+        if (!faltaSuCorte()) {
             seguir.run();
             return;
         }
         var d = new com.cremerias.puntoventa.ui.componentes.Dialogo("¿Ya terminaste por hoy?",
-                "Tu caja sigue abierta. Si vas a regresar, no pasa nada.", "mdi2c-calculator-variant-outline",
+                seGuarda().map(v -> v + " ").orElse("") + "Tu caja sigue abierta. Si vas a regresar, no pasa nada.",
+                "mdi2c-calculator-variant-outline",
                 com.cremerias.puntoventa.ui.componentes.Dialogo.Tono.INFO);
         d.agregarBoton("Voy a regresar", null, () -> {
             d.cerrar();
@@ -252,6 +303,24 @@ public class Navegador {
         }, "accent");
         d.setAlCancelar(d::cerrar);
         dialogos.mostrar(d);
+    }
+
+    /** Lo que queda a medias pero guardado (la venta sin cobrar), para decirlo sin asustar; nulo si no hay nada. */
+    private java.util.function.Supplier<String> seGuardaAlSalir;
+
+    public void setSeGuardaAlSalir(java.util.function.Supplier<String> que) {
+        this.seGuardaAlSalir = que;
+    }
+
+    private java.util.Optional<String> seGuarda() {
+        return java.util.Optional.ofNullable(seGuardaAlSalir == null ? null : seGuardaAlSalir.get());
+    }
+
+    /** Lo que se perdería al salir («Tienes cambios sin guardar…»), o nulo si no hay nada a medias. */
+    private java.util.function.Supplier<String> sePierdeAlSalir;
+
+    public void setSePierdeAlSalir(java.util.function.Supplier<String> que) {
+        this.sePierdeAlSalir = que;
     }
 
     /** El corte de la pantalla de caja, para ofrecerlo a quien se va con su turno abierto. */
@@ -280,13 +349,7 @@ public class Navegador {
      * @return falso si se mostró el aviso y hay que esperar la respuesta
      */
     public boolean avisarSalidaAntes(String accion, Runnable seguir) {
-        java.util.Optional<java.time.LocalTime> hora = java.util.Optional.empty();
-        try {
-            hora = contexto.sesionActual().obtener()
-                    .flatMap(s -> contexto.auth().accesos().saleAntesDe(s.usuario()));
-        } catch (RuntimeException e) {
-            org.slf4j.LoggerFactory.getLogger(Navegador.class).warn("No se pudo revisar el horario al salir", e);
-        }
+        java.util.Optional<java.time.LocalTime> hora = horaDeSalida();
         if (hora.isEmpty()) {
             seguir.run();
             return true;
@@ -295,6 +358,17 @@ public class Navegador {
                 "Según tu horario puedes salir a las " + hora.get() + ". Si sales ahora, para volver a entrar "
                         + "el administrador tendrá que darte acceso.", accion, true, seguir);
         return false;
+    }
+
+    /** Su hora de salida, si todavía no llega; vacío si puede irse sin problema. */
+    private java.util.Optional<java.time.LocalTime> horaDeSalida() {
+        try {
+            return contexto.sesionActual().obtener()
+                    .flatMap(s -> contexto.auth().accesos().saleAntesDe(s.usuario()));
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(Navegador.class).warn("No se pudo revisar el horario al salir", e);
+            return java.util.Optional.empty();
+        }
     }
 
     /** El aviso de cierre que ya está en pantalla: pulsar la X otra vez no encima otro. */
@@ -363,7 +437,15 @@ public class Navegador {
         return Diseno.movimientoReducido();
     }
 
-    /** Activa o quita las animaciones de transición (se recuerda en este equipo). */
+    /** Animado o tranquilo: lo que eligió la persona o, en automático, lo que aguanta la computadora. */
+    private void revisarMovimiento() {
+        boolean reducido = Boolean.getBoolean("cremerias.movimientoReducido")
+                || contexto.preferencias().movimientoElegido().orElseGet(() -> BarraVentana.windowsSinAnimaciones()
+                        || !contexto.preferencias().aguantaAnimaciones());
+        Diseno.movimientoReducidoProperty().set(reducido);
+        aplicarModoLigero();
+    }
+
     /** Las sombras son lo que más tarda en dibujarse en una computadora lenta. */
     private void aplicarModoLigero() {
         lienzo.getStyleClass().remove("modo-ligero");
@@ -372,11 +454,19 @@ public class Navegador {
         }
     }
 
-    public void alternarMovimientoReducido() {
-        boolean reducido = !Diseno.movimientoReducido();
-        Diseno.movimientoReducidoProperty().set(reducido);
-        aplicarModoLigero();
-        contexto.preferencias().guardarMovimientoReducido(reducido);
+    /** Vacío si la caja decide sola; si no, si la persona pidió la versión tranquila. */
+    public java.util.Optional<Boolean> movimientoElegido() {
+        return contexto.preferencias().movimientoElegido();
+    }
+
+    /** @param tranquilo nulo para que la caja decida sola */
+    public void elegirMovimiento(Boolean tranquilo) {
+        if (tranquilo == null) {
+            contexto.preferencias().movimientoAutomatico();
+        } else {
+            contexto.preferencias().guardarMovimientoReducido(tranquilo);
+        }
+        revisarMovimiento();
     }
 
     /** Vista cargada junto con su controlador. */
@@ -417,6 +507,8 @@ public class Navegador {
         dialogos.limpiar();
         avisos.contenedor().getChildren().clear();
         raiz.getChildren().setAll(vista, avisos.contenedor());
-        Diseno.aparecer(vista);
+        if (!conCortina) {
+            Diseno.aparecer(vista);
+        }
     }
 }

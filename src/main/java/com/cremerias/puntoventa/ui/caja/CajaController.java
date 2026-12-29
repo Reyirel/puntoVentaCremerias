@@ -247,6 +247,8 @@ public class CajaController {
         });
         Platform.runLater(this::alEntrar);
         navegador.setCorteAlSalir(this::corteCaja);
+        navegador.setSeGuardaAlSalir(() -> carrito.vacio() ? null
+                : "Tienes una venta sin cobrar. No se pierde: aquí estará cuando vuelvas a entrar con tu usuario.");
     }
 
     // =====================================================================
@@ -1757,7 +1759,7 @@ public class CajaController {
             return;
         }
         avisos.conAccion("Tu turno quedó cerrado. Si vuelves a vender, se abre otro solo.", "Cerrar sesión",
-                navegador::cerrarSesion);
+                navegador::cerrarSesionSinPreguntar);
     }
 
     /** Sin turno no hay ventas ni corte que ver: se dice, en vez de abrir uno solo para mostrarlo vacío. */
@@ -1879,7 +1881,7 @@ public class CajaController {
         d.setContenido(texto);
         Button salir = d.agregarBoton("Cerrar sesión", "mdi2l-logout", () -> {
             d.cerrar();
-            navegador.cerrarSesion();
+            navegador.cerrarSesionSinPreguntar();
         }, deOtraTienda ? "accent" : "flat");
         d.separarBotones();
         if (puedeCortar(t)) {

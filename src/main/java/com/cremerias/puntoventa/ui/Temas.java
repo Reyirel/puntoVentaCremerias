@@ -6,7 +6,13 @@ import javafx.application.Application;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Tema visual: AtlantaFX Primer como base y, encima, la hoja de la aplicación con los tokens de
@@ -35,7 +41,23 @@ public final class Temas {
         }
     }
 
+    private static final Map<String, String> EN_MEMORIA = new ConcurrentHashMap<>();
+
+    /**
+     * Abierta desde el código, el editor borra y copia los estilos mientras la caja está abierta; JavaFX los vuelve a
+     * leer y las ventanas nuevas salían sin fondo. Por eso ahí se guardan en memoria. Instalada, van dentro del programa.
+     */
     private static String recurso(String nombre) {
-        return Temas.class.getResource(CSS + nombre).toExternalForm();
+        return EN_MEMORIA.computeIfAbsent(nombre, n -> {
+            URL url = Temas.class.getResource(CSS + n);
+            if (!"file".equals(url.getProtocol())) {
+                return url.toExternalForm();
+            }
+            try (InputStream in = url.openStream()) {
+                return "data:text/css;charset=utf-8;base64," + Base64.getEncoder().encodeToString(in.readAllBytes());
+            } catch (IOException e) {
+                return url.toExternalForm();
+            }
+        });
     }
 }

@@ -198,6 +198,11 @@ public class UsuarioService {
         }
     }
 
+    /** Para decirlo antes de confirmar: con su caja abierta no se le puede deshabilitar ni eliminar. */
+    public boolean tieneCajaAbierta(Usuario usuario) {
+        return database.con(c -> conCajaAbierta(c, usuario.id()));
+    }
+
     private static boolean conCajaAbierta(Connection c, String usuarioId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                 "SELECT 1 FROM turnos_caja WHERE usuario_id = ? AND estado = 'ABIERTO'")) {

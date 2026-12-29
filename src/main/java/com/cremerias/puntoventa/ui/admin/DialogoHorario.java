@@ -173,10 +173,12 @@ final class DialogoHorario {
         d.vigilarCambios(grid, tolerancia, paraTodos);
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         if (tiene) {
-            d.agregarBoton("Quitar horario", "mdi2c-clock-remove-outline", () -> a.guardar(d,
-                    empleado.nombreCompleto() + " ya puede entrar a cualquier hora",
-                    () -> a.ctx().auth().accesos().guardarHorario(empleado, java.util.Arrays.stream(DayOfWeek.values())
-                            .map(HorarioDia::descanso).toList(), a.usuario()), alGuardar), "flat", "danger");
+            d.agregarBoton("Quitar horario", "mdi2c-clock-remove-outline", () -> com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(
+                    a.dialogos(), "¿Quitar el horario de " + empleado.nombreCompleto() + "?",
+                    "Podrá entrar a cualquier hora y ya no se contarán sus retardos.", "Quitar horario", true, () -> a.guardar(d,
+                            empleado.nombreCompleto() + " ya puede entrar a cualquier hora",
+                            () -> a.ctx().auth().accesos().guardarHorario(empleado, java.util.Arrays.stream(DayOfWeek.values())
+                                    .map(HorarioDia::descanso).toList(), a.usuario()), alGuardar)), "flat", "danger");
         }
         d.agregarBoton("Guardar horario", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);

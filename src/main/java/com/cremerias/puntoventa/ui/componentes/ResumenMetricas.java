@@ -58,7 +58,7 @@ public class ResumenMetricas extends HBox {
     private void aplicar() {
         boolean oculto = OCULTO.get();
         for (javafx.scene.Node n : getChildren()) {
-            if (n != alternar) {
+            if (n instanceof Metrica) { // las rayas siguen a su métrica
                 boolean ver = !oculto && !Boolean.TRUE.equals(n.getProperties().get(SIEMPRE_OCULTA));
                 n.setVisible(ver);
                 n.setManaged(ver);
@@ -78,12 +78,17 @@ public class ResumenMetricas extends HBox {
 
     public Metrica agregar(String etiqueta) {
         int i = getChildren().indexOf(alternar);
+        Metrica m = new Metrica(etiqueta);
         if (i > 0) {
             Region separador = new Region();
             separador.getStyleClass().add("metrica-separador");
             getChildren().add(i++, separador);
+            // La métrica que no se usa se va con su raya: antes quedaba la raya suelta.
+            m.visibleProperty().addListener((o, x, ver) -> {
+                separador.setVisible(ver);
+                separador.setManaged(ver);
+            });
         }
-        Metrica m = new Metrica(etiqueta);
         getChildren().add(i, m);
         aplicar();
         return m;

@@ -77,6 +77,11 @@ public class AdminController implements ConMenuLateral {
 
     @FXML
     private void initialize() {
+        navegador.setSePierdeAlSalir(() -> {
+            Pagina abierta = actual == null ? null : paginas.get(actual);
+            return abierta == null || !abierta.cambiosPendientes() ? null
+                    : "Tienes cambios sin guardar en " + abierta.titulo() + ". Si sales ahora, se pierden.";
+        });
         contexto = new AdminContexto(navegador, navegador.contexto(), navegador.contexto().admin(), sesion.usuario(),
                 navegador.dialogos(), navegador.avisos(), this::recalcularAvisos, this::ir);
         GuiaPantalla.navegarCon(this::ir);

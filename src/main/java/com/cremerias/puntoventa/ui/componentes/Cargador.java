@@ -20,7 +20,11 @@ import java.util.function.Consumer;
 public final class Cargador {
 
     private static final Logger log = LoggerFactory.getLogger(Cargador.class);
-    private static final ExecutorService HILOS = Executors.newFixedThreadPool(2, r -> {
+    /**
+     * Sin tope: eran 2 y, con internet lento, dos consultas a la nube (hasta un minuto cada una) dejaban a «Ventas»
+     * formada detrás, cargando sin fin, aunque solo leyera de esta computadora.
+     */
+    private static final ExecutorService HILOS = Executors.newCachedThreadPool(r -> {
         Thread hilo = new Thread(r, "carga-ui");
         hilo.setDaemon(true);
         return hilo;
@@ -33,7 +37,15 @@ public final class Cargador {
         int esta = ++generacion;
         ejecutar(trabajo, r -> {
             if (esta == generacion) {
-                alTerminar.accept(r);
+                try {
+                    alTerminar.accept(r);
+                } catch (RuntimeException | LinkageError error) {
+                    // Si algo falla al pintar, se dice y se puede reintentar: antes se quedaba «Cargando…» para siempre.
+                    log.error("No se pudo mostrar lo que se cargó", error);
+                    if (esta == generacion) {
+                        alFallar.accept(error);
+                    }
+                }
             }
         }, e -> {
             if (esta == generacion) {

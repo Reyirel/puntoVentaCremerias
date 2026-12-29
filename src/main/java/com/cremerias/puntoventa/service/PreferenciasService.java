@@ -94,10 +94,56 @@ public class PreferenciasService {
         });
     }
 
-    /** Sin animaciones ni sombras. Mientras nadie lo elija, se enciende solo en una computadora lenta. */
+    /** Sin animaciones ni sombras. Mientras nadie lo elija, lo decide la caja según lo que aguanta esta computadora. */
     public boolean movimientoReducido() {
-        return database.con(c -> config.obtener(c, ConfigLocalRepository.MOVIMIENTO_REDUCIDO)).map("1"::equals)
-                .orElseGet(() -> esLenta(Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory()));
+        return movimientoElegido().orElseGet(() -> !aguantaAnimaciones());
+    }
+
+    /** Lo que eligió la persona: tranquilo o animado; vacío si lo dejó en automático. */
+    public Optional<Boolean> movimientoElegido() {
+        return database.con(c -> config.obtener(c, ConfigLocalRepository.MOVIMIENTO_REDUCIDO)).map("1"::equals);
+    }
+
+    /** Lo que decide «Automático»: la fuerza del equipo y cómo se vieron de verdad las últimas entradas. */
+    public boolean aguantaAnimaciones() {
+        return !esLenta(Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory())
+                && !seVeTrabado(java.time.LocalDate.now());
+    }
+
+    private static final int TRABADAS = 2;
+    /** Cada tanto se vuelve a probar: pudo ser un mal día (Windows actualizándose) y no la computadora. */
+    private static final int DIAS_PARA_PROBAR = 14;
+
+    boolean seVeTrabado(java.time.LocalDate hoy) {
+        String[] p = trabado();
+        return Integer.parseInt(p[0]) >= TRABADAS && hoy.isBefore(java.time.LocalDate.parse(p[1]).plusDays(DIAS_PARA_PROBAR));
+    }
+
+    /** Cómo se vio la animación de entrada. Una vez trabada puede ser casualidad; dos seguidas, ya no. */
+    public void anotarMovimiento(boolean fluido, java.time.LocalDate hoy) {
+        int antes = Integer.parseInt(trabado()[0]);
+        int ahora = fluido ? 0 : Math.min(TRABADAS, antes + 1);
+        if (antes == 0 && ahora == 0) {
+            return;
+        }
+        database.con(c -> {
+            config.guardar(c, ConfigLocalRepository.MOVIMIENTO_TRABADO, ahora + "|" + hoy);
+            return null;
+        });
+    }
+
+    private String[] trabado() {
+        return database.con(c -> config.obtener(c, ConfigLocalRepository.MOVIMIENTO_TRABADO))
+                .filter(v -> v.matches("\\d\\|\\d{4}-\\d{2}-\\d{2}")).orElse("0|2000-01-01").split("\\|");
+    }
+
+    /** Otra vez en automático: también se olvida lo medido, para volver a probar. */
+    public void movimientoAutomatico() {
+        database.con(c -> {
+            config.eliminar(c, ConfigLocalRepository.MOVIMIENTO_REDUCIDO);
+            config.eliminar(c, ConfigLocalRepository.MOVIMIENTO_TRABADO);
+            return null;
+        });
     }
 
     /** @param memoria la que Java puede usar, que es la cuarta parte de la del equipo: 1 GB son 4 GB */

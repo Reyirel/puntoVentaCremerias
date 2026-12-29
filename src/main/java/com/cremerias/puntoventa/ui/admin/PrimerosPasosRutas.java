@@ -44,7 +44,8 @@ final class PrimerosPasosRutas {
     private final Consumer<RutasPagina.Vista> irVista;
     private final Runnable alCambiar;
     private final VBox nodo = new VBox();
-    private final VBox pasos = new VBox(12);
+    private final VBox pasos = new VBox();
+    private final javafx.scene.control.Label cual = new javafx.scene.control.Label();
     private final Cargador carga = new Cargador();
     private boolean listo;
 
@@ -52,8 +53,10 @@ final class PrimerosPasosRutas {
         this.a = a;
         this.irVista = irVista;
         this.alCambiar = alCambiar;
-        nodo.getChildren().add(Ui.panel("Para que salga tu primer camión",
-                "Solo ves lo que falta; en cuanto lo haces, sale el siguiente.", null, pasos));
+        // Un solo renglón: es una ayuda para empezar, no le quita lugar a la lista.
+        cual.getStyleClass().add("campo-ayuda");
+        nodo.getStyleClass().addAll("panel", "paso-siguiente");
+        nodo.getChildren().addAll(cual, pasos);
         nodo.setId("rutas-primeros-pasos");
         nodo.setVisible(false);
         nodo.setManaged(false);
@@ -128,6 +131,7 @@ final class PrimerosPasosRutas {
         boolean[] hechos = {e.vehiculo(), e.ruta(), e.puntos(), e.choferes(), e.telefono(), e.carga()};
         for (int i = 0; i < hechos.length; i++) {
             if (!hechos[i]) {
+                cual.setText("Para que salga tu primer camión · paso " + (i + 1) + " de " + hechos.length);
                 pasos.getChildren().setAll(todos.get(i));
                 break;
             }

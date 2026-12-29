@@ -1027,7 +1027,7 @@ public final class Ilustraciones {
 
         VBox menu = panel(230);
         menu.setSpacing(2);
-        String[][] opciones = {{"mdi2w-weather-night", "Tema oscuro"}, {"mdi2m-motion-pause-outline", "Modo ligero"},
+        String[][] opciones = {{"mdi2w-weather-night", "Tema oscuro"}, {"mdi2m-motion-outline", "Animaciones"},
                 {"mdi2s-school-outline", "Ver tutorial"}, {"mdi2l-logout", "Cerrar sesión"}};
         List<HBox> filas = new ArrayList<>();
         for (String[] o : opciones) {

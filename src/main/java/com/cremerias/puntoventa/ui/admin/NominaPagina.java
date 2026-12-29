@@ -113,7 +113,7 @@ public class NominaPagina extends Pagina {
         pagarTodo.setTooltip(new javafx.scene.control.Tooltip("Las semanas por pagar que ves en la lista. Lo pagado ya no se puede cambiar."));
         pagarTodo.setOnAction(e -> pagar(porPagar()));
         pagarTodo.setDisable(true);
-        barra.agregar(pagarTodo);
+        barra.agregarDerecha(pagarTodo);
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(n -> n.sucursalId() + "/" + n.usuarioId() + "/" + n.semanaInicio());
@@ -228,8 +228,10 @@ public class NominaPagina extends Pagina {
     }
 
     private void quitarPagado(Nomina n) {
-        a.enFondo("Ya se puede corregir la semana de " + n.usuario() + ".",
-                () -> a.admin().nomina().quitarPagado(a.usuario(), List.of(n)), this::cargar);
+        com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(a.dialogos(), "¿Quitar el pago de " + n.usuario() + "?",
+                "Sus " + Dinero.formatear(n.total()) + " vuelven a salir como por pagar. Úsalo solo si lo marcaste por error.",
+                "Quitar pagado", false, () -> a.enFondo("Ya se puede corregir la semana de " + n.usuario() + ".",
+                        () -> a.admin().nomina().quitarPagado(a.usuario(), List.of(n)), this::cargar));
     }
 
     private List<Usuario> empleadosDeSucursal(String sucursalId) {

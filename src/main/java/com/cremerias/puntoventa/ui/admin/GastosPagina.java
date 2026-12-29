@@ -101,7 +101,7 @@ public class GastosPagina extends Pagina {
         barra = new BarraHerramientas();
         barra.agregar(sucursal);
         barra.agregar(mes);
-        barra.buscador("Buscar concepto o categoría");
+        barra.buscador("Buscar gasto");
         barra.agregar(tipo);
         barra.setAlCambiar(this::filtrar);
 
@@ -184,7 +184,8 @@ public class GastosPagina extends Pagina {
                 && (ti == Tipo.TODOS || (ti == Tipo.FIJOS) == (g.tipo() == TipoGasto.FIJO)));
         long suma = tabla.visibles().stream().mapToLong(Gasto::montoCentavos).sum();
         barra.exportar(tabla, "Gastos");        barra.setResultados((tabla.mostrados() == tabla.total() ? "" : Texto.numero(tabla.mostrados()) + " de ")
-                + Texto.plural(tabla.total(), "gasto", "gastos") + " · " + Dinero.formatear(suma));
+                + Texto.plural(tabla.total(), "gasto", "gastos")
+                + (tabla.mostrados() == tabla.total() ? "" : " · " + Dinero.formatear(suma)));
     }
 
     /** Los gastos fijos del mes pasado que faltan en este, para registrarlos de un clic (se puede quitar alguno). */

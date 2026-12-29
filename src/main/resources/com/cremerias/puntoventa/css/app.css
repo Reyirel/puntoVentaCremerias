@@ -320,18 +320,21 @@
     -fx-text-fill: -texto;
 }
 
-/* La elegida se reconoce por su palomita; el fondo queda para el renglón donde está el cursor. */
+/* La elegida: pintada suave y con su palomita al final. */
 .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .opcion-lista {
     -fx-background-radius: 6;
-    -fx-graphic-text-gap: 8;
-    -fx-padding: 8 16 8 8;
+    -fx-graphic-text-gap: 14;
 }
 .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .opcion-lista:filled:selected {
     -fx-background-color: transparent;
-    -fx-font-family: "Inter Medium";
 }
 .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .opcion-lista:filled:hover {
     -fx-background-color: -superficie-hover;
+}
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .opcion-lista:filled:elegida {
+    -fx-background-color: -acento-suave;
+    -fx-text-fill: -acento-texto;
+    -fx-font-family: "Inter Medium";
 }
 .opcion-lista .ikonli-font-icon { -fx-icon-size: 16px; -fx-icon-color: -acento-texto; }
 
@@ -548,22 +551,92 @@
 }
 
 /* ---------- Calendario del selector de fechas ---------- */
+/* Calendario: mes y año arriba, días en botones redondeados y «Hoy» abajo. */
+.date-picker { -fx-skin: "com.cremerias.puntoventa.ui.componentes.CalendarioSkin"; }
+
+.date-picker-popup { -fx-padding: 10 12 8 12; }
+
 .date-picker-popup > .month-year-pane {
-    -fx-background-color: -superficie;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 0 6 0;
+}
+.date-picker-popup > .month-year-pane > .spinner {
+    -fx-spacing: 2;
+    -fx-alignment: center;
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+.date-picker-popup > .month-year-pane > .spinner > .label {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 14px;
+    -fx-text-fill: -texto;
+    -fx-alignment: center;
+}
+.date-picker-popup > .month-year-pane > .spinner > .button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+    -fx-padding: 0;
+    -fx-alignment: center;
+}
+.date-picker-popup > .month-year-pane > .spinner > .button:hover { -fx-background-color: -superficie-hover; }
+.date-picker-popup > .month-year-pane > .spinner > .button > .left-arrow,
+.date-picker-popup > .month-year-pane > .spinner > .button > .right-arrow {
+    -fx-background-color: -texto-secundario;
+    -fx-padding: 5 3 5 3;
 }
 
-.date-picker-popup .day-cell:hover {
-    -fx-background-color: -superficie-hover;
+.date-picker-popup > .calendar-grid {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-hgap: 2;
+    -fx-vgap: 2;
 }
-
-.date-picker-popup .selected,
-.date-picker-popup .selected:hover {
+.date-picker-popup .day-name-cell {
+    -fx-font-size: 12px;
+    -fx-text-fill: -texto-secundario;
+    -fx-padding: 4 0 4 0;
+    -fx-min-width: 40;
+    -fx-alignment: center;
+}
+.date-picker-popup .day-cell {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: -texto;
+    -fx-font-size: 14px;
+    -fx-min-width: 40;
+    -fx-min-height: 36;
+    -fx-pref-height: 36;
+    -fx-padding: 0;
+    -fx-alignment: center;
+}
+.date-picker-popup .day-cell.previous-month,
+.date-picker-popup .day-cell.next-month { -fx-text-fill: -texto-tenue; }
+.date-picker-popup .day-cell:hover { -fx-background-color: -superficie-hover; }
+.date-picker-popup .day-cell:focused { -fx-border-color: -foco; }
+.date-picker-popup .day-cell.today {
+    -fx-border-color: -acento-borde;
+    -fx-text-fill: -acento-texto;
+    -fx-font-family: "Inter SemiBold";
+}
+.date-picker-popup .day-cell.selected,
+.date-picker-popup .day-cell.selected:hover {
     -fx-background-color: -acento;
     -fx-text-fill: #FFFFFF;
+    -fx-font-family: "Inter SemiBold";
 }
+.date-picker-popup .day-cell:disabled { -fx-opacity: .4; }
 
-.date-picker-popup .today {
-    -fx-border-color: -acento;
+.calendario-pie {
+    -fx-border-color: -borde-sutil transparent transparent transparent;
+    -fx-padding: 6 0 0 0;
+    -fx-alignment: center-right;
 }
 
 /* =====================================================================
@@ -1191,19 +1264,17 @@
 }
 
 .filtros-adicionales {
-    -fx-padding: 0 12 10 12;
-    -fx-hgap: 8;
+    -fx-padding: 10 0 0 0;
+    -fx-hgap: 14;
     -fx-vgap: 8;
     -fx-alignment: center-left;
 }
 
 .filtros-activos {
-    -fx-padding: 8 12 8 12;
+    -fx-padding: 10 0 0 0;
     -fx-hgap: 6;
     -fx-vgap: 6;
     -fx-alignment: center-left;
-    -fx-border-color: -borde;
-    -fx-border-width: 0 0 1 0;
 }
 
 .campo-busqueda-admin {
@@ -4412,7 +4483,7 @@ HBox:con-pendientes .accion-texto {
 .resumen-metricas:oculto {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
-    -fx-padding: 0;
+    -fx-padding: -10 0 -12 0; /* solo un botón: que no gaste un renglón entero */
     -fx-alignment: center-right;
 }
 
@@ -4662,7 +4733,7 @@ HBox:con-pendientes .accion-texto {
 .corte-piezas { -fx-min-height: 44; -fx-pref-height: 44; }
 .dialogo:baja .corte-piezas { -fx-min-height: 36; -fx-pref-height: 36; }
 .menu-item { -fx-padding: 12 12 12 10; }
-.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell { -fx-padding: 12 12 12 12; }
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell { -fx-padding: 10 12 10 10; }
 .notificacion .button.boton-icono { -fx-min-width: 44; -fx-min-height: 44; -fx-pref-width: 44; -fx-pref-height: 44; -fx-max-width: 44; -fx-max-height: 44; }
 /* Apagado: el texto de adentro ya no se apaga dos veces */
 .button:disabled .label, .toggle-button:disabled .label { -fx-opacity: 1; }
@@ -4685,3 +4756,58 @@ HBox:con-pendientes .accion-texto {
 .combo-box-base { -fx-background-color: -borde-control, -superficie; }
 .check-box > .box, .radio-button > .radio { -fx-background-color: -borde-control, -superficie; }
 .left-pill, .right-pill { -fx-min-height: 44; }
+
+/* ---------- Filtros de las listas ----------
+   Buscador, listas, periodo y botones con la misma orilla fina: se distinguen por su icono y su texto, no por una
+   raya oscura. El que está quitando algo se pinta. En las ventanas para capturar la orilla sigue marcada. */
+.barra-herramientas .text-input,
+.pagina .text-input { -color-input-border: -borde; }
+.barra-herramientas .combo-box-base,
+.pagina .combo-box-base { -fx-background-color: -borde, -superficie; }
+.barra-herramientas .text-input:hover,
+.pagina .text-input:hover { -color-input-border: -borde-fuerte; }
+.barra-herramientas .combo-box-base:hover,
+.pagina .combo-box-base:hover { -fx-background-color: -borde-fuerte, -superficie-hover; }
+.barra-herramientas .combo-box-base:focused,
+.pagina .combo-box-base:focused { -fx-background-color: -foco-anillo, -foco, -superficie; }
+.barra-herramientas .combo-box-base:puesto { -fx-background-color: -acento-borde, -acento-suave; }
+.barra-herramientas .combo-box-base:puesto > .list-cell { -fx-font-family: "Inter Medium"; }
+.barra-herramientas .combo-box-base:puesto > .arrow-button > .arrow { -fx-background-color: -acento-texto; }
+.boton-periodo { -fx-min-height: 36; -fx-pref-height: 36; }
+
+/* Las casillas de «Más filtros» son botones que se quedan marcados. */
+.filtros-adicionales .check-box {
+    -fx-background-color: -borde, -superficie;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 18, 17;
+    -fx-min-height: 36;
+    -fx-padding: 0 14 0 4; /* la casilla escondida ocupa lo que falta */
+    -fx-label-padding: 0;
+    -fx-alignment: center;
+    -fx-cursor: hand;
+}
+.filtros-adicionales .check-box:hover { -fx-background-color: -borde-fuerte, -superficie-hover; }
+.filtros-adicionales .check-box > .box,
+.filtros-adicionales .check-box:selected > .box { -fx-background-color: transparent; -fx-padding: 0; -fx-effect: null; }
+.filtros-adicionales .check-box > .box > .mark { -fx-padding: 0; }
+.filtros-adicionales .check-box:selected {
+    -fx-background-color: -acento-borde, -acento-suave;
+    -fx-text-fill: -acento-texto;
+    -fx-padding: 0 14 0 12;
+    -fx-label-padding: 0 0 0 7;
+}
+.filtros-adicionales .check-box:selected > .box > .mark { -fx-background-color: -acento-texto; -fx-padding: 5 6 5 6; }
+.filtros-adicionales .check-box:focus-visible { -fx-background-color: -foco, -superficie; -fx-background-insets: 0, 2; }
+
+.toggle-button.boton-filtros:selected .contador-filtros { -fx-text-fill: #FFFFFF; }
+
+/* La fecha no se escribe, se elige: su texto no lleva su propia orilla encima de la del control. */
+.date-picker > .text-field,
+.date-picker > .text-field:readonly,
+.date-picker > .text-field:focused { -fx-background-color: transparent; -fx-background-insets: 0; }
+
+/* Lo que sigue para empezar: un renglón, no un cuadro grande. */
+.paso-siguiente { -fx-padding: 10 16 12 16; -fx-spacing: 6; }
+
+/* Debajo del estado, lo que falta hacer se nota sin ponerle otro cuadro de color. */
+.nota-pendiente { -fx-font-size: 13px; -fx-text-fill: -acento-texto; }

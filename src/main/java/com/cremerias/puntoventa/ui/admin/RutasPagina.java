@@ -277,6 +277,11 @@ public class RutasPagina extends Pagina {
 
     private static final Ruta TODAS_LAS_RUTAS = new Ruta(null, "Todas las rutas", null, true, null, null, List.of());
 
+    /** Un folio de venta trae números y no espacios («RNORTE-000123»); «ruta 3» o un nombre, no. */
+    static boolean pareceFolio(String t) {
+        return t.length() >= 4 && t.chars().anyMatch(Character::isDigit) && t.chars().noneMatch(Character::isWhitespace);
+    }
+
     private final class Jornadas {
         final Cargador carga = new Cargador();
         final Cargador cargaEnvios = new Cargador();
@@ -284,6 +289,8 @@ public class RutasPagina extends Pagina {
         TablaDatos<Jornada> tabla;
         ComboBox<Periodo> periodo;
         ComboBox<Ruta> ruta;
+        ResumenMetricas resumen;
+        boolean buscandoFolio;
         ResumenMetricas.Metrica enRuta;
         ResumenMetricas.Metrica vendido;
         ResumenMetricas.Metrica chequeos;
@@ -296,37 +303,12 @@ public class RutasPagina extends Pagina {
             if (nodo != null) {
                 return nodo;
             }
-            ResumenMetricas resumen = new ResumenMetricas();
+            resumen = new ResumenMetricas();
             enRuta = resumen.agregar("En ruta ahora").principal();
             vendido = resumen.agregar("Vendido");
             chequeos = resumen.agregar("Chequeos");
             aCargo = resumen.agregar("A cargo de choferes");
             aCargo.setContexto("Efectivo que el chofer no entregó al cerrar");
-
-            // Buscar una venta por folio (el código que enseña el teléfono).
-            TextField folio = new TextField();
-            folio.setPromptText("Escanea o escribe el folio de una venta de ruta");
-            HBox.setHgrow(folio, Priority.ALWAYS);
-            Button buscar = Ui.secundario("Buscar venta", "mdi2m-magnify");
-            Runnable buscarFolio = () -> {
-                String q = folio.getText().strip();
-                if (q.isEmpty()) {
-                    return;
-                }
-                buscar.setDisable(true);
-                Cargador.ejecutar(() -> RutasDatos.buscarFolio(nube(), q), lista -> {
-                    buscar.setDisable(false);
-                    mostrarHallazgos(q, lista);
-                }, e -> {
-                    buscar.setDisable(false);
-                    a.avisos().error(ConexionNube.explicar(e));
-                });
-            };
-            buscar.setOnAction(e -> buscarFolio.run());
-            folio.setOnAction(e -> buscarFolio.run());
-            HBox busquedaFolio = new HBox(8, folio, buscar);
-            busquedaFolio.setAlignment(Pos.CENTER_LEFT);
-            busquedaFolio.getStyleClass().add("rutas-folio");
 
             // Envíos con error (lo que subió un teléfono y no se pudo registrar).
             envios = new TablaDatos<>(Diseno.Densidad.COMPACTA);
@@ -345,7 +327,15 @@ public class RutasPagina extends Pagina {
             panelEnvios.setManaged(false);
 
             barra = new BarraHerramientas();
-            barra.buscador("Buscar ruta, camión o chofer");
+            // El mismo buscador encuentra una venta por su folio (el del ticket o el código del teléfono): el lector
+            // termina con Enter.
+            var buscador = barra.buscador("Buscar ruta, chofer o folio de venta");
+            buscador.setOnAction(e -> {
+                String q = buscador.getText().strip();
+                if (!buscandoFolio && pareceFolio(q)) {
+                    buscarFolio(q);
+                }
+            });
             periodo = barra.filtro("Periodo", new ComboBox<>(FXCollections.observableArrayList(Periodo.values())),
                     Periodo.HOY, p -> p.texto);
             periodo.setValue(Periodo.HOY);
@@ -380,12 +370,30 @@ public class RutasPagina extends Pagina {
             tabla.setAlActivar(j -> detalle(j, null));
             tabla.setVacio(new EstadoVacio("mdi2t-truck-outline", "Sin jornadas en este periodo.",
                     "Cada camión aparece aquí en cuanto el chofer inicia su día en la app. Prueba con otro periodo."));
-            tabla.setSinResultados(EstadoVacio.sinResultados("Ninguna jornada coincide.", barra::limpiar));
+            tabla.setSinResultados(EstadoVacio.sinResultados("Ninguna jornada coincide.", barra::limpiar)
+                    .accion("Buscar una venta con ese folio", "mdi2m-magnify", () -> buscarFolio(buscador.getText().strip())));
 
             VBox panel = Ui.panelTabla(barra, tabla);
             VBox.setVgrow(panel, Priority.ALWAYS);
-            nodo = new VBox(Diseno.ESPACIO_M, busquedaFolio, resumen, panelEnvios, panel);
+            nodo = new VBox(Diseno.ESPACIO_M, resumen, panelEnvios, panel);
             return nodo;
+        }
+
+        private void buscarFolio(String folio) {
+            if (folio.isEmpty() || buscandoFolio) {
+                return;
+            }
+            buscandoFolio = true;
+            Cargador.ejecutar(() -> RutasDatos.buscarFolio(nube(), folio), lista -> {
+                buscandoFolio = false;
+                if (!lista.isEmpty()) {
+                    barra.campoBusqueda().clear();
+                }
+                mostrarHallazgos(folio, lista);
+            }, e -> {
+                buscandoFolio = false;
+                a.avisos().error(ConexionNube.explicar(e));
+            });
         }
 
         void cargar() {
@@ -411,10 +419,13 @@ public class RutasPagina extends Pagina {
                                     && x.sucursalId().equals(elegida.sucursalId())).findFirst().orElse(TODAS_LAS_RUTAS));
                         }
                         tabla.setDatos(lista);
-                        if (lista.isEmpty() && rs.isEmpty()) {
+                        // Sin rutas todavía, puros ceros no dicen nada: arriba está lo que sigue para empezar.
+                        boolean empezando = lista.isEmpty() && rs.isEmpty();
+                        resumen.setVisible(!empezando);
+                        resumen.setManaged(!empezando);
+                        if (empezando) {
                             tabla.setVacio(new EstadoVacio("mdi2m-map-marker-path", "Todavía no hay rutas.",
-                                    "Primero da de alta tus vehículos (vista «Vehículos») y luego tus rutas (vista «Rutas»). "
-                                            + "Los camiones aparecen aquí en cuanto el chofer inicia su día en la app."));
+                                    "Aquí sale cada camión en cuanto el chofer empieza su día."));
                         }
                         resumir(lista);
                         filtrar();

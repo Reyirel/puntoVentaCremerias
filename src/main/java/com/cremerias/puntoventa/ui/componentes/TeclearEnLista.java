@@ -59,15 +59,18 @@ public final class TeclearEnLista {
         });
     }
 
-    /** Un renglón de la lista: el hueco de la palomita se guarda siempre para que los textos queden parejos. */
+    /** Un renglón de la lista: el texto empieza donde el del control y la palomita va al final, a la derecha. */
     private static final class Opcion<T> extends ListCell<T> {
+        private static final javafx.css.PseudoClass ELEGIDA = javafx.css.PseudoClass.getPseudoClass("elegida");
         private final ComboBox<T> lista;
         private final FontIcon palomita = new FontIcon("mdi2c-check");
 
         Opcion(ComboBox<T> lista) {
             this.lista = lista;
             getStyleClass().add("opcion-lista");
-            palomita.visibleProperty().bind(selectedProperty());
+            setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
+            // «Todas las tiendas» suele ser un valor vacío y JavaFX no lo da por elegido: se compara el valor.
+            lista.valueProperty().addListener((o, a, b) -> marcar());
         }
 
         @Override
@@ -76,6 +79,21 @@ public final class TeclearEnLista {
             setText(vacio ? null : lista.getConverter() == null ? String.valueOf(valor)
                     : lista.getConverter().toString(valor));
             setGraphic(vacio ? null : palomita);
+            marcar();
+        }
+
+        private void marcar() {
+            boolean elegida = !isEmpty() && java.util.Objects.equals(getItem(), lista.getValue());
+            palomita.setVisible(elegida);
+            pseudoClassStateChanged(ELEGIDA, elegida);
+        }
+
+        @Override
+        protected void layoutChildren() {
+            super.layoutChildren();
+            if (getGraphic() != null) {
+                palomita.setLayoutX(getWidth() - snappedRightInset() - palomita.getLayoutBounds().getMaxX());
+            }
         }
     }
 

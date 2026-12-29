@@ -29,8 +29,8 @@ import java.util.function.Supplier;
 
 /**
  * Barra de búsqueda y filtros de una tabla. Los filtros frecuentes quedan a la vista; los demás
- * van en «Más filtros». Los filtros activos se muestran como etiquetas que se pueden quitar una a
- * una, y «Limpiar filtros» los quita todos (también lo usa el estado «sin resultados»).
+ * van en «Más filtros». El que está quitando algo se ve pintado; solo los que quedan escondidos en «Más filtros»
+ * se dicen además con una etiqueta. «Limpiar» los quita todos (también lo usa el estado «sin resultados»).
  */
 public class BarraHerramientas extends VBox {
 
@@ -51,6 +51,7 @@ public class BarraHerramientas extends VBox {
     private final List<Filtro> filtros = new ArrayList<>();
     private final Label contadorAdicionales = new Label();
     private ToggleButton masFiltros;
+    private final Button limpiarTodo = new Button("Limpiar");
     private CustomTextField buscador;
     private Runnable alCambiar = () -> { };
     private boolean limpiando;
@@ -66,7 +67,10 @@ public class BarraHerramientas extends VBox {
         derecha.setAlignment(Pos.CENTER_RIGHT);
         derecha.setMinWidth(Region.USE_PREF_SIZE);
         HBox.setHgrow(izquierda, Priority.ALWAYS);
-        principal.setAlignment(Pos.CENTER_LEFT);
+        // Si los filtros ocupan dos renglones, lo de la derecha se queda a la altura del primero.
+        principal.setAlignment(Pos.TOP_LEFT);
+        derecha.setMinHeight(36);
+        principal.setFillHeight(false);
         principal.getChildren().addAll(izquierda, derecha);
 
         resultados.getStyleClass().add("texto-resultados");
@@ -85,18 +89,54 @@ public class BarraHerramientas extends VBox {
         activos.managedProperty().bind(activos.visibleProperty());
         activos.setVisible(false);
 
+        limpiarTodo.getStyleClass().addAll("flat", "accent", "small");
+        limpiarTodo.setMinWidth(Region.USE_PREF_SIZE);
+        limpiarTodo.setMinHeight(36);
+        limpiarTodo.setAccessibleText("Limpiar filtros");
+        limpiarTodo.setTooltip(new Tooltip("Quita los filtros y enseña todo otra vez"));
+        limpiarTodo.setOnAction(e -> limpiar());
+
         getChildren().addAll(principal, adicionales, activos);
         // Con el detalle abierto la barra queda angosta: el total baja a su propio renglón en vez de cortarse.
         setMinWidth(0);
         widthProperty().addListener((o, a, b) -> acomodar());
         derecha.widthProperty().addListener((o, a, b) -> acomodar());
+        izquierda.heightProperty().addListener((o, a, b) -> javafx.application.Platform.runLater(this::acomodar));
         resultados.textProperty().addListener((o, a, b) -> javafx.application.Platform.runLater(this::acomodar));
+    }
+
+    private static final double MINIMO_BUSCADOR = 170;
+    private double anchoBuscador;
+
+    /** Si por poco no caben los filtros en un renglón, cede el buscador: dos renglones quitan lugar a la lista. */
+    private void ajustarBuscador() {
+        if (buscador == null || getWidth() <= 0) {
+            return;
+        }
+        double libre = getWidth() - snappedLeftInset() - snappedRightInset() - 2
+                - (principal.getChildren().contains(derecha) ? derecha.prefWidth(-1) + principal.getSpacing() : 0);
+        double otros = izquierda.getChildren().stream().filter(n -> n != buscador && n.isManaged())
+                .mapToDouble(n -> n.prefWidth(-1) + izquierda.getHgap()).sum();
+        double cabe = libre - otros;
+        double ancho = cabe >= MINIMO_BUSCADOR ? Math.min(anchoBuscador, Math.floor(cabe)) : anchoBuscador;
+        if (ancho != buscador.getPrefWidth()) {
+            buscador.setPrefWidth(ancho);
+            // Encogido, el texto de ayuda salía cortado: se queda en «Buscar» y completo al pasar el cursor.
+            boolean cabeLaAyuda = ancho >= anchoBuscador;
+            buscador.setPromptText(cabeLaAyuda ? buscador.getAccessibleText() : "Buscar");
+            buscador.setTooltip(cabeLaAyuda ? null : new Tooltip(buscador.getAccessibleText()));
+        }
     }
 
     private void acomodar() {
         if (getWidth() <= 0) {
             return;
         }
+        ponerDerecha();
+        ajustarBuscador();
+    }
+
+    private void ponerDerecha() {
         boolean abajo = getWidth() - snappedLeftInset() - snappedRightInset() - derecha.prefWidth(-1)
                 < izquierda.minWidth(-1) + principal.getSpacing();
         if (abajo == getChildren().contains(derecha)) {
@@ -145,8 +185,9 @@ public class BarraHerramientas extends VBox {
         buscador.textProperty().addListener((o, a, b) -> cambio());
         // Que los filtros quepan en un renglón: así se ven más filas de la tabla.
         int largo = ayuda == null ? 0 : ayuda.length();
-        buscador.setPrefWidth(Math.max(210, Math.min(340, 96 + largo * 7.4)));
-        buscador.setMinWidth(220);
+        anchoBuscador = Math.max(220, Math.min(340, 96 + largo * 7.4));
+        buscador.setPrefWidth(anchoBuscador);
+        buscador.setMinWidth(MINIMO_BUSCADOR);
         izquierda.getChildren().addFirst(buscador);
         filtros.add(new Filtro("Búsqueda", () -> !buscador.getText().isBlank(), () -> buscador.getText().strip(),
                 buscador::clear, false));
@@ -164,7 +205,7 @@ public class BarraHerramientas extends VBox {
 
     /**
      * Filtro visible en la barra. {@code todos} es la opción que no filtra (ej. "Todas las
-     * categorías"); cualquier otra se muestra además como etiqueta de filtro activo.
+     * categorías"); con cualquier otra la lista se ve pintada.
      */
     public <T> ComboBox<T> filtro(String nombre, ComboBox<T> combo, T todos, Function<T, String> texto) {
         configurarCombo(combo, texto);
@@ -174,6 +215,7 @@ public class BarraHerramientas extends VBox {
         // Sin etiqueta visible (el valor «Todas las sucursales» la sustituye): el lector de pantalla dice el filtro.
         combo.setAccessibleText("Filtrar por " + nombre.toLowerCase());
         combo.valueProperty().addListener((o, a, b) -> cambio());
+        marcarPuesto(combo, todos);
         izquierda.getChildren().add(combo);
         filtros.add(new Filtro(nombre, () -> combo.getValue() != null && !Objects.equals(combo.getValue(), todos),
                 () -> texto.apply(combo.getValue()), () -> combo.setValue(todos), false));
@@ -332,9 +374,20 @@ public class BarraHerramientas extends VBox {
     /** Combo dentro de «Más filtros». */
     public <T> ComboBox<T> filtroAdicional(String nombre, ComboBox<T> combo, T todos, Function<T, String> texto) {
         configurarCombo(combo, texto);
+        marcarPuesto(combo, todos);
         filtroAdicional(nombre, combo, () -> combo.getValue() != null && !Objects.equals(combo.getValue(), todos),
                 () -> texto.apply(combo.getValue()), () -> combo.setValue(todos), combo.valueProperty());
         return combo;
+    }
+
+    private static final javafx.css.PseudoClass PUESTO = javafx.css.PseudoClass.getPseudoClass("puesto");
+
+    /** El filtro que sí está quitando algo se ve pintado: así se nota por qué faltan renglones. */
+    private static <T> void marcarPuesto(ComboBox<T> combo, T todos) {
+        Runnable pintar = () -> combo.pseudoClassStateChanged(PUESTO,
+                combo.getValue() != null && !Objects.equals(combo.getValue(), todos));
+        combo.valueProperty().addListener((o, x, y) -> pintar.run());
+        pintar.run();
     }
 
     private void asegurarMasFiltros() {
@@ -354,11 +407,12 @@ public class BarraHerramientas extends VBox {
         masFiltros.setMinWidth(Region.USE_PREF_SIZE);
         masFiltros.setAccessibleText("Más filtros");
         adicionales.visibleProperty().bind(masFiltros.selectedProperty());
+        masFiltros.selectedProperty().addListener((o, a, b) -> actualizarActivos());
         izquierda.getChildren().add(masFiltros);
     }
 
     /** Las listas de tiendas, igual de anchas en todas las pantallas. */
-    public static final double ANCHO_SUCURSAL = 224;
+    public static final double ANCHO_SUCURSAL = 204;
 
     private <T> void configurarCombo(ComboBox<T> combo, Function<T, String> texto) {
         TeclearEnLista.en(combo);
@@ -409,6 +463,7 @@ public class BarraHerramientas extends VBox {
     private void actualizarActivos() {
         activos.getChildren().clear();
         int adicionalesActivos = 0;
+        boolean hay = false;
         for (Filtro f : filtros) {
             if (!f.activo().getAsBoolean()) {
                 continue;
@@ -417,7 +472,11 @@ public class BarraHerramientas extends VBox {
                 adicionalesActivos++;
             }
             if (f.nombre().equals("Búsqueda")) {
-                continue; // la búsqueda ya está a la vista en su campo
+                continue; // la búsqueda ya está a la vista en su campo, con su propia tacha
+            }
+            hay = true;
+            if (!f.adicional() || masFiltros.isSelected()) {
+                continue; // su lista ya se ve pintada: decirlo otra vez abajo gastaba un renglón
             }
             Label texto = new Label(f.nombre().isBlank() ? f.valor().get() : f.nombre() + ": " + f.valor().get());
             Button quitar = new Button(null, new FontIcon("mdi2c-close"));
@@ -429,11 +488,13 @@ public class BarraHerramientas extends VBox {
             chip.setAlignment(Pos.CENTER_LEFT);
             activos.getChildren().add(chip);
         }
-        if (!activos.getChildren().isEmpty()) {
-            Button limpiarTodo = new Button("Limpiar filtros");
-            limpiarTodo.getStyleClass().addAll("flat", "accent", "small");
-            limpiarTodo.setOnAction(e -> limpiar());
-            activos.getChildren().add(limpiarTodo);
+        if (hay != izquierda.getChildren().contains(limpiarTodo)) {
+            if (hay) {
+                izquierda.getChildren().add(limpiarTodo);
+            } else {
+                izquierda.getChildren().remove(limpiarTodo);
+            }
+            acomodar();
         }
         activos.setVisible(!activos.getChildren().isEmpty());
         contadorAdicionales.setText(String.valueOf(adicionalesActivos));

@@ -23,5 +23,7 @@ module com.cremerias.puntoventa {
     opens com.cremerias.puntoventa.ui.supervisor to javafx.fxml;
     opens com.cremerias.puntoventa.ui.admin to javafx.fxml;
 
+    // La hoja de estilos crea el calendario por su nombre.
+    exports com.cremerias.puntoventa.ui.componentes to javafx.controls;
     exports com.cremerias.puntoventa;
 }

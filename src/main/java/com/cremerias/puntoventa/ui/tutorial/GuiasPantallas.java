@@ -482,8 +482,9 @@ public final class GuiasPantallas {
                             p("mdi2r-receipt-text-outline", "«Jornadas»",
                                     "Cada camión que salió: cuánto vendió, su chequeo y si entregó todo el efectivo. Pulsa el ojo "
                                             + "de una jornada para ver sus ventas, la merma y el chequeo."),
-                            p("mdi2m-magnify", "«Buscar venta»",
-                                    "Escanea o escribe el folio del ticket del camión para encontrar esa venta. Ahí mismo la "
+                            p("mdi2m-magnify", "El buscador",
+                                    "Escribe una ruta o un chofer, o escanea el folio del ticket del camión (o escríbelo y pulsa "
+                                            + "Enter) para encontrar esa venta. Ahí mismo la "
                                             + "puedes cancelar si fue un error: la mercancía regresa al camión."),
                             p("mdi2a-alert-outline", "Envíos con error",
                                     "Si un teléfono mandó algo que la nube no pudo registrar, aparece aquí con qué hacer. "

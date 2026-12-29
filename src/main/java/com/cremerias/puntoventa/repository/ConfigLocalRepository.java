@@ -13,6 +13,8 @@ public class ConfigLocalRepository {
     public static final String HORA_BUENA = "reloj.hora_buena";
     public static final String TEMA = "ui.tema";
     public static final String MOVIMIENTO_REDUCIDO = "ui.movimiento_reducido";
+    /** Entradas seguidas en que las animaciones se vieron trabadas, y qué día: «2|2026-12-29». */
+    public static final String MOVIMIENTO_TRABADO = "ui.movimiento_trabado";
     public static final String MENU_COMPACTO = "ui.menu_compacto";
     /** Más el nombre del grupo: «1» plegado, «0» abierto. */
     public static final String MENU_PLEGADO = "ui.menu_plegado.";

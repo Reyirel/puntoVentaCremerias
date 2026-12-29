@@ -28,7 +28,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
@@ -147,8 +146,8 @@ public class ProductosPagina extends Pagina {
         tabla.dosLineas("Código", p -> codigos(p).isEmpty() ? "—" : codigos(p).getFirst(),
                 p -> codigos(p).size() < 2 ? null : "Clave " + codigos(p).get(1))
                 .ancho(140).minimo(140).ayuda("El código de barras; debajo, la clave corta si tiene.");
-        tabla.dosLineas("Se vende", p -> Formatos.seVende(p.unidad()), ProductosPagina::gramaje).ancho(140);
-        tabla.nodo("Presentaciones", ProductosPagina::presentaciones).ancho(210)
+        tabla.dosLineas("Se vende", p -> Formatos.seVende(p.unidad()), ProductosPagina::gramaje).ancho(118);
+        tabla.dosLineas("Presentaciones", p -> nombrePresentaciones(p, true), p -> nombrePresentaciones(p, false)).ancho(160)
                 .exportar(p -> String.join(" / ", p.presentaciones().stream().filter(Presentacion::activo)
                         .map(pr -> pr.codigoBarras() == null || pr.codigoBarras().isBlank() ? pr.nombre()
                                 : pr.nombre() + " (" + pr.codigoBarras() + ")").toList()));
@@ -342,47 +341,44 @@ public class ProductosPagina extends Pagina {
         return Masa.formatear(p.gramajeGramos()) + porUnidad;
     }
 
-    /** Activo o deshabilitado; si es de temporada o edición especial, y si aún no se vende en ninguna sucursal. */
+    /**
+     * Activo o deshabilitado y, abajo, lo que hay que saber: si le falta sucursal, si es de temporada o edición
+     * especial. En dos renglones como las demás columnas: como etiquetas no cabían y se cortaban.
+     */
     private Node estado(ProductoCatalogo p) {
-        FlowPane f = new FlowPane(4, 4);
-        f.setAlignment(Pos.CENTER_LEFT);
-        f.getChildren().add(p.activo() ? Etiqueta.de("Activo", Etiqueta.Tono.EXITO)
+        Label principal = p.activo() ? Etiqueta.de("Activo", Etiqueta.Tono.EXITO)
                 : p.porEmpezar(LocalDate.now()) ? Etiqueta.de("Empieza el " + FECHA.format(p.temporada().desde()), Etiqueta.Tono.INFO)
-                : Etiqueta.de("Deshabilitado", Etiqueta.Tono.NEUTRO));
+                : Etiqueta.de("Deshabilitado", Etiqueta.Tono.NEUTRO);
+        VBox caja = new VBox(1, principal);
+        caja.setAlignment(Pos.CENTER_LEFT);
+        boolean falta = sinSucursal.contains(p.id());
+        List<String> notas = new ArrayList<>();
+        List<String> ayudas = new ArrayList<>();
+        if (falta) {
+            notas.add("Sin sucursal");
+            ayudas.add("Todavía no lo vende ninguna sucursal: usa «¿Dónde se vende?» en el menú ⋯");
+        }
         if (p.disponibilidad() != Disponibilidad.REGULAR) {
-            Label tipo = Etiqueta.simple(p.disponibilidad() == Disponibilidad.TEMPORADA ? "Temporada" : "Edición especial",
-                    p.disponibilidad() == Disponibilidad.TEMPORADA ? Etiqueta.Tono.INFO : Etiqueta.Tono.ACENTO);
-            if (p.temporada() != null) {
-                Temporada t = p.temporada();
-                tipo.setTooltip(new Tooltip(FECHA.format(t.desde()) + " – " + FECHA.format(t.fin())
-                        + (t.repite() ? " · se repite " + t.describirRepeticion() : "")));
-            }
-            f.getChildren().add(tipo);
+            String tipo = p.disponibilidad() == Disponibilidad.TEMPORADA ? "Temporada" : "Edición especial";
+            notas.add(tipo);
+            Temporada t = p.temporada();
+            ayudas.add(t == null ? tipo : tipo + ": " + FECHA.format(t.desde()) + " – " + FECHA.format(t.fin())
+                    + (t.repite() ? " · se repite " + t.describirRepeticion() : ""));
         }
-        if (sinSucursal.contains(p.id())) {
-            Label falta = Etiqueta.simple("Sin sucursal", Etiqueta.Tono.AVISO);
-            falta.setTooltip(new Tooltip("Todavía no lo vende ninguna sucursal: usa «¿Dónde se vende?» en el menú ⋯"));
-            f.getChildren().add(falta);
+        if (!notas.isEmpty()) {
+            Label nota = Ui.texto(String.join(" · ", notas), falta ? "nota-pendiente" : "celda-secundaria");
+            nota.setTooltip(new Tooltip(String.join("\n", ayudas)));
+            caja.getChildren().add(nota);
         }
-        return f;
+        return caja;
     }
 
-    private static Node presentaciones(ProductoCatalogo p) {
-        FlowPane f = new FlowPane(4, 4);
-        f.setAlignment(Pos.CENTER_LEFT);
-        f.setPrefWrapLength(220);
-        int mostradas = 0;
-        for (Presentacion pr : p.presentaciones()) {
-            if (mostradas == 3) {
-                Label mas = Etiqueta.simple("+" + (p.presentaciones().size() - 3), Etiqueta.Tono.NEUTRO);
-                mas.setTooltip(new Tooltip(String.join("\n", p.presentaciones().stream().map(Presentacion::nombre).toList())));
-                f.getChildren().add(mas);
-                break;
-            }
-            f.getChildren().add(pr.activo() ? Etiqueta.simple(pr.nombre(), Etiqueta.Tono.NEUTRO) : Etiqueta.tachada(pr.nombre()));
-            mostradas++;
-        }
-        return f;
+    /** La principal arriba («Pieza») y abajo las demás («Caja chica, Caja grande»). */
+    private static String nombrePresentaciones(ProductoCatalogo p, boolean primera) {
+        List<String> nombres = p.presentaciones().stream().filter(Presentacion::activo)
+                .sorted(java.util.Comparator.comparing(pr -> !pr.principal())).map(Presentacion::nombre).toList();
+        return primera ? nombres.isEmpty() ? "—" : nombres.getFirst()
+                : nombres.size() < 2 ? null : String.join(", ", nombres.subList(1, nombres.size()));
     }
 
     // ------------------------------------------------------------------ detalle

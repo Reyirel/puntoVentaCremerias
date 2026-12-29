@@ -181,11 +181,14 @@ final class DialogoCuentasApp {
             });
         });
         pin.textProperty().addListener((o, x, y) -> campoPin.setError(null));
-        quitarPersonal.setOnAction(ev -> d.enviar(() -> cuentas.quitarPersonal(persona.id()), e -> {
-            estado[0] = e;
-            pintar.run();
-            a.avisos().exito(persona.nombreCompleto() + " ya no entra al teléfono del camión.");
-        }));
+        quitarPersonal.setOnAction(ev -> com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(a.dialogos(),
+                "¿Quitar a " + persona.nombreCompleto() + " del camión?",
+                "Ya no podrá entrar al teléfono con su PIN. Si está en ruta, termina su día. Sus ventas se conservan.",
+                "Quitar del personal", true, () -> d.enviar(() -> cuentas.quitarPersonal(persona.id()), e -> {
+                    estado[0] = e;
+                    pintar.run();
+                    a.avisos().exito(persona.nombreCompleto() + " ya no entra al teléfono del camión.");
+                })));
 
         HBox botonesCuenta = new HBox(guardarCuenta);
         HBox botonesPersonal = new HBox(8, guardarPersonal, quitarPersonal);

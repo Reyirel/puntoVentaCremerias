@@ -374,8 +374,10 @@ public class ComisionesPagina extends Pagina {
     }
 
     private void quitarPagado(ComisionService.Ganada g) {
-        a.enFondo("Vuelve a estar por pagar: " + g.usuario(),
-                () -> a.admin().comisiones().quitarPagado(List.of(g), a.usuario()), this::calcular);
+        com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(a.dialogos(), "¿Quitar el pago de " + g.usuario() + "?",
+                "Su comisión vuelve a salir como por pagar. Úsalo solo si la marcaste por error.",
+                "Quitar pagado", false, () -> a.enFondo("Vuelve a estar por pagar: " + g.usuario(),
+                        () -> a.admin().comisiones().quitarPagado(List.of(g), a.usuario()), this::calcular));
     }
 
     /** Sin preguntar: el aviso trae «Deshacer» y queda en el historial. */
