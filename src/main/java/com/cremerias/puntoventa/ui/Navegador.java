@@ -215,6 +215,7 @@ public class Navegador {
     }
 
     public void mostrarLogin() {
+        corteAlSalir = null;
         stage.setTitle("Cremería · Iniciar sesión");
         mostrar(cargar("login-view.fxml"));
     }
@@ -227,13 +228,50 @@ public class Navegador {
         // En la caja los avisos van arriba del botón «Cobrar»; en el panel, en la esquina.
         boolean enCaja = sesion.usuario().rol() != Rol.ADMINISTRADOR;
         avisos.setMargenInferior(enCaja ? 185 : 24);
-        avisos.setUnoALaVez(enCaja);
+        avisos.setUnoALaVez(true);
         mostrar(cargar("inicio-view.fxml"));
     }
 
     /** Cierra la sesión; si por la hora se quedaría sin poder volver a entrar, primero se le avisa. */
     public void cerrarSesion() {
-        avisarSalidaAntes("Cerrar sesión", this::salir);
+        Runnable seguir = () -> avisarSalidaAntes("Cerrar sesión", this::salir);
+        if (corteAlSalir == null || !dejaSuCajaAbierta()) {
+            seguir.run();
+            return;
+        }
+        var d = new com.cremerias.puntoventa.ui.componentes.Dialogo("¿Ya terminaste por hoy?",
+                "Tu caja sigue abierta. Si vas a regresar, no pasa nada.", "mdi2c-calculator-variant-outline",
+                com.cremerias.puntoventa.ui.componentes.Dialogo.Tono.INFO);
+        d.agregarBoton("Voy a regresar", null, () -> {
+            d.cerrar();
+            seguir.run();
+        }, "flat");
+        d.agregarBoton("Hacer mi corte", "mdi2c-calculator-variant-outline", () -> {
+            d.cerrar();
+            corteAlSalir.run();
+        }, "accent");
+        d.setAlCancelar(d::cerrar);
+        dialogos.mostrar(d);
+    }
+
+    /** El corte de la pantalla de caja, para ofrecerlo a quien se va con su turno abierto. */
+    private Runnable corteAlSalir;
+
+    public void setCorteAlSalir(Runnable corte) {
+        this.corteAlSalir = corte;
+    }
+
+    /** Quien vende y se va sin su corte: al día siguiente la caja amanecía ocupada por su turno. */
+    private boolean dejaSuCajaAbierta() {
+        try {
+            var sesion = contexto.sesionActual().obtener().orElse(null);
+            return sesion != null && sesion.usuario().rol() != Rol.ADMINISTRADOR && contexto.caja().turnoAbierto()
+                    .filter(t -> t.usuarioId().equals(sesion.usuario().id()))
+                    .filter(t -> contexto.caja().resumen(t).numeroVentas() > 0).isPresent();
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(Navegador.class).warn("No se pudo revisar el turno al salir", e);
+            return false;
+        }
     }
 
     /**

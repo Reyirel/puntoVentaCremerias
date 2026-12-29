@@ -55,7 +55,7 @@ public final class PasosTutorial {
         pasos.add(new Paso("¿No sabes cómo hacer algo?",
                 "Pulsa «Guías» (abajo, o Ctrl + G), elige qué quieres hacer y te lleva paso a paso. Este tutorial lo "
                         + "repites en el menú de tu cuenta, arriba a la derecha, con «Ver tutorial».",
-                Ilustraciones::volverAVer, id("menuUsuario")));
+                Ilustraciones::volverAVer, id("botonGuias")));
         return List.copyOf(pasos);
     }
 
@@ -79,7 +79,7 @@ public final class PasosTutorial {
                 Ilustraciones::cobro, id("botonCobrar")));
         pasos.add(new Paso("Cancelaciones, retiros y devoluciones",
                 "F8 quita la venta que estás capturando. Pero cancelar una venta ya cobrada (desde F5, ventas del turno), "
-                        + "retirar efectivo (F6) o hacer una devolución (F7) necesita la autorización de un supervisor: "
+                        + "sacar efectivo (F6) o hacer una devolución (F7) necesita la autorización de un supervisor: "
                         + "escribe su usuario y contraseña y queda registrado quién autorizó.",
                 () -> Ilustraciones.autorizacion("¿Puedo cancelar esta venta?"), id("accion-F8")));
         pasos.add(new Paso("Cierra tu turno con el corte",
@@ -94,8 +94,8 @@ public final class PasosTutorial {
                         + "el almacén, Devoluciones, Productos e Indicadores. Ctrl+K te lleva a cualquiera.",
                 Ilustraciones::menuSupervisor, fija("nav-lateral")));
         pasos.add(new Paso("La caja",
-                "Vendes igual que tus cajeros: escaneas, cobras con F12 y listo. La primera vez que la abras te enseña "
-                        + "cada botón.",
+                "Vendes igual que tus cajeros: escaneas, cobras con F12 y listo. Si dudas, pulsa «Guías»: "
+                        + "te señala cada botón.",
                 Ilustraciones::escanear, menu("caja", null)));
         pasos.add(new Paso("Tú autorizas",
                 "Cancelar una venta cobrada, retirar efectivo o devolver un producto pide tu usuario y contraseña, y "
@@ -136,7 +136,7 @@ public final class PasosTutorial {
                 () -> Ilustraciones.autorizacion("¿Puedo hacer un retiro?"), menu("sucursales", "Configuración")));
         pasos.add(new Paso("Después: tus productos y dónde se venden",
                 "Cada producto se da de alta una sola vez. Al crearlo eliges en qué sucursales se vende, con su mínimo y "
-                        + "su máximo. Para asignar muchos de una vez, o copiar los de otra tienda, usa «Poner mínimos y máximos» "
+                        + "su máximo. Para asignar muchos de una vez, o copiar los de otra tienda, usa «Agregar productos a una tienda» "
                         + "en Productos por sucursal.",
                 Ilustraciones::asignar, menu("productos", "Productos")));
         pasos.add(new Paso("Compra: entra al almacén",

@@ -58,8 +58,8 @@ final class DialogoCantidad {
         error.setVisible(false);
 
         ToggleGroup modo = new ToggleGroup();
-        ToggleButton porPeso = new ToggleButton("Por peso (kg)", new FontIcon("mdi2w-weight-kilogram"));
-        ToggleButton porImporte = new ToggleButton("Por importe ($)", new FontIcon("mdi2c-currency-usd"));
+        ToggleButton porPeso = new ToggleButton("En kilos", new FontIcon("mdi2w-weight-kilogram"));
+        ToggleButton porImporte = new ToggleButton("En pesos", new FontIcon("mdi2c-currency-usd"));
         porPeso.getStyleClass().add("left-pill");
         porImporte.getStyleClass().add("right-pill");
         porPeso.setToggleGroup(modo);
@@ -151,7 +151,7 @@ final class DialogoCantidad {
         Runnable aceptar = () -> {
             Optional<BigDecimal> valor = cantidad.get();
             if (valor.isEmpty()) {
-                error.setText(granel ? "Escribe un peso o importe mayor a cero." : "Escribe una cantidad mayor a cero.");
+                error.setText(granel ? "Escribe cuánto quiere, más de cero." : "Escribe una cantidad mayor a cero.");
                 error.setVisible(true);
                 campo.requestFocus();
                 return;
@@ -159,8 +159,11 @@ final class DialogoCantidad {
             if (granel && porPeso.isSelected() && valor.get().compareTo(BigDecimal.valueOf(50)) >= 0
                     && !campo.getText().equals(confirmado[0])) {
                 confirmado[0] = campo.getText();
-                error.setText("¿Son " + producto.unidad().formatear(valor.get()) + "? Si son gramos, escribe "
-                        + valor.get().movePointLeft(3).stripTrailingZeros().toPlainString() + ". Si está bien, acepta otra vez.");
+                BigDecimal enKilos = producto.unidad().normalizar(valor.get().movePointLeft(3));
+                String escrito = valor.get().stripTrailingZeros().toPlainString();
+                campo.setText(enKilos.stripTrailingZeros().toPlainString());
+                error.setText("Lo tomé como " + escrito + " gramos (" + Dinero.formatear(seCobra(producto, enKilos))
+                        + "). Acepta para agregarlo. Si de verdad son " + escrito + " kilos, escríbelo otra vez.");
                 error.setVisible(true);
                 campo.requestFocus();
                 campo.selectAll();

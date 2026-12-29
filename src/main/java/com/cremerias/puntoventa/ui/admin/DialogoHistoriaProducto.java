@@ -86,7 +86,7 @@ final class DialogoHistoriaProducto {
         }
 
         d.setContenido(donde, scroll);
-        d.agregarBoton("Cerrar", null, d::cerrar, "accent");
+        d.agregarBoton("Cerrar", null, d::cerrar);
         d.setAlConfirmar(d::cerrar);
         a.dialogos().mostrar(d);
     }

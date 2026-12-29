@@ -99,6 +99,9 @@ class ComprasTest extends EscenarioBase {
     void laCompraNuevaProponeElCostoDeLaUltimaCompraDeEsaPresentacion() {
         ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
         assertTrue(admin.compras().ultimoCosto(leche.id(), caja().id()).isEmpty());
+        // Sin compras de esa presentación se propone lo que costó lo que ya había en el almacén: la caja, doce veces la pieza.
+        long pieza = admin.compras().costoEnAlmacen(leche.id(), BigDecimal.ONE).orElseThrow();
+        assertEquals(pieza * 12, admin.compras().costoEnAlmacen(leche.id(), new BigDecimal("12")).orElseThrow());
         comprar(linea("Leche entera 1 L", caja(), "10", "0", 30000));
         comprar(linea("Leche entera 1 L", caja(), "5", "0", 31500), linea("Leche entera 1 L", null, "6", "0", 2700));
         // Por caja, el de la compra más reciente; por pieza suelta, el suyo propio.

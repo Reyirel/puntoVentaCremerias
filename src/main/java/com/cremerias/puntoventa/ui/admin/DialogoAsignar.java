@@ -45,7 +45,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * «Poner mínimos y máximos»: qué va a vender una sucursal, con su mínimo y su máximo de una vez. Se marcan
+ * «Agregar productos a una tienda»: qué va a vender una sucursal, con su mínimo y su máximo de una vez. Se marcan
  * del catálogo o se copian los de otra sucursal. Al guardar, lo que tiene máximo se pide solo.
  */
 final class DialogoAsignar {
@@ -127,8 +127,8 @@ final class DialogoAsignar {
         this.a = a;
         this.peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         this.alTerminar = alTerminar;
-        d = new Dialogo("Poner mínimos y máximos", "Marca lo que va a vender y pon su mínimo y su máximo: al llegar al "
-                + "mínimo, la sucursal pide sola lo que le falta.", "mdi2v-view-list-outline", Dialogo.Tono.ACENTO);
+        d = new Dialogo("Agregar productos a una tienda", "Marca lo que va a vender. Con su mínimo y su máximo, la tienda pide sola "
+                + "lo que le falta.", "mdi2v-view-list-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(940);
 
         sucursal = new ComboBox<>(FXCollections.observableArrayList(activas));
@@ -176,7 +176,7 @@ final class DialogoAsignar {
 
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.separarBotones();
-        asignar = d.agregarBoton("Asignar", "mdi2c-check", this::guardar, "accent");
+        asignar = d.agregarBoton("Agregar", "mdi2c-check", this::guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(this::enter);
         d.setFocoInicial(elegida == null ? sucursal : barra.campoBusqueda());
@@ -410,16 +410,16 @@ final class DialogoAsignar {
         marcarTodos.setText(todos ? "Desmarcar todos" : visibles.size() == renglones.size() ? "Marcar todos"
                 : "Marcar los " + visibles.size() + " que se ven");
         marcarTodos.setDisable(visibles.isEmpty());
-        barra.setResultados(Texto.plural(renglones.size(), "producto", "productos") + " · " + marcados.size()
-                + (marcados.size() == 1 ? " marcado" : " marcados"));
-        asignar.setText(marcados.isEmpty() ? "Asignar" : "Asignar "
+        barra.setResultados(marcados.isEmpty() ? Texto.plural(renglones.size(), "producto", "productos")
+                : Texto.numero(marcados.size()) + " de " + Texto.numero(renglones.size()));
+        asignar.setText(marcados.isEmpty() ? "Agregar" : "Agregar "
                 + Texto.plural(marcados.size(), "producto", "productos"));
         mismo.setDisable(marcados.isEmpty());
         long sinControl = marcados.stream().filter(r -> r.maximo().signum() == 0 && !r.alReves()).count();
         Renglon alReves = marcados.stream().filter(Renglon::alReves).findFirst().orElse(null);
         resumen.setText(alReves != null ? "Revisa " + alReves.producto.nombre() + ": el máximo es menor que el mínimo."
                 : marcados.isEmpty() ? "Marca los productos con su casilla, o escribe directo su mínimo y su máximo."
-                : sinControl == 0 ? "Al asignar se pide solo lo que falta para llegar al máximo de cada uno."
+                : sinControl == 0 ? "Al agregarlos se pide solo lo que falta para llegar al máximo de cada uno."
                 : (sinControl == 1 ? "1 no tiene máximo: se vende, pero no se pide solo."
                 : sinControl + " no tienen máximo: se venden, pero no se piden solos.")
                 + " Lo puedes poner ahora o después.");
@@ -455,7 +455,7 @@ final class DialogoAsignar {
         boolean hayEnAlmacen = marcados.stream().anyMatch(r -> r.enAlmacen.signum() > 0);
         d.enviar(() -> a.admin().limites().asignar(s, cambios, a.usuario()), g -> {
             d.cerrar();
-            a.avisos().exito(Texto.plural(cambios.size(), "producto asignado", "productos asignados") + " a "
+            a.avisos().exito(Texto.plural(cambios.size(), "producto agregado", "productos agregados") + " a "
                     + s.nombre());
             a.refrescarContadores().run();
             alTerminar.run();

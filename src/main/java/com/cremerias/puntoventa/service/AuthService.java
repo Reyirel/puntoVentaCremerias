@@ -89,9 +89,9 @@ public class AuthService {
                             bloqueo.get().rechazo() != null
                                     ? "Hoy no se autorizó tu entrada" + (bloqueo.get().rechazo().isBlank() ? "."
                                     : ": " + conPunto(bloqueo.get().rechazo())) + " Si tienes dudas, habla con la sede principal."
-                                    : "Acceso bloqueado: " + bloqueo.get().motivo().descripcion().toLowerCase()
-                                    + ". Un administrador debe darte acceso desde su panel (folio "
-                                    + bloqueo.get().folio() + "). Intenta de nuevo en cuanto te avisen.",
+                                    : porQueNoEntra(bloqueo.get().motivo())
+                                    + " Pídele al administrador que te dé acceso y vuelve a entrar. Folio "
+                                    + bloqueo.get().folio() + ".",
                             bloqueo.get().id());
                 }
                 String sesionId = Ids.nuevo();
@@ -104,6 +104,17 @@ public class AuthService {
         } finally {
             limpiar(password);
         }
+    }
+
+    private static String porQueNoEntra(ReglasHorario.Motivo motivo) {
+        return switch (motivo) {
+            case DIA_SIN_HORARIO -> "Hoy no te toca trabajar según tu horario.";
+            case LLEGADA_TARDE -> "Llegaste después de tu hora de entrada.";
+            case REGRESO_TARDE_DESCANSO -> "Regresaste tarde de tu descanso.";
+            case DESPUES_DE_SALIDA -> "Ya pasó tu hora de salida.";
+            case SALIDA_ANTES_DESCANSO -> "Saliste antes de tu descanso.";
+            case SALIDA_ANTICIPADA -> "Saliste antes de tu hora de salida.";
+        };
     }
 
     /**

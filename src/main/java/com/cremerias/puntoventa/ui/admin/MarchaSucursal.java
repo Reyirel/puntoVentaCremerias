@@ -29,7 +29,7 @@ enum MarchaSucursal {
 
     static VBox pasos(AdminContexto a, Avance x, Runnable alCambiar) {
         return new VBox(12,
-                Pasos.paso(1, x.empleados() > 0, "Su personal", "Quién cobra y quién supervisa.",
+                Pasos.paso(1, x.empleados() > 0, "Quién supervisa", "Recibe la mercancía, autoriza en la caja y también puede vender.",
                         Pasos.boton("Nuevo usuario", () -> a.irA().accept("usuarios#nuevo:" + x.sucursal().id()))),
                 Pasos.paso(2, x.surtida(), "Su mercancía", "La caja vende lo que se le surte.",
                         Pasos.boton("Surtir", () -> DialogoSurtido.paraSucursal(a, x.sucursal(), alCambiar))),

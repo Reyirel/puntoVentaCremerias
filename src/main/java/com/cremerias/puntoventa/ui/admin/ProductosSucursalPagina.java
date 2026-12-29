@@ -44,7 +44,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Todo lo de cada sucursal en un solo lugar: qué productos vende («Poner mínimos y máximos»), cuánto tiene, con
+ * Todo lo de cada sucursal en un solo lugar: qué productos vende («Agregar productos a una tienda»), cuánto tiene, con
  * qué mínimo y máximo, a qué precio y cuánto se vende. La misma lista en varias vistas para que cada
  * columna se lea completa; «Mínimos y máximos» ({@link LimitesVista}) es la única que se edita.
  */
@@ -162,7 +162,7 @@ public class ProductosSucursalPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        Button asignar = Ui.principal("Poner mínimos y máximos", "mdi2t-tune-variant");
+        Button asignar = Ui.principal("Agregar productos a una tienda", "mdi2p-plus");
         asignar.setOnAction(e -> asignar(enLimites() ? limites.sucursal() : elegida()));
         Button excel = Ui.boton("Cambiar con Excel", "mdi2m-microsoft-excel");
         excel.setOnAction(e -> cambiarConExcel());
@@ -251,8 +251,9 @@ public class ProductosSucursalPagina extends Pagina {
                 .columna()));
         columnasPrecios.add(secundaria(tabla.dinero("Costo", FilaDetallada::costoPromedioCentavos).ancho(132)
                 .ayuda("Valor del inventario entre la existencia.").columna()));
-        columnasPrecios.add(secundaria(tabla.dinero("Valor total", FilaDetallada::valorInventarioCentavos).ancho(150)
-                .ayuda("Lo que hay en la tienda, a lo que costó. No incluye lo que viene en camino.").columna()));
+        columnasPrecios.add(tabla.formato("Ganas", ProductosSucursalPagina::ganas, (f, v) -> v == Long.MIN_VALUE ? "—"
+                        : Dinero.formatear(v)).numero().ancho(120)
+                .ayuda("El precio principal menos lo que te costó. No descuenta gastos ni sueldos.").columna());
 
         columnasPrecios.add(tabla.acciones(TablaDatos.Accion.<FilaDetallada>boton("mdi2t-tag-outline", "Cambiar precio",
                 this::cambiarPrecio).si(f -> !f.fila().precios().isEmpty())).columna());
@@ -365,7 +366,7 @@ public class ProductosSucursalPagina extends Pagina {
         }
         return new EstadoVacio("mdi2s-storefront-outline", s == TODAS ? "Ninguna sucursal tiene productos todavía."
                 : s.nombre() + " todavía no tiene productos.", "Elige cuáles va a vender, con su mínimo y su máximo.")
-                .accion("Poner mínimos y máximos", "mdi2p-playlist-plus", () -> asignar(elegida()));
+                .accion("Agregar productos a una tienda", "mdi2p-playlist-plus", () -> asignar(elegida()));
     }
 
     /**
@@ -553,6 +554,15 @@ public class ProductosSucursalPagina extends Pagina {
     private static long precioPrincipal(FilaDetallada f) {
         List<InventarioSucursalService.Precio> precios = f.fila().precios();
         return precios.isEmpty() ? -1 : precios.getFirst().precioCentavos();
+    }
+
+    /** Lo que deja vender uno al precio principal; {@code MIN_VALUE} si falta el precio o el costo. */
+    private static long ganas(FilaDetallada f) {
+        if (f.fila().precios().isEmpty() || f.costoPromedioCentavos() <= 0) {
+            return Long.MIN_VALUE;
+        }
+        InventarioSucursalService.Precio p = f.fila().precios().getFirst();
+        return p.precioCentavos() - DialogoPrecioEnTienda.costo(p, f.costoPromedioCentavos());
     }
 
     private static String nombrePrincipal(FilaDetallada f) {

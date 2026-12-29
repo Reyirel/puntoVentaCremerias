@@ -320,6 +320,9 @@ class CajaYVentasTest {
         assertEquals("Queso cotija añejo", catalogo.buscar("cotija anejo", 5).getFirst().nombre());
         assertEquals("Requesón", catalogo.buscar("REQUESON", 5).getFirst().nombre());
         assertTrue(catalogo.buscar("queso", 50).size() >= 7);
+        // «00» está dentro de «600 ml», pero ningún número empieza así; «600» sí.
+        assertTrue(catalogo.buscar("600", 50).stream().anyMatch(p -> p.nombre().contains("600 ml")));
+        assertTrue(catalogo.buscar("00", 50).stream().noneMatch(p -> p.nombre().contains("600 ml")));
 
         String etiqueta = CodigoBarras.completarEan13("200010100750"); // PLU 101, 750 g
         var escaneo = catalogo.resolverCodigo(etiqueta).orElseThrow();

@@ -111,7 +111,7 @@ public class VentasPagina extends Pagina {
         periodo.setAlignment(Pos.CENTER_LEFT);
 
         barra = new BarraHerramientas();
-        barra.buscador("Buscar folio, cajero, pago o «devolución»");
+        barra.buscador("Buscar folio o cajero");
         sucursal = barra.filtro("Sucursal", new ComboBox<>(), TODAS, s -> s.id() == null ? s.nombre()
                 : Formatos.sucursal(s));
         sucursal.setValue(TODAS);

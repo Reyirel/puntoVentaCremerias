@@ -195,7 +195,7 @@ public final class Ilustraciones {
         String[][] teclas = {
                 {"F1", "Buscar un producto"}, {"F2", "Cambiar la cantidad"}, {"F3", "Poner la venta en espera"},
                 {"F4", "Recuperar una venta en espera"}, {"F5", "Ver las ventas del turno"},
-                {"F6", "Entrada o retiro de efectivo"}, {"F7", "Devolución de un ticket"},
+                {"F6", "Meter o sacar efectivo"}, {"F7", "Devolución de un ticket"},
                 {"F8", "Quitar la venta en curso"}, {"F9", "Corte de caja"}, {"F12", "Cobrar"}};
         Pane p = lienzo();
         HBox fila = new HBox(8);

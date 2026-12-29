@@ -223,7 +223,7 @@ public class RecepcionVista {
                 } else {
                     faltan++;
                     Etiqueta.aplicar(etiqueta, danado ? "Dañado: " + Cantidades.formatear(l.unidad(), dif)
-                            : "Faltan " + Cantidades.formatear(l.unidad(), dif), danado ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO);
+                            : (dif.compareTo(BigDecimal.ONE) == 0 ? "Falta " : "Faltan ") + Cantidades.formatear(l.unidad(), dif), danado ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO);
                 }
             }
             if (botonConfirmar[0] != null) {
@@ -473,7 +473,13 @@ public class RecepcionVista {
             Runnable registrar = () -> d.enviar(() -> ctx.admin().recepciones().recibir(recepcionId, p.surtidoId(), lineas,
                     texto, deMas, List.copyOf(fotos), supervisor), folio -> {
                 d.cerrar();
-                avisos.exito("Surtido " + p.folio() + " recibido");
+                long menos = 0;
+                for (int i = 0; i < lineas.size(); i++) {
+                    menos += lineas.get(i).recibida().compareTo(p.lineas().get(i).enviada()) < 0 ? 1 : 0;
+                }
+                avisos.exito(menos == 0 ? "Surtido " + p.folio() + " recibido. Ya se puede vender."
+                        : "Recibido. La sede ya sabe que " + (menos == 1 ? "1 producto no llegó completo."
+                        : menos + " productos no llegaron completos."));
                 ctx.catalogo().recargar();
                 ctx.sincronizador().revisarAhora();
                 actualizar();

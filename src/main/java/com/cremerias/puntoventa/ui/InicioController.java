@@ -75,6 +75,7 @@ public class InicioController {
         atajos.setTooltip(new javafx.scene.control.Tooltip(conF1 ? "Teclas que ahorran clics (F1)" : "Teclas que ahorran clics"));
         atajos.setOnAction(e -> mostrarAtajos());
         javafx.scene.control.Button guias = new javafx.scene.control.Button("Guías", new FontIcon("mdi2s-school-outline"));
+        guias.setId("botonGuias");
         guias.getStyleClass().addAll("flat", "boton-barra-inferior");
         guias.setFocusTraversable(false);
         guias.setTooltip(new javafx.scene.control.Tooltip("Dime qué quieres hacer y te enseño cómo (Ctrl + G)"));

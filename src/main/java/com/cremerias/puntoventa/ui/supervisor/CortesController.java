@@ -141,6 +141,9 @@ public class CortesController {
             metricaEfectivo = resumen.agregar("Dinero en las cajas");
         }
         metricaCortes = resumen.agregar("Cortes de hoy");
+        // En la tienda las dos listas de abajo ya dicen lo mismo.
+        resumen.setVisible(esAdministrador);
+        resumen.setManaged(esAdministrador);
 
         contadorAbiertas = new Label();
         contadorAbiertas.getStyleClass().add("seccion-contador");
@@ -329,8 +332,7 @@ public class CortesController {
         metricaEfectivo.setValor(Dinero.formatear(efectivoPorRecoger)).setContexto("Lo que debe haber en los cajones");
         metricaCortes.setValor(d.cortesHoy().size() + " · " + Dinero.formatear(vendidoCortes))
                 .setContexto(diferencias == 0 ? (d.cortesHoy().isEmpty() ? "Aún no hay cortes hoy" : "Sin diferencias")
-                        : (diferencias < 0 ? "Faltantes " : "Sobrantes ") + Dinero.formatear(Math.abs(diferencias)))
-                .setTono(diferencias < 0 ? Etiqueta.Tono.PELIGRO : diferencias > 0 ? Etiqueta.Tono.AVISO : null);
+                        : (diferencias < 0 ? "Faltantes " : "Sobrantes ") + Dinero.formatear(Math.abs(diferencias)));
     }
 
     // ---------------------------------------------------------------------
@@ -382,7 +384,7 @@ public class CortesController {
             columna = poner(fila, columna, dato(numero, null, false), 24, false);
         }
         Button corte = new Button("Hacer corte", new FontIcon("mdi2c-calculator-variant-outline"));
-        corte.getStyleClass().addAll("button-outlined", "accent");
+        corte.getStyleClass().addAll(deOtroDia ? "accent" : "button-outlined"); // resalta solo la que urge
         corte.setMinWidth(Region.USE_PREF_SIZE);
         corte.setAccessibleText("Hacer corte de " + t.dispositivoNombre() + ", " + t.usuarioNombre());
         corte.setOnAction(e -> hacerCorte(t, estaCaja));

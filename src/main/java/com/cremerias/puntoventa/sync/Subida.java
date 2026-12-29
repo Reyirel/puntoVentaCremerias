@@ -62,6 +62,8 @@ class Subida {
     /** Si la nube contesta aunque haya fallado un envío; nulo mientras no se haya necesitado saber. */
     private Boolean nubeResponde;
     private int fallasSeguidas;
+    /** La nube rechazó algo porque le falta el registro del que depende, que puede ir más atrás en la cola. */
+    private boolean faltabaPadre;
 
     /** Un cambio de la cola con las filas que se mandan por él ({@code {tabla, fila}}). */
     record Cambio(long outboxId, List<ObjectNode> filas, Set<ObjectNode> aLaHora) {
@@ -80,6 +82,17 @@ class Subida {
 
     /** @return cuántos cambios se subieron. Los rechazados quedan en la cola con su error. */
     int subir(Nube nube) throws IOException, ErrorNube {
+        faltabaPadre = false;
+        int subidos = darVuelta(nube);
+        if (faltabaPadre && subidos > 0) {
+            // Un surtido grande no cabe en un envío y llega antes que sus lotes: ya subieron, así que entra ahora y la
+            // tienda no espera a la siguiente revisión.
+            subidos += subir(nube, false);
+        }
+        return subidos;
+    }
+
+    private int darVuelta(Nube nube) throws IOException, ErrorNube {
         boolean insistir = seguirInsistiendo || System.nanoTime() - ultimaInsistencia >= insistirCada.toNanos();
         if (!insistir) {
             return subir(nube, false);
@@ -216,6 +229,7 @@ class Subida {
                 Cambio rechazado = lote.getFirst();
                 log.warn("La nube rechazó el cambio {} de {}: {}", rechazado.outboxId(),
                         rechazado.filas().getFirst().path("tabla").asText(), e.getMessage());
+                faltabaPadre |= PADRE_FALTANTE.matcher(String.valueOf(e.getMessage())).find();
                 Padres faltantes = padresFaltantes(nube, rechazado, e.getMessage());
                 database.enTransaccion(c -> {
                     outbox.marcarError(c, rechazado.outboxId(), e.getMessage());

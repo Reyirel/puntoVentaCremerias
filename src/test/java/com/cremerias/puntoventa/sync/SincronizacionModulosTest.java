@@ -127,6 +127,10 @@ class SincronizacionModulosTest {
             new Bajada(db).bajar(nube);
         }
 
+        void ejecutar(String sql) {
+            db.con(c -> c.createStatement().executeUpdate(sql));
+        }
+
         long contar(String sql) {
             return db.con(c -> {
                 ResultSet rs = c.createStatement().executeQuery(sql);
@@ -197,6 +201,9 @@ class SincronizacionModulosTest {
                 List.of(new SurtidoService.Linea(leche, new BigDecimal("12"), precios)), null, a.administrador, null);
         a.sincronizar();
         b.sincronizar();
+        // La entrega ya se recibió: lo que sigue en camino no sirve para acomodar.
+        a.ejecutar("UPDATE surtidos SET requiere_recepcion = 0");
+        b.ejecutar("UPDATE surtidos SET requiere_recepcion = 0");
         // Las dos cajas, sin conexión, toman del mismo lote viejo (48 piezas): 40 + 10.
         a.vender("Leche entera 1 L", "40");
         b.vender("Leche entera 1 L", "10");
@@ -217,6 +224,54 @@ class SincronizacionModulosTest {
         a.sincronizar();
         b.sincronizar();
         assertTrue(new ReconciliacionService(b.db, b.dispositivo).negativos(b.administrador).isEmpty());
+    }
+
+    @Test
+    void losLotesEnNegativoSeAcomodanSolosSinTocarLoQueVieneEnCaminoNiLoCaducado() throws Exception {
+        Caja a = new Caja("a");
+        Caja b = new Caja("b");
+        String nombre = "Leche entera 1 L";
+        var leche = a.admin.productos().listar().stream().filter(p -> p.nombre().equals(nombre)).findFirst().orElseThrow();
+        Map<String, Long> precios = new HashMap<>();
+        leche.presentaciones().forEach(p -> precios.put(p.id(), p.principal() ? 2900L : 33000L));
+        Sucursal matriz = a.admin.sucursales().listar().getFirst();
+        a.admin.surtidos().registrar(matriz, SurtidoService.FormaPago.EFECTIVO,
+                List.of(new SurtidoService.Linea(leche, new BigDecimal("12"), precios)), null, a.administrador, null);
+        a.sincronizar();
+        b.sincronizar();
+        a.vender(nombre, "40");
+        b.vender(nombre, "10");
+        a.sincronizar();
+        b.sincronizar();
+        a.sincronizar();
+        ReconciliacionService reconciliacion = new ReconciliacionService(a.db, a.dispositivo);
+        String nuevo = a.db.con(c -> {
+            try (var rs = c.createStatement().executeQuery("SELECT l.id FROM lotes l JOIN surtidos s ON s.id = l.referencia_id"
+                    + " WHERE l.origen = 'SURTIDO' AND l.sucursal_id = '" + sucursalId + "' AND l.producto_id = '"
+                    + leche.id() + "' ORDER BY l.fecha_ingreso DESC LIMIT 1")) {
+                assertTrue(rs.next());
+                return rs.getString(1);
+            }
+        });
+
+        // Si la entrega nueva sigue en camino, no puede tapar el faltante: hay que contar.
+        a.ejecutar("UPDATE surtidos SET requiere_recepcion = 1 WHERE id = (SELECT referencia_id FROM lotes WHERE id = '"
+                + nuevo + "')");
+        var enCamino = reconciliacion.porContar(a.administrador);
+        assertEquals(1, enCamino.size());
+        assertEquals(0, new BigDecimal("-2").compareTo(enCamino.getFirst().existencia()));
+        a.ejecutar("UPDATE surtidos SET requiere_recepcion = 0 WHERE id = (SELECT referencia_id FROM lotes WHERE id = '"
+                + nuevo + "')");
+
+        // Si solo alcanza con lo caducado, tampoco se acomoda solo.
+        a.ejecutar("INSERT INTO caducidades_lote (id, caduca_el, usuario_id, creado_en, actualizado_en)"
+                + " VALUES ('" + nuevo + "', '2020-01-01', '" + a.administrador.id() + "', '2020-01-01', '2020-01-01')");
+        assertEquals(1, reconciliacion.porContar(a.administrador).size());
+        a.ejecutar("DELETE FROM caducidades_lote WHERE id = '" + nuevo + "'");
+
+        // Con la entrega recibida y vigente, nadie tiene que hacer nada y la existencia no cambia.
+        assertTrue(reconciliacion.porContar(a.administrador).isEmpty());
+        assertEquals(0, new BigDecimal("10").compareTo(a.existencia(nombre)));
     }
 
     @Test

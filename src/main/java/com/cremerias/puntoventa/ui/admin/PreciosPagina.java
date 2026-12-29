@@ -669,7 +669,7 @@ public class PreciosPagina extends Pagina {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Desactivar " + e.nivel().nombre().toLowerCase() + "?",
                 nombreProducto(e.productoId()) + " · " + presentacionEscala(e) + " · " + PreciosService.valor(e)
                         + ". Las ventas ya cobradas no cambian.",
-                "Desactivar", true, () -> a.enFondo("Escala desactivada",
+                "Desactivar", true, () -> a.enFondo("Precio de mayoreo desactivado",
                         () -> a.admin().precios().desactivarEscala(e, a.usuario()), this::cargar));
     }
 

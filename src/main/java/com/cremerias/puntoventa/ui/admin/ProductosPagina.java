@@ -312,13 +312,12 @@ public class ProductosPagina extends Pagina {
                         "Prueba con otra búsqueda o quita algún filtro.");
             }
         }
-        long activos = tabla.datos().stream().filter(ProductoCatalogo::activo).count();
         if (marcar != null) {
             marcar.alRecargar();
         }
         barra.exportar(tabla, "Productos");
         barra.setResultados(tabla.mostrados() == tabla.total()
-                ? Texto.plural(tabla.total(), "producto", "productos") + " · " + activos + (activos == 1 ? " activo" : " activos")
+                ? Texto.plural(tabla.total(), "producto", "productos")
                 + (sinSucursal.isEmpty() ? "" : " · " + sinSucursal.size() + " sin sucursal")
                 : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "producto", "productos"));
     }

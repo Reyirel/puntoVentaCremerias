@@ -248,7 +248,7 @@ public class SupervisorController implements ConMenuLateral {
         com.cremerias.puntoventa.ui.componentes.Diseno.llegar(vistaIndicadores.nodo());
     }
 
-    private record Conteos(int abiertas, int ofertar, int bloqueos, int porRecibir, List<Bajo> bajos) {
+    private record Conteos(int abiertas, int bloqueos, int porRecibir, List<Bajo> bajos) {
     }
 
     /**
@@ -263,15 +263,14 @@ public class SupervisorController implements ConMenuLateral {
         contando = true;
         String sucursal = sesion.usuario().sucursalId();
         var ctx = navegador.contexto();
-        conteos.cargar(() -> sucursal == null ? new Conteos(0, 0, 0, 0, List.of()) : new Conteos(
+        conteos.cargar(() -> sucursal == null ? new Conteos(0, 0, 0, List.of()) : new Conteos(
                 ctx.caja().abiertosDeSucursal(sucursal).size(),
-                ctx.sinVenta().pendientes(Rol.SUPERVISOR, sucursal).size(),
                 ctx.auth().accesos().pendientesDeSucursal(sucursal).size(),
                 ctx.admin().recepciones().pendientes(sucursal, sesion.usuario()).size(),
                 ctx.inventarioSucursal().enMinimo(sucursal)), c -> {
             terminoDeContar();
             menu.setContador("cortes", c.abiertas());
-            menu.setContador("productos", c.ofertar());
+            menu.setContador("productos", c.bajos().size());
             menu.setContador("recepcion", c.porRecibir());
             menu.setDetalle("recepcion", c.porRecibir() == 0 ? "Surtidos que llegan"
                     : c.porRecibir() == 1 ? "1 surtido por recibir" : c.porRecibir() + " por recibir",
@@ -294,7 +293,8 @@ public class SupervisorController implements ConMenuLateral {
     }
 
     private void revisarMinimos(List<Bajo> bajos) {
-        menu.setDetalle("productos", bajos.isEmpty() ? "Existencias y precios" : bajos.size() + " en su mínimo",
+        menu.setDetalle("productos", bajos.isEmpty() ? "Existencias y precios" : bajos.size() == 1 ? "1 se está acabando"
+                        : bajos.size() + " se están acabando",
                 !bajos.isEmpty());
         if (contenido.getScene() == null) {
             return;
@@ -312,12 +312,12 @@ public class SupervisorController implements ConMenuLateral {
         String mensaje;
         if (primeraVez) {
             mensaje = nuevos.size() == 1
-                    ? "«" + nuevos.getFirst().nombre() + "» está en su mínimo: " + detalle(nuevos.getFirst())
-                    : "Hay " + nuevos.size() + " productos en su mínimo. Revisa cuáles ya se pidieron al almacén.";
+                    ? "«" + nuevos.getFirst().nombre() + "» se está acabando: " + detalle(nuevos.getFirst())
+                    : nuevos.size() + " productos se están acabando. Revisa cuáles ya se pidieron.";
         } else {
             mensaje = nuevos.size() == 1
-                    ? "«" + nuevos.getFirst().nombre() + "» llegó a su mínimo: " + detalle(nuevos.getFirst())
-                    : nuevos.size() + " productos llegaron a su mínimo. Revisa cuáles ya se pidieron al almacén.";
+                    ? "«" + nuevos.getFirst().nombre() + "» se está acabando: " + detalle(nuevos.getFirst())
+                    : nuevos.size() + " productos más se están acabando. Revisa cuáles ya se pidieron.";
         }
         navegador.avisos().conAccion(mensaje, "Ver", this::onProductos);
     }

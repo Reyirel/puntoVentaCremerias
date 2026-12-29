@@ -74,13 +74,13 @@ public class CaducidadesPagina extends Pagina {
         tabla.etiqueta("Le quedan", e -> e.caduca() == null ? Long.MAX_VALUE : e.dias(LocalDate.now()), CaducidadesPagina::dias,
                 v -> v == Long.MAX_VALUE ? Etiqueta.Tono.NEUTRO : v <= 0 ? Etiqueta.Tono.PELIGRO
                         : v <= 7 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO).ancho(130);
-        tabla.acciones(Accion.<Entrada>boton("mdi2c-calendar-edit", "Cambiar la fecha", this::fecha),
+        tabla.acciones(new Accion<Entrada>("mdi2c-calendar-edit", e -> e != null && e.caduca() == null ? "Anotar la fecha"
+                        : "Cambiar la fecha", this::fecha, e -> true, false, false),
                 Accion.<Entrada>boton("mdi2t-trash-can-outline", "Sacar del inventario", this::sacar)
                         .si(e -> e.caduca() != null && e.dias(LocalDate.now()) <= 0).peligrosa());
         tabla.setAlActivar(this::fecha);
         tabla.setVacio(new EstadoVacio("mdi2c-calendar-clock", "No hay mercancía.", "Registra una compra para empezar."));
-        tabla.setSinResultados(new EstadoVacio("mdi2c-calendar-check-outline", "Nada en esta lista.",
-                "Si falta algo, revisa «Sin fecha»: ahí puedes anotarla."));
+        tabla.setSinResultados(vacio);
         VBox panel = Ui.panelTabla(barra, tabla);
         pagina.getChildren().add(panel);
         return Ui.ajustable(pagina, panel, 320);
@@ -95,20 +95,40 @@ public class CaducidadesPagina extends Pagina {
         cargar();
     }
 
+    /** Lo que sí caduca: en «Sin fecha» no se mezcla con lo que no lleva. */
+    private java.util.Set<String> conFecha = java.util.Set.of();
+
     private void cargar() {
         tabla.cargando("Cargando caducidades…");
-        carga.cargar(() -> a.admin().caducidades().listar(a.usuario()), lista -> {
+        java.util.List<java.util.Set<String>> llevan = new java.util.ArrayList<>();
+        carga.cargar(() -> {
+            llevan.add(a.admin().caducidades().obligatorios());
+            return a.admin().caducidades().listar(a.usuario());
+        }, lista -> {
+            conFecha = java.util.stream.Stream.concat(lista.stream().filter(e -> e.caduca() != null).map(Entrada::productoId),
+                    llevan.getFirst().stream()).collect(java.util.stream.Collectors.toSet());
             tabla.setDatos(lista);
             filtrar();
         }, e -> tabla.error("No se pudieron cargar las caducidades.", AdminContexto.mensaje(e), this::cargar));
     }
 
+    private final EstadoVacio vacio = new EstadoVacio("mdi2c-calendar-check-outline", "Nada en esta lista.", "");
+
     private void filtrar() {
         String t = barra.busqueda();
         Ver v = ver.getValor();
+        if (!t.isEmpty()) {
+            vacio.setTextos("No encontramos eso en esta lista.", "Revisa cómo está escrito o busca en las otras dos.");
+        } else if (v == Ver.SIN_FECHA) {
+            vacio.setTextos("A nada le falta su fecha.", "Si quieres ponerle fecha a otro producto, busca su nombre aquí.");
+        } else if (v == Ver.CON_FECHA) {
+            vacio.setTextos("Todavía no hay mercancía con fecha.", "Se anota al registrar la compra, o aquí en «Sin fecha».");
+        } else {
+            vacio.setTextos("Nada caduca en los próximos " + PRONTO + " días.", "Aquí aparece lo que hay que vender primero.");
+        }
         LocalDate limite = LocalDate.now().plusDays(PRONTO);
         tabla.setFiltro(e -> Texto.contiene(t, e.producto(), e.lugar(), e.folio())
-                && (v == Ver.SIN_FECHA ? e.caduca() == null : e.caduca() != null
+                && (v == Ver.SIN_FECHA ? e.caduca() == null && (!t.isEmpty() || conFecha.contains(e.productoId())) : e.caduca() != null
                 && (v == Ver.CON_FECHA || !e.caduca().isAfter(limite))));
         barra.exportar(tabla, "Caducidades");
         barra.setResultados(Texto.plural(tabla.mostrados(), "entrada", "entradas") + (v == Ver.SIN_FECHA ? "" : " · "

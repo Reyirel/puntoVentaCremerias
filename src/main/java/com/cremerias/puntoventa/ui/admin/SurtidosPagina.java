@@ -197,6 +197,11 @@ public class SurtidosPagina extends Pagina {
                 Accion.<SurtidoService.Resumen>menu("mdi2r-repeat", s -> "Surtir lo mismo otra vez",
                         s -> DialogoSurtido.repetir(a, s, this::cargar))
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
+                Accion.<SurtidoService.Resumen>menu("mdi2k-keyboard-return", s -> "Regresar mercancía al almacén…",
+                        s -> DialogoDevolucionSucursal.mostrar(a, new DialogoDevolucionSucursal.Propuesta(s.sucursalId(), null,
+                                null, null), this::cargar))
+                        .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO
+                                && estado(s) != RecepcionSurtidoService.Estado.ENVIADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2c-cancel", s -> "Cancelar surtido", this::cancelar)
                         .si(s -> estado(s) == RecepcionSurtidoService.Estado.ENVIADO).peligrosa());
         tabla.marcar("atenuada", s -> estado(s) == RecepcionSurtidoService.Estado.CANCELADO && !canceladosQueLlegaron.contains(s.id()));
@@ -563,7 +568,7 @@ public class SurtidosPagina extends Pagina {
                 acomodar.run();
             }
         }, e -> d.mostrarError("No se pudo cargar lo que llegó de más: " + AdminContexto.mensaje(e)));
-        d.agregarBoton("Cerrar", null, d::cerrar, "accent");
+        d.agregarBoton("Cerrar", null, d::cerrar);
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(d::cerrar);
         a.dialogos().mostrar(d);
@@ -576,7 +581,7 @@ public class SurtidosPagina extends Pagina {
             if (x.aclarado()) {
                 lado = Etiqueta.simple(x.decision().nombre(), Etiqueta.Tono.NEUTRO);
             } else {
-                Button decidir = Ui.boton("Decidir", "mdi2c-check-decagram-outline", "accent", "small");
+                Button decidir = Ui.boton("Aclarar", "mdi2c-check-decagram-outline", "accent", "small");
                 decidir.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
                 decidir.setOnAction(e -> decidir(x, () -> {
                     d.cerrar();

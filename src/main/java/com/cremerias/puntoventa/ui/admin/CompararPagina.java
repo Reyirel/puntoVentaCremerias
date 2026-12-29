@@ -9,6 +9,7 @@ import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
+import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
@@ -121,8 +122,19 @@ public class CompararPagina extends Pagina {
                 e -> tabla.error("No se pudo comparar.", AdminContexto.mensaje(e), this::cargar));
     }
 
+    private boolean primera = true;
+
     private void pintar(List<Comparacion> lista, YearMonth m, Contra c) {
-        tabla.setDatos(lista);
+        if (primera) {
+            primera = false;
+            if (c == Contra.ANIO_PASADO && lista.stream().allMatch(x -> x.antes() == 0)) {
+                contra.setValor(Contra.MES_PASADO); // el primer año todavía no hay con qué comparar
+                return;
+            }
+        }
+        // La que va peor, arriba; sin datos, al final.
+        tabla.setDatos(lista.stream().sorted(java.util.Comparator.comparing(Comparacion::cambioPct,
+                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))).toList());
         barra.exportar(tabla, "Comparar");
         long hoy = lista.stream().mapToLong(Comparacion::ahora).sum();
         long otro = lista.stream().mapToLong(Comparacion::antes).sum();
@@ -134,8 +146,13 @@ public class CompararPagina extends Pagina {
         if (otro <= 0) {
             cambio.setValor("Sin datos").setTono(Etiqueta.Tono.NEUTRO).setContexto("No hay de " + nombre);
         } else {
-            double pct = (hoy - otro) * 100.0 / otro;
-            cambio.setValor(porcentaje(pct)).setTono(tono(pct)).setContexto(Dinero.formatear(Math.abs(hoy - otro)) + (hoy >= otro ? " más" : " menos"));
+            // Solo las que ya vendían entonces: con las nuevas el cambio salía enorme sin que nadie vendiera más.
+            long mismas = lista.stream().filter(x -> x.antes() > 0).mapToLong(Comparacion::ahora).sum();
+            long nuevas = lista.stream().filter(x -> x.antes() == 0 && x.ahora() > 0).count();
+            double pct = (mismas - otro) * 100.0 / otro;
+            cambio.setValor(porcentaje(pct)).setTono(tono(pct)).setContexto(Dinero.formatear(Math.abs(mismas - otro))
+                    + (mismas >= otro ? " más" : " menos")
+                    + (nuevas == 0 ? "" : " · sin contar " + Texto.plural(nuevas, "tienda nueva", "tiendas nuevas")));
         }
         boolean conMeta = c == Contra.ANIO_PASADO;
         meta.setVisible(conMeta);

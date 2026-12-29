@@ -114,8 +114,10 @@ final class DialogoDevolucionSucursal {
         };
         if (propuesta != null) {
             datos.sucursales().stream().filter(s -> s.id().equals(propuesta.sucursalId())).findFirst().ifPresent(origen::setValue);
-            lineas.add(new DevolucionSucursalService.Linea(propuesta.producto(), propuesta.cantidad(),
-                    DevolucionService.EstadoProducto.VENDIBLE));
+            if (propuesta.producto() != null) {
+                lineas.add(new DevolucionSucursalService.Linea(propuesta.producto(), propuesta.cantidad(),
+                        DevolucionService.EstadoProducto.VENDIBLE));
+            }
         }
         dibujar[0].run();
         var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
@@ -147,7 +149,7 @@ final class DialogoDevolucionSucursal {
 
         TextField motivo = new TextField();
         motivo.setPromptText("Ej. No se vendió, cerca de caducar");
-        if (propuesta != null) {
+        if (propuesta != null && propuesta.motivo() != null) {
             motivo.setText(propuesta.motivo());
         }
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);

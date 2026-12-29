@@ -264,7 +264,7 @@ public final class GuiasPantallas {
                                     "Si el proveedor te manda su factura en XML, elígela y se ponen solos los productos, "
                                             + "cuánto llegó y a qué costo. También puedes repetir lo de su última compra."),
                             p("mdi2g-gift-outline", "Mercancía de regalo",
-                                    "Si el proveedor te regaló piezas, escríbelas en «Regalado». Entran al "
+                                    "Si el proveedor te regaló piezas, escríbelas en «De regalo». Entran al "
                                             + "almacén y lo que pagaste se reparte entre todo lo que llegó."),
                             p("mdi2c-cash-check", "«Pagos en caja»",
                               "Lo que las tiendas le pagaron a un proveedor con dinero de la caja, y si ya está registrada esa compra."),
@@ -397,12 +397,12 @@ public final class GuiasPantallas {
             Map.entry("productos-sucursal", new Guia("Productos por sucursal",
                     "Aquí dices qué vende cada sucursal y ves cuánto tiene, con qué mínimo y máximo, a "
                             + "qué precio y cuánto ha vendido.",
-                    List.of(e("mdi2p-playlist-plus", "Pulsa «Poner mínimos y máximos»"),
+                    List.of(e("mdi2p-playlist-plus", "Pulsa «Agregar productos a una tienda»"),
                             e("mdi2s-storefront-outline", "Eliges la sucursal"),
                             e("mdi2c-checkbox-marked-outline", "Marcas lo que va a vender"),
                             e("mdi2t-tune-vertical", "Le pones su mínimo y su máximo")),
                     List.of(
-                            p("mdi2p-playlist-plus", "«Poner mínimos y máximos»",
+                            p("mdi2p-playlist-plus", "«Agregar productos a una tienda»",
                                     "Elige la sucursal y marca lo que va a vender, con su mínimo y su "
                                             + "máximo. «Copiar de otra sucursal» trae los de una tienda parecida, "
                                             + "para no capturar todo otra vez."),
@@ -836,7 +836,7 @@ public final class GuiasPantallas {
                                     "Empieza en los últimos 7 días. Puedes cambiar las fechas y pasarlo a Excel."),
                             p("mdi2a-account-question-outline", "«Sin anotar»",
                                     "Al surtir, escribe quién lo preparó y quién lo lleva. Sin eso no se sabe con quién se repite."),
-                            p("mdi2g-gavel", "«Falta decidir»",
+                            p("mdi2g-gavel", "«Falta aclarar»",
                                     "Se resuelve en «Lo que se mandó», con el botón «Lo que no llegó bien».")))),
 
             Map.entry("pago", new Guia("Sueldo o comisión",

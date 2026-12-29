@@ -166,17 +166,11 @@ class SincronizacionTest {
         // Alguien borró la sucursal a mano en Supabase; la caja la tiene y cree que ya la subió.
         nube.perdidos.add(sucursal);
 
-        // La meta queda rechazada; la sucursal (solo ella) se encola otra vez y sube en la misma vuelta.
-        assertEquals(1, new Subida(database).subir(nube));
-        assertEquals(1, contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL"));
-        assertEquals(1, contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL AND intentos = 1"
-                + " AND tabla = 'metas_sucursal'"));
+        // La meta queda rechazada; la sucursal (solo ella) se encola otra vez, sube, y enseguida entra la meta.
+        assertEquals(2, new Subida(database).subir(nube));
+        assertEquals(0, contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL"));
         assertTrue(nube.filasSubidas().stream().anyMatch(f -> f.path("tabla").asText().equals("sucursales")
                 && f.path("fila").path("id").asText().equals(sucursal)));
-
-        // En la siguiente vuelta la meta ya entra.
-        assertEquals(1, new Subida(database).subir(nube));
-        assertEquals(0, contar("SELECT COUNT(*) FROM sync_outbox WHERE enviado_en IS NULL"));
     }
 
     @Test

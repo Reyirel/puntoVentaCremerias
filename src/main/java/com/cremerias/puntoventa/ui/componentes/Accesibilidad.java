@@ -86,8 +86,10 @@ public final class Accesibilidad {
         etiqueta.setVisible(false);
         etiqueta.setLabelFor(campo);
         campo.getProperties().put(NOMBRE, etiqueta);
-        campo.sceneProperty().addListener((o, antes, ahora) -> colocar(etiqueta, ahora));
-        colocar(etiqueta, campo.getScene());
+        // Hasta que termine de acomodarse la ventana: quitarla a medio acomodo (una tabla que tira sus campos) la descomponía.
+        campo.sceneProperty().addListener((o, antes, ahora) ->
+                javafx.application.Platform.runLater(() -> colocar(etiqueta, campo.getScene())));
+        javafx.application.Platform.runLater(() -> colocar(etiqueta, campo.getScene()));
     }
 
     private static void colocar(Label etiqueta, Scene escena) {

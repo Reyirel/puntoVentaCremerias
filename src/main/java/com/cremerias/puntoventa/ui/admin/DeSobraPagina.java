@@ -111,10 +111,10 @@ public class DeSobraPagina extends Pagina {
         temporada.formato("Terminó", Sobrante::termino, (s, v) -> Formatos.FECHA_CORTA.format(v)).ancho(120);
         temporada.cantidad("Quedan", Sobrante::cantidad, s -> s.producto().unidad()).ancho(110).clase("columna-fuerte");
         temporada.dinero("Costó", Sobrante::costoCentavos).ancho(120).ayuda("Lo que se pierde si se tira.");
-        temporada.acciones(Accion.<Sobrante>boton("mdi2c-calendar-plus", "Vender unos días más…", this::venderMas),
-                Accion.<Sobrante>boton("mdi2k-keyboard-return", "Regresar al almacén…", this::regresar)
+        temporada.acciones(Accion.<Sobrante>boton("mdi2c-calendar-plus", "Vender más días…", this::venderMas),
+                Accion.<Sobrante>menu("mdi2k-keyboard-return", s -> "Regresar al almacén…", this::regresar)
                         .si(s -> !s.lugar().esAlmacen()),
-                Accion.<Sobrante>boton("mdi2t-trash-can-outline", "Dar de baja…", this::darDeBaja).peligrosa());
+                Accion.<Sobrante>menu("mdi2t-trash-can-outline", s -> "Dar de baja…", this::darDeBaja).peligrosa());
         temporada.setAlActivar(this::venderMas);
         temporada.setVacio(new EstadoVacio("mdi2c-calendar-check-outline", "No quedó nada de temporadas pasadas.",
                 "Cuando termine una y quede mercancía, aquí decides qué hacer con ella.").tono("exito"));

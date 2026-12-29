@@ -420,7 +420,7 @@ public class NominaPagina extends Pagina {
         d.setPrefWidth(800);
         if (empleados.isEmpty() || semanas.isEmpty()) {
             d.setContenido(Ui.texto("Esta sucursal no tiene empleados activos: dalos de alta en Usuarios y horarios.", "campo-ayuda"));
-            d.agregarBoton("Cerrar", null, d::cerrar, "accent");
+            d.agregarBoton("Cerrar", null, d::cerrar);
             d.setAlCancelar(d::cerrar);
             a.dialogos().mostrar(d);
             return;

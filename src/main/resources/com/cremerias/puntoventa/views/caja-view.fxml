@@ -107,7 +107,7 @@
                         </StackPane>
                         <VBox HBox.hgrow="ALWAYS" spacing="1">
                             <Label fx:id="avisoOfertarTitulo" styleClass="aviso-ofertar-titulo"/>
-                            <Label text="Llevan tiempo sin venderse: ofértalos" styleClass="aviso-ofertar-detalle"/>
+                            <Label text="Llevan días sin venderse: ofrécelos al cliente" styleClass="aviso-ofertar-detalle"/>
                         </VBox>
                         <FontIcon iconLiteral="mdi2c-chevron-right" styleClass="aviso-ofertar-flecha"/>
                     </HBox>

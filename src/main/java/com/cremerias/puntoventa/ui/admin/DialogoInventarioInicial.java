@@ -137,11 +137,38 @@ final class DialogoInventarioInicial {
         };
         dibujar[0].run();
 
+        // Con la ganancia ya puesta, el precio sale solo al escribir el costo; lo que se escriba a mano se respeta.
+        Map<CampoDinero, Long> calculados = new HashMap<>();
+        Runnable sugerir = () -> {
+            ProductoCatalogo p = SelectorProducto.valor(producto);
+            long costoAhora = costo.centavosOCero();
+            if (p == null || camposPrecio.isEmpty()) {
+                return;
+            }
+            Map<String, Long> salen = costoAhora <= 0 ? Map.of() : a.admin().precios().preciosPublicosSugeridos(p, costoAhora,
+                    lugar.getValue().id(), LocalDate.now());
+            camposPrecio.forEach((x, campo) -> {
+                long puesto = campo.centavosOCero();
+                if (puesto > 0 && !Long.valueOf(puesto).equals(calculados.get(campo))) {
+                    return;
+                }
+                Long sale = salen.get(x.id());
+                calculados.put(campo, sale);
+                if (sale == null) {
+                    campo.clear();
+                } else {
+                    campo.setCentavos(sale);
+                }
+            });
+        };
+        costo.textProperty().addListener((o, x, y) -> sugerir.run());
+
         String[] revisado = new String[1];
         Runnable preparar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             precios.getChildren().clear();
             camposPrecio.clear();
+            calculados.clear();
             cantidad.clear();
             costo.clear();
             caduca.setValue(null);
@@ -179,6 +206,7 @@ final class DialogoInventarioInicial {
                         precios.getChildren().add(Formulario.campo("Se vende a · " + x.nombreClaro(), precio));
                     }
                 }
+                sugerir.run();
             }
         };
         producto.valueProperty().addListener((o, x, y) -> preparar.run());
@@ -271,11 +299,11 @@ final class DialogoInventarioInicial {
             }));
         });
         HBox excel = new HBox(8, bajar, subir);
-        Label ayudaExcel = Ui.texto("Baja la lista de ese lugar, escribe cuánto hay y lo que costó, y súbela. Lo que dejes "
-                + "sin cantidad no se carga.", "campo-ayuda");
+        Label ayudaExcel = Ui.texto("Baja la lista de ese lugar, escribe cuánto hay y lo que costó, y súbela. El precio puede "
+                + "ir vacío: sale de tu ganancia. Lo que dejes sin cantidad no se carga.", "campo-ayuda");
         ayudaExcel.setWrapText(true);
-        d.setContenido(campoLugar, Formulario.seccionSeparada("¿Son muchos? Con Excel", null, ayudaExcel, excel, deExcel),
-                Formulario.seccionSeparada("Qué hay", null, new VBox(10, producto, capturar), error, lista));
+        d.setContenido(campoLugar, Formulario.seccionSeparada("Qué hay", null, new VBox(10, producto, capturar), error),
+                Formulario.seccionSeparada("¿Son muchos? Con Excel", null, ayudaExcel, excel, deExcel), lista);
         Runnable guardar = () -> {
             if (SelectorProducto.pendiente(producto) || lugar.getValue() == null) {
                 if (peso.pregunta(SelectorProducto.valor(producto), cantidad.textProperty(), otraVez[0])) {
@@ -335,11 +363,9 @@ final class DialogoInventarioInicial {
                         : "No hay nada nuevo que cargar en ese archivo.")
                         + (r.yaEstaban() == 0 ? "" : " " + Texto.plural(r.yaEstaban(), "ya estaba cargado", "ya estaban cargados")
                         + " y no se toca" + (r.yaEstaban() == 1 ? "." : "n.")), n > 0 ? "exito" : "info"));
-        for (String raro : r.raros().subList(0, Math.min(8, r.raros().size()))) {
-            nodos.add(Formulario.nota("mdi2a-alert-outline", "Revisa " + raro + ".", "aviso"));
-        }
-        if (r.raros().size() > 8) {
-            nodos.add(Ui.texto("y " + (r.raros().size() - 8) + " más por revisar.", "campo-ayuda"));
+        if (!r.raros().isEmpty()) {
+            nodos.add(DialogoSubirProductos.conBarra("Revisa antes de guardar: " + Texto.plural(r.raros().size(), "producto",
+                    "productos"), r.raros()));
         }
         if (!r.problemas().isEmpty()) {
             nodos.add(DialogoSubirProductos.problemas(r.problemas(), "por corregir. Esos no se cargan."));

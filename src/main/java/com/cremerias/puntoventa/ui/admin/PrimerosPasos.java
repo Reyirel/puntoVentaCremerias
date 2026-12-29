@@ -72,7 +72,12 @@ final class PrimerosPasos {
                     boton.getStyleClass().add("accent"); // el que toca hacer ahora
                     primero = false;
                 }
-                HBox fila = Pasos.paso(i + 1, p.hecho(), p.titulo(), p.ayuda(), boton);
+                boolean sigue = boton.getStyleClass().contains("accent");
+                HBox fila = p.otro() == null ? Pasos.paso(i + 1, p.hecho(), p.titulo(), p.ayuda(), boton)
+                        : Pasos.paso(i + 1, p.hecho(), p.titulo(), p.ayuda(), p.otro(), boton);
+                if (!p.hecho() && !sigue) {
+                    fila.getChildren().getFirst().getStyleClass().add("paso-espera"); // solo resalta el que sigue
+                }
                 lista.getChildren().add(fila);
             }
             nodo.getChildren().setAll(Ui.panel(titulo,
@@ -82,7 +87,11 @@ final class PrimerosPasos {
         nodo.setVisible(true);
     }
 
-    private record Paso(boolean hecho, String titulo, String ayuda, String boton, Runnable accion) {
+    private record Paso(boolean hecho, String titulo, String ayuda, String boton, Runnable accion,
+                        Button otro) {
+        private Paso(boolean hecho, String titulo, String ayuda, String boton, Runnable accion) {
+            this(hecho, titulo, ayuda, boton, accion, null);
+        }
     }
 
     private List<Paso> pasos(PuestaEnMarchaService.Estado e) {
@@ -90,24 +99,25 @@ final class PrimerosPasos {
         List<Paso> p = new ArrayList<>();
         p.add(new Paso(hay, "Crea tus sucursales", "Su nombre y un código corto que las distinga.",
                 "Nueva sucursal", () -> a.irA().accept("sucursales#nueva")));
-        p.add(new Paso(hay && e.sinPersonal().isEmpty(), "Da de alta a quien trabaja en cada una",
-                falta(e.sinPersonal(), "Con su puesto (cajero o supervisor), su sucursal y su contraseña."),
+        p.add(new Paso(hay && e.sinPersonal().isEmpty(), "Da de alta a quien supervisa cada una",
+                falta(e.sinPersonal(), "Hace falta al menos uno por tienda: recibe la mercancía y autoriza en la caja. Los cajeros van igual."),
                 "Nuevo usuario", () -> a.irA().accept(e.sinPersonal().isEmpty() ? "usuarios#nuevo"
                 : "usuarios#nuevo:" + e.sinPersonal().getFirst().id())));
         p.add(new Paso(e.productos(), "Da de alta tus productos",
-                "Nombre, categoría, si es por pieza o por kilo, y su código de barras. Una sola vez para todas las sucursales.",
-                "Nuevo producto", () -> a.irA().accept("productos#nuevo")));
+                "Uno por uno, o muchos juntos con «Subir desde Excel». Una sola vez para todas las sucursales.",
+                "Ir a Productos", () -> a.irA().accept("productos")));
         // Qué vende cada sucursal no es un paso aparte: lo que se le surte queda como suyo. Sus mínimos y
         // máximos (para que pida sola) se ponen después, en «Productos por sucursal».
-        p.add(new Paso(e.compra(), "Registra tu primera compra",
-                "Así entra la mercancía al almacén, con lo que te costó.",
-                "Nueva compra", () -> DialogoCompra.abrir(a, alCambiar)));
         p.add(new Paso(e.precios(), "Pon cuánto le ganas",
                 "Un porcentaje, una sola vez: con él se calcula solo el precio de venta de cada producto.",
                 "Poner ganancia", () -> DialogoMargen.mostrar(a, alCambiar)));
+        p.add(new Paso(e.compra(), "Mete tu mercancía",
+                "Lo que ya tienes en el almacén o en tus tiendas, o lo que vas comprando, con lo que te costó.",
+                "Nueva compra", () -> DialogoCompra.abrir(a, alCambiar),
+                Pasos.boton("Lo que ya tenía", () -> DialogoInventarioInicial.mostrar(a, alCambiar))));
         p.add(new Paso(hay && e.sinSurtir().isEmpty(), "Surte a cada sucursal",
-                falta(e.sinSurtir(), "Al surtirle, la mercancía sale del almacén y su caja ya la puede vender. Lo que le "
-                        + "surtes queda como lo que vende esa sucursal."),
+                falta(e.sinSurtir(), "Mándale mercancía del almacén. Cuando quien supervisa la reciba en «Recepción», ya se "
+                        + "puede vender."),
                 "Surtir", () -> surtir(primera(e.sinSurtir()))));
         return p;
     }

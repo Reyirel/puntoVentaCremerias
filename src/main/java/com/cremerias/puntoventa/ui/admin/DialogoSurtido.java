@@ -192,8 +192,18 @@ final class DialogoSurtido {
                         .map(p -> (una ? "" : p.nombre() + " ") + Dinero.formatear(nuevos.get(p.id())))
                         .collect(Collectors.joining(" · "));
             }
-            return avisarSubida() && subida.nuevos().isEmpty() ? "Subió el costo de " + Dinero.formatear(subida.costoAntes())
+            return avisarSubida() && subida.nuevos().isEmpty() && ganaMenosDeLaMitad() ? "Subió el costo de " + Dinero.formatear(subida.costoAntes())
                     + " a " + Dinero.formatear(costeo.costoUnitarioCentavos()) + ": revisa el precio" : "";
+        }
+
+        /** Unos centavos de más no se avisan: si todos los renglones avisan, nadie los lee. */
+        private boolean ganaMenosDeLaMitad() {
+            return producto.presentaciones().stream().filter(Presentacion::activo).anyMatch(p -> {
+                long precio = precios.getOrDefault(p.id(), 0L);
+                double antes = precio - subida.costoAntes() * p.factor().doubleValue();
+                double ahora = precio - costeo.costoUnitarioCentavos() * p.factor().doubleValue();
+                return precio > 0 && ahora * 2 < antes;
+            });
         }
 
         /** Todos sus precios salieron del margen: nadie los ha escrito ni los tenía la sucursal. */
@@ -1115,11 +1125,6 @@ final class DialogoSurtido {
         HBox.setHgrow(izquierda, Priority.ALWAYS);
         izquierda.setMinWidth(0);
         List<javafx.scene.Node> contenido = new ArrayList<>();
-        if (aprobando) {
-            contenido.add(Formulario.nota("mdi2i-information-outline", "Puedes cambiar lo que se envía. Si quitas un "
-                    + "producto, su pedido sigue pendiente. Con «Verificar la carga con escáner» compruebas que lo que sube "
-                    + "al camión es lo pedido.", null));
-        }
         contenido.add(Dialogo.conResumen(izquierda, resumen, 1200));
         d.setContenido(contenido.toArray(javafx.scene.Node[]::new));
 

@@ -389,7 +389,11 @@ public class UsuariosPagina extends Pagina {
                 case CAJERO -> "Vende y cobra en la caja de su sucursal.";
             });
         });
-        puesto.setValor(nuevo ? Rol.CAJERO : u.rol());
+        // A una tienda sin supervisor le falta uno antes que un cajero: es quien recibe y autoriza.
+        String tiendaDelAlta = lugares.size() == 1 ? lugares.getFirst().id() : sucursalId;
+        boolean faltaSupervisor = nuevo && tiendaDelAlta != null && a.admin().usuarios().listar().stream()
+                .map(x -> x.usuario()).noneMatch(x -> x.activo() && x.rol() == Rol.SUPERVISOR && tiendaDelAlta.equals(x.sucursalId()));
+        puesto.setValor(!nuevo ? u.rol() : faltaSupervisor ? Rol.SUPERVISOR : Rol.CAJERO);
         if (lugares.size() == 1) {
             sucursal.setValor(lugares.getFirst());
         } else {

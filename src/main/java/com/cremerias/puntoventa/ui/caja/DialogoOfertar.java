@@ -26,7 +26,7 @@ final class DialogoOfertar {
     }
 
     static void mostrar(Dialogos dialogos, List<SinVenta> productos, Runnable alCerrar) {
-        Dialogo d = new Dialogo("Productos para poner en oferta", productos.size() == 1
+        Dialogo d = new Dialogo("Ofrece estos productos", productos.size() == 1
                 ? "1 producto lleva tiempo sin venderse en esta sucursal"
                 : productos.size() + " productos llevan tiempo sin venderse en esta sucursal",
                 "mdi2t-tag-outline", Dialogo.Tono.ADVERTENCIA);
@@ -48,7 +48,7 @@ final class DialogoOfertar {
                 Label nombre = new Label(s.producto());
                 nombre.getStyleClass().add("texto-negrita");
                 Label detalle = new Label("Hay " + Cantidades.formatear(s.unidad(), s.existencia())
-                        + " · plazo " + s.plazo() + (s.ultimaVenta() == null ? " · nunca vendido aquí" : ""));
+                        + (s.ultimaVenta() == null ? " · nunca vendido aquí" : ""));
                 detalle.getStyleClass().add("texto-secundario");
                 VBox textos = new VBox(2, nombre, detalle);
                 textos.setMinWidth(0);

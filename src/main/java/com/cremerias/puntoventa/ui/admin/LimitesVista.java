@@ -149,7 +149,7 @@ final class LimitesVista {
     private Sucursal sucursalCargada;
     private boolean revirtiendo;
 
-    /** @param alAsignar abre «Poner mínimos y máximos» para la sucursal que se está viendo */
+    /** @param alAsignar abre «Agregar productos a una tienda» para la sucursal que se está viendo */
     LimitesVista(AdminContexto a, Consumer<Sucursal> alAsignar) {
         this.a = a;
         this.peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
@@ -219,7 +219,7 @@ final class LimitesVista {
         tabla.marcar("modificada", Editable::modificado);
         tabla.setVacio(new EstadoVacio("mdi2t-tune-vertical", "Esta sucursal aún no tiene productos.",
                 "Elige cuáles va a vender; ahí mismo les pones su mínimo y su máximo.")
-                .accion("Poner mínimos y máximos", "mdi2p-plus", () -> alAsignar.accept(sucursal.getValue())));
+                .accion("Agregar productos a una tienda", "mdi2p-plus", () -> alAsignar.accept(sucursal.getValue())));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con estos filtros.", barra::limpiar));
 
         barraCambios = new BarraCambios(this::confirmarDescartar, this::guardar);
@@ -447,7 +447,7 @@ final class LimitesVista {
                 long faltan = lista.stream().filter(f -> !suyos.contains(f.producto().id())).count();
                 if (faltan > 0) {
                     a.avisos().conAccion(de.nombre() + " vende " + Texto.plural(faltan, "producto", "productos") + " que "
-                            + destino.nombre() + " todavía no tiene.", "Poner mínimos y máximos", () -> alAsignar.accept(destino));
+                            + destino.nombre() + " todavía no tiene.", "Agregar productos a una tienda", () -> alAsignar.accept(destino));
                 }
             }, e -> a.avisos().error(AdminContexto.mensaje(e)));
         };

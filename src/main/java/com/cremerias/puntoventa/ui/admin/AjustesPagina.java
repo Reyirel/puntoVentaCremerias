@@ -515,6 +515,15 @@ public class AjustesPagina extends Pagina {
                     && (equivalencia.getText().isBlank() || equivalencia.getText().equals(gramajePuesto[0]))) {
                 gramajePuesto[0] = dd.gramajeGramos().setScale(0, RoundingMode.HALF_UP).toPlainString();
                 equivalencia.setText(gramajePuesto[0]);
+                campoEquivalencia.setError(null);
+            } else if (dd != null && o != null && o.unidad() == Unidad.KG && dd.unidad() == Unidad.KG
+                    && equivalencia.getText().isBlank()) {
+                gramajePuesto[0] = "1000"; // un kilo lleva un kilo
+                equivalencia.setText(gramajePuesto[0]);
+                campoEquivalencia.setError(null);
+            } else if (dd != null && o != null && o.unidad() == Unidad.KG && dd.unidad() == Unidad.KG
+                    && "1000".equals(gramajePuesto[0])) {
+                // sigue siendo de kilo a kilo
             } else if (dd != null && gramajePuesto[0] != null && equivalencia.getText().equals(gramajePuesto[0])) {
                 // Era el peso del producto anterior: con otro ya no sirve.
                 gramajePuesto[0] = null;
@@ -635,23 +644,14 @@ public class AjustesPagina extends Pagina {
      */
     private HBox avisoPorContar(ReconciliacionService.Negativo n) {
         HBox aviso = Formulario.nota("mdi2a-alert-outline", n.soloLotes()
-                ? n.producto() + " en " + n.sucursal() + ": dos cajas sin internet vendieron de la misma entrega. La "
-                        + "cantidad está bien, solo falta acomodarla."
+                ? n.producto() + " en " + n.sucursal() + ": se vendió más de lo que había sin caducar. Cuenta cuánto hay."
                 : n.producto() + " en " + n.sucursal() + ": se vendieron "
                         + com.cremerias.puntoventa.util.Cantidades.formatear(n.unidad(), n.existencia().negate())
                         + " más de lo registrado. Cuenta cuánto hay.", "aviso");
         aviso.setAlignment(Pos.CENTER_LEFT);
-        javafx.scene.control.Button boton = Ui.boton(n.soloLotes() ? "Acomodar" : "Contar",
-                n.soloLotes() ? "mdi2c-check" : "mdi2c-clipboard-edit-outline");
+        javafx.scene.control.Button boton = Ui.boton("Contar", "mdi2c-clipboard-edit-outline");
         boton.setMinWidth(Region.USE_PREF_SIZE);
-        boton.setOnAction(e -> {
-            if (n.soloLotes()) {
-                a.enFondo("Listo, quedó acomodado", () -> a.ctx().reconciliacion().reacomodarLotes(n.sucursalId(),
-                        n.productoId(), a.usuario()), this::cargar);
-            } else {
-                contar(n);
-            }
-        });
+        boton.setOnAction(e -> contar(n));
         Region hueco = new Region();
         HBox.setHgrow(hueco, Priority.ALWAYS);
         aviso.getChildren().addAll(hueco, boton);
@@ -692,10 +692,17 @@ public class AjustesPagina extends Pagina {
             }
             a.guardar(d, "Listo: " + n.producto() + " quedó como lo contaste", () -> {
                 BigDecimal registrada = a.admin().almacen().existencia(producto.id(), lugar.id());
-                String folio = a.ctx().ajustes().registrar(ajusteId, lugar, producto, AjusteService.Motivo.CORRECCION,
-                        hay.get().subtract(registrada), null, null, "Conteo: se había vendido de más sin conexión",
-                        a.usuario());
-                a.ctx().reconciliacion().reacomodarLotes(lugar.id(), producto.id(), a.usuario());
+                BigDecimal diferencia = hay.get().subtract(registrada);
+                String folio = null;
+                // Lo que falta sale de lotes que sí tienen: si el total alcanza, primero se acomodan.
+                if (registrada.signum() >= 0) {
+                    folio = a.ctx().reconciliacion().reacomodarLotes(lugar.id(), producto.id(), a.usuario());
+                }
+                if (diferencia.signum() != 0) {
+                    folio = a.ctx().ajustes().registrar(ajusteId, lugar, producto, AjusteService.Motivo.CORRECCION,
+                            diferencia, null, null, "Conteo: se había vendido de más sin conexión", a.usuario());
+                    a.ctx().reconciliacion().reacomodarLotes(lugar.id(), producto.id(), a.usuario());
+                }
                 return folio;
             }, this::cargar);
         };
@@ -738,7 +745,7 @@ public class AjustesPagina extends Pagina {
                 a.admin().productos().conMercanciaOActivos(),
                 a.ctx().ajustes().listar(sucursalId, d, h, a.usuario()),
                 a.ctx().transformaciones().listar(sucursalId, d, h, a.usuario()),
-                a.ctx().reconciliacion().negativos(a.usuario())), datos -> {
+                a.ctx().reconciliacion().porContar(a.usuario())), datos -> {
             ubicaciones = datos.ubicaciones();
             productos = datos.productos();
             List<Sucursal> opciones = new ArrayList<>();

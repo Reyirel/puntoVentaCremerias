@@ -415,7 +415,7 @@ public class AlmacenPagina extends Pagina {
         d.setContenido(Formulario.campo("Lugar", ubicacion), tablaPanel,
                 Ui.texto("Las que ya se acabaron salen en gris.",
                         "campo-ayuda"));
-        d.agregarBoton("Cerrar", null, d::cerrar, "accent");
+        d.agregarBoton("Cerrar", null, d::cerrar);
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(d::cerrar);
         a.dialogos().mostrar(d);

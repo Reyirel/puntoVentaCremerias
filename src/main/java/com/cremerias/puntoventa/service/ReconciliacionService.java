@@ -26,15 +26,16 @@ import java.util.List;
  * se avisa al administrador para que cuente y ajuste.
  *
  * <p>Si el total del producto alcanza pero un lote quedó negativo (dos cajas tomaron el mismo lote), se
- * puede <b>reacomodar</b>: el faltante del lote pasa al lote más antiguo que sí tiene, sin cambiar la
- * existencia total del producto.
+ * <b>reacomoda solo</b>: el faltante del lote pasa al lote más antiguo que sí tiene, sin cambiar la
+ * existencia total del producto. Lo que viene en camino no cuenta: nadie pudo venderlo. Y si solo alcanza con
+ * mercancía caducada, tampoco se acomoda solo: hay que contar.
  */
 public class ReconciliacionService {
 
     public record Negativo(String sucursalId, String sucursal, String productoId, String producto, Unidad unidad,
                            BigDecimal existencia, int lotesNegativos) {
 
-        /** El producto alcanza en total; solo hay lotes en negativo (se puede reacomodar). */
+        /** El producto alcanza en total; solo hay lotes en negativo. */
         public boolean soloLotes() {
             return existencia.signum() >= 0;
         }
@@ -51,22 +52,35 @@ public class ReconciliacionService {
         this.dispositivoId = dispositivoId;
     }
 
-    /** Productos con existencia negativa o con algún lote negativo, por ubicación. */
+    /**
+     * Lo que de verdad hay que contar. Antes acomoda lo que se puede acomodar solo, para no pedirle a nadie un
+     * paso que el sistema ya sabe hacer.
+     */
+    public List<Negativo> porContar(Usuario quien) {
+        List<Negativo> todos = negativos(quien);
+        boolean cambio = false;
+        for (Negativo n : todos) {
+            cambio |= n.soloLotes() && reacomodar(n.sucursalId(), n.productoId(), quien, false) != null;
+        }
+        return cambio ? negativos(quien) : todos;
+    }
+
+    /** Productos con existencia negativa o con algún lote negativo, por ubicación. No cuenta lo que viene en camino. */
     public List<Negativo> negativos(Usuario quien) {
         Permisos.exigirAdministrador(quien, "revisar existencias negativas");
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT l.sucursal_id, s.nombre, l.producto_id, p.nombre, p.unidad,
-                           (SELECT COALESCE(ROUND(SUM(m.cantidad), 3), 0) FROM movimientos_inventario m
-                            WHERE m.producto_id = l.producto_id AND m.sucursal_id = l.sucursal_id) AS existencia,
+                           ROUND(SUM(COALESCE(e.existencia, 0)), 3) AS existencia,
                            SUM(CASE WHEN COALESCE(e.existencia, 0) < 0 THEN 1 ELSE 0 END) AS negativos
                     FROM lotes l
                     JOIN sucursales s ON s.id = l.sucursal_id
                     JOIN productos p ON p.id = l.producto_id
                     LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
+                    WHERE NOT %s
                     GROUP BY l.sucursal_id, l.producto_id
                     HAVING existencia < 0 OR negativos > 0
-                    ORDER BY s.nombre, p.nombre""");
+                    ORDER BY s.nombre, p.nombre""".formatted(LoteRepository.EN_CAMINO));
                  ResultSet rs = ps.executeQuery()) {
                 List<Negativo> lista = new ArrayList<>();
                 while (rs.next()) {
@@ -84,18 +98,30 @@ public class ReconciliacionService {
      * ajuste que suman cero). Devuelve el folio, o {@code null} si no había nada que reacomodar.
      */
     public String reacomodarLotes(String sucursalId, String productoId, Usuario quien) {
+        return reacomodar(sucursalId, productoId, quien, true);
+    }
+
+    /** @param conCaducado si no alcanza con lo vigente, también toma de lo caducado (ya se contó); si no, no hace nada. */
+    private String reacomodar(String sucursalId, String productoId, Usuario quien, boolean conCaducado) {
         Permisos.exigirAdministrador(quien, "reacomodar lotes");
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
-            List<LoteRepository.Lote> suyos = lotes.deProducto(c, productoId, sucursalId);
+            List<LoteRepository.Lote> suyos = lotes.enPiso(c, productoId, sucursalId);
             BigDecimal faltante = suyos.stream().map(LoteRepository.Lote::existencia).filter(e -> e.signum() < 0)
                     .reduce(BigDecimal.ZERO, BigDecimal::add).negate();
             if (faltante.signum() <= 0) {
                 return null;
             }
-            BigDecimal disponible = suyos.stream().map(LoteRepository.Lote::existencia).filter(e -> e.signum() > 0)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (disponible.compareTo(faltante) < 0) {
+            // Primero lo vigente: lo caducado no se vende en la caja.
+            List<LoteRepository.Lote> dan = new ArrayList<>(lotes.paraVender(c, productoId, sucursalId).stream()
+                    .filter(l -> l.existencia().signum() > 0).toList());
+            if (LoteRepository.sumar(dan).compareTo(faltante) < 0 && !conCaducado) {
+                return null;
+            }
+            java.util.Set<String> vigentes = dan.stream().map(LoteRepository.Lote::id)
+                    .collect(java.util.stream.Collectors.toSet());
+            suyos.stream().filter(l -> l.existencia().signum() > 0 && !vigentes.contains(l.id())).forEach(dan::add);
+            if (LoteRepository.sumar(dan).compareTo(faltante) < 0) {
                 throw new IllegalStateException("Se vendió más de lo que había. Cuenta el producto y registra el ajuste.");
             }
             String referencia = Ids.nuevo();
@@ -106,12 +132,9 @@ public class ReconciliacionService {
                 }
             }
             BigDecimal restante = faltante;
-            for (LoteRepository.Lote lote : suyos) {
+            for (LoteRepository.Lote lote : dan) {
                 if (restante.signum() <= 0) {
                     break;
-                }
-                if (lote.existencia().signum() <= 0) {
-                    continue;
                 }
                 BigDecimal toma = lote.existencia().min(restante);
                 inventario.registrar(c, productoId, sucursalId, lote.id(), "AJUSTE", toma.negate(), referencia, quien.id(),

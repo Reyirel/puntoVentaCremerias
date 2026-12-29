@@ -318,8 +318,9 @@ final class DialogoCobro {
         try {
             long cambio = VentaService.calcularCambio(total, pagos);
             valido = true;
-            etiquetaResultado.setText(cambio > 0 ? "Cambio a entregar" : "Pago completo");
-            montoResultado.setText(Dinero.formatear(cambio));
+            etiquetaResultado.setText(cambio > 0 ? "Cambio a entregar"
+                    : forma == Forma.EFECTIVO ? "Pago exacto, sin cambio" : "Pago completo");
+            montoResultado.setText(cambio > 0 ? Dinero.formatear(cambio) : "");
         } catch (IllegalArgumentException e) {
             valido = false;
             if (pagado < total) {
@@ -355,6 +356,11 @@ final class DialogoCobro {
         actualizar();
         if (botonCobrar.isDisabled()) {
             atlantafx.base.util.Animations.shakeX(resultado, 6).playFromStart();
+            if (forma == Forma.EFECTIVO) {
+                // Lo que sigue es escribirlo de nuevo: queda marcado para no pegarlo a lo que ya estaba.
+                recibido.requestFocus();
+                recibido.selectAll();
+            }
             return;
         }
         List<Pago> pagos = pagos();

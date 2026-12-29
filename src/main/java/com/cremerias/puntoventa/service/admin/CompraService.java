@@ -587,6 +587,23 @@ public class CompraService {
         });
     }
 
+    /** Lo que costó lo último que entró al almacén sin compra («Lo que ya tenía»), en la presentación que se compra. */
+    public Optional<Long> costoEnAlmacen(String productoId, BigDecimal factor) {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT costo_unitario_centavos FROM lotes
+                    WHERE producto_id = ? AND sucursal_id = ? AND costo_unitario_centavos > 0
+                    ORDER BY fecha_ingreso DESC, rowid DESC LIMIT 1""")) {
+                ps.setString(1, productoId);
+                ps.setString(2, almacenId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? Optional.of(factor.multiply(BigDecimal.valueOf(rs.getLong(1)))
+                            .setScale(0, java.math.RoundingMode.HALF_UP).longValue()) : Optional.<Long>empty();
+                }
+            }
+        });
+    }
+
     /** Lo que se le compró la última vez a un proveedor: cada producto en la presentación en que vino. */
     public record Comprado(String productoId, String presentacionId) {
     }

@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
  */
 public final class LecturaCodigo {
 
-    private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*\\*\\s*(.*)$");
+    /** También «12(código»: un lector con teclado en español escribe «(» donde el código dice «*». */
+    private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*[*(]\\s*(.*)$");
 
     /**
      * @param cantidadBase cuánto se suma en la unidad base del producto; nulo si hay que pesar

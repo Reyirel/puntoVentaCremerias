@@ -227,7 +227,7 @@ class AdministracionTest {
                 null, administrador, null);
         // Mientras va en camino no se vende, y se dice por qué.
         assertEquals(0, new BigDecimal("25").compareTo(articulo("queso oaxaca").existencia()));
-        assertTrue(catalogo.porQueNoSeVende(queso.id()).contains("Recepción"));
+        assertTrue(catalogo.porQueNoSeVende(queso.id()).contains("surtido"));
         recibirTodo();
         assertEquals(0, new BigDecimal("35").compareTo(articulo("queso oaxaca").existencia()));
         assertEquals("", catalogo.porQueNoSeVende(queso.id()));
@@ -497,7 +497,7 @@ class AdministracionTest {
         auth.cerrarSesion(sesion, "CIERRE_USUARIO");
         var otro = assertInstanceOf(ResultadoLogin.Rechazado.class,
                 auth.iniciarSesion("cajero", "cajero123".toCharArray(), ModoConexion.OFFLINE));
-        assertTrue(otro.mensaje().contains("salió antes de su hora de descanso"));
+        assertTrue(otro.mensaje().contains("Saliste antes de tu descanso"));
 
         // Ni el supervisor de la misma sucursal: solo el administrador.
         Usuario supervisor = entrar("supervisor", "super123").usuario();

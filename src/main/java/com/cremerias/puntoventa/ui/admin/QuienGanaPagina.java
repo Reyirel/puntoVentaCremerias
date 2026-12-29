@@ -86,7 +86,7 @@ public class QuienGanaPagina extends Pagina {
     }
 
     private void pintar(List<Reparto> lista) {
-        tabla.setDatos(lista);
+        tabla.setDatos(lista.stream().sorted(java.util.Comparator.comparingLong(Reparto::ganancia).reversed()).toList());
         barra.exportar(tabla, "Quién gana");
         long recibido = lista.stream().mapToLong(Reparto::recibido).sum();
         juntos.setValor(Dinero.formatear(lista.stream().mapToLong(Reparto::ganancia).sum()))

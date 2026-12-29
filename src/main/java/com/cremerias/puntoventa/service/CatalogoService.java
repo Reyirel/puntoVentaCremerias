@@ -37,6 +37,9 @@ public class CatalogoService {
     public record Escaneo(Producto producto, BigDecimal cantidad) {
     }
 
+    /** Cuántos artículos se ordenan por lo vendido; los demás van por nombre. */
+    private static final int PARA_ORDENAR = 300;
+
     private record Indexado(Producto producto, String nombreNormalizado) {
     }
 
@@ -50,6 +53,8 @@ public class CatalogoService {
     private volatile Map<String, Producto> porClave = Map.of();
     private volatile Map<String, Producto> porCodigoInventario = Map.of();
     private volatile Map<String, Producto> porId = Map.of();
+    /** Qué tan vendido es cada artículo aquí (0 = el que más): desempata la búsqueda. */
+    private volatile Map<String, Integer> lugarEnVentas = Map.of();
     private volatile java.util.Set<String> suspendidos = java.util.Set.of();
     private volatile Map<String, LoteRepository.Detenido> detenidos = Map.of();
 
@@ -65,6 +70,7 @@ public class CatalogoService {
     /** Cambia a la sucursal de quien entra a la caja y carga su catálogo. */
     public void cargarSucursal(String sucursalId) {
         this.sucursalId = sucursalId;
+        lugarEnVentas = Map.of();
         recargar();
     }
 
@@ -77,7 +83,7 @@ public class CatalogoService {
         if (d == null) {
             return "";
         }
-        return d.enCamino() ? " Hay un surtido por recibir: confírmalo en «Recepción» y ya se puede vender."
+        return d.enCamino() ? " Ya viene en un surtido: pídele a quien supervisa que lo reciba y se podrá vender."
                 : " Lo que queda ya caducó: no se puede vender.";
     }
 
@@ -242,7 +248,7 @@ public class CatalogoService {
                     LIMIT ?""")) {
                 ps.setString(1, id);
                 ps.setString(2, desde);
-                ps.setInt(3, limite * 2);
+                ps.setInt(3, Math.max(PARA_ORDENAR, limite * 2));
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         lista.add(rs.getString(1));
@@ -251,6 +257,9 @@ public class CatalogoService {
             }
             return lista;
         });
+        Map<String, Integer> lugares = new HashMap<>();
+        ids.forEach(i -> lugares.put(i, lugares.size()));
+        lugarEnVentas = Map.copyOf(lugares);
         // Cada artículo de la caja es una presentación. Solo lo que hoy está en el catálogo de la sucursal.
         return ids.stream().map(porId::get).filter(p -> p != null && !suspendidos.contains(p.productoId())).limit(limite).toList();
     }
@@ -324,12 +333,16 @@ public class CatalogoService {
             return List.of();
         }
         String consulta = busqueda.frase();
+        // «250» busca el de 250 g, no el de 1250: un número cuenta si así empieza, no si lo trae en medio.
+        boolean soloNumeros = consulta.chars().allMatch(Character::isDigit);
+        java.util.regex.Pattern numero = java.util.regex.Pattern.compile("(?<!\\d)" + java.util.regex.Pattern.quote(consulta));
         record Resultado(Producto producto, int puntaje) {
         }
         List<Resultado> resultados = new ArrayList<>();
         for (Indexado item : indice) {
             Producto p = item.producto();
-            int puntaje = puntaje(item.nombreNormalizado(), busqueda);
+            int puntaje = soloNumeros && !numero.matcher(item.nombreNormalizado()).find() ? -1
+                    : puntaje(item.nombreNormalizado(), busqueda);
             if (puntaje < 0 && p.clave() != null && p.clave().toLowerCase(Locale.ROOT).startsWith(consulta)) {
                 puntaje = 0;
             }
@@ -344,8 +357,10 @@ public class CatalogoService {
                 resultados.add(new Resultado(p, puntaje));
             }
         }
+        Map<String, Integer> vendidos = lugarEnVentas;
         return resultados.stream()
                 .sorted(Comparator.comparingInt(Resultado::puntaje)
+                        .thenComparingInt(r -> vendidos.getOrDefault(r.producto().id(), Integer.MAX_VALUE))
                         .thenComparing(r -> r.producto().nombre(), String.CASE_INSENSITIVE_ORDER))
                 .limit(limite)
                 .map(Resultado::producto)

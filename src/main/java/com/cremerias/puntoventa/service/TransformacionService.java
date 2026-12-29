@@ -92,7 +92,7 @@ public class TransformacionService {
             throw new IllegalArgumentException("Las cantidades deben ser mayores a cero.");
         }
         if (equivalencia == null || equivalencia.signum() <= 0) {
-            throw new IllegalArgumentException("Indica cuánto del origen lleva cada unidad del destino.");
+            throw new IllegalArgumentException("Escribe cuánto lleva cada paquete.");
         }
         BigDecimal consumido = origen.unidad().normalizar(cantidadOrigen);
         BigDecimal producido = destino.unidad().normalizar(cantidadDestino);

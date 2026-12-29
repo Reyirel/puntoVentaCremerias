@@ -296,11 +296,11 @@ final class DialogoCompra {
         };
         redibujar[0] = () -> {
             grid.getChildren().clear();
-            String[] titulos = {"Producto", "Pagado", "Regalado", "Costo unitario", "Importe", ""};
+            String[] titulos = {"Producto", "Compraste", "De regalo", "Costó cada uno", "Importe", ""};
             for (int i = 0; i < titulos.length; i++) {
                 Label t = new Label(titulos[i]);
                 t.getStyleClass().add("grid-surtido-encabezado");
-                if ("Regalado".equals(titulos[i])) {
+                if ("De regalo".equals(titulos[i])) {
                     t.setTooltip(new Tooltip("Lo que el proveedor te regaló. Déjalo vacío si no hubo regalo."));
                 }
                 grid.add(t, i, 0);
@@ -350,10 +350,11 @@ final class DialogoCompra {
             l.bonificada.setAccessibleText("Cantidad bonificada de " + p.nombre());
             l.costo.setPromptText("0.00");
             l.costo.setPrefColumnCount(7);
-            l.costo.setAccessibleText("Costo unitario de " + p.nombre());
+            l.costo.setAccessibleText("Lo que costó cada uno de " + p.nombre());
             l.costo.textProperty().addListener((o, x, y) -> recalcular[0].run());
             // Propuesta: el costo de la última compra de este producto en esta presentación (casi siempre se repite).
-            a.admin().compras().ultimoCosto(p.id(), pr == null ? null : pr.id()).ifPresent(costo -> {
+            a.admin().compras().ultimoCosto(p.id(), pr == null ? null : pr.id())
+                    .or(() -> a.admin().compras().costoEnAlmacen(p.id(), pr == null ? BigDecimal.ONE : pr.factor())).ifPresent(costo -> {
                 l.ultimoCosto = costo;
                 l.costo.setCentavos(costo);
                 l.costo.setTooltip(new Tooltip("Propuesto: el costo de la última compra. Cámbialo si subió o bajó."));

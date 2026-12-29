@@ -22,7 +22,8 @@ import org.kordamp.ikonli.javafx.FontIcon;
 final class DialogoMovimientoCaja {
 
     interface Resultado {
-        void aceptar(TipoMovimiento tipo, long monto, String concepto);
+        /** @param cerrar se llama cuando ya quedó anotado: si no se autoriza, lo escrito sigue ahí */
+        void aceptar(TipoMovimiento tipo, long monto, String concepto, Runnable cerrar);
     }
 
     /** Cien mil pesos: más que eso es un código escaneado por error, y descuadraba el corte. */
@@ -40,8 +41,8 @@ final class DialogoMovimientoCaja {
                 Dialogo.Tono.ACENTO);
 
         ToggleGroup tipo = new ToggleGroup();
-        ToggleButton entrada = new ToggleButton("Entrada", new FontIcon("mdi2t-tray-arrow-down"));
-        ToggleButton retiro = new ToggleButton("Retiro", new FontIcon("mdi2t-tray-arrow-up"));
+        ToggleButton entrada = new ToggleButton("Meter", new FontIcon("mdi2t-tray-arrow-down"));
+        ToggleButton retiro = new ToggleButton("Sacar", new FontIcon("mdi2t-tray-arrow-up"));
         entrada.getStyleClass().addAll("left-pill", "tipo-movimiento");
         retiro.getStyleClass().addAll("right-pill", "tipo-movimiento");
         entrada.setToggleGroup(tipo);
@@ -105,7 +106,7 @@ final class DialogoMovimientoCaja {
                 concepto.getEditor().textProperty())));
         alAlmacen.managedProperty().bind(alAlmacen.visibleProperty());
 
-        Label nota = new Label("Los retiros requieren autorización de un supervisor.");
+        Label nota = new Label("Para sacar dinero, un supervisor pone su usuario y contraseña.");
         nota.getStyleClass().add("texto-ayuda");
         nota.visibleProperty().bind(retiro.selectedProperty().and(new javafx.beans.property.SimpleBooleanProperty(pideAutorizacion)));
         nota.managedProperty().bind(nota.visibleProperty());
@@ -154,8 +155,7 @@ final class DialogoMovimientoCaja {
                 }
                 texto = datos.concepto();
             }
-            d.cerrar();
-            alAceptar.aceptar(retiro.isSelected() ? TipoMovimiento.RETIRO : TipoMovimiento.ENTRADA, valor, texto.strip());
+            alAceptar.aceptar(retiro.isSelected() ? TipoMovimiento.RETIRO : TipoMovimiento.ENTRADA, valor, texto.strip(), d::cerrar);
         };
         d.agregarBoton("Cancelar", null, d::cerrar, "flat");
         d.agregarBoton("Registrar", "mdi2c-check", aceptar, "accent");

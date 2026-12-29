@@ -1417,17 +1417,17 @@
 }
 
 /* Fila marcada por la página (modificada, alerta) */
-.tabla-datos .table-row-cell:modificada {
+.tabla-datos .table-row-cell:modificada, .tabla-datos .table-row-cell:filled:odd:modificada {
     -fx-background-color: -borde-sutil, -aviso, -aviso-suave;
     -fx-background-insets: 0, 0 0 1 0, 0 0 1 3;
 }
 
-.tabla-datos .table-row-cell:modificada:selected {
+.tabla-datos .table-row-cell:modificada:selected, .tabla-datos .table-row-cell:filled:odd:modificada:selected {
     -fx-background-color: -borde-sutil, -aviso, -acento-suave;
 }
 
 /* Venta que se cobró abajo de lo que costó */
-.tabla-datos .table-row-cell:con-perdida {
+.tabla-datos .table-row-cell:con-perdida, .tabla-datos .table-row-cell:filled:odd:con-perdida {
     -fx-background-color: -borde-sutil, -peligro, -peligro-suave;
     -fx-background-insets: 0, 0 0 1 0, 0 0 1 3;
 }
@@ -3166,6 +3166,29 @@
     -fx-font-size: 80px;
 }
 
+/* Sin productos: clara y tranquila; el naranja llega con la primera pieza. */
+.tarjeta-total:vacia {
+    -fx-background-color: -superficie;
+    -fx-border-color: -borde;
+    -fx-border-radius: 12;
+}
+
+.tarjeta-total:vacia .total-etiqueta,
+.tarjeta-total:vacia .total-monto,
+.tarjeta-total:vacia .total-renglones,
+.tarjeta-total:vacia .total-articulos {
+    -fx-text-fill: -texto-secundario;
+}
+
+.tarjeta-total:vacia .total-articulos {
+    -fx-background-color: transparent;
+    -fx-padding: 3 0 3 0;
+}
+
+.tarjeta-total:vacia .total-articulos .ikonli-font-icon {
+    -fx-icon-color: -texto-secundario;
+}
+
 /* Franja angosta (CajaController.ANCHO_CUENTA_COMPACTA): unos 360px para $99,999.99. */
 .tarjeta-total:compacta .total-monto {
     -fx-font-size: 64px;
@@ -3775,6 +3798,15 @@ HBox:con-pendientes .accion-texto {
     -fx-font-family: "Inter SemiBold";
 }
 
+.tipo-movimiento:selected {
+    -fx-background-color: -acento-borde, -acento-suave;
+    -fx-text-fill: -acento-texto;
+}
+
+.tipo-movimiento:selected .ikonli-font-icon {
+    -fx-icon-color: -acento-texto;
+}
+
 /* =====================================================================
    Tutorial de bienvenida (ui/tutorial): ilustraciones hechas con figuras,
    con los colores del tema para que se vean bien en claro y oscuro.
@@ -4253,6 +4285,13 @@ HBox:con-pendientes .accion-texto {
     -fx-background-radius: 10px;
 }
 
+/* Los que todavía no tocan van sin relleno: solo resalta el que sigue. */
+.paso-numero.paso-espera {
+    -fx-background-color: -borde, -superficie;
+    -fx-background-insets: 0, 1.5;
+    -fx-text-fill: -texto-secundario;
+}
+
 /* Primeros pasos de rutas: paso ya hecho */
 .paso-numero.paso-hecho {
     -fx-background-color: -color-success-emphasis;
@@ -4263,41 +4302,21 @@ HBox:con-pendientes .accion-texto {
 }
 
 /* ---------- Inicio del administrador ---------- */
+/* Un renglón tranquilo: el naranja fuerte se queda para lo que toca hacer. */
 .inicio-encabezado {
-    /* El saludo, en el naranja de la marca: lo primero que se ve dice «cremería». */
-    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, -acento, #7A3505);
-    -fx-background-radius: 16;
-    -fx-effect: dropshadow(gaussian, -sombra, 14, 0, 0, 3);
-    -fx-padding: 16 24 16 24;
+    -fx-padding: 0 4 0 4;
 }
 
 .inicio-saludo {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 24px;
-    -fx-text-fill: -texto-inverso;
+    -fx-text-fill: -texto;
 }
 
-.inicio-saludo-sub {
-    -fx-font-size: 13px;
-    -fx-text-fill: rgba(255, 255, 255, 0.92);
-}
-
+.inicio-saludo-sub,
 .inicio-fecha {
-    -fx-background-color: rgba(255, 255, 255, 0.16);
-    -fx-background-radius: 10;
-    -fx-padding: 8 16 8 16;
-    -fx-min-width: 110;
-}
-
-.inicio-fecha-dia {
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 26px;
-    -fx-text-fill: -texto-inverso;
-}
-
-.inicio-fecha-mes {
-    -fx-font-size: 12.5px;
-    -fx-text-fill: rgba(255, 255, 255, 0.92);
+    -fx-font-size: 13px;
+    -fx-text-fill: -texto-secundario;
 }
 
 .inicio-seccion {

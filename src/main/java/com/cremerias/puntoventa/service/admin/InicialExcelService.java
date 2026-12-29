@@ -53,11 +53,14 @@ public class InicialExcelService {
     private final ProductoAdminService productos;
     private final InventarioInicialService inicial;
     private final CaducidadService caducidades;
+    private final PreciosService precios;
 
-    InicialExcelService(ProductoAdminService productos, InventarioInicialService inicial, CaducidadService caducidades) {
+    InicialExcelService(ProductoAdminService productos, InventarioInicialService inicial, CaducidadService caducidades,
+                        PreciosService precios) {
         this.productos = productos;
         this.inicial = inicial;
         this.caducidades = caducidades;
+        this.precios = precios;
     }
 
     /** Lo que falta de cargar en ese lugar, con el último costo y precio que se conocen. Cada presentación va en su renglón. */
@@ -140,6 +143,10 @@ public class InicialExcelService {
             if (inicial.sugerencia(lugar, b.producto.id()).yaTiene()) {
                 yaEstaban++;
                 continue;
+            }
+            if (b.costo != null && !lugar.esAlmacen()) {
+                // Lo que se dejó sin precio sale con la ganancia que ya se puso.
+                precios.preciosPublicosSugeridos(b.producto, b.costo, lugar.id(), LocalDate.now()).forEach(b.precios::putIfAbsent);
             }
             try {
                 lineas.add(b.linea(lugar, conFecha.contains(b.producto.id()), raros));
@@ -237,7 +244,7 @@ public class InicialExcelService {
             if (!lugar.esAlmacen()) {
                 for (Presentacion p : producto.presentaciones()) {
                     if (p.activo() && !precios.containsKey(p.id())) {
-                        throw new IllegalArgumentException("Falta a cuánto se vende: " + p.nombreClaro() + ".");
+                        throw new IllegalArgumentException("Falta a cuánto se vende: " + p.nombreClaro() + ". O pon tu ganancia en «Precios» y sale solo.");
                     }
                 }
                 List<String> pierde = SurtidoService.bajoCosto(producto, precios, costo);

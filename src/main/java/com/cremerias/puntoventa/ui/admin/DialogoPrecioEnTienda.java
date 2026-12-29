@@ -41,8 +41,11 @@ final class DialogoPrecioEnTienda {
             campo.setCentavos(precio.precioCentavos());
             campo.setAccessibleText("Precio de " + precio.presentacion().nombreClaro());
             Formulario.Campo marco = Formulario.campo(precio.presentacion().nombreClaro(), campo)
-                    .ayuda("Ahora se vende a " + Dinero.formatear(precio.precioCentavos()));
-            campo.textProperty().addListener((o, x, y) -> marco.setError(null));
+                    .ayuda(loQueGana(precio, precio.precioCentavos(), f.costoPromedioCentavos()));
+            campo.textProperty().addListener((o, x, y) -> {
+                marco.setError(null);
+                marco.ayuda(loQueGana(precio, campo.centavosOCero(), f.costoPromedioCentavos()));
+            });
             campos.put(precio, campo);
             marcos.put(precio, marco);
             lista.getChildren().add(marco);
@@ -117,6 +120,23 @@ final class DialogoPrecioEnTienda {
         d.setFocoInicial(primero);
         d.vigilarCambios(lista);
         a.dialogos().mostrar(d);
+    }
+
+    /** «Ahora $150.00 · te costó $93.30 · ganas $56.70», con lo que se va escribiendo. */
+    private static String loQueGana(Precio p, long nuevo, long costoBase) {
+        String texto = "Ahora " + Dinero.formatear(p.precioCentavos());
+        if (costoBase <= 0) {
+            return texto;
+        }
+        long costo = costo(p, costoBase);
+        texto += " · te costó " + Dinero.formatear(costo);
+        return nuevo <= 0 ? texto : texto + (nuevo < costo ? " · pierdes " : " · ganas ") + Dinero.formatear(Math.abs(nuevo - costo));
+    }
+
+    /** Lo que costó esa presentación (una caja de 12 cuesta doce piezas). */
+    static long costo(Precio p, long costoBase) {
+        return p.presentacion().factor().multiply(java.math.BigDecimal.valueOf(costoBase))
+                .setScale(0, java.math.RoundingMode.HALF_UP).longValue();
     }
 
     private static void aplicar(AdminContexto a, Dialogo d, ProductoCatalogo p, List<Sucursal> donde,

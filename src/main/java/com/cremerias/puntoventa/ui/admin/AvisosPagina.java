@@ -111,14 +111,13 @@ public class AvisosPagina extends Pagina {
                 (s, v) -> AvisoSinVenta.formatear(v)).ancho(140).clase("columna-fuerte");
         tablaSinVenta.fecha("Última venta", SinVentaService.SinVenta::ultimaVenta, Formatos.FECHA_HORA).ancho(150);
         tablaSinVenta.tabla().setPrefHeight(48 + 6 * 44);
-        Button ofertar = Ui.boton("Bajarles el precio en Productos por sucursal", "mdi2a-arrow-right", "flat", "small");
-        ofertar.setOnAction(e -> a.irA().accept("productos-sucursal"));
+        tablaSinVenta.acciones(TablaDatos.Accion.boton("mdi2t-tag-outline", "Cambiar precio", this::cambiarPrecio));
         Button plazo = Ui.boton("Cambiar cuándo avisar", "mdi2c-cog-outline", "flat", "small");
         plazo.setOnAction(e -> cambiarPlazo());
         VBox tabla = Ui.panelTabla(null, tablaSinVenta);
         tabla.getStyleClass().setAll();
         panelSinVenta = Ui.panel("Productos sin venta", "Llevan su plazo sin venderse en la sucursal: conviene ponerlos en oferta.",
-                new HBox(4, plazo, ofertar), tabla);
+                plazo, tabla);
         Diseno.recortarRedondeado(panelSinVenta, Diseno.RADIO_PANEL);
         panelSinVenta.setId("inicio-sin-venta");
         mostrar(panelSinVenta, false);
@@ -145,6 +144,21 @@ public class AvisosPagina extends Pagina {
         return Ui.desplazable(pagina);
     }
 
+    /** Directo a su precio en esa tienda, sin buscarlo otra vez. */
+    private void cambiarPrecio(SinVentaService.SinVenta s) {
+        java.time.LocalDate dia = java.time.LocalDate.now();
+        com.cremerias.puntoventa.ui.componentes.Cargador.ejecutar(() -> {
+            var tiendas = a.admin().sucursales().activas();
+            var tienda = tiendas.stream().filter(x -> x.id().equals(s.sucursalId())).findFirst().orElseThrow();
+            var fila = a.ctx().inventarioSucursal().listarDetallado(a.usuario(), tienda, dia, dia).stream()
+                    .filter(x -> x.fila().producto().id().equals(s.productoId()) && !x.fila().precios().isEmpty())
+                    .findFirst();
+            return java.util.Map.entry(tiendas, fila);
+        }, r -> r.getValue().ifPresentOrElse(x -> DialogoPrecioEnTienda.mostrar(a, x, r.getKey(), this::alMostrar),
+                () -> a.avisos().info(s.producto() + " todavía no tiene precio en " + s.sucursal() + ".")),
+                e -> a.avisos().error("No se pudo abrir: " + AdminContexto.mensaje(e)));
+    }
+
     /** «Buenos días, Ana» con la fecha: dice de un vistazo dónde está uno. */
     private Node saludo() {
         int hora = java.time.LocalTime.now().getHour();
@@ -157,14 +171,12 @@ public class AvisosPagina extends Pagina {
         VBox textos = new VBox(2, hola, sub);
         HBox.setHgrow(textos, Priority.ALWAYS);
         java.time.LocalDate d = java.time.LocalDate.now();
-        Label dia = new Label(String.valueOf(d.getDayOfMonth()));
-        dia.getStyleClass().add("inicio-fecha-dia");
-        String mes = d.getMonth().getDisplayName(java.time.format.TextStyle.FULL, Locale.forLanguageTag("es-MX"));
-        Label mesAnio = new Label(Character.toUpperCase(mes.charAt(0)) + mes.substring(1) + " " + d.getYear());
-        mesAnio.getStyleClass().add("inicio-fecha-mes");
-        VBox fecha = new VBox(0, dia, mesAnio);
-        fecha.setAlignment(Pos.CENTER);
+        java.time.format.DateTimeFormatter larga = java.time.format.DateTimeFormatter.ofPattern("EEEE d 'de' MMMM",
+                Locale.forLanguageTag("es-MX"));
+        String hoyEs = larga.format(d);
+        Label fecha = new Label(Character.toUpperCase(hoyEs.charAt(0)) + hoyEs.substring(1));
         fecha.getStyleClass().add("inicio-fecha");
+        fecha.setMinWidth(Region.USE_PREF_SIZE);
         HBox h = new HBox(16, textos, fecha);
         h.setAlignment(Pos.CENTER_LEFT);
         h.getStyleClass().add("inicio-encabezado");
@@ -227,7 +239,7 @@ public class AvisosPagina extends Pagina {
         });
         carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
                 a.admin().alertas().productosSinVenta(), a.admin().sucursales().tiendas(),
-                a.ctx().reconciliacion().negativos(a.usuario()).size(),
+                a.ctx().reconciliacion().porContar(a.usuario()).size(),
                 a.admin().llegadas().porAclarar(a.usuario()),
                 a.admin().completar().contarSinCodigo(), a.admin().completar().contarSinCategoria(),
                 a.admin().completar().contarSinCosto(),
@@ -327,7 +339,7 @@ public class AvisosPagina extends Pagina {
         }
         if (p.diferencias() > 0) {
             t.add(new Tarea(Grupo.URGENTE, p.diferencias(), palabra(p.diferencias(), "cosa no llegó bien en un surtido",
-                    "cosas no llegaron bien en los surtidos"), "Aclarar", () -> a.irA().accept("surtidos")));
+                    "cosas no llegaron bien en los surtidos"), "Aclarar", () -> a.irA().accept("surtidos#diferencias")));
         }
         if (p.canceladosQueLlegaron() > 0) {
             t.add(new Tarea(Grupo.URGENTE, p.canceladosQueLlegaron(), palabra(p.canceladosQueLlegaron(),

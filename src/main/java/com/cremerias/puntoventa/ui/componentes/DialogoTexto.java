@@ -91,7 +91,7 @@ public final class DialogoTexto {
         Runnable aceptar = () -> {
             String texto = campo.getText().strip();
             if (requerido && texto.isEmpty()) {
-                error.setText("Este dato es obligatorio.");
+                error.setText(comunes.isEmpty() ? "Escríbelo para seguir." : "Toca un motivo o escríbelo.");
                 error.setVisible(true);
                 campo.requestFocus();
                 return;
@@ -113,7 +113,7 @@ public final class DialogoTexto {
             d.cerrar();
             alAceptar.accept(texto);
         };
-        d.agregarBoton("Cancelar", null, d::cerrar, "flat");
+        d.agregarBoton("Regresar", null, d::cerrar, "flat");
         d.agregarBoton(textoConfirmar, null, aceptar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(aceptar);

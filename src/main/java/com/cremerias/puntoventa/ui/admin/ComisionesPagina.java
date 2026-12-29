@@ -101,7 +101,7 @@ public class ComisionesPagina extends Pagina {
         pestanaGanadas = pestanas.agregar("Comisiones ganadas");
 
         barraReglas = new BarraHerramientas();
-        barraReglas.buscador("Buscar comisión, producto o empleado");
+        barraReglas.buscador("Buscar comisión");
         barraReglas.setAlCambiar(this::filtrar);
         reglas = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         reglas.setClave(ComisionService.Regla::id);
@@ -152,19 +152,19 @@ public class ComisionesPagina extends Pagina {
         barraGanadas.agregar(pagarTodo);
         ganadas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         ganadas.texto("Empleado", ComisionService.Ganada::usuario).ancho(170);
-        ganadas.dosLineas("Comisión", ComisionService.Ganada::nombre, ComisionService.Ganada::condicion).flexible(200);
+        ganadas.dosLineas("Por qué", ComisionService.Ganada::nombre, ComisionService.Ganada::condicion).flexible(200);
         ganadas.texto("Periodo", ComisionService.Ganada::periodo).ancho(190)
                 .ayuda("Una semana partida entre dos meses se paga completa en el mes en que termina.");
         ganadas.texto("Logrado", ComisionService.Ganada::logrado).ancho(110);
-        ganadas.dinero("Comisión", ComisionService.Ganada::comisionCentavos).ancho(120).clase("columna-fuerte");
+        ganadas.dinero("Ganó", ComisionService.Ganada::comisionCentavos).ancho(120).clase("columna-fuerte");
         ganadas.dosLineas("Estado", g -> g.pagada() ? "Pagada" : g.porPagar(LocalDate.now()) ? "Por pagar" : "En curso",
                 ComisionesPagina::diferencia).ancho(170).minimo(170)
                 .ayuda("Lo pagado ya no cambia. Si después entró una venta o regresaron algo, aquí dice cuánto cambiaría.");
         ganadas.setAlActivar(this::deDonde);
         ganadas.acciones(
-                Accion.<ComisionService.Ganada>boton("mdi2r-receipt-text-outline", "De qué ventas salió", this::deDonde),
                 Accion.<ComisionService.Ganada>boton("mdi2c-cash-check", "Ya pagué", g -> pagar(List.of(g)))
                         .si(g -> g.porPagar(LocalDate.now())),
+                Accion.<ComisionService.Ganada>boton("mdi2r-receipt-text-outline", "De qué ventas salió", this::deDonde),
                 Accion.<ComisionService.Ganada>boton("mdi2u-undo", "Quitar pagado", this::quitarPagado)
                         .si(ComisionService.Ganada::pagada));
         ganadas.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "Todavía no hay comisiones que mostrar.",
@@ -353,7 +353,7 @@ public class ComisionesPagina extends Pagina {
         d.ajustarAlto(panel, 300, 220, 420);
         Label resumen = Ui.texto(g.condicion() + ".", "campo-ayuda");
         d.setContenido(resumen, panel);
-        d.agregarBoton("Cerrar", null, d::cerrar, "accent");
+        d.agregarBoton("Cerrar", null, d::cerrar);
         d.setAlCancelar(d::cerrar);
         a.dialogos().mostrar(d);
         tabla.cargando("Buscando sus ventas…");

@@ -82,7 +82,7 @@ final class DialogoProducto {
                 false, false, 0));
     }
 
-    /** Alta de uno o varios productos desde «Poner mínimos y máximos»: al terminar se regresa a ella. */
+    /** Alta de uno o varios productos desde «Agregar productos a una tienda»: al terminar se regresa a ella. */
     static void nuevosSinSalir(AdminContexto a, Runnable alGuardar) {
         mostrar(a, null, alGuardar, new Alta(null, null, null, null, false, true, 0));
     }

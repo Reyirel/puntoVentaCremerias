@@ -43,6 +43,18 @@ public class BarraCambios extends HBox {
         setMaxHeight(Region.USE_PREF_SIZE);
         managedProperty().bind(visibleProperty());
         setVisible(false);
+        sceneProperty().addListener((o, antes, ahora) -> subirAvisos(ahora != null && isVisible()));
+        visibleProperty().addListener((o, antes, ahora) -> subirAvisos(ahora));
+    }
+
+    private Avisos avisos;
+
+    /** Con cambios sin guardar los avisos salen arriba de esta barra: tapaban «Guardar cambios». */
+    private void subirAvisos(boolean subir) {
+        Avisos.de(this).ifPresent(x -> avisos = x);
+        if (avisos != null) {
+            avisos.setMargenInferior(subir ? 96 : 24);
+        }
     }
 
     /** Muestra u oculta la barra según cuántos cambios hay; {@code problema} explica qué falta corregir. */

@@ -50,7 +50,7 @@ final class DialogoFondo {
         };
         d.agregarBoton("Empiezo sin cambio", null, d::cerrar, "flat");
         d.agregarBoton("Empezar", "mdi2c-check", aceptar, "accent");
-        d.setAlCancelar(d::cerrar);
+        // Sin X: cerrarla era empezar en cero sin darse cuenta, y el corte salía mal.
         d.setAlConfirmar(aceptar);
         d.setFocoInicial(monto);
         dialogos.mostrar(d);

@@ -27,9 +27,6 @@ import java.util.List;
 /** «Subir desde Excel»: baja la plantilla, elige el archivo lleno, revisa qué se va a crear y listo. */
 final class DialogoSubirProductos {
 
-    /** Más que esto no se lee: se corrigen y se sube otra vez. */
-    private static final int PROBLEMAS_A_LA_VISTA = 8;
-
     private final AdminContexto a;
     private final Runnable alTerminar;
     private final Dialogo d;
@@ -124,17 +121,30 @@ final class DialogoSubirProductos {
     }
 
     static Node problemas(List<Problema> lista, String que) {
-        VBox caja = new VBox(4, Ui.texto(Texto.plural(lista.size(), "renglón", "renglones") + " " + que, "celda-principal"));
-        ((Label) caja.getChildren().getFirst()).setWrapText(true);
-        for (Problema p : lista.subList(0, Math.min(PROBLEMAS_A_LA_VISTA, lista.size()))) {
-            Label l = Ui.texto("Fila " + p.fila() + " · " + p.producto() + ": " + p.motivo(), "campo-ayuda");
+        return conBarra(Texto.plural(lista.size(), "renglón", "renglones") + " " + que, lista.stream()
+                .map(p -> "Fila " + p.fila() + " · " + p.producto() + ": " + p.motivo()).toList());
+    }
+
+    /** Todos, en un cuadro con barra: quien corrige su archivo los necesita completos. */
+    static Node conBarra(String titulo, List<String> renglones) {
+        VBox caja = new VBox(6);
+        for (String r : renglones) {
+            Label l = Ui.texto(r, "campo-ayuda");
             l.setWrapText(true);
+            l.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
             caja.getChildren().add(l);
         }
-        if (lista.size() > PROBLEMAS_A_LA_VISTA) {
-            caja.getChildren().add(Ui.texto("y " + (lista.size() - PROBLEMAS_A_LA_VISTA) + " más.", "campo-ayuda"));
+        VBox todo = new VBox(6, Formulario.nota("mdi2a-alert-outline", titulo, "aviso"));
+        if (renglones.size() <= 5) {
+            todo.getChildren().add(caja);
+        } else {
+            javafx.scene.control.ScrollPane barra = new javafx.scene.control.ScrollPane(caja);
+            barra.setFitToWidth(true);
+            barra.setPrefViewportHeight(180);
+            barra.setMinHeight(180);
+            todo.getChildren().add(barra);
         }
-        return caja;
+        return todo;
     }
 
     private void crear() {
@@ -150,7 +160,7 @@ final class DialogoSubirProductos {
             a.refrescarContadores().run();
             a.avisos().exito(Texto.plural(r.creados(), "producto creado", "productos creados")
                     + (todas ? " en todas las sucursales." : ". Falta decir en qué sucursales se venden.")
-                    + " Sigue: cómpralos y súrtelos con su precio.");
+                    + " Si ya los tienes, di cuánto hay en «Lo que ya tenía»; si no, regístralos en una compra.");
             if (r.problemas().isEmpty()) {
                 d.cerrar();
                 return;

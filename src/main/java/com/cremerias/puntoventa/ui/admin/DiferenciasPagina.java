@@ -85,9 +85,9 @@ public class DiferenciasPagina extends Pagina {
         tabla.dosLineas("Producto", NoCuadro::producto, x -> x.sucursal() + " · " + x.surtidoFolio()).flexible(220);
         tabla.etiqueta("Qué pasó", NoCuadro::que, Que::nombre, q -> q.falto() ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(128);
         tabla.cantidad("Cuánto", NoCuadro::cantidad, NoCuadro::unidad).ancho(104);
-        tabla.texto("Costó", x -> x.costoCentavos() == 0 ? "—" : Dinero.formatear(x.costoCentavos())).ancho(104);
+        tabla.formato("Costó", NoCuadro::costoCentavos, (x, v) -> v == 0 ? "—" : Dinero.formatear(v)).numero().ancho(124);
         tabla.dosLineas("Lo preparó", x -> alguien(x.preparo()), x -> "Lo llevó: " + alguien(x.llevo())).ancho(190);
-        tabla.etiqueta("Se decidió", x -> x.decision() == null ? "" : x.decision(), v -> v.isEmpty() ? "Falta decidir" : v,
+        tabla.etiqueta("Se decidió", x -> x.decision() == null ? "" : x.decision(), v -> v.isEmpty() ? "Falta aclarar" : v,
                 v -> v.isEmpty() ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(190);
         tabla.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "Todo llegó completo en estas fechas.", null).tono("exito"));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos nada con esa búsqueda.", () -> barra.limpiar()));
@@ -96,7 +96,7 @@ public class DiferenciasPagina extends Pagina {
                 a.irA().accept("surtidos#diferencias");
             }
         });
-        tabla.acciones(Accion.<NoCuadro>boton("mdi2c-check", "Decidir", x -> a.irA().accept("surtidos#diferencias"))
+        tabla.acciones(Accion.<NoCuadro>boton("mdi2c-check", "Aclarar", x -> a.irA().accept("surtidos#diferencias"))
                 .si(x -> x.decision() == null));
         VBox panel = Ui.panelTabla(barra, tabla);
         pagina.getChildren().addAll(resumen, panel);

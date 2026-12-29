@@ -442,7 +442,7 @@ public class AdminController implements ConMenuLateral {
             if (pesadosEn == 0 || ahora - pesadosEn > CADA_PESADOS_NS) {
                 contexto.admin().productos().revisarTemporadas();
                 sinVentaGuardado = contexto.admin().alertas().productosSinVenta().size();
-                inventarioGuardado = contexto.ctx().reconciliacion().negativos(contexto.usuario()).size()
+                inventarioGuardado = contexto.ctx().reconciliacion().porContar(contexto.usuario()).size()
                         + contexto.admin().llegadas().porAclarar(contexto.usuario());
                 pesadosEn = ahora;
             }

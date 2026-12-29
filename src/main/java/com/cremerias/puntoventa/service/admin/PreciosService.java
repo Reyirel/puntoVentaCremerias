@@ -363,8 +363,8 @@ public class PreciosService {
                         + EnPalabras.fecha(otra.vigenteHasta()) + "). Termínala primero.");
             }
             if (otra.nivel() == nueva.nivel() && otra.porImporte() == nueva.porImporte()) {
-                throw new IllegalArgumentException("Ya hay una escala de " + nueva.nivel().nombre().toLowerCase() + (nueva.porImporte() ? " por importe" : " por cantidad")
-                        + " para ese alcance y fechas (folio " + otra.folio() + "). Desactívala primero.");
+                throw new IllegalArgumentException("Este producto ya tiene precio de " + nueva.nivel().nombre().toLowerCase() + (nueva.porImporte() ? " por importe" : " por cantidad")
+                        + " en esas fechas (" + otra.folio() + "). Desactívalo en la lista y vuelve a guardar.");
             }
             if (otra.porImporte() != nueva.porImporte()) {
                 continue; // cantidad y dinero no se comparan: en la caja gana el más barato
@@ -390,7 +390,7 @@ public class PreciosService {
 
     private static void validar(DatosRegla d) {
         if (d.canal() == null || d.tipo() == null) {
-            throw new IllegalArgumentException("Elige el canal y el tipo de porcentaje.");
+            throw new IllegalArgumentException("Elige a quién le vendes y cómo se calcula.");
         }
         if (d.porcentaje() == null || d.porcentaje().signum() < 0) {
             throw new IllegalArgumentException("Escribe un porcentaje de 0 o más.");

@@ -206,7 +206,7 @@ class AsignarProductosTest extends EscenarioBase {
         assertEquals(List.of(norte.id()), conNorte.sinProductos().stream().map(Sucursal::id).toList());
         assertEquals(List.of(norte.id()), conNorte.sinSurtir().stream().map(Sucursal::id).toList());
 
-        admin.usuarios().crear("Ana Norte", "ananorte", "secreto1".toCharArray(), Rol.CAJERO, norte.id(), administrador);
+        admin.usuarios().crear("Ana Norte", "ananorte", "secreto1".toCharArray(), Rol.SUPERVISOR, norte.id(), administrador);
         ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
         admin.limites().asignar(norte, List.of(con(leche, "2", "10")), administrador);
         PuestaEnMarchaService.Estado casi = admin.puestaEnMarcha().revisar();

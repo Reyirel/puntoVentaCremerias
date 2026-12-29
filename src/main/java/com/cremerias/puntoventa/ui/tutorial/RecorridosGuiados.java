@@ -87,7 +87,7 @@ public final class RecorridosGuiados {
             Map.entry("no-cuadro", Map.of(
                     "Revísalo cada semana", Destino.ver(boton("Elegir el periodo")),
                     "«Sin anotar»", Destino.ver(primero(texto("Lo preparó"), texto("Quién lo preparó"))),
-                    "«Falta decidir»", Destino.ver(primero(texto("Falta decidir"), texto("Se decidió"))))),
+                    "«Falta aclarar»", Destino.ver(primero(texto("Falta aclarar"), texto("Se decidió"))))),
             Map.entry("pago", Map.of(
                     "Cambia el porcentaje", Destino.ver(id("pago-porcentaje")),
                     "Quien no vende", Destino.ver(tabla()))),

@@ -23,7 +23,7 @@ public class PuestaEnMarchaService {
     /**
      * Lo que ya tiene una sucursal.
      *
-     * @param empleados cajeros y supervisores activos
+     * @param empleados cuántos supervisores activos tiene: sin uno nadie recibe la mercancía ni autoriza en la caja
      * @param productos productos que se le asignaron o se le han surtido
      * @param surtida   ya le llegó mercancía alguna vez
      */
@@ -73,8 +73,7 @@ public class PuestaEnMarchaService {
     public Estado revisar() {
         return database.con(c -> new Estado(avances(c),
                 existe(c, "SELECT 1 FROM productos WHERE eliminado_en IS NULL AND activo = 1"),
-                existe(c, "SELECT 1 FROM compras") || existe(c, """
-                        SELECT 1 FROM lotes l JOIN sucursales s ON s.id = l.sucursal_id WHERE s.es_almacen = 1"""),
+                existe(c, "SELECT 1 FROM compras") || existe(c, "SELECT 1 FROM lotes"),
                 existe(c, """
                         SELECT 1 FROM reglas_precio
                         WHERE canal = 'PUBLICO' AND activo = 1 AND eliminado_en IS NULL""")
@@ -88,7 +87,7 @@ public class PuestaEnMarchaService {
                 SELECT s.id, s.codigo, s.nombre, s.direccion, s.telefono, s.activo, s.es_almacen,
                        (SELECT COUNT(*) FROM usuarios u
                         WHERE u.sucursal_id = s.id AND u.activo = 1 AND u.eliminado_en IS NULL
-                          AND u.rol <> 'ADMINISTRADOR') AS empleados,
+                          AND u.rol = 'SUPERVISOR') AS empleados,
                        (SELECT COUNT(*) FROM productos p
                         WHERE p.activo = 1 AND p.eliminado_en IS NULL
                           AND (EXISTS (SELECT 1 FROM limites_sucursal x

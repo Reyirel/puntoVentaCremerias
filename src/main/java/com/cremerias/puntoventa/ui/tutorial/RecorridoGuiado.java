@@ -113,6 +113,7 @@ public final class RecorridoGuiado {
     private final Label pistaTexto = new Label();
     private final Button atras = new Button("Anterior", new FontIcon("mdi2c-chevron-left"));
     private final Button siguiente = new Button("Siguiente");
+    private Button botonSalir;
     private final Button saltar = new Button("Saltar este paso");
     private final ListChangeListener<Node> alCambiarCapas = c -> Platform.runLater(this::alFrente);
     private final AnimationTimer reloj;
@@ -177,6 +178,8 @@ public final class RecorridoGuiado {
         saltar.setOnAction(e -> ir(despuesDeSaltar()));
         siguiente.getStyleClass().add("accent");
         siguiente.setOnAction(e -> ir(indice + 1));
+        botonSalir = salir;
+        salir.managedProperty().bind(salir.visibleProperty());
         saltar.managedProperty().bind(saltar.visibleProperty());
         siguiente.managedProperty().bind(siguiente.visibleProperty());
         // Con nombres largos («Ver las guías», «Probarlo ahora») la burbuja se ensancha en lugar de cortarlos.
@@ -428,6 +431,8 @@ public final class RecorridoGuiado {
         siguiente.setVisible(!hacer);
         saltar.setVisible(hacer);
         boolean ultimo = indice == pasos.size() - 1;
+        // En el último ya no hay qué saltar: quedaba junto a «Empezar a trabajar», que hace lo mismo.
+        botonSalir.setVisible(!ultimo || pasos.size() == 1);
         siguiente.setText(ultimo ? textoFinal : "Siguiente");
         siguiente.setGraphic(new FontIcon(ultimo ? "mdi2c-check" : "mdi2c-chevron-right"));
         atras.setDisable(indice == 0);
@@ -450,7 +455,9 @@ public final class RecorridoGuiado {
         Paso p = pasos.get(indice);
         // Se abrió una ventana que el recorrido no pidió (la persona pulsó algo justo antes de que
         // saliera): se hace a un lado y vuelve cuando la cierre, para no taparla.
-        boolean estorba = p.modo() == Modo.VER && !p.enVentana() && ventanasAbiertas() > ventanasAlEntrar;
+        // También cuando lo que se explica quedó detrás de una ventana que ya estaba («¿Con cuánto empiezas?»).
+        boolean estorba = p.modo() == Modo.VER && !p.enVentana()
+                && (ventanasAbiertas() > ventanasAlEntrar || detrasDeUnaVentana(p));
         if (capa.isVisible() == estorba) {
             capa.setVisible(!estorba);
         }
@@ -754,6 +761,16 @@ public final class RecorridoGuiado {
             }
         }
         return null;
+    }
+
+    /** Lo que señala el paso está en la pantalla de atrás y hay una ventana abierta encima. */
+    private boolean detrasDeUnaVentana(Paso p) {
+        Node ventana = p.objetivo() == null ? null : dialogo().apply(raiz);
+        if (ventana == null) {
+            return false;
+        }
+        Node nodo = buscarVisible(p.objetivo());
+        return nodo != null && nodo != ventana && !dentro(nodo, ventana);
     }
 
     private static boolean dentro(Node n, Node padre) {

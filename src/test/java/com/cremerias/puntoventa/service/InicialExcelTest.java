@@ -134,4 +134,16 @@ class InicialExcelTest extends EscenarioBase {
             assertEquals(0, r.lineas().size());
         }
     }
+
+    @Test
+    void elPrecioVacioSaleDeLaGanancia() {
+        llenar(leche, "24", "20", "");
+        assertTrue(servicio.revisar(norte, lista, administrador).problemas().getFirst().motivo().startsWith("Falta a cuánto se vende"));
+        admin.precios().guardarRegla(new com.cremerias.puntoventa.service.admin.PreciosService.DatosRegla(null,
+                com.cremerias.puntoventa.model.ReglaPrecio.Canal.PUBLICO, com.cremerias.puntoventa.model.ReglaPrecio.Tipo.RECARGO_COSTO,
+                new java.math.BigDecimal("50"), null, null, null, null, LocalDate.now(), null, null), administrador);
+        var r = servicio.revisar(norte, lista, administrador);
+        assertEquals(List.of(), r.problemas());
+        assertEquals(3000L, r.lineas().getFirst().precios().get(leche.principal().id()));
+    }
 }

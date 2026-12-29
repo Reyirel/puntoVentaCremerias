@@ -48,6 +48,8 @@ class LecturaCodigoTest {
     void elMultiplicadorSumaVariasDeUnaVez() {
         assertEquals(new BigDecimal("36"), LecturaCodigo.interpretar("3*17501000000018", catalogo).orElseThrow().cantidadBase());
         assertEquals(new BigDecimal("5"), LecturaCodigo.interpretar("5 * 7501000000011", catalogo).orElseThrow().cantidadBase());
+        // Un lector con teclado en español escribe «(» donde el código dice «*».
+        assertEquals(new BigDecimal("12"), LecturaCodigo.interpretar("12(7501000000011", catalogo).orElseThrow().cantidadBase());
     }
 
     @Test

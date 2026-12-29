@@ -81,7 +81,7 @@ public class Administracion {
         this.clavesSat = new ClaveSatService(database);
         this.paquetes = new PaqueteService(database, dispositivoId, almacenId);
         this.listaExcel = new ListaExcelService(database, sucursales, precioEnTienda, limites);
-        this.inicialExcel = new InicialExcelService(productos, inventarioInicial, caducidades);
+        this.inicialExcel = new InicialExcelService(productos, inventarioInicial, caducidades, precios);
         this.reportes = new ReportesService(database, sucursales, gastos, nomina);
     }
 

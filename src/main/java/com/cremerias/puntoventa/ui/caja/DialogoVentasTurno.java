@@ -69,7 +69,14 @@ final class DialogoVentasTurno {
         });
         tabla.getColumns().addAll(List.of(folio, hora, articulos, metodo, total, estado));
 
-        Runnable refrescar = () -> tabla.setItems(FXCollections.observableArrayList(cargar.get()));
+        Runnable refrescar = () -> {
+            VentaResumen elegida = tabla.getSelectionModel().getSelectedItem();
+            tabla.setItems(FXCollections.observableArrayList(cargar.get()));
+            if (elegida != null) {
+                tabla.getItems().stream().filter(v -> v.id().equals(elegida.id())).findFirst()
+                        .ifPresent(tabla.getSelectionModel()::select);
+            }
+        };
         refrescar.run();
         tabla.setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && tabla.getSelectionModel().getSelectedItem() != null) {

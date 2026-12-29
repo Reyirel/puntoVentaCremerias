@@ -29,6 +29,9 @@ public final class DialogoCorte {
     /** Billetes y monedas mexicanos, en centavos. */
     private static final long[] DENOMINACIONES = {100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50};
 
+    /** Más de esto de una sola denominación casi seguro es dinero escrito donde van las piezas. */
+    private static final long MUCHAS_PIEZAS = 200;
+
     private static final PseudoClass FALTANTE = PseudoClass.getPseudoClass("faltante");
     private static final PseudoClass SOBRANTE = PseudoClass.getPseudoClass("sobrante");
 
@@ -85,7 +88,7 @@ public final class DialogoCorte {
                 empezo |= t != null && !t.isBlank();
                 long piezas = t == null || t.isBlank() ? 0 : Long.parseLong(t);
                 long sub = piezas * DENOMINACIONES[i];
-                subtotales.get(i).setText(piezas == 0 ? "—" : Dinero.formatear(sub));
+                subtotales.get(i).setText(piezas == 0 ? "" : Dinero.formatear(sub));
                 total += sub;
             }
             totalContado.setText(Dinero.formatear(total));
@@ -121,7 +124,7 @@ public final class DialogoCorte {
             Campos.soloNumeros(piezas, 0);
             piezas.setAccessibleText("Cuántas piezas de " + nombre.getText().toLowerCase());
             piezas.textProperty().addListener((o, a, b) -> recalcular.run());
-            Label sub = new Label("—");
+            Label sub = new Label();
             sub.getStyleClass().add("corte-subtotal");
             sub.setMinWidth(96);
             sub.setAlignment(Pos.CENTER_RIGHT);
@@ -129,6 +132,9 @@ public final class DialogoCorte {
             subtotales.add(sub);
             int columna = i < 6 ? 0 : 3;
             int renglon = i < 6 ? i : i - 6;
+            if (columna > 0) {
+                GridPane.setMargin(nombre, new javafx.geometry.Insets(0, 0, 0, 24));
+            }
             conteo.add(nombre, columna, renglon);
             conteo.add(piezas, columna + 1, renglon);
             conteo.add(sub, columna + 2, renglon);
@@ -152,7 +158,7 @@ public final class DialogoCorte {
         cajaContado.getStyleClass().add("corte-contado");
         cajaContado.setAlignment(Pos.CENTER_LEFT);
 
-        VBox derecha = new VBox(14, titulo("Conteo de efectivo"), conteo);
+        VBox derecha = new VBox(14, titulo("¿Cuántos hay de cada uno?"), conteo);
         HBox.setHgrow(derecha, Priority.ALWAYS);
         HBox cuerpo = new HBox(24, resumen, derecha);
         d.setContenido(cuerpo);
@@ -168,7 +174,25 @@ public final class DialogoCorte {
         recalcular.run();
 
         boolean[] avisadoSinConteo = {false};
+        String[] muchosAceptados = {null};
         Runnable cerrar = () -> {
+            // «1000» en el renglón de $500 suele ser el dinero, no cuántos billetes: se pregunta una vez.
+            for (int i = 0; i < DENOMINACIONES.length; i++) {
+                String t = campos.get(i).getText();
+                long piezas = t == null || t.isBlank() ? 0 : Long.parseLong(t);
+                if (piezas <= MUCHAS_PIEZAS || (i + ":" + t).equals(muchosAceptados[0])) {
+                    continue;
+                }
+                muchosAceptados[0] = i + ":" + t;
+                String que = DENOMINACIONES[i] >= 2000 ? "billetes" : "monedas";
+                d.mostrarError("Escribiste " + String.format("%,d", piezas) + " " + que + " de "
+                        + (DENOMINACIONES[i] < 100 ? "50¢" : Dinero.formatear(DENOMINACIONES[i]).replace(".00", "")) + " ("
+                        + Dinero.formatear(piezas * DENOMINACIONES[i]) + "). Aquí va cuántos hay, no cuánto dinero. "
+                        + "Si está bien, pulsa «Cerrar turno» otra vez.");
+                campos.get(i).requestFocus();
+                campos.get(i).selectAll();
+                return;
+            }
             long contado = (Long) totalContado.getUserData();
             long dif = contado - r.efectivoEsperado();
             if (contado == 0 && (ciego || r.efectivoEsperado() > 0) && !avisadoSinConteo[0]) {

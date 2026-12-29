@@ -74,8 +74,11 @@ final class DialogoQuePedir {
     private static void pintar(AdminContexto a, VBox lista, List<Sugerencia> sugerencias) {
         lista.getChildren().clear();
         if (sugerencias.isEmpty()) {
-            lista.getChildren().add(new EstadoVacio("mdi2c-check-circle-outline", "No hace falta pedir nada.",
-                    "Lo que hay alcanza para ese tiempo."));
+            EstadoVacio nada = new EstadoVacio("mdi2c-check-circle-outline", "No hace falta pedir nada.",
+                    "Lo que hay alcanza para ese tiempo.");
+            nada.setMaxWidth(Double.MAX_VALUE);
+            nada.setAlignment(javafx.geometry.Pos.CENTER);
+            lista.getChildren().add(nada);
             return;
         }
         Map<String, List<Sugerencia>> grupos = new LinkedHashMap<>();

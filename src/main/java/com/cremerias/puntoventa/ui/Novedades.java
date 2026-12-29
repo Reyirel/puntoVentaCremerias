@@ -43,7 +43,7 @@ final class Novedades {
             return List.of(guias, new Novedad("mdi2t-truck-check-outline", "Cuenta lo que recibes",
                     "En «Recepción» cada producto empieza sin contar: escribe cuánto llegó o pulsa «Llegó completo». Si unas llegaron dañadas y otras no llegaron, elige «Las dos cosas»."),
                     new Novedad("mdi2c-cash-clock", "Pagarle al almacén desde la caja",
-                    "En «Efectivo» (F6) elige «Retiro» y «Pago al almacén». Ahí ves cuánto debe la tienda y te da un comprobante."),
+                    "En «Meter / sacar» (F6) elige «Sacar» y «Pago al almacén». Ahí ves cuánto debe la tienda y te da un comprobante."),
                     new Novedad("mdi2c-close-circle-outline", "Al cancelar una venta te pregunta",
                     "Si algo ya no se puede vender, elige «No, se perdió»: no regresa al inventario."),
                     new Novedad("mdi2t-truck-check-outline", "Recibir: también lo que llegó de más",

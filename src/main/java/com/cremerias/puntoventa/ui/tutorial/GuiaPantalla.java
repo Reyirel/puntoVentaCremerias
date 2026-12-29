@@ -66,7 +66,7 @@ public final class GuiaPantalla {
     /** Terminó la bienvenida: si la pantalla en la que está nunca se había explicado, se explica. */
     public static void terminoBienvenida() {
         enEspera = false;
-        if ("avisos".equals(pantallaActual) || "caja".equals(pantallaActual)) {
+        if ("avisos".equals(pantallaActual) || "caja".equals(pantallaActual) || "sup.caja".equals(pantallaActual)) {
             // La bienvenida ya la explicó señalando sus partes: otra guía encima repetiría lo mismo.
             if (preferencias != null && usuarioId != null) {
                 preferencias.guardarGuiaVista(usuarioId, pantallaActual);

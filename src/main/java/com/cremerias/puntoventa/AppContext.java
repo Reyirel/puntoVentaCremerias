@@ -165,9 +165,9 @@ public final class AppContext implements AutoCloseable {
                     CajaNueva.prepararDesdeNube(database, nube);
                 }
             } catch (IOException | ErrorNube e) {
-                throw new IllegalStateException("Esta caja está configurada para la nube, pero no pudo bajar los datos"
-                        + " de Supabase (" + e.getMessage() + "). Revisa la conexión a internet y "
-                        + AppPaths.configNube() + ".", e);
+                log.error("No se pudieron bajar los datos de la nube; configuración en {}", AppPaths.configNube(), e);
+                throw new IllegalStateException("No se pudieron bajar los datos de la nube. Revisa el internet y vuelve a "
+                        + "abrir el programa.", e);
             }
             Optional<ProyectoNube> proyecto = ProyectoNube.incluido();
             if (proyecto.isPresent() && !CajaNueva.recibioDatosDeLaNube(database)) {

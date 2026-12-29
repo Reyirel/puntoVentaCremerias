@@ -329,7 +329,7 @@ public class LlegadaSurtidoService {
         if (!costeo.suficiente()) {
             throw new IllegalStateException("En el almacén el sistema solo tiene "
                     + Cantidades.formatear(x.unidad(), costeo.disponible()) + " de " + producto.nombre()
-                    + ". Cuéntalo en «Ajustes» y vuelve a intentarlo.");
+                    + ". Cuéntalo en «Ajustes de inventario» y vuelve a intentarlo.");
         }
         Map<String, Long> precios = new HashMap<>(surtidos.preciosConMargen(x.sucursalId(), producto, costeo));
         precios.putAll(surtidos.preciosSugeridos(x.sucursalId(), producto.id()));
