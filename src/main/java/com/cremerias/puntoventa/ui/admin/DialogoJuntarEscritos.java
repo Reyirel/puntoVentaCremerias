@@ -82,13 +82,12 @@ final class DialogoJuntarEscritos {
                 }
                 return null;
             }, alTerminar, "Quedaron como estaban", () -> {
+                int cambiadosDespues = 0;
                 for (Cambio c : hechos.get()) {
-                    if (c.marca()) {
-                        servicio.regresarMarcas(c.antes(), a.usuario());
-                    } else {
-                        servicio.regresarCategorias(c.antes(), a.usuario());
-                    }
+                    cambiadosDespues += c.marca() ? servicio.regresarMarcas(c.antes(), a.usuario())
+                            : servicio.regresarCategorias(c.antes(), a.usuario());
                 }
+                a.avisarCambiadosDespues(cambiadosDespues);
                 return null;
             });
         };

@@ -658,15 +658,15 @@ public class CajaController {
             totalAnimado.set(ahora);
             return;
         }
-        animacionTotal = new Timeline(new KeyFrame(Duration.millis(420),
+        animacionTotal = new Timeline(new KeyFrame(Duration.millis(240),
                 new KeyValue(totalAnimado, ahora, Interpolator.EASE_OUT)));
         animacionTotal.play();
         if (ahora > antes) {
             ScaleTransition pulso = new ScaleTransition(Duration.millis(140), etiquetaTotal);
             pulso.setFromX(1);
             pulso.setFromY(1);
-            pulso.setToX(1.07);
-            pulso.setToY(1.07);
+            pulso.setToX(1.03);
+            pulso.setToY(1.03);
             pulso.setAutoReverse(true);
             pulso.setCycleCount(2);
             pulso.play();

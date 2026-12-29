@@ -390,6 +390,7 @@ public class AdminController implements ConMenuLateral {
             contenido.getChildren().setAll(conFranja);
         }
         mostrar(pagina);
+        com.cremerias.puntoventa.ui.componentes.Diseno.llegar(pagina.vista());
         if (seccion == null) {
             GuiaPantalla.entrar(pagina.claveGuia(clave));
         } else {

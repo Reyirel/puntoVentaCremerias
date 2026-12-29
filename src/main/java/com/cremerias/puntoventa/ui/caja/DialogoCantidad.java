@@ -109,7 +109,7 @@ final class DialogoCantidad {
         Runnable actualizar = () -> {
             error.setVisible(false);
             vistaPrevia.setText(cantidad.get()
-                    .map(c -> producto.cuantos(c) + "  ·  "
+                    .map(c -> producto.cuantos(c) + enGramos(producto, c) + "  ·  "
                             + Dinero.formatear(seCobra(producto, c)))
                     .orElse(" "));
         };
@@ -178,6 +178,12 @@ final class DialogoCantidad {
         d.setAlConfirmar(aceptar);
         d.setFocoInicial(campo);
         dialogos.mostrar(d);
+    }
+
+    /** «0.250 kg = 250 g»: la báscula y la gente hablan en gramos. De un kilo en adelante no hace falta. */
+    static String enGramos(Producto producto, BigDecimal cantidad) {
+        return producto.unidad() == com.cremerias.puntoventa.model.Unidad.KG && cantidad.compareTo(BigDecimal.ONE) < 0
+                ? " = " + cantidad.movePointRight(3).stripTrailingZeros().toPlainString() + " g" : "";
     }
 
     /** Lo que se va a cobrar de verdad, con su promoción o mayoreo. */

@@ -954,9 +954,9 @@
 }
 
 .nav-contador {
-    -fx-background-color: -acento;
+    -fx-background-color: -acento-suave-hover;
     -fx-background-radius: 9;
-    -fx-text-fill: #FFFFFF;
+    -fx-text-fill: -nav-texto-activo;
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 12.5px;
     -fx-padding: 1 6 1 6;
@@ -1009,10 +1009,9 @@
     -fx-effect: dropshadow(gaussian, -sombra, 10, 0, 0, 2);
 }
 
-/* Ícono de la pantalla en su cuadro naranja, a la izquierda del título: la cara propia de la cremería. */
+/* Ícono de la pantalla en su cuadro naranja suave, a la izquierda del título: acompaña, no compite con el botón. */
 .pagina-icono {
-    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, #C2610F, -acento-presionado);
-    -fx-effect: dropshadow(gaussian, rgba(180, 83, 9, 0.35), 8, 0, 0, 2);
+    -fx-background-color: -acento-suave;
     -fx-background-radius: 12;
     -fx-min-width: 42;
     -fx-min-height: 42;
@@ -1022,7 +1021,7 @@
 }
 
 .pagina-icono .ikonli-font-icon {
-    -fx-icon-color: -texto-inverso;
+    -fx-icon-color: -acento-texto;
     -fx-icon-size: 22px;
 }
 
@@ -1091,7 +1090,7 @@
 /* Cada número en su propia tarjeta blanca, redondeada y con sombra suave. */
 .resumen-metricas {
     -fx-background-color: transparent;
-    -fx-spacing: 14;
+    -fx-spacing: 7;
     -fx-padding: 0;
 }
 
@@ -1298,10 +1297,10 @@
     -fx-background-color: -superficie;
 }
 
-/* Encabezado de tabla en el naranja de la marca: de un vistazo se distingue el título de los datos. */
+/* Encabezado de tabla tranquilo, con su raya abajo: el naranja se guarda para lo que se toca o lo que urge. */
 .tabla-datos > .column-header-background {
-    -fx-background-color: -acento;
-    -fx-background-insets: 0;
+    -fx-background-color: -borde-fuerte, -superficie-presionada;
+    -fx-background-insets: 0, 0 0 1 0;
     -fx-background-radius: 6 6 0 0;
 }
 
@@ -1315,7 +1314,7 @@
 .tabla-datos .column-header .label {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 13px;
-    -fx-text-fill: -texto-inverso;
+    -fx-text-fill: -texto;
     -fx-padding: 0 12 0 12;
     -fx-alignment: center-left;
 }
@@ -1325,15 +1324,15 @@
 }
 
 .tabla-datos .column-header .arrow {
-    -fx-background-color: -texto-inverso;
+    -fx-background-color: -acento-texto;
 }
 
 .tabla-datos .column-header:hover {
-    -fx-background-color: -acento-hover;
+    -fx-background-color: -borde;
 }
 
 .tabla-datos > .column-header-background > .show-hide-columns-button > .show-hide-column-image {
-    -fx-background-color: -texto-inverso;
+    -fx-background-color: -texto-secundario;
 }
 
 .tabla-datos > .column-header-background > .show-hide-columns-button {
@@ -1845,8 +1844,8 @@
 }
 
 .pestana .contador-pestana.alerta {
-    -fx-background-color: -acento;
-    -fx-text-fill: #FFFFFF;
+    -fx-background-color: -acento-suave-hover;
+    -fx-text-fill: -nav-texto-activo;
 }
 
 /* ---------- Control segmentado ---------- */
@@ -4268,8 +4267,8 @@ HBox:con-pendientes .accion-texto {
     /* El saludo, en el naranja de la marca: lo primero que se ve dice «cremería». */
     -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, -acento, #7A3505);
     -fx-background-radius: 16;
-    -fx-effect: dropshadow(gaussian, rgba(180, 83, 9, 0.28), 16, 0, 0, 4);
-    -fx-padding: 20 24 20 24;
+    -fx-effect: dropshadow(gaussian, -sombra, 14, 0, 0, 3);
+    -fx-padding: 16 24 16 24;
 }
 
 .inicio-saludo {
@@ -4408,7 +4407,7 @@ HBox:con-pendientes .accion-texto {
 
 /* «¿Primera vez aquí? Mira cómo se usa»: se ofrece en lugar de abrirse sola. */
 .boton-ayuda-pantalla.nueva {
-    -fx-background-color: -acento-suave;
+    -fx-background-color: transparent;
     -fx-background-radius: 999;
     -fx-border-color: -acento-borde;
     -fx-border-radius: 999;
@@ -4464,18 +4463,14 @@ HBox:con-pendientes .accion-texto {
 .problemas-subir .ikonli-font-icon { -fx-icon-color: -aviso; }
 .problemas-subir:hover { -fx-underline: true; }
 
-/* «Por hacer» por clase de trabajo: una columna por grupo, con su título y una raya de color. */
-.por-hacer-columna {
-    -fx-padding: 0 0 0 12;
-    -fx-border-color: transparent transparent transparent -borde;
-    -fx-border-width: 0 0 0 3;
-}
-.por-hacer-columna.grupo-urgente { -fx-border-color: transparent transparent transparent -peligro; }
-.por-hacer-columna.grupo-rapido { -fx-border-color: transparent transparent transparent -acento; }
-.por-hacer-columna.grupo-capturar { -fx-border-color: transparent transparent transparent -aviso; }
+/* «Por hacer» por clase de trabajo: una columna por grupo, con un punto de color junto a su título. */
+.por-hacer-marca { -fx-background-color: -borde-control; -fx-background-radius: 4; -fx-min-width: 8; -fx-max-width: 8; -fx-min-height: 8; -fx-max-height: 8; }
+.grupo-urgente .por-hacer-marca { -fx-background-color: -peligro; }
+.grupo-rapido .por-hacer-marca { -fx-background-color: -acento-texto; }
+.grupo-capturar .por-hacer-marca { -fx-background-color: -aviso; }
 .por-hacer-grupo { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -texto; }
 .por-hacer-grupo-ayuda { -fx-font-size: 12.5px; -fx-text-fill: -texto-secundario; -fx-padding: 0 0 2 0; }
-.por-hacer-columna .por-hacer-tarjeta { -fx-pref-width: 348; -fx-max-width: 348; }
+.por-hacer-columna .por-hacer-tarjeta { -fx-max-width: 10000; }
 
 /* Completar uno tras otro: un producto en grande y un solo campo. */
 .completar-tarjeta {
@@ -4605,10 +4600,10 @@ HBox:con-pendientes .accion-texto {
     -fx-icon-color: -acento-texto;
 }
 
-/* «Ventas del turno» en la caja: el mismo encabezado naranja que el resto de las tablas. */
+/* «Ventas del turno» en la caja: el mismo encabezado que el resto de las tablas. */
 .tabla-ventas > .column-header-background {
-    -fx-background-color: -acento;
-    -fx-background-insets: 0;
+    -fx-background-color: -borde-fuerte, -superficie-presionada;
+    -fx-background-insets: 0, 0 0 1 0;
     -fx-background-radius: 6 6 0 0;
 }
 
@@ -4621,7 +4616,7 @@ HBox:con-pendientes .accion-texto {
 
 .tabla-ventas .column-header .label {
     -fx-font-family: "Inter SemiBold";
-    -fx-text-fill: -texto-inverso;
+    -fx-text-fill: -texto;
 }
 
 /* Modo ligero (computadoras lentas): sin sombras. Va al final para ganarle a todas. */

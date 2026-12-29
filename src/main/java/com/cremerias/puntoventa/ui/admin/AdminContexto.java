@@ -79,6 +79,15 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
         }, e -> avisos.error(mensaje(e)));
     }
 
+    /** Al deshacer, lo que otra persona cambió después se queda como está: se dice, para que no parezca que falló. */
+    void avisarCambiadosDespues(int cuantos) {
+        if (cuantos > 0) {
+            javafx.application.Platform.runLater(() -> avisos.info(cuantos == 1
+                    ? "Un producto se quedó como está: alguien lo cambió después."
+                    : cuantos + " productos se quedaron como están: alguien los cambió después."));
+        }
+    }
+
     /** Movimientos de mercancía o dinero: su folio va en un papel o se busca después. */
     private static final java.util.Set<String> CON_FOLIO = java.util.Set.of("ENT", "CMP", "DVP", "AJU", "TRA", "MER",
             "SUR", "CSU", "DVS", "ABN", "NCR", "DEV", "CRT", "CAN", "MOV");

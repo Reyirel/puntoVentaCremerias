@@ -60,7 +60,7 @@ public class Dialogos {
         // Aparición breve; sin animación con movimiento reducido.
         Duration entrada = Diseno.movimientoReducido() ? Duration.ONE : Diseno.MOVIMIENTO;
         Duration salida = Diseno.movimientoReducido() ? Duration.ONE : Diseno.MOVIMIENTO_CORTO;
-        modal.setInTransitionFactory(n -> Animations.fadeIn(n, entrada));
+        modal.setInTransitionFactory(n -> Diseno.llegada(n, entrada));
         modal.setOutTransitionFactory(n -> Animations.fadeOut(n, salida));
         raiz.getChildren().add(modal);
         // El skin del ModalPane debe existir antes de show(); si no, el diálogo no se muestra.
@@ -77,6 +77,7 @@ public class Dialogos {
         completa.setOnFinished(e -> {
             if (abiertos.contains(abierto)) {
                 dialogo.setOpacity(1);
+                dialogo.setTranslateY(0);
                 // A veces se pidió el cursor antes de que la ventana se viera y se quedó en la pantalla de atrás.
                 if (deArriba() == dialogo && !tieneElCursor(dialogo)) {
                     dialogo.enfocar();

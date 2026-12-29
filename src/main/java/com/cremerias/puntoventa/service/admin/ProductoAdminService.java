@@ -234,8 +234,11 @@ public class ProductoAdminService {
         });
     }
 
-    /** Lo que tenían los productos antes de un cambio de varios, para poder deshacerlo. */
-    public record Antes(String id, String nombre, String valor) {
+    /**
+     * Lo que tenían los productos antes de un cambio de varios, para poder deshacerlo. {@code puesto} es lo que se les
+     * puso: si ya no lo tienen, alguien más lo cambió después y deshacer no lo pisa.
+     */
+    public record Antes(String id, String nombre, String valor, String puesto) {
     }
 
     /**
@@ -253,7 +256,7 @@ public class ProductoAdminService {
             String catId = productos.categoria(c, nombre);
             List<Antes> antes = new java.util.ArrayList<>();
             for (ProductoCatalogo p : lista) {
-                antes.add(new Antes(p.id(), p.nombre(), p.categoria()));
+                antes.add(new Antes(p.id(), p.nombre(), p.categoria(), catId));
                 actualizar(c, "UPDATE productos SET categoria_id = ?, actualizado_en = ? WHERE id = ?", catId, p.id());
                 bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", p.id(),
                         p.nombre() + " · categoría " + nombre);
@@ -262,19 +265,37 @@ public class ProductoAdminService {
         });
     }
 
-    /** Regresa a cada producto la categoría que tenía (deshacer de {@link #ponerCategoria}). */
-    public void regresarCategorias(List<Antes> antes, Usuario quien) {
+    /**
+     * Regresa a cada producto la categoría que tenía (deshacer de {@link #ponerCategoria}). Devuelve cuántos se quedaron
+     * como están porque alguien los cambió después.
+     */
+    public int regresarCategorias(List<Antes> antes, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
-        database.enTransaccion(c -> {
+        return database.enTransaccion(c -> {
             com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
+            int cambiadosDespues = 0;
             for (Antes x : antes) {
+                if (!sigueIgual(c, "SELECT 1 FROM productos WHERE id = ? AND categoria_id IS ?", x)) {
+                    cambiadosDespues++;
+                    continue;
+                }
                 String catId = x.valor() == null || x.valor().isBlank() ? null : productos.categoria(c, x.valor());
                 actualizar(c, "UPDATE productos SET categoria_id = ?, actualizado_en = ? WHERE id = ?", catId, x.id());
                 bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", x.id(),
                         x.nombre() + " · se regresó su categoría");
             }
-            return null;
+            return cambiadosDespues;
         });
+    }
+
+    private static boolean sigueIgual(java.sql.Connection c, String sql, Antes x) throws java.sql.SQLException {
+        try (java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, x.id());
+            ps.setString(2, x.puesto());
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     /** Pone la misma marca a varios productos; vacío la quita. Devuelve lo que tenían antes. */
@@ -285,7 +306,7 @@ public class ProductoAdminService {
             com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             List<Antes> antes = new java.util.ArrayList<>();
             for (ProductoCatalogo p : lista) {
-                antes.add(new Antes(p.id(), p.nombre(), p.marca()));
+                antes.add(new Antes(p.id(), p.nombre(), p.marca(), nueva));
                 actualizar(c, "UPDATE productos SET marca = ?, actualizado_en = ? WHERE id = ?", nueva, p.id());
                 bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", p.id(),
                         p.nombre() + (nueva == null ? " · sin marca" : " · marca " + nueva));
@@ -294,16 +315,22 @@ public class ProductoAdminService {
         });
     }
 
-    public void regresarMarcas(List<Antes> antes, Usuario quien) {
+    /** Como {@link #regresarCategorias}, con la marca. */
+    public int regresarMarcas(List<Antes> antes, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar productos");
-        database.enTransaccion(c -> {
+        return database.enTransaccion(c -> {
             com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
+            int cambiadosDespues = 0;
             for (Antes x : antes) {
+                if (!sigueIgual(c, "SELECT 1 FROM productos WHERE id = ? AND marca IS ?", x)) {
+                    cambiadosDespues++;
+                    continue;
+                }
                 actualizar(c, "UPDATE productos SET marca = ?, actualizado_en = ? WHERE id = ?", x.valor(), x.id());
                 bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", x.id(),
                         x.nombre() + " · se regresó su marca");
             }
-            return null;
+            return cambiadosDespues;
         });
     }
 

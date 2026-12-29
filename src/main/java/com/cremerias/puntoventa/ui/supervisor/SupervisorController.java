@@ -171,6 +171,7 @@ public class SupervisorController implements ConMenuLateral {
             vistaCortes.controlador().actualizar();
         }
         contenido.getChildren().setAll(vistaCortes.nodo());
+        com.cremerias.puntoventa.ui.componentes.Diseno.llegar(vistaCortes.nodo());
     }
 
     private void onProductos() {
@@ -181,6 +182,7 @@ public class SupervisorController implements ConMenuLateral {
         }
         vistaProductos.actualizar();
         contenido.getChildren().setAll(vistaProductos.nodo());
+        com.cremerias.puntoventa.ui.componentes.Diseno.llegar(vistaProductos.nodo());
         actualizarContador();
     }
 
@@ -192,6 +194,7 @@ public class SupervisorController implements ConMenuLateral {
         }
         vistaRecepcion.actualizar();
         contenido.getChildren().setAll(vistaRecepcion.nodo());
+        com.cremerias.puntoventa.ui.componentes.Diseno.llegar(vistaRecepcion.nodo());
         actualizarContador();
     }
 
@@ -212,6 +215,7 @@ public class SupervisorController implements ConMenuLateral {
 
     private void mostrar(Pagina pagina) {
         contenido.getChildren().setAll(pagina.vista());
+        com.cremerias.puntoventa.ui.componentes.Diseno.llegar(pagina.vista());
         try {
             pagina.alMostrar();
         } catch (RuntimeException e) {
@@ -241,6 +245,7 @@ public class SupervisorController implements ConMenuLateral {
         }
         vistaIndicadores.actualizar();
         contenido.getChildren().setAll(vistaIndicadores.nodo());
+        com.cremerias.puntoventa.ui.componentes.Diseno.llegar(vistaIndicadores.nodo());
     }
 
     private record Conteos(int abiertas, int ofertar, int bloqueos, int porRecibir, List<Bajo> bajos) {

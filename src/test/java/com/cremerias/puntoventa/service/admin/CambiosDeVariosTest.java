@@ -74,13 +74,31 @@ class CambiosDeVariosTest {
         var antes = productos.ponerMarca(tres, "Lala", admin);
         tres.forEach(p -> assertEquals("Lala", buscar(p.id()).marca()));
 
-        productos.ponerMarca(tres, "  ", admin);
+        var quitada = productos.ponerMarca(tres.stream().map(p -> buscar(p.id())).toList(), "  ", admin);
         tres.forEach(p -> assertNull(buscar(p.id()).marca()));
 
-        productos.regresarMarcas(antes, admin);
+        assertEquals(0, productos.regresarMarcas(quitada, admin));
+        assertEquals(0, productos.regresarMarcas(antes, admin));
         for (ProductoCatalogo p : tres) {
             assertEquals(p.marca(), buscar(p.id()).marca());
         }
+    }
+
+    @Test
+    void deshacerNoPisaLoQueOtraPersonaCambioDespues() {
+        List<ProductoCatalogo> dos = productos.listar().stream()
+                .filter(p -> p.categoria() != null).limit(2).toList();
+        var categorias = productos.ponerCategoria(dos, "Ofertas de enero", admin);
+        var marcas = productos.ponerMarca(dos, "Lala", admin);
+        productos.ponerCategoria(dos.subList(0, 1), "Otra", admin);
+        productos.ponerMarca(dos.subList(0, 1), null, admin);
+
+        assertEquals(1, productos.regresarCategorias(categorias, admin));
+        assertEquals(1, productos.regresarMarcas(marcas, admin));
+        assertEquals("Otra", buscar(dos.get(0).id()).categoria());
+        assertNull(buscar(dos.get(0).id()).marca());
+        assertEquals(dos.get(1).categoria(), buscar(dos.get(1).id()).categoria());
+        assertEquals(dos.get(1).marca(), buscar(dos.get(1).id()).marca());
     }
 
     @Test

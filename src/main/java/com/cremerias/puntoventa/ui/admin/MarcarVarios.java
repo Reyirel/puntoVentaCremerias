@@ -195,7 +195,7 @@ final class MarcarVarios {
                                 return null;
                             }, recargar, "Se regresaron sus categorías",
                             () -> {
-                                a.admin().productos().regresarCategorias(antes.get(), a.usuario());
+                                a.avisarCambiadosDespues(a.admin().productos().regresarCategorias(antes.get(), a.usuario()));
                                 return null;
                             });
                 });
@@ -218,7 +218,7 @@ final class MarcarVarios {
                                 return null;
                             }, recargar, "Se regresaron sus marcas",
                             () -> {
-                                a.admin().productos().regresarMarcas(antes.get(), a.usuario());
+                                a.avisarCambiadosDespues(a.admin().productos().regresarMarcas(antes.get(), a.usuario()));
                                 return null;
                             });
                 });

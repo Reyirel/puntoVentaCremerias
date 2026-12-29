@@ -75,6 +75,31 @@ public final class Diseno {
         fade.play();
     }
 
+    /**
+     * Una pantalla o ventana que llega: se aclara y sube unos píxeles. Corto a propósito: se puede escribir y dar clic
+     * desde el primer instante.
+     */
+    public static javafx.animation.Animation llegada(Node nodo, Duration duracion) {
+        TranslateTransition mover = new TranslateTransition(duracion, nodo);
+        mover.setFromY(8);
+        mover.setToY(0);
+        mover.setInterpolator(Interpolator.EASE_OUT);
+        FadeTransition fade = new FadeTransition(duracion, nodo);
+        fade.setFromValue(0);
+        fade.setToValue(1);
+        return new ParallelTransition(mover, fade);
+    }
+
+    /** {@link #llegada} al cambiar de pantalla; de inmediato con movimiento reducido. */
+    public static void llegar(Node nodo) {
+        if (movimientoReducido()) {
+            nodo.setOpacity(1);
+            nodo.setTranslateY(0);
+            return;
+        }
+        llegada(nodo, MOVIMIENTO).play();
+    }
+
     /** Entra deslizándose unos píxeles desde la derecha (paneles laterales). */
     public static void entrarDesdeDerecha(Node nodo) {
         if (movimientoReducido()) {
