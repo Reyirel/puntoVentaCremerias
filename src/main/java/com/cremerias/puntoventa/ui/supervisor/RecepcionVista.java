@@ -15,6 +15,7 @@ import com.cremerias.puntoventa.ui.componentes.Avisos;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
+import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.Errores;
@@ -479,13 +480,17 @@ public class RecepcionVista {
                 alCambiar.run();
             });
             // Varias computadoras en la sucursal: solo una puede recibir el surtido. Se aparta en la nube
-            // antes de guardar; si otra ya lo recibió, no se registra dos veces.
+            // antes de guardar; si otra ya lo tiene, se avisa y se pregunta.
             d.enviar(() -> ctx.sincronizador().apartar(Apartados.RECEPCION_SURTIDO, p.surtidoId()), apartado -> {
                 switch (apartado.estado()) {
                     case DE_OTRA_CAJA -> {
-                        d.mostrarError("Este surtido ya lo recibió o lo canceló " + apartado.otraCaja() + ". No se registra otra vez"
-                                + " aquí: cierra esta ventana y la lista se actualizará en unos segundos.");
+                        // Si allá sí se guardó, baja en unos segundos y aquí ya no deja recibirlo.
                         ctx.sincronizador().revisarAhora();
+                        DialogoConfirmacion.mostrar(dialogos, "Ya lo están haciendo en otra computadora",
+                                apartado.otraCaja() + " empezó primero a recibirlo o a cancelarlo. Regresa y espera unos "
+                                        + "segundos: cuando termine, se quita solo de la lista.\n\nSi lo recibes también aquí, "
+                                        + "lo que falte se cuenta doble. Hazlo solo si allá no se guardó y ya no lo van a hacer, "
+                                        + "por ejemplo si esa computadora se descompuso.", "Recibir de todos modos", true, registrar);
                     }
                     case SIN_COMPROBAR -> confirmarSinConexion(p, registrar);
                     default -> registrar.run();
@@ -520,7 +525,6 @@ public class RecepcionVista {
         dialogos.mostrar(d);
     }
 
-    /** Sin internet no se puede saber si otra computadora ya lo recibió: se pregunta antes de seguir. */
     /** Lo que llegó y no estaba en el surtido: un botón que abre la captura y la lista de lo anotado. */
     private VBox bloqueNoVenia(Dialogo d, RecepcionSurtidoService.PorRecibir p, List<ProductoCatalogo> catalogo,
                                java.util.Map<ProductoCatalogo, BigDecimal> noVenia, List<TextField> campos, Runnable[] dibujar,
@@ -617,6 +621,7 @@ public class RecepcionVista {
         return new VBox(8, abrir, captura, lista);
     }
 
+    /** Sin internet no se puede saber si otra computadora ya lo recibió: se pregunta antes de seguir. */
     private void confirmarSinConexion(RecepcionSurtidoService.PorRecibir p, Runnable registrar) {
         Dialogo c = new Dialogo("¿Recibir sin internet?", "Surtido " + p.folio(), "mdi2w-wifi-off", Dialogo.Tono.ADVERTENCIA);
         c.setPrefWidth(500);

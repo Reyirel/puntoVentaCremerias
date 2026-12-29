@@ -20,7 +20,6 @@ class SesionVigenteTest extends EscenarioBase {
 
     /** Lo que sí se puede sin seguir activo, y por qué. */
     private static final Set<String> SIN_REVISAR = Set.of(
-            "CajaService.cerrar", // el dinero ya está en la caja: contarlo y cerrar no debe quedar atorado
             "DevolucionService.ligarCambio"); // la venta y la devolución ya se guardaron; esto solo las une
 
     private void ponerActivo(String id, boolean activo) {
@@ -67,6 +66,31 @@ class SesionVigenteTest extends EscenarioBase {
     }
 
     @Test
+    void deBajaTampocoCambiaPreciosNiCategorias() {
+        var leche = catalogoAdmin("Leche entera 1 L");
+        var precio = java.util.Map.of(leche.presentaciones().getFirst().id(), 9_900L);
+        String categoria = leche.categoria();
+        ponerActivo(administrador.id(), false);
+        long antes = movimientos();
+        rechaza("ya no está activo", () -> admin.precioEnTienda().cambiar(leche, List.of(matriz), precio, "Subió", administrador));
+        rechaza("ya no está activo", () -> admin.productos().ponerCategoria(List.of(leche), "Otra", administrador));
+        assertEquals(antes, movimientos());
+        assertEquals(categoria, catalogoAdmin("Leche entera 1 L").categoria());
+        ponerActivo(administrador.id(), true);
+        assertEquals(1, admin.precioEnTienda().cambiar(leche, List.of(matriz), precio, "Subió", administrador).size());
+    }
+
+    @Test
+    void deBajaCierraSuTurnoPeroNoElDeOtraPersona() {
+        Turno turno = caja.abrir(cajero, 50_000);
+        ponerActivo(administrador.id(), false);
+        rechaza("ya no está activo", () -> caja.cerrar(turno, 50_000, null, administrador));
+        ponerActivo(cajero.usuario().id(), false);
+        caja.cerrar(turno, 50_000, null, cajero.usuario()); // es entregar su dinero
+        assertTrue(caja.abiertoPorId(turno.id()).isEmpty());
+    }
+
+    @Test
     void quienYaNoEstaActivoTampocoAutoriza() {
         Turno turno = caja.abrir(cajero, 50_000);
         ponerActivo(supervisor.id(), false);
@@ -77,7 +101,7 @@ class SesionVigenteTest extends EscenarioBase {
 
     @Test
     void todoLoQueGuardaRevisaSiLaPersonaSigueActiva() throws Exception {
-        Pattern metodo = Pattern.compile("\\n    (?:public|private|static|protected|[A-Z<])[^\\n;={]*?(\\w+)\\([^{;]*?\\)[^{;]*\\{\\n(.*?)\\n    \\}\\n",
+        Pattern metodo = Pattern.compile("\\n    (?:public|private|static|protected|[A-Z<])[^\\n;={]*?(\\w+)\\([^{;]*?\\)[^{;]*\\{\\n(?!    \\})(.*?)\\n    \\}\\n",
                 Pattern.DOTALL);
         List<String> olvidados = new ArrayList<>();
         int revisados = 0;
@@ -87,7 +111,7 @@ class SesionVigenteTest extends EscenarioBase {
                 var m = metodo.matcher(Files.readString(p).replace("\r\n", "\n"));
                 while (m.find()) {
                     String firma = m.group().substring(0, m.group().indexOf('{'));
-                    if (!m.group(2).contains("enTransaccion(") || !firma.contains("Usuario ") && !firma.contains("Sesion ")
+                    if (!m.group(2).contains("database.enTransaccion") || !firma.contains("Usuario ") && !firma.contains("Sesion ")
                             || clase.equals("AuthService")) {
                         continue;
                     }

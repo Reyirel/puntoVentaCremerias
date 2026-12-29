@@ -183,6 +183,7 @@ public class ListaExcelService {
             PrecioEnTiendaService.exigirMotivo(motivo);
         }
         return database.enTransaccionInmediata(c -> {
+            Permisos.exigirVigente(c, quien);
             Map<String, Map<String, Long>> ahora = new HashMap<>();
             Map<Sucursal, List<LimitesService.Cambio>> porTienda = new LinkedHashMap<>();
             for (Grupo g : r.grupos()) {

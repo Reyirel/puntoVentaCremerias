@@ -484,7 +484,8 @@ public class SurtidosPagina extends Pagina {
                             () -> a.admin().recepciones().cancelar(cancelacionId, surtidoId, texto, a.usuario()), despues);
                 } else if (apartado.estado() == com.cremerias.puntoventa.sync.Apartados.Apartado.Estado.DE_OTRA_CAJA) {
                     d.mostrarError("La tienda ya lo recibió o lo está recibiendo (" + apartado.otraCaja()
-                            + "). En unos segundos se actualiza la lista; para regresar mercancía registra una devolución.");
+                            + "). En unos segundos se actualiza la lista; para regresar mercancía registra una devolución. "
+                            + "Si esa computadora se descompuso, que la tienda lo reciba en otra y luego registra la devolución.");
                     a.ctx().sincronizador().revisarAhora();
                 } else {
                     d.mostrarError("Para cancelarlo se necesita internet: la tienda ya lo pudo haber recibido. "

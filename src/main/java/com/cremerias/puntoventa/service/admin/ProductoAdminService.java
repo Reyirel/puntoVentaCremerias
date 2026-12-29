@@ -238,6 +238,7 @@ public class ProductoAdminService {
         }
         String nombre = categoria.strip();
         return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             String catId = productos.categoria(c, nombre);
             List<Antes> antes = new java.util.ArrayList<>();
             for (ProductoCatalogo p : lista) {

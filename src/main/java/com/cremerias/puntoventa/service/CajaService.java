@@ -138,6 +138,10 @@ public class CajaService {
             throw new IllegalArgumentException("El efectivo contado no puede ser negativo.");
         }
         return database.enTransaccion(c -> {
+            // Su propio turno lo cierra aunque ya esté de baja: es entregar su dinero. El de otra persona, no.
+            if (!turno.usuarioId().equals(quien.id())) {
+                Permisos.exigirVigente(c, quien);
+            }
             // El fondo pudo anotarse después de abrir esta pantalla: se toma el de la base.
             ResumenTurno resumen = turnos.resumen(c, turnos.abiertoPorId(c, turno.id()).orElse(turno));
             turnos.cerrar(c, turno.id(), resumen.efectivoEsperado(), efectivoContado,

@@ -249,7 +249,7 @@ public class Sincronizador implements AutoCloseable {
     }
 
     public Apartados.Apartado apartar(String tipo, String clave) {
-        return Apartados.apartar(nube, dispositivoId, tipo, clave);
+        return Apartados.apartar(nubeDePrueba != null ? nubeDePrueba : nube, dispositivoId, tipo, clave);
     }
 
     public Apartados.Apartado apartarTodos(java.util.Collection<String> claves) {

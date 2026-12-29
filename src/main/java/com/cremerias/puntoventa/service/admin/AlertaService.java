@@ -92,7 +92,14 @@ public class AlertaService {
         }
         database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
-            // El renglón lo crea la migración; cambiarlo es lo que lo manda a la nube.
+            // Una computadora recién conectada se queda con lo de la nube, que puede no traer el renglón: se crea aquí.
+            // Cambiarlo es lo que lo manda a la nube.
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT INTO configuracion_general (clave, valor, actualizado_en) VALUES (?, '', ?) ON CONFLICT (clave) DO NOTHING")) {
+                ps.setString(1, APAGADOS);
+                ps.setString(2, Tiempo.ahora());
+                ps.executeUpdate();
+            }
             try (PreparedStatement ps = c.prepareStatement("UPDATE configuracion_general SET valor = ?, actualizado_en = ? WHERE clave = ?")) {
                 ps.setString(1, lista.stream().map(Aviso::name).collect(Collectors.joining(",")));
                 ps.setString(2, Tiempo.ahora());

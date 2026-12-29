@@ -72,6 +72,7 @@ public class PrecioEnTiendaService {
             throw new IllegalArgumentException("El precio debe ser mayor a cero.");
         }
         return database.enTransaccionInmediata(c -> {
+            Permisos.exigirVigente(c, quien);
             List<Sucursal> cambiadas = new ArrayList<>();
             for (Sucursal s : sucursales) {
                 if (cambiar(c, producto, s, precios, motivo, quien)) {

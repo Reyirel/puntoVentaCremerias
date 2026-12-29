@@ -189,6 +189,15 @@ class ComisionesAvisosEtiquetasTest extends EscenarioBase {
     }
 
     @Test
+    void unaComputadoraRecienConectadaTambienApagaAvisos() {
+        // Se queda con la configuración de la nube, que puede no traer este renglón.
+        db.con(c -> c.createStatement().executeUpdate("DELETE FROM configuracion_general WHERE clave = 'avisos.apagados'"));
+        admin.alertas().guardarApagados(Set.of(Aviso.SIN_VENTA), administrador);
+        assertEquals(Set.of(Aviso.SIN_VENTA), admin.alertas().apagados());
+        assertEquals(1, numero("SELECT COUNT(*) FROM sync_outbox WHERE tabla = 'configuracion_general' AND registro_id = 'avisos.apagados'"));
+    }
+
+    @Test
     void unaEtiquetaPorCadaEntradaConSuFecha() {
         Producto leche = articulo(LECHE);
         Map<String, CaducidadService.Entrada> entradas = admin.caducidades().listar(administrador).stream()
