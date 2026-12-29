@@ -132,7 +132,7 @@ public final class Peps {
     }
 
     private static boolean caduco(Connection c, String loteId) throws SQLException {
-        return hay(c, "SELECT 1 FROM caducidades_lote WHERE id = ? AND caduca_el < date('now', 'localtime')", loteId);
+        return hay(c, "SELECT 1 FROM caducidades_lote WHERE id = ? AND caduca_el < " + com.cremerias.puntoventa.util.FechaSql.hoy() + "", loteId);
     }
 
     private static boolean tienePrecio(Connection c, String loteId) throws SQLException {

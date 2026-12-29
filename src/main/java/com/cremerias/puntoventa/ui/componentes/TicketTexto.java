@@ -77,7 +77,10 @@ public final class TicketTexto {
         return out;
     }
 
-    /** «2 x $10.00». Si salió a más de un precio, multiplicar no da lo cobrado: se dice «en promedio». */
+    /**
+     * «2 x $10.00». Si salió a más de un precio, multiplicar no da lo cobrado: se dice «en promedio». Con mayoreo o
+     * promoción es un solo precio redondeado, y además no cabría en el renglón.
+     */
     private static String detalle(Ticket.Renglon r) {
         String cantidad = r.unidad().formatear(r.cantidad());
         long multiplicado = r.cantidad().multiply(java.math.BigDecimal.valueOf(r.precioCentavos()))
@@ -87,7 +90,7 @@ public final class TicketTexto {
             return cantidad + " a precio de caja";
         }
         return cantidad + (cuadra ? " x " : " a ") + Dinero.formatear(r.precioCentavos())
-                + (r.unidad() == Unidad.KG ? "/kg" : "") + (cuadra ? "" : " en promedio")
+                + (r.unidad() == Unidad.KG ? "/kg" : "") + (cuadra || r.nivel() != null ? "" : " en promedio")
                 + (r.nivel() == null ? "" : " " + r.nivel().nombre().toLowerCase())
                 + (r.precioCaja() ? " precio de caja" : "");
     }

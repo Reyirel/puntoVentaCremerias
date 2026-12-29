@@ -191,6 +191,7 @@ public class BarraHerramientas extends VBox {
     public void exportar(TablaDatos<?> tabla, String nombre) {
         tablaExportar = tabla;
         nombreExportar = nombre;
+        tabla.tabla().setAccessibleText(nombre);
         if (botonExportar != null) {
             return;
         }

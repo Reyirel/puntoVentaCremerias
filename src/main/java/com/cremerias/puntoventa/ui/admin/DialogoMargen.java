@@ -74,7 +74,7 @@ final class DialogoMargen {
         Runnable guardar = () -> {
             Optional<ReglaPrecio> nueva = regla(tipo.getValor(), porcentaje.getText());
             if (nueva.isEmpty()) {
-                campo.setError(porcentaje.getText().isBlank() ? "Escribe el porcentaje."
+                campo.setError(porcentaje.getText().replace(".", "").isBlank() ? "Escribe el porcentaje."
                         : "Sobre el precio debe ser menor a 100 %.");
                 return;
             }

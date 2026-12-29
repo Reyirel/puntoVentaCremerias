@@ -5,7 +5,6 @@ import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.repository.LoteRepository;
-import com.cremerias.puntoventa.service.AjusteService;
 import com.cremerias.puntoventa.service.InventarioSucursalService;
 import com.cremerias.puntoventa.service.admin.AlmacenService;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
@@ -424,7 +423,7 @@ public class AlmacenPagina extends Pagina {
 
     /**
      * Merma, caducidad, daño o conteo físico: todo es un ajuste de inventario (un solo registro que
-     * resta de la utilidad en Indicadores). En el almacén y con caducidad si el producto se merma.
+     * resta de la utilidad en Indicadores). En el almacén y con el motivo por elegir.
      */
     private record Ubicaciones(List<Sucursal> ubicaciones, List<ProductoCatalogo> productos) {
     }
@@ -435,7 +434,7 @@ public class AlmacenPagina extends Pagina {
             Sucursal almacen = datos.ubicaciones().stream().filter(u -> u.id().equals(a.admin().almacen().almacenId()))
                     .findFirst().orElse(null);
             AjustesPagina.nuevoAjuste(a, datos.ubicaciones(), datos.productos(), almacen, producto,
-                    producto.sujetoMerma() ? AjusteService.Motivo.CADUCIDAD : null, this::cargar);
+                    null, this::cargar);
         }, e -> a.avisos().error("No se pudo abrir el ajuste: " + AdminContexto.mensaje(e)));
     }
 }

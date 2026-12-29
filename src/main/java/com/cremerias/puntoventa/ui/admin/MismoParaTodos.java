@@ -35,6 +35,10 @@ final class MismoParaTodos extends HBox {
         Button poner = Ui.boton("Poner a todos", "mdi2a-arrow-expand-down", "small");
         poner.setMinWidth(Region.USE_PREF_SIZE);
         poner.setOnAction(e -> {
+            if (minimo.getText().isBlank() && maximo.getText().isBlank()) {
+                minimo.requestFocus(); // vacíos borraban lo que ya estaba escrito en todos
+                return;
+            }
             boolean alReves = entero(maximo) < entero(minimo);
             maximo.pseudoClassStateChanged(ERROR, alReves);
             if (alReves) {

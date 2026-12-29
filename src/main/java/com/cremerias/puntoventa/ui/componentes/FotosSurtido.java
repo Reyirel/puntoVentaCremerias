@@ -65,11 +65,15 @@ public final class FotosSurtido {
             boolean lleno = fotos.size() >= LlegadaSurtidoService.MAX_FOTOS;
             elegir.setDisable(lleno);
             pegar.setDisable(lleno);
+            elegir.setText(lleno ? "Ya son " + LlegadaSurtidoService.MAX_FOTOS + " fotos, el máximo" : "Agregar foto");
         };
         java.util.function.Consumer<Callable<String>> preparar = tarea -> {
             elegir.setDisable(true);
             pegar.setDisable(true);
+            // Sin esto, confirmar enseguida guardaba el surtido sin la foto que aún se estaba preparando.
+            d.ocupado(true);
             Cargador.ejecutar(tarea::call, foto -> {
+                d.ocupado(false);
                 if (fotos.size() < LlegadaSurtidoService.MAX_FOTOS) {
                     fotos.add(foto);
                 }
@@ -77,6 +81,7 @@ public final class FotosSurtido {
                 d.marcarCambios();
                 dibujar[0].run();
             }, e -> {
+                d.ocupado(false);
                 d.mostrarError(Errores.mensaje(e));
                 dibujar[0].run();
             });

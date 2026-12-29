@@ -77,6 +77,7 @@ final class DialogoMovimientoCaja {
             }
         });
         concepto.setPromptText("Concepto");
+        concepto.setAccessibleText("Concepto");
         concepto.getStyleClass().add("campo-grande");
 
         // Al pagarle a un proveedor se dice a cuál: así la sede ve si el pago tiene su compra.

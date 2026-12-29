@@ -20,6 +20,11 @@ public record Usuario(
         return bloqueadoHasta != null && bloqueadoHasta.isAfter(ahora);
     }
 
+    public Usuario conRol(Rol otro) {
+        return new Usuario(id, sucursalId, nombreCompleto, usuario, passwordHash, otro, activo, debeCambiarPassword,
+                intentosFallidos, bloqueadoHasta, ultimoAcceso);
+    }
+
     /** Iniciales para el avatar (ej. "María López" → "ML"). */
     public String iniciales() {
         String[] partes = nombreCompleto.trim().split("\\s+");

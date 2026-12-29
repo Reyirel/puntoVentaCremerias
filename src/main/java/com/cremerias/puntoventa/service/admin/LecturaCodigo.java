@@ -68,13 +68,13 @@ public final class LecturaCodigo {
         for (ProductoCatalogo p : productos) {
             for (Presentacion pr : p.presentaciones()) {
                 if (pr.activo() && pr.codigoBarras() != null && pr.codigoBarras().strip().equals(codigo)) {
-                    return Optional.of(lectura(p, pr, veces));
+                    return lectura(p, pr, veces);
                 }
             }
         }
         for (ProductoCatalogo p : productos) {
             if (igual(p.clave(), codigo) || igual(p.codigoInventario(), codigo)) {
-                return Optional.of(lectura(p, p.principal(), veces));
+                return lectura(p, p.principal(), veces);
             }
         }
         // Etiqueta de la báscula: trae la clave del producto y su peso, igual que en la caja.
@@ -92,17 +92,17 @@ public final class LecturaCodigo {
         return Optional.empty();
     }
 
-    private static Lectura lectura(ProductoCatalogo p, Presentacion pr, BigDecimal veces) {
-        if (pr == null) {
-            return new Lectura(p, null, p.unidad() == Unidad.KG ? null : veces.setScale(0, RoundingMode.HALF_UP));
+    /** Vacío si no salen piezas completas («1.5*» de una leche): redondear anotaba lo que nadie dijo. */
+    private static Optional<Lectura> lectura(ProductoCatalogo p, Presentacion pr, BigDecimal veces) {
+        if (pr == null ? p.unidad() == Unidad.KG : pr.granel()) {
+            return Optional.of(new Lectura(p, pr, null));
         }
-        if (pr.granel()) {
-            return new Lectura(p, pr, null);
+        BigDecimal base = pr == null ? veces : veces.multiply(pr.factor());
+        if (p.unidad() != Unidad.KG && base.stripTrailingZeros().scale() > 0) {
+            return Optional.empty();
         }
-        BigDecimal base = veces.multiply(pr.factor());
-        // Las piezas van enteras; los kilos (una pieza de queso de 0.400 kg) con 3 decimales.
-        base = p.unidad() == Unidad.KG ? base.setScale(3, RoundingMode.HALF_UP) : base.setScale(0, RoundingMode.HALF_UP);
-        return new Lectura(p, pr, base);
+        // Los kilos (una pieza de queso de 0.400 kg) llevan 3 decimales.
+        return Optional.of(new Lectura(p, pr, base.setScale(p.unidad() == Unidad.KG ? 3 : 0, RoundingMode.HALF_UP)));
     }
 
     private static boolean igual(String a, String b) {

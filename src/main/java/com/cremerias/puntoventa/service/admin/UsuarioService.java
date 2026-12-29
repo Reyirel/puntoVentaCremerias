@@ -243,8 +243,17 @@ public class UsuarioService {
         }
     }
 
+    /** Las que cualquiera prueba primero. */
+    private static final java.util.Set<String> CONOCIDAS = java.util.Set.of("admin123", "administrador", "password", "password1",
+            "contraseña", "contrasena", "1234567890", "123123", "123123123", "121212", "12121212", "112233", "11223344",
+            "123321", "12344321", "qwerty", "qwerty123", "qwertyuiop", "asdfgh", "asdfghjkl", "cremeria", "cremeria1",
+            "cremeria123", "abc123", "abcd1234", "1q2w3e4r");
+
     /** «111111», «123456», «87654321», «abcdef»: siempre el mismo paso entre una letra y la siguiente. */
     private static boolean esFacil(char[] password) {
+        if (CONOCIDAS.contains(new String(password).toLowerCase(java.util.Locale.ROOT))) {
+            return true;
+        }
         int paso = password[1] - password[0];
         if (Math.abs(paso) > 1) {
             return false;

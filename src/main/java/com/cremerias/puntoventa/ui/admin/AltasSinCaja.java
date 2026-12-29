@@ -3,7 +3,10 @@ package com.cremerias.puntoventa.ui.admin;
 import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.service.admin.UsuarioService;
+import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Errores;
+import com.cremerias.puntoventa.ui.componentes.Formulario;
+import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
 
 import java.security.SecureRandom;
 import java.util.HashSet;
@@ -51,7 +54,7 @@ final class AltasSinCaja {
                 });
     }
 
-    /** Da de alta a un chofer (o encargado o almacén) en una sola vez: la persona y su PIN. */
+    /** Da de alta a un chofer (o almacén) en una sola vez: la persona y su PIN. */
     static String crearPersona(AdminContexto a, String nombre) {
         String usuario = usuarioLibre(a, UsuariosPagina.sugerirUsuario(nombre));
         String sucursalId = a.admin().sucursales().almacen().map(s -> s.id())
@@ -83,12 +86,26 @@ final class AltasSinCaja {
             throw new IllegalStateException("No se pudo dar de alta en el teléfono del camión: revisa que arriba diga "
                     + "«Al día» y vuelve a intentarlo en «Choferes». (" + Errores.mensaje(ultimo) + ")");
         }, x -> {
-            a.avisos().exito(nombre + " ya aparece en el teléfono del camión como "
-                    + RutasDatos.rolRuta(rolRuta).toLowerCase(Locale.ROOT) + ". Entra con su nombre y su PIN.");
+            conQueEntra(a, nombre, a.admin().usuarios().listar().stream().map(UsuarioService.Fila::usuario)
+                    .filter(u -> u.id().equals(usuarioId)).map(Usuario::usuario).findFirst().orElse("—"), pin);
             if (listo != null) {
                 listo.run();
             }
         });
+    }
+
+    /** Los datos para dárselos a la persona: el PIN no se vuelve a ver. Igual que en la app del administrador. */
+    static void conQueEntra(AdminContexto a, String nombre, String usuario, String pin) {
+        Dialogo d = new Dialogo("Listo, ya puede entrar", "Dale estos datos a " + nombre + ". Con ellos entra al teléfono del camión.",
+                "mdi2c-check-circle-outline", Dialogo.Tono.ACENTO);
+        d.setPrefWidth(480);
+        d.setContenido(Formulario.fila(PanelDetalle.dato("Usuario", usuario), PanelDetalle.dato("PIN", pin)),
+                Ui.texto("El PIN no se vuelve a mostrar, pero lo puedes cambiar en «Choferes».", "campo-ayuda"));
+        var listo = d.agregarBoton("Entendido", null, d::cerrar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(listo::fire);
+        d.setFocoInicial(listo);
+        a.dialogos().mostrar(d);
     }
 
     static Usuario buscar(AdminContexto a, String usuario) {

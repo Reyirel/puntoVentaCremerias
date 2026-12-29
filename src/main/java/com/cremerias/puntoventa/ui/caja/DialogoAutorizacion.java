@@ -24,7 +24,9 @@ public final class DialogoAutorizacion {
     private DialogoAutorizacion() {
     }
 
-    public static void mostrar(Dialogos dialogos, AuthService auth, String operacion, Consumer<Usuario> alAutorizar) {
+    /** @param revisar lanza un error que se lee ahí mismo si esa persona no puede (por ejemplo, es de otra tienda) */
+    public static void mostrar(Dialogos dialogos, AuthService auth, String operacion, Consumer<Usuario> revisar,
+                               Consumer<Usuario> alAutorizar) {
         Dialogo d = new Dialogo("Autorización requerida", "Un supervisor debe autorizar: " + operacion,
                 "mdi2a-account-key-outline", Dialogo.Tono.ADVERTENCIA);
 
@@ -55,7 +57,15 @@ public final class DialogoAutorizacion {
             Task<ResultadoAutorizacion> tarea = new Task<>() {
                 @Override
                 protected ResultadoAutorizacion call() {
-                    return auth.autorizar(nombre, clave, EnumSet.of(Rol.SUPERVISOR, Rol.ADMINISTRADOR), operacion);
+                    ResultadoAutorizacion r = auth.autorizar(nombre, clave, EnumSet.of(Rol.SUPERVISOR, Rol.ADMINISTRADOR), operacion);
+                    if (r instanceof ResultadoAutorizacion.Autorizado ok) {
+                        try {
+                            revisar.accept(ok.autorizador());
+                        } catch (IllegalStateException e) {
+                            return new ResultadoAutorizacion.Denegado(e.getMessage());
+                        }
+                    }
+                    return r;
                 }
             };
             tarea.setOnSucceeded(e -> {

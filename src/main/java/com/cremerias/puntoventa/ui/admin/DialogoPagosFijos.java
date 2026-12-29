@@ -29,7 +29,7 @@ final class DialogoPagosFijos {
     static void abrir(AdminContexto a, List<PagoPendiente> pagos, YearMonth mes, Runnable alTerminar) {
         String nombreMes = EnPalabras.mes(mes.getYear(), mes.getMonthValue());
         boolean varias = pagos.stream().map(PagoPendiente::sucursal).distinct().count() > 1;
-        Dialogo d = new Dialogo("Pagos que se repiten cada mes", "Se registran en " + nombreMes + ". Revisa el monto, por "
+        Dialogo d = new Dialogo("Pagos que se repiten cada mes", "Se registran en " + nombreMes + (varias || pagos.isEmpty() ? "" : ", en " + pagos.getFirst().sucursal()) + ". Revisa el monto, por "
                 + "ejemplo el de la luz, y quita la palomita de lo que no se ha pagado.", "mdi2c-calendar-sync-outline",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(620);
@@ -37,8 +37,13 @@ final class DialogoPagosFijos {
         List<Fila> filas = new ArrayList<>();
         for (PagoPendiente p : pagos) {
             Gasto g = p.gasto();
-            CheckBox marca = new CheckBox(g.concepto().strip() + " · " + (varias ? p.sucursal() : g.categoria().nombre()));
-            marca.setSelected(true);
+            // Uno que no se registró el mes pasado se enseña, pero sin palomita: pudo dejar de pagarse.
+            boolean salteado = g.fecha() != null && YearMonth.from(g.fecha().atZone(java.time.ZoneId.systemDefault()))
+                    .isBefore(mes.minusMonths(1));
+            String concepto = com.cremerias.puntoventa.service.admin.GastoService.conMes(g.concepto().strip(), mes);
+            CheckBox marca = new CheckBox(concepto + " · " + (varias ? p.sucursal() : g.categoria().nombre())
+                    + (salteado ? " · el mes pasado no se registró" : ""));
+            marca.setSelected(!salteado);
             marca.setWrapText(true);
             marca.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(marca, Priority.ALWAYS);

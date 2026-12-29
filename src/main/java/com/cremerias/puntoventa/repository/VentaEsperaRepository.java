@@ -15,7 +15,12 @@ import java.util.Optional;
 
 public class VentaEsperaRepository {
 
-    public record Renglon(String productoId, String presentacionId, BigDecimal cantidad) {
+    /** @param nombre el del producto, para poder decir cuál ya no se vende; {@code null} al guardar */
+    public record Renglon(String productoId, String presentacionId, BigDecimal cantidad, String nombre) {
+
+        public Renglon(String productoId, String presentacionId, BigDecimal cantidad) {
+            this(productoId, presentacionId, cantidad, null);
+        }
     }
 
     public String guardar(Connection c, String tipo, String usuarioId, String nota, List<Renglon> renglones,
@@ -77,12 +82,14 @@ public class VentaEsperaRepository {
 
     public List<Renglon> renglones(Connection c, String id) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT producto_id, presentacion_id, cantidad FROM ventas_espera_detalle WHERE venta_espera_id = ? ORDER BY renglon")) {
+                "SELECT d.producto_id, d.presentacion_id, d.cantidad, p.nombre FROM ventas_espera_detalle d"
+                        + " LEFT JOIN productos p ON p.id = d.producto_id WHERE d.venta_espera_id = ? ORDER BY d.renglon")) {
             ps.setString(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 List<Renglon> lista = new ArrayList<>();
                 while (rs.next()) {
-                    lista.add(new Renglon(rs.getString(1), rs.getString(2), ProductoRepository.decimal(rs, "cantidad")));
+                    lista.add(new Renglon(rs.getString(1), rs.getString(2), ProductoRepository.decimal(rs, "cantidad"),
+                            rs.getString(4)));
                 }
                 return lista;
             }

@@ -199,7 +199,8 @@ public class GastosPagina extends Pagina {
         if (s == null || m == null) {
             return;
         }
-        Cargador.ejecutar(() -> a.admin().gastos().fijosPorRepetir(a.usuario(), s.id(), m), fijos -> {
+        Cargador.ejecutar(() -> java.util.stream.Stream.concat(a.admin().gastos().fijosPorRepetir(a.usuario(), s.id(), m).stream(),
+                a.admin().gastos().salteados(a.usuario(), s.id(), m).stream()).toList(), fijos -> {
             String nombreMes = m.getMonth().getDisplayName(java.time.format.TextStyle.FULL, new java.util.Locale("es", "MX"));
             if (fijos.isEmpty()) {
                 a.avisos().info("No hay gastos fijos del mes pasado que falten en " + nombreMes + ".");
@@ -229,6 +230,8 @@ public class GastosPagina extends Pagina {
     }
 
     private LocalDate ultimaFecha;
+    /** Se pulsó «Registrar y agregar otro»: los recibos de una tanda son del mismo día aunque se vea otro mes. */
+    private boolean seguido;
     private CategoriaGasto ultimaCategoria;
     private TipoGasto ultimoTipo;
     private Sucursal ultimaSucursal;
@@ -258,7 +261,7 @@ public class GastosPagina extends Pagina {
                 : nuevoGasto ? Formatos.sucursal(s) : nombres.get(g.sucursalId()), "mdi2c-cash-minus",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
-        DatePicker fecha = new DatePicker(nuevoGasto ? fechaPara(mes.getValue(), ultimaFecha, LocalDate.now())
+        DatePicker fecha = new DatePicker(nuevoGasto && seguido && ultimaFecha != null ? ultimaFecha : nuevoGasto ? fechaPara(mes.getValue(), ultimaFecha, LocalDate.now())
                 : g.fecha().atZone(ZoneId.systemDefault()).toLocalDate());
         fecha.setEditable(false);
         ComboBox<CategoriaGasto> categoria = new ComboBox<>(FXCollections.observableArrayList(CategoriaGasto.values()));
@@ -395,7 +398,9 @@ public class GastosPagina extends Pagina {
                     () -> a.admin().gastos().guardar(aGuardar, a.usuario()), () -> {
                         cargar();
                         if (otro) {
+                            seguido = true;
                             formulario(null);
+                            seguido = false;
                         }
                     });
         };

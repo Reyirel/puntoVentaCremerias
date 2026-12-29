@@ -83,12 +83,14 @@ public final class EtiquetaPrecio {
         Label nombre = new Label(p.nombre());
         nombre.setWrapText(true);
         nombre.setMaxHeight(32);
+        // Con caducidad hay un renglón más: con la letra más chica, el nombre sigue cabiendo en dos.
+        boolean apretada = etiqueta.caduca() != null;
         nombre.setMinHeight(0);
         nombre.setAlignment(Pos.CENTER);
-        nombre.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: black; -fx-text-alignment: center;");
+        nombre.setStyle("-fx-font-size: " + (apretada ? 9 : 11) + "px; -fx-font-weight: bold; -fx-text-fill: black; -fx-text-alignment: center;");
         Label precio = new Label(Dinero.formatear(etiqueta.precioCentavos()));
         precio.setMinHeight(Region.USE_PREF_SIZE);
-        precio.setStyle("-fx-font-family: 'Inter Bold'; -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: black;"
+        precio.setStyle("-fx-font-family: 'Inter Bold'; -fx-font-size: " + (apretada ? 23 : 28) + "px; -fx-font-weight: bold; -fx-text-fill: black;"
                 + " -fx-padding: -6 0 -6 0;");
         VBox caja = new VBox(1, nombre, precio);
         // En un renglón, para que quepa junto con el código de barras.

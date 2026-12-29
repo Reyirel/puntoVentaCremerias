@@ -88,7 +88,7 @@ public class AuthService {
                     return new ResultadoLogin.Rechazado(Motivo.FUERA_DE_HORARIO,
                             bloqueo.get().rechazo() != null
                                     ? "Hoy no se autorizó tu entrada" + (bloqueo.get().rechazo().isBlank() ? "."
-                                    : ": " + bloqueo.get().rechazo()) + " Si tienes dudas, habla con la sede principal."
+                                    : ": " + conPunto(bloqueo.get().rechazo())) + " Si tienes dudas, habla con la sede principal."
                                     : "Acceso bloqueado: " + bloqueo.get().motivo().descripcion().toLowerCase()
                                     + ". Un administrador debe darte acceso desde su panel (folio "
                                     + bloqueo.get().folio() + "). Intenta de nuevo en cuanto te avisen.",
@@ -135,6 +135,11 @@ public class AuthService {
         } finally {
             limpiar(password);
         }
+    }
+
+    private static String conPunto(String motivo) {
+        String m = motivo.strip();
+        return m.matches("(?s).*[.!?…]") ? m : m + ".";
     }
 
     private static boolean esDeRuta(Connection c, String sucursalId) throws SQLException {

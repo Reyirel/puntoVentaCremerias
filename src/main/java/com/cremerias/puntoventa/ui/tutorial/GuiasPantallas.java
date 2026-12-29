@@ -71,7 +71,7 @@ public final class GuiasPantallas {
                                     + "precio de caja, que es más barato, y lo marca en verde. No tienes que hacer nada."),
                     p("mdi2c-cash-register", "Cobra con F12",
                             "Pulsa F12 (o el botón «Cobrar»), elige cómo paga el cliente y escribe con cuánto paga. "
-                                    + "El sistema te dice cuánto cambio dar y sale el ticket."),
+                                    + "El sistema te dice cuánto cambio dar. Si quieren ticket, pulsa «Imprimir ticket»."),
                     p("mdi2p-pause-circle-outline", "Si el cliente se espera: F3 y F4",
                             "F3 guarda la venta en espera para atender a otro cliente. F4 la recupera para terminarla."),
                     p("mdi2k-keyboard-outline", "Los demás botones y sus teclas",
@@ -421,7 +421,7 @@ public final class GuiasPantallas {
                                             + "(agotados, en su mínimo, sin surtir…). Toca un renglón para ver su "
                                             + "detalle."),
                             p("mdi2i-information-outline", "Qué dice cada letrero",
-                                    "«Aún sin surtir»: nunca le ha llegado. «Viene en camino»: ya salió, pero no se vende hasta que lo reciba. «Orden pendiente»: ya lo pidió. «En mínimo»: queda poco. «Agotado»: no hay."),
+                                    "«Aún sin surtir»: nunca le ha llegado. «Viene en camino»: ya salió, pero no se vende hasta que lo reciba. «Ya lo pidió»: falta que lo surtas. «En mínimo»: queda poco. «Agotado»: no hay."),
                             p("mdi2i-information-outline", "Las existencias se mueven solas",
                                     "Suben cuando la tienda recibe y bajan con cada venta; lo que viene en camino sale aparte. Si algo no "
                                             + "cuadra con lo que hay en el anaquel, corrígelo en Ajustes de "
@@ -507,17 +507,17 @@ public final class GuiasPantallas {
                                     "Para cambiar algo te pide tu contraseña una sola vez; mientras no cierres el sistema ya no "
                                             + "la vuelve a pedir.")))),
             Map.entry("distribuidores", new Guia("Choferes",
-                    "Aquí das de alta a quienes usan el teléfono del camión: choferes, encargados y almacenistas, cada uno "
-                            + "con su PIN de 4 números.",
+                    "Aquí das de alta a quienes usan el teléfono del camión: choferes y almacenistas, cada uno "
+                            + "con su usuario y su PIN de 4 números.",
                     List.of(e("mdi2a-account-plus-outline", "Lo agregas aquí con su PIN"),
                             e("mdi2c-cellphone", "Aparece en el teléfono"),
-                            e("mdi2l-lock-open-outline", "Elige su nombre y pone su PIN")),
+                            e("mdi2l-lock-open-outline", "Escribe su usuario y su PIN")),
                     List.of(
-                            p("mdi2a-account-plus-outline", "«Agregar chofer o encargado»",
-                                    "Escribe su nombre (o elige a alguien que ya trabaja aquí), di si es chofer, encargado "
-                                            + "o almacén, en qué ruta trabaja y su PIN. Listo en un solo paso."),
-                            p("mdi2a-account-hard-hat-outline", "Chofer, encargado o almacén",
-                                    "El chofer vende. El encargado autoriza cancelaciones en el teléfono. El almacenista firma "
+                            p("mdi2a-account-plus-outline", "«Agregar chofer»",
+                                    "Escribe su nombre (o elige a alguien que ya trabaja aquí), di si es chofer "
+                                            + "o almacén, en qué ruta trabaja y su PIN. Al terminar salen su usuario y su PIN: dáselos."),
+                            p("mdi2a-account-hard-hat-outline", "Chofer o almacén",
+                                    "El chofer vende y entrega. El almacenista firma "
                                             + "la carga de la mañana y el cierre."),
                             p("mdi2p-pencil-outline", "Cambiar rol, ruta o PIN",
                                     "Pulsa el lápiz. Si dejas el PIN vacío, conserva el que tenía."),
@@ -547,7 +547,7 @@ public final class GuiasPantallas {
                             p("mdi2l-lan-disconnect", "Desconectada",
                                     "No ha avisado en un rato: puede estar apagada o sin internet. Sigue vendiendo y sube "
                                             + "todo cuando se conecte."),
-                            p("mdi2c-cloud-upload-outline", "Con pendientes",
+                            p("mdi2c-cloud-upload-outline", "Con cambios por subir",
                                     "Tiene ventas o cambios por subir. Si el número no baja, revisa su internet."),
                             p("mdi2a-arrow-up-circle-outline", "Al poner una versión nueva",
                                     "Instálala en todas las computadoras el mismo día, para que todas se entiendan."),
@@ -581,7 +581,7 @@ public final class GuiasPantallas {
                                             + "cuenta para imprimirla o mandársela; con «Excel», para hacer cuentas.")))),
 
             Map.entry("gastos", new Guia("Gastos",
-                    "Aquí anotas lo que se paga en cada sucursal: renta, luz, sueldos extra, transporte. Se "
+                    "Aquí anotas lo que se paga en cada sucursal: renta, luz, transporte. Los sueldos van en «Nómina». Se "
                             + "restan de las ganancias para saber cuánto se ganó de verdad.",
                     List.of(e("mdi2c-cash-minus", "Pagas algo"),
                             e("mdi2p-plus-circle-outline", "«Nuevo gasto»"),
@@ -946,8 +946,8 @@ public final class GuiasPantallas {
                                     "Abajo están los cortes de días pasados. Toca uno para ver su detalle.")))),
 
             Map.entry("sup.recepcion", new Guia("Recepción",
-                    "Cuando llega mercancía del almacén, aquí la cuentas y confirmas lo que llegó. Si algo faltó "
-                            + "o se dañó, se descuenta de tu inventario y el administrador lo aclara.",
+                    "Cuando llega mercancía del almacén, aquí la cuentas y confirmas lo que llegó. Lo que "
+                            + "faltó o se dañó no entra a tu inventario ni se te cobra; el administrador lo aclara.",
                     List.of(e("mdi2t-truck-outline", "Llega el chofer"),
                             e("mdi2t-truck-check-outline", "Pulsa «Recibir» en su surtido"),
                             e("mdi2b-barcode-scan", "Cuenta lo que bajó"),

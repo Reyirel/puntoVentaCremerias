@@ -69,8 +69,8 @@ public class Avisos {
     }
 
     /**
-     * Con un diálogo abierto los avisos pasan a la esquina de arriba: abajo taparían sus botones
-     * («Surtir», «Cobrar»…) justo cuando hay que presionarlos.
+     * Con un diálogo abierto los avisos pasan abajo a la izquierda: a la derecha taparían sus botones («Surtir»,
+     * «Cobrar»…) y arriba, la X y los totales.
      */
     public void setSobreDialogo(boolean sobreDialogo) {
         if (this.sobreDialogo != sobreDialogo) {
@@ -80,10 +80,10 @@ public class Avisos {
     }
 
     private void colocar() {
-        Pos pos = sobreDialogo ? Pos.TOP_RIGHT : Pos.BOTTOM_RIGHT;
+        Pos pos = sobreDialogo ? Pos.BOTTOM_LEFT : Pos.BOTTOM_RIGHT;
         contenedor.setAlignment(pos);
         StackPane.setAlignment(contenedor, pos);
-        StackPane.setMargin(contenedor, sobreDialogo ? new Insets(16, 24, 0, 0) : new Insets(0, 24, margenInferior, 0));
+        StackPane.setMargin(contenedor, sobreDialogo ? new Insets(0, 0, 24, 24) : new Insets(0, 24, margenInferior, 0));
     }
 
     public void exito(String mensaje) {
@@ -116,6 +116,11 @@ public class Avisos {
 
     public void errorConAccion(String mensaje, String textoAccion, Runnable accion) {
         mostrar(mensaje, "mdi2a-alert-circle-outline", "error", textoAccion, accion, DURACION_ERROR);
+    }
+
+    /** Los de error ya se leyeron: al empezar otra cosa solo tapan. */
+    public void quitarErrores() {
+        contenedor.getChildren().removeIf(n -> n.getStyleClass().contains("error"));
     }
 
     private static final String CLAVE = "aviso.clave";

@@ -419,7 +419,7 @@ public class UsuariosPagina extends Pagina {
                 .opcion(CAJA, "En una caja", "mdi2c-cash-register")
                 .opcion(CAMION, "En un camión", "mdi2t-truck-outline");
         Formulario.Campo campoTipo = Formulario.campo("¿Qué va a hacer?", tipo);
-        ComboBox<String> rolRuta = new ComboBox<>(FXCollections.observableArrayList("CHOFER", "ENCARGADO", "ALMACEN"));
+        ComboBox<String> rolRuta = new ComboBox<>(FXCollections.observableArrayList("CHOFER", "ALMACEN"));
         rolRuta.setConverter(Combos.de(RutasDatos::rolRuta));
         rolRuta.setValue("CHOFER");
         rolRuta.setMaxWidth(Double.MAX_VALUE);
@@ -438,9 +438,9 @@ public class UsuariosPagina extends Pagina {
             }
         });
         Formulario.Campo campoPin = Formulario.campo("PIN para el teléfono", pin)
-                .ayuda("Con esto entra al teléfono del camión: elige su nombre y escribe su PIN. Se puede repetir entre personas.");
+                .ayuda("Entra al teléfono del camión con su usuario, que sale al terminar, y este PIN. Se puede repetir entre personas.");
         Node filaCamion = Formulario.fila(Formulario.campo("Es", rolRuta)
-                        .ayuda("Encargado: autoriza cancelaciones. Almacén: firma la carga."),
+                        .ayuda("Chofer: vende y entrega. Almacén: firma la carga."),
                 Formulario.campo("Ruta", rutaCamion).ayuda("«Cualquier ruta» si cubre varias."));
         pin.textProperty().addListener((o, x, y) -> campoPin.setError(null));
         if (nuevo) {
@@ -504,6 +504,10 @@ public class UsuariosPagina extends Pagina {
                             SiguientePaso.trasUsuario(a, () -> ofrecerHorario(usuarioTexto.strip()));
                         } else if (nuevo) {
                             ofrecerCuentaWeb(usuarioTexto.strip());
+                        } else if (rolElegido == Rol.ADMINISTRADOR && u.rol() != Rol.ADMINISTRADOR) {
+                            // La que tenía pudo ser de 6: la de administrador abre todo y lleva 8.
+                            a.avisos().conAccion("Ya es administrador. Ponle una contraseña nueva de 8 letras o números.",
+                                    "Cambiar contraseña", () -> password(u.conRol(Rol.ADMINISTRADOR)));
                         }
                     });
         };
@@ -533,7 +537,7 @@ public class UsuariosPagina extends Pagina {
         }
     }
 
-    /** Alta de un chofer, encargado o almacén: su nombre, su ruta y su PIN, todo de una vez. */
+    /** Alta de un chofer o almacén: su nombre, su ruta y su PIN, todo de una vez. */
     /** «María López Pérez» → «mlopez»; si ya existe, «mlopez2». Sin acentos ni espacios. */
     static String usuarioPropuesto(String nombre, java.util.Set<String> ocupados) {
         if (nombre == null || nombre.isBlank()) {

@@ -157,7 +157,8 @@ public class InventarioSucursalService {
                     LEFT JOIN (SELECT m.producto_id, m.sucursal_id, ROUND(SUM(m.cantidad), 3) AS existencia
                                FROM movimientos_inventario m
                                WHERE NOT EXISTS (SELECT 1 FROM caducidades_lote k
-                                                 WHERE k.id = m.lote_id AND k.caduca_el < date('now', 'localtime'))
+                                                 WHERE k.id = m.lote_id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
+                                                 )
                                GROUP BY m.producto_id, m.sucursal_id) e
                            ON e.producto_id = l.producto_id AND e.sucursal_id = l.sucursal_id
                     WHERE l.sucursal_id = ? AND l.maximo > 0 AND COALESCE(e.existencia, 0) <= l.minimo

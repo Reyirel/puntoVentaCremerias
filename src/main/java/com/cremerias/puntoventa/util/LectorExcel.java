@@ -71,7 +71,8 @@ public final class LectorExcel {
             }
             return filas;
         } catch (ZipException e) {
-            throw new IllegalArgumentException("Ese archivo no es de Excel (.xlsx). Ábrelo en Excel y guárdalo como «Libro de Excel».");
+            throw new IllegalArgumentException("Ese archivo no es de Excel (.xlsx). Si tiene contraseña, quítasela; si no, ábrelo en Excel y "
+                    + "guárdalo como «Libro de Excel».");
         }
     }
 

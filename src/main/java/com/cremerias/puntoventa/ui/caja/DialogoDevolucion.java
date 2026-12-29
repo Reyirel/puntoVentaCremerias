@@ -122,7 +122,7 @@ final class DialogoDevolucion {
         List<Renglon> renglones = new ArrayList<>();
         GridPane grid = new GridPane(12, 8);
         grid.getStyleClass().add("grid-surtido");
-        for (double ancho : new double[]{260, 110, 150, 170, 100}) {
+        for (double ancho : new double[]{220, 110, 150, 170, 104}) {
             ColumnConstraints col = new ColumnConstraints();
             col.setPrefWidth(ancho);
             col.setMinWidth(Region.USE_PREF_SIZE);
@@ -170,6 +170,7 @@ final class DialogoDevolucion {
             });
             HBox cantidad = new HBox(6, x.cantidad, new UnidadCaptura(x.cantidad, r.unidad()));
             cantidad.setAlignment(Pos.CENTER_LEFT);
+            x.estado.setAccessibleText("Cómo regresa " + r.descripcion());
             x.estado.setDisable(r.disponible().signum() <= 0);
             x.importe.getStyleClass().add("celda-principal");
             grid.addRow(fila++, new VBox(1, nombre, precio), disponible, cantidad, x.estado, x.importe);

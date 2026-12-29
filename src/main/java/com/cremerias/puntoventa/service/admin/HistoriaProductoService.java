@@ -36,37 +36,72 @@ public class HistoriaProductoService {
         List<Evento> todos = database.con(c -> {
             List<Evento> lista = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("""
-                    WITH m AS (
-                        SELECT mi.tipo, mi.fecha, mi.cantidad, mi.notas, mi.id,
-                               u.nombre_completo AS quien,
-                               CASE WHEN mi.tipo = 'VENTA' THEN 'V' || date(mi.fecha, 'localtime') ELSE mi.id END AS grupo
-                        FROM movimientos_inventario mi
-                        LEFT JOIN usuarios u ON u.id = mi.usuario_id
-                        WHERE mi.producto_id = ? AND mi.sucursal_id = ?
-                    )
-                    SELECT MIN(tipo) AS tipo, MAX(fecha) AS fecha, SUM(cantidad) AS cantidad, COUNT(*) AS veces,
-                           CASE WHEN COUNT(DISTINCT quien) = 1 THEN MAX(quien) END AS quien,
-                           CASE WHEN COUNT(*) = 1 THEN MAX(notas) END AS notas
-                    FROM m
-                    GROUP BY grupo
-                    ORDER BY MAX(fecha), MIN(id)""")) {
+                    SELECT mi.tipo, mi.fecha, mi.cantidad, mi.notas, u.nombre_completo AS quien,
+                           COALESCE(mi.referencia_id, mi.id) AS documento
+                    FROM movimientos_inventario mi
+                    LEFT JOIN usuarios u ON u.id = mi.usuario_id
+                    WHERE mi.producto_id = ? AND mi.sucursal_id = ?
+                    ORDER BY mi.fecha, mi.rowid""")) {
                 ps.setString(1, productoId);
                 ps.setString(2, lugarId);
                 try (ResultSet rs = ps.executeQuery()) {
-                    BigDecimal saldo = BigDecimal.ZERO;
+                    List<Movimiento> seguidas = new ArrayList<>();
                     while (rs.next()) {
-                        BigDecimal cantidad = BigDecimal.valueOf(rs.getDouble("cantidad")).stripTrailingZeros();
-                        BigDecimal despues = saldo.add(cantidad);
-                        lista.add(new Evento(rs.getString("tipo"), Instant.parse(rs.getString("fecha")), cantidad,
-                                rs.getInt("veces"), rs.getString("quien"), rs.getString("notas"), saldo, despues));
-                        saldo = despues;
+                        Movimiento m = new Movimiento(rs.getString("tipo"), Instant.parse(rs.getString("fecha")),
+                                BigDecimal.valueOf(rs.getDouble("cantidad")), rs.getString("quien"), rs.getString("notas"),
+                                rs.getString("documento"));
+                        // La merma de cada venta va entre una y otra: no las separa. Una entrada sí.
+                        if (!seguidas.isEmpty() && (!m.esVenta() && !m.tipo().equals("MERMA")
+                                || !dia(m.fecha()).equals(dia(seguidas.getFirst().fecha())))) {
+                            juntar(seguidas, lista);
+                        }
+                        if (m.esVenta() || !seguidas.isEmpty()) {
+                            seguidas.add(m);
+                        } else {
+                            agregar(lista, List.of(m));
+                        }
                     }
+                    juntar(seguidas, lista);
                 }
             }
             return lista;
         });
         Collections.reverse(todos);
         return todos.size() > limite ? List.copyOf(todos.subList(0, limite)) : todos;
+    }
+
+    private record Movimiento(String tipo, Instant fecha, BigDecimal cantidad, String quien, String notas, String documento) {
+        boolean esVenta() {
+            return tipo.equals("VENTA");
+        }
+    }
+
+    private static java.time.LocalDate dia(Instant fecha) {
+        return fecha.atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+    }
+
+    /**
+     * Las ventas del día en un renglón, mientras no entre nada en medio: juntar todas enseñaba existencias que nunca hubo.
+     */
+    private static void juntar(List<Movimiento> seguidas, List<Evento> lista) {
+        if (seguidas.isEmpty()) {
+            return;
+        }
+        agregar(lista, seguidas.stream().filter(Movimiento::esVenta).toList());
+        seguidas.stream().filter(m -> !m.esVenta()).forEach(m -> agregar(lista, List.of(m)));
+        seguidas.clear();
+    }
+
+    private static void agregar(List<Evento> lista, List<Movimiento> juntos) {
+        Movimiento ultimo = juntos.getLast();
+        BigDecimal antes = lista.isEmpty() ? BigDecimal.ZERO : lista.getLast().despues();
+        BigDecimal cantidad = juntos.stream().map(Movimiento::cantidad).reduce(BigDecimal.ZERO, BigDecimal::add).stripTrailingZeros();
+        List<String> quienes = juntos.stream().map(Movimiento::quien).filter(java.util.Objects::nonNull).distinct().toList();
+        lista.add(new Evento(ultimo.tipo(), ultimo.fecha(), cantidad,
+                // Un ticket puede tomar de dos entradas: cuenta una vez.
+                (int) juntos.stream().map(Movimiento::documento).distinct().count(),
+                quienes.size() == 1 ? quienes.getFirst() : null, juntos.size() == 1 ? ultimo.notas() : null,
+                antes, antes.add(cantidad)));
     }
 
     /** Cómo se dice cada movimiento, para quien no conoce el sistema. */

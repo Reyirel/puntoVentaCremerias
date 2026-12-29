@@ -142,7 +142,7 @@ public class CreditoPagina extends Pagina {
                 + (l.quitado() ? " (se quitó)" : ""), l -> l.movimiento().folio()).flexible(170);
         movimientos.formato("Monto", l -> l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos(),
-                (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(116).minimo(108)
+                (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(128).minimo(122)
                 .exportar(l -> Dinero.formatear(l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos()))
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");

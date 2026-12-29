@@ -2,7 +2,7 @@
 
 Al surtir una sucursal o una ruta, la caja muestra un **código QR con el pedido**. Con ese mismo QR se hacen dos cosas:
 
-1. **El chofer lo escanea con su teléfono** (app de los camiones: *Empezar el día → Escanear el QR de mi pedido*, o *Más → Ver pedido de la central*) y ve qué le van a cargar, para revisarlo al recibir.
+1. **El chofer lo escanea con su teléfono** (app de los camiones: *Empezar el día → Escanear el QR de mi pedido*, o *Más → Ver pedido del almacén*) y ve qué le van a cargar, para revisarlo al recibir.
 2. **Se puede meter el pedido en otra caja** escaneándolo con un lector 2D en *Nuevo surtido* (por ejemplo, si el pedido se armó en una computadora y se surte en otra). No hay que cambiar nada para eso: la caja ya entiende cada renglón.
 
 ## Formato (no cambiarlo: el teléfono lo lee así)
@@ -164,7 +164,7 @@ Recomendado: un botón **"QR del pedido"** en el detalle de un surtido ya regist
 
 1. Surtir una ruta con 3 productos (uno por pieza, uno en caja y uno a granel).
 2. Al cerrar el ticket debe salir el QR.
-3. En el teléfono, con la app de los camiones: *Más → Ver pedido de la central* → escanear. Deben salir los 3 productos con su cantidad y el folio arriba.
+3. En el teléfono, con la app de los camiones: *Más → Ver pedido del almacén* → escanear. Deben salir los 3 productos con su cantidad y el folio arriba.
 4. Surtir una **sucursal** (con recepción). En el teléfono, *Empezar el día → Tu carga → Escanear pedidos* → escanear su QR: debe decir «Recibiste el pedido de …» y salir en la pestaña *Entregas*.
 5. En la caja de esa sucursal, *Recibir surtido → Verificar con escáner*, y escanear los códigos que enseña el teléfono en *Entregas → Entregar*. Debe quedar todo completo.
 6. En otra caja, *Nuevo surtido* → escanear el QR con un lector 2D. Deben entrar los 3 productos (el de granel pide el peso). El lector tiene que mandar Enter en cada salto de línea.

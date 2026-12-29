@@ -200,7 +200,7 @@ public class ComprasPagina extends Pagina {
     private void filtrarComparar() {
         String t = barraComparar.busqueda();
         comparados.setFiltro(x -> Texto.contiene(t, x.producto()) || x.ofertas().stream().anyMatch(o -> Texto.contiene(t, o.proveedor())));
-        barraComparar.exportar(comparados, "Quien vende mas barato");
+        barraComparar.exportar(comparados, "Quién vende más barato");
         barraComparar.setResultados(Texto.plural(comparados.mostrados(), "producto", "productos"));
     }
 

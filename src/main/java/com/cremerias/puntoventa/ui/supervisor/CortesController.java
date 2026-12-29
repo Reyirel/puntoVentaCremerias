@@ -156,6 +156,7 @@ public class CortesController {
         sinAbiertas = panelSinAbiertas;
 
         fecha = new DatePicker(LocalDate.now());
+        fecha.setAccessibleText("Fecha");
         fecha.setEditable(false);
         fecha.setPrefWidth(160);
         fecha.setAccessibleText("Fecha de los cortes");

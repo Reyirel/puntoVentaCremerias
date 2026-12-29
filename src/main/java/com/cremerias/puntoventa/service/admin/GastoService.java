@@ -59,11 +59,7 @@ public class GastoService {
         for (Gasto g : esteMes) {
             yaEstan.computeIfAbsent(claveRepetido(g), x -> new java.util.ArrayList<>()).add(g);
         }
-        List<Gasto> antes = listar(quien, sucursalId, mes.minusMonths(1)).stream()
-                // La luz cambia de monto, pero también llega cada mes: al registrarla se corrige cuánto fue.
-                .filter(g -> g.tipo() == com.cremerias.puntoventa.model.TipoGasto.FIJO
-                        || g.categoria() == com.cremerias.puntoventa.model.CategoriaGasto.ELECTRICIDAD)
-                .toList();
+        List<Gasto> antes = repetibles(quien, sucursalId, mes.minusMonths(1));
         // Dos rentas con el mismo nombre son dos pagos: cada uno registrado este mes quita uno solo, primero el que
         // costó lo mismo.
         List<Gasto> faltan = new java.util.ArrayList<>();
@@ -80,6 +76,30 @@ public class GastoService {
             otros.removeFirst(); // la luz o una renta que subió: es el mismo pago con otro monto
             return false;
         }).toList();
+    }
+
+    /**
+     * Los que se pagaban y el mes pasado ya no se registraron (se busca hasta tres meses atrás). No cuentan como pendientes,
+     * porque pudieron dejar de pagarse; solo se enseñan al registrar los de este mes.
+     */
+    public List<Gasto> salteados(Usuario quien, String sucursalId, YearMonth mes) {
+        java.util.Set<String> vistos = new java.util.HashSet<>();
+        listar(quien, sucursalId, mes).forEach(g -> vistos.add(claveRepetido(g)));
+        repetibles(quien, sucursalId, mes.minusMonths(1)).forEach(g -> vistos.add(claveRepetido(g)));
+        List<Gasto> lista = new java.util.ArrayList<>();
+        for (int atras = 2; atras <= 3; atras++) {
+            repetibles(quien, sucursalId, mes.minusMonths(atras)).stream().filter(g -> vistos.add(claveRepetido(g)))
+                    .forEach(lista::add);
+        }
+        return lista;
+    }
+
+    /** La luz cambia de monto, pero también llega cada mes: al registrarla se corrige cuánto fue. */
+    private List<Gasto> repetibles(Usuario quien, String sucursalId, YearMonth mes) {
+        return listar(quien, sucursalId, mes).stream()
+                .filter(g -> g.tipo() == com.cremerias.puntoventa.model.TipoGasto.FIJO
+                        || g.categoria() == com.cremerias.puntoventa.model.CategoriaGasto.ELECTRICIDAD)
+                .toList();
     }
 
     /** Solo el primero que costó lo mismo. */
@@ -132,7 +152,7 @@ public class GastoService {
             "septiembre", "octubre", "noviembre", "diciembre"};
 
     /** «Renta de noviembre» copiada a diciembre se llama «Renta de diciembre». */
-    static String conMes(String concepto, YearMonth mes) {
+    public static String conMes(String concepto, YearMonth mes) {
         if (concepto == null) {
             return null;
         }
@@ -141,6 +161,7 @@ public class GastoService {
         for (String m : MESES) {
             resultado = resultado.replaceAll("\\b" + m + "\\b", nuevo);
             String mayus = Character.toUpperCase(m.charAt(0)) + m.substring(1);
+            resultado = resultado.replaceAll("\\b" + m.toUpperCase(java.util.Locale.ROOT) + "\\b", nuevo.toUpperCase(java.util.Locale.ROOT));
             resultado = resultado.replaceAll("\\b" + mayus + "\\b", Character.toUpperCase(nuevo.charAt(0)) + nuevo.substring(1));
         }
         return resultado.equals(concepto) && !concepto.toLowerCase(java.util.Locale.ROOT).contains(nuevo) ? resultado

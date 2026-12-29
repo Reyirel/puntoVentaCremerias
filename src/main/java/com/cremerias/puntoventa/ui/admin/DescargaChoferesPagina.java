@@ -70,7 +70,7 @@ public class DescargaChoferesPagina extends Pagina {
                 paso("2", "Abre el archivo descargado. Si el teléfono lo pide, permite «instalar apps de este origen»."),
                 paso("3", "Entra con el correo y la contraseña de la ruta: se ponen en Rutas y camiones › Rutas, con el "
                         + "celular de su renglón."),
-                paso("4", "El chofer elige su nombre y escribe su PIN (dalo de alta en Choferes)."));
+                paso("4", "El chofer escribe su usuario y su PIN (salen al darlo de alta en Choferes)."));
         pagina.getChildren().addAll(tarjeta, pasos);
         return Ui.desplazable(pagina);
     }

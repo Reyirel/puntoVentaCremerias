@@ -726,7 +726,7 @@ public class ComisionesPagina extends Pagina {
                     cuentaPresentacion ? presentacion.getValue().nombre() : null, enEquipo.isSelected() ? reparto.getValue() : null,
                     conTope.isSelected() ? tope.centavosOCero() : 0, soloLaMejor.isSelected());
             if (tipo.getValue() == ComisionService.Tipo.POR_GANANCIA) {
-                BigDecimal parte = porcentaje.getText() == null || porcentaje.getText().isBlank() ? BigDecimal.ZERO
+                BigDecimal parte = porcentaje.getText() == null || porcentaje.getText().replaceAll("[.,\\s]", "").isEmpty() ? BigDecimal.ZERO
                         : new BigDecimal(porcentaje.getText().strip().replace(',', '.'));
                 if (parte.signum() <= 0 || parte.compareTo(BigDecimal.valueOf(100)) > 0) {
                     campoPorcentaje.setError("Escribe un porcentaje mayor a 0 y hasta 100.");

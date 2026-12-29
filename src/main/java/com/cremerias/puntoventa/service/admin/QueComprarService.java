@@ -71,7 +71,8 @@ public class QueComprarService {
             Map<String, BigDecimal> existencias = sumas(c, """
                     SELECT m.producto_id, SUM(m.cantidad) FROM movimientos_inventario m
                     WHERE m.sucursal_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM caducidades_lote k
-                        WHERE k.id = m.lote_id AND k.caduca_el < date('now', 'localtime'))
+                        WHERE k.id = m.lote_id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
+                                                 )
                     GROUP BY m.producto_id""", null);
             Map<String, Origen> origenes = origenes(c);
             List<Sugerencia> lista = new ArrayList<>();
@@ -81,7 +82,7 @@ public class QueComprarService {
                     continue; // lo que no se vende no se vuelve a pedir
                 }
                 BigDecimal queda = existencias.getOrDefault(p.id(), BigDecimal.ZERO).max(BigDecimal.ZERO);
-                BigDecimal necesario = total.multiply(BigDecimal.valueOf(paraDias)).divide(dias, 3, RoundingMode.HALF_UP);
+                BigDecimal necesario = total.multiply(BigDecimal.valueOf(diasDeVenta(p, paraDias))).divide(dias, 3, RoundingMode.HALF_UP);
                 if (queda.compareTo(necesario) >= 0) {
                     continue;
                 }
@@ -96,6 +97,15 @@ public class QueComprarService {
             lista.sort(Comparator.comparingInt(Sugerencia::dias).thenComparing(s -> s.producto().nombre()));
             return lista;
         });
+    }
+
+    /** Lo de temporada no se pide para después de que termine. */
+    private static long diasDeVenta(ProductoCatalogo p, int paraDias) {
+        if (p.disponibilidad() != com.cremerias.puntoventa.model.Disponibilidad.TEMPORADA || p.temporada() == null) {
+            return paraDias;
+        }
+        long quedan = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), p.temporada().fin()) + 1;
+        return Math.clamp(quedan, 0, paraDias);
     }
 
     /** «10 cajas», «12 kg», «6 piezas»: como se le dice al proveedor. */

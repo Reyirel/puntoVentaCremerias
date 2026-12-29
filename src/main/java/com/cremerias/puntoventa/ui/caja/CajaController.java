@@ -384,7 +384,7 @@ public class CajaController {
     private static final double[] ANCHO_NORMAL = {48, 120, 170, 130, 60};
     private static final double[] ANCHO_MINIMO = {42, 88, 134, 104, 44};
     private static final double NOMBRE_COMODO = 240;
-    private static final double NOMBRE_MINIMO = 120;
+    private static final double NOMBRE_MINIMO = 90;
     /** Más angosto que esto, el dibujo le deja su lugar al nombre. */
     private static final double NOMBRE_CON_DIBUJO = 210;
 
@@ -878,7 +878,7 @@ public class CajaController {
         Optional<CatalogoService.Escaneo> escaneo = ctx.catalogo().resolverCodigo(texto);
         if (escaneo.isPresent()) {
             BigDecimal peso = escaneo.get().cantidad();
-            agregar(escaneo.get().producto(), peso != null ? peso : cantidad);
+            agregar(escaneo.get().producto(), conPeso(peso, cantidad));
             return;
         }
 
@@ -902,7 +902,7 @@ public class CajaController {
             ctx.catalogo().recargar();
             Optional<CatalogoService.Escaneo> recien = ctx.catalogo().resolverCodigo(texto);
             if (recien.isPresent()) {
-                agregar(recien.get().producto(), recien.get().cantidad() != null ? recien.get().cantidad() : cantidad);
+                agregar(recien.get().producto(), conPeso(recien.get().cantidad(), cantidad));
                 return;
             }
             Optional<String> sinPrecio = ctx.catalogo().productoSinPrecioAqui(texto);
@@ -915,6 +915,11 @@ public class CajaController {
         } else {
             mostrarResultados(texto, encontrados);
         }
+    }
+
+    /** «3*» y una etiqueta de la báscula son tres paquetes de ese peso. */
+    static BigDecimal conPeso(BigDecimal peso, BigDecimal veces) {
+        return peso == null || veces == null ? peso != null ? peso : veces : peso.multiply(veces);
     }
 
     private void actualizarResultados() {
@@ -1270,6 +1275,19 @@ public class CajaController {
         }
         ocultarResultados();
         ponerAlDia();
+        List<LineaVenta> yaNo = carrito.lineas().stream()
+                .filter(l -> ctx.catalogo().porId(l.producto().id()).isEmpty()).toList();
+        if (!yaNo.isEmpty()) {
+            DialogoConfirmacion.mostrar(dialogos, "Hay algo que ya no se vende",
+                    String.join("\n", yaNo.stream().map(l -> "• " + l.producto().nombre()).distinct().toList())
+                            + "\n\nLa sede principal lo quitó mientras hacías la venta.",
+                    "Quitarlo de la venta", false, () -> {
+                        yaNo.forEach(carrito::quitar);
+                        avisos.info(carrito.vacio() ? "La venta quedó vacía." : "Listo. Revisa el total y cobra.");
+                        enfocarBusqueda();
+                    });
+            return;
+        }
         List<VentaService.Faltante> faltan = VentaService.faltantes(renglonesCarrito(), this::existenciaActual);
         if (!faltan.isEmpty()) {
             DialogoConfirmacion.mostrar(dialogos, "No hay existencia suficiente",
@@ -1280,7 +1298,8 @@ public class CajaController {
                     "Ajustar a lo que hay", false, this::ajustarCarritoAExistencia);
             return;
         }
-        DialogoCobro.mostrar(dialogos, carrito.total(), this::registrarVenta);
+        avisos.quitarErrores();
+        DialogoCobro.mostrar(dialogos, carrito.total(), ctx.catalogo()::esCodigoDeBarras, this::registrarVenta);
     }
 
     private void ajustarCarritoAExistencia() {
@@ -1432,10 +1451,21 @@ public class CajaController {
             if (habiaOtra && !guardarEnEspera()) {
                 return;
             }
-            cargarRenglones(ctx.ventasEspera().recuperar(v.id()));
+            // Mientras esperaba pudo cambiar un precio o quitarse un producto.
+            ctx.catalogo().recargar();
+            List<String> cambios = cargarRenglones(ctx.ventasEspera().recuperar(v.id()));
             cambioPendiente = v.cambioId();
             actualizarContadorEspera();
-            avisos.exito(habiaOtra ? "Venta recuperada. La que tenías quedó en espera." : "Venta recuperada.");
+            if (carrito.total() != v.totalCentavos()) {
+                cambios.add((cambios.isEmpty() ? "Un precio cambió mientras esperaba: eran " : "Eran ")
+                        + Dinero.formatear(v.totalCentavos())
+                        + " y ahora son " + Dinero.formatear(carrito.total()) + ".");
+            }
+            if (!cambios.isEmpty()) {
+                avisos.advertencia(String.join(" ", cambios));
+            } else {
+                avisos.exito(habiaOtra ? "Venta recuperada. La que tenías quedó en espera." : "Venta recuperada.");
+            }
             enfocarBusqueda();
         }, v -> DialogoConfirmacion.mostrar(dialogos, "¿Descartar la venta en espera?",
                 "Se eliminará la venta pausada" + (v.nota() != null ? " \"" + v.nota() + "\"" : "") + ".",
@@ -1446,15 +1476,16 @@ public class CajaController {
                 }));
     }
 
-    private void cargarRenglones(List<VentaEsperaRepository.Renglon> renglones) {
+    /** @return lo que hay que avisar, en un solo aviso para que uno no tape al otro; vacío si no cambió nada */
+    private List<String> cargarRenglones(List<VentaEsperaRepository.Renglon> renglones) {
         List<LineaVenta> lineas = new ArrayList<>();
-        int faltantes = 0;
+        List<String> faltantes = new ArrayList<>();
         for (VentaEsperaRepository.Renglon r : renglones) {
             Optional<Producto> producto = ctx.catalogo().porId(r.presentacionId());
             if (producto.isPresent()) {
                 lineas.add(new LineaVenta(producto.get(), r.cantidad()));
             } else {
-                faltantes++;
+                faltantes.add("«" + (r.nombre() == null ? "Un producto" : r.nombre()) + "»");
             }
         }
         carrito.reemplazar(lineas);
@@ -1463,16 +1494,22 @@ public class CajaController {
             mostrarUltimo(ultima.producto(), ultima.getCantidad(), ultima.precioAplicado(), ultima.getImporte(),
                     ultima.getPrecioCaja(), ultima.getVariosPrecios());
         }
-        if (faltantes > 0) {
-            avisos.advertencia(faltantes == 1 ? "1 producto ya no está disponible y no se agregó."
-                    : faltantes + " productos ya no están disponibles y no se agregaron.");
+        List<String> cambios = new ArrayList<>();
+        if (!faltantes.isEmpty()) {
+            cambios.add(switch (faltantes.size()) {
+                case 1 -> faltantes.getFirst() + " ya no se vende y se quitó de la venta.";
+                case 2, 3 -> String.join(", ", faltantes) + " ya no se venden y se quitaron de la venta.";
+                default -> faltantes.size() + " productos ya no se venden y se quitaron de la venta: "
+                        + String.join(", ", faltantes.subList(0, 3)) + "…";
+            });
         }
         int sinExistencia = VentaService.faltantes(renglonesCarrito(), this::existenciaActual).size();
         if (sinExistencia > 0) {
-            avisos.advertencia(sinExistencia == 1
+            cambios.add(sinExistencia == 1
                     ? "1 producto ya no tiene existencia suficiente: ajústalo antes de cobrar."
                     : sinExistencia + " productos ya no tienen existencia suficiente: ajústalos antes de cobrar.");
         }
+        return cambios;
     }
 
     private void autoguardar() {
@@ -1858,7 +1895,9 @@ public class CajaController {
      */
     private void autorizar(String operacion, java.util.function.Consumer<Usuario> accion) {
         if (sesion.usuario().rol() == Rol.CAJERO) {
-            DialogoAutorizacion.mostrar(dialogos, ctx.auth(), operacion, accion);
+            String tienda = turno == null ? sesion.usuario().sucursalId() : turno.sucursalId();
+            DialogoAutorizacion.mostrar(dialogos, ctx.auth(), operacion,
+                    quien -> com.cremerias.puntoventa.service.Permisos.exigirAutorizador(quien, tienda, "esto"), accion);
         } else {
             accion.accept(sesion.usuario());
         }
@@ -1932,9 +1971,14 @@ public class CajaController {
             // Con productos en pantalla no hay nada que recuperar: es la misma venta.
             if (!renglones.isEmpty() && carrito.vacio()) {
                 restaurando = true;
-                cargarRenglones(renglones);
+                List<String> cambios = cargarRenglones(renglones);
                 restaurando = false;
-                avisos.info("Se recuperó la venta que estaba en curso. Todavía no se cobra.");
+                String recuperada = "Se recuperó la venta que estaba en curso. Todavía no se cobra.";
+                if (cambios.isEmpty()) {
+                    avisos.info(recuperada);
+                } else {
+                    avisos.advertencia(recuperada + " " + String.join(" ", cambios));
+                }
             }
         });
         avisarUltimaCobrada();

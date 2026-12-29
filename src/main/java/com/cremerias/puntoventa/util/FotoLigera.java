@@ -28,13 +28,33 @@ public final class FotoLigera {
     public static String desde(Path archivo) {
         try {
             byte[] datos = Files.readAllBytes(archivo);
-            BufferedImage imagen = ImageIO.read(new ByteArrayInputStream(datos));
+            BufferedImage imagen = leer(datos);
             if (imagen == null) {
                 throw new IllegalArgumentException("Esa foto no se puede abrir. Usa una en JPG o PNG.");
             }
             return comprimir(imagen, orientacion(datos));
         } catch (IOException e) {
             throw new IllegalArgumentException("No se pudo abrir esa foto. Prueba con otra en JPG o PNG.", e);
+        }
+    }
+
+    /** Una foto enorme se lee saltando puntos: completa podía acabarse la memoria, y al final queda de 1000. */
+    private static BufferedImage leer(byte[] datos) throws IOException {
+        try (var flujo = ImageIO.createImageInputStream(new ByteArrayInputStream(datos))) {
+            var lectores = ImageIO.getImageReaders(flujo);
+            if (!lectores.hasNext()) {
+                return null;
+            }
+            var lector = lectores.next();
+            try {
+                lector.setInput(flujo, true, true);
+                var p = lector.getDefaultReadParam();
+                int cada = Math.max(1, Math.max(lector.getWidth(0), lector.getHeight(0)) / (LADO * 3));
+                p.setSourceSubsampling(cada, cada, 0, 0);
+                return lector.read(0, p);
+            } finally {
+                lector.dispose();
+            }
         }
     }
 

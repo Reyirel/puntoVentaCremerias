@@ -133,6 +133,7 @@ final class DialogoQuePedir {
         r.cantidad().setPrefWidth(76);
         r.cantidad().setMinWidth(76);
         r.cantidad().setAlignment(Pos.CENTER_RIGHT);
+        com.cremerias.puntoventa.ui.componentes.Campos.soloNumeros(r.cantidad(), 3);
         r.cantidad().setAccessibleText("Cuánto pedir de " + s.producto().nombre());
         r.cantidad().disableProperty().bind(r.va().selectedProperty().not());
         Label unidad = new Label(unidad(s));

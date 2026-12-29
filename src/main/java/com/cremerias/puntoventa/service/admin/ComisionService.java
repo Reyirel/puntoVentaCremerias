@@ -738,7 +738,7 @@ public class ComisionService {
 
     /** Las metas activas de cada quien en el día, la semana o el mes que corre, también de quien aún no vende nada. */
     public List<Avance> avances(Usuario quien) {
-        Permisos.exigirAdministrador(quien, "ver el avance de los bonos");
+        Permisos.exigirAdministrador(quien, "ver el avance de las comisiones");
         LocalDate hoy = hoy();
         List<Regla> metas = reglas().stream().filter(r -> r.activo() && r.valeEn(hoy)
                 && (r.tipo() == Tipo.META_TOTAL || r.tipo() == Tipo.META_CANTIDAD)).toList();
@@ -892,7 +892,7 @@ public class ComisionService {
 
     /** Marca pagados esos bonos: se quedan en ese importe pase lo que pase después con la regla. */
     public String pagar(List<Ganada> ganadas, Usuario quien) {
-        Permisos.exigirAdministrador(quien, "marcar bonos como pagados");
+        Permisos.exigirAdministrador(quien, "marcar comisiones como pagadas");
         if (ganadas.isEmpty()) {
             throw new IllegalArgumentException("No hay comisiones por pagar.");
         }

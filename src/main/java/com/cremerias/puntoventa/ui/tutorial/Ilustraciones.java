@@ -604,7 +604,7 @@ public final class Ilustraciones {
         int[] pedido = {12, 6, 4};
         int[] cargado = {12, 6, 3};
         VBox panel = panel(360);
-        panel.getChildren().add(new HBox(texto("Orden de Sucursal Centro", "tut-nota"), espacio(),
+        panel.getChildren().add(new HBox(texto("Pedido de Sucursal Centro", "tut-nota"), espacio(),
                 texto("Cargado", "tut-nota")));
         List<Label> estados = new ArrayList<>();
         List<FontIcon> marcas = new ArrayList<>();
@@ -1027,7 +1027,7 @@ public final class Ilustraciones {
 
         VBox menu = panel(230);
         menu.setSpacing(2);
-        String[][] opciones = {{"mdi2w-weather-night", "Tema oscuro"}, {"mdi2m-motion-pause-outline", "Reducir animaciones"},
+        String[][] opciones = {{"mdi2w-weather-night", "Tema oscuro"}, {"mdi2m-motion-pause-outline", "Modo ligero"},
                 {"mdi2s-school-outline", "Ver tutorial"}, {"mdi2l-logout", "Cerrar sesión"}};
         List<HBox> filas = new ArrayList<>();
         for (String[] o : opciones) {

@@ -36,6 +36,13 @@ class LecturaSueltaTest {
     }
 
     @Test
+    void unCodigoCortoDeUnProductoTambienEsDelLector() {
+        assertEquals("101", lectura.tomar(escribir("101", 1000, 10), "101"::equals));
+        assertNull(lectura.tomar(escribir("200", 3000, 10), "101"::equals), "un importe escrito rápido no es un código");
+        assertNull(lectura.tomar(escribir("101", 5000, 200), "101"::equals), "lo tecleó una persona");
+    }
+
+    @Test
     void loTecleadoAntesNoSeMezclaConElCodigo() {
         escribir("12", 1000, 10);
         assertTrue(lectura.tecla("7", 3000));

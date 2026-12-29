@@ -147,6 +147,9 @@ final class DialogoInventarioInicial {
             caduca.setValue(null);
             revisado[0] = null;
             error.setVisible(false);
+            if (p != null && lugar.getValue() == null) {
+                campoLugar.setError("Elige dónde está la mercancía.");
+            }
             Sugerencia s = p == null || lugar.getValue() == null ? null
                     : a.admin().inventarioInicial().sugerencia(lugar.getValue(), p.id());
             if (s != null && s.yaTiene()) {

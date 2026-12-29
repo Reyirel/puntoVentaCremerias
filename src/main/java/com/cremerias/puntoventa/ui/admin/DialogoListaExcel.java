@@ -192,7 +192,7 @@ final class DialogoListaExcel {
             a.ctx().sincronizador().revisarAhora();
             a.refrescarContadores().run();
             a.avisos().exito("Listo: cambiaste " + que(x.precios(), x.limites()) + "."
-                    + (x.pedidos() == 0 ? "" : " Salieron " + Texto.plural(x.pedidos(), "pedido nuevo", "pedidos nuevos") + ".")
+                    + (x.pedidos() == 0 ? "" : (x.pedidos() == 1 ? " Salió " : " Salieron ") + Texto.plural(x.pedidos(), "pedido nuevo", "pedidos nuevos") + ".")
                     + (r.problemas().isEmpty() ? "" : " Falta corregir " + Texto.plural(r.problemas().size(), "renglón", "renglones") + "."));
             alTerminar.run();
         });

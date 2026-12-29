@@ -773,7 +773,7 @@ final class DialogoSurtido {
             l.cantidad.setText(cantidad.signum() == 0 ? "" : Cantidades.aCaptura(p.unidad(), cantidad));
             l.cantidad.setPromptText("0");
             Campos.soloNumeros(l.cantidad, 0);
-            l.cantidad.setPrefColumnCount(5);
+            l.cantidad.setPrefColumnCount(6);
             l.cantidad.setAlignment(Pos.CENTER_RIGHT);
             l.cantidad.getStyleClass().add("campo-cantidad-surtido");
             l.cantidad.setAccessibleText("Cantidad de " + p.nombre());

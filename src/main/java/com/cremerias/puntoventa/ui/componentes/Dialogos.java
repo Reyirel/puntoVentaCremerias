@@ -18,7 +18,8 @@ import java.util.List;
  */
 public class Dialogos {
 
-    private record Abierto(ModalPane modal, Dialogo dialogo) {
+    /** @param desde lo que tenía el cursor al abrirla: ahí regresa al cerrarla */
+    private record Abierto(ModalPane modal, Dialogo dialogo, Node desde) {
     }
 
     /** Lo que tarda Windows, cuando más, en empezar a repetir una tecla apretada. */
@@ -64,7 +65,7 @@ public class Dialogos {
         raiz.getChildren().add(modal);
         // El skin del ModalPane debe existir antes de show(); si no, el diálogo no se muestra.
         modal.applyCss();
-        Abierto abierto = new Abierto(modal, dialogo);
+        Abierto abierto = new Abierto(modal, dialogo, raiz.getScene() == null ? null : raiz.getScene().getFocusOwner());
         abiertos.add(abierto);
         alCambiarAbiertos.accept(true);
         dialogo.setCerrador(() -> cerrar(abierto));
@@ -89,6 +90,12 @@ public class Dialogos {
     private void cerrar(Abierto abierto) {
         if (!abiertos.remove(abierto)) {
             return;
+        }
+        // Quien usa solo el teclado sigue donde estaba, y no desde el principio de la pantalla.
+        Node desde = abierto.desde();
+        if (abiertos.isEmpty() && desde != null && desde.getScene() == raiz.getScene() && desde.isFocusTraversable()
+                && tieneElCursor(abierto.dialogo())) {
+            desde.requestFocus();
         }
         alCambiarAbiertos.accept(!abiertos.isEmpty());
         abierto.modal().hide(true);
@@ -121,6 +128,10 @@ public class Dialogos {
         }
         Dialogo activo = abiertos.getLast().dialogo();
         if (tieneElCursor(activo)) {
+            if (e.getCode() == javafx.scene.input.KeyCode.TAB && e.getEventType() == KeyEvent.KEY_PRESSED) {
+                boolean atras = e.isShiftDown();
+                Platform.runLater(() -> darLaVuelta(activo, atras));
+            }
             return;
         }
         e.consume();
@@ -128,6 +139,31 @@ public class Dialogos {
             activo.teclas(e);
         }
         activo.enfocar();
+    }
+
+    /** Después del último botón, el tabulador sigue en el primer campo de la ventana (y al revés). */
+    private void darLaVuelta(Dialogo dialogo, boolean atras) {
+        if (deArriba() != dialogo || tieneElCursor(dialogo)) {
+            return;
+        }
+        List<Node> paradas = new ArrayList<>();
+        paradas(dialogo, paradas);
+        if (!paradas.isEmpty()) {
+            (atras ? paradas.getLast() : paradas.getFirst()).requestFocus();
+        }
+    }
+
+    private static void paradas(javafx.scene.Parent de, List<Node> lista) {
+        for (Node n : de.getChildrenUnmodifiable()) {
+            if (!n.isVisible() || n.isDisabled()) {
+                continue;
+            }
+            if (n.isFocusTraversable()) {
+                lista.add(n);
+            } else if (n instanceof javafx.scene.Parent p) {
+                paradas(p, lista);
+            }
+        }
     }
 
     /**

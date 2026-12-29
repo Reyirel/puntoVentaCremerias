@@ -185,8 +185,8 @@ final class RutasDatos {
 
     static String rolRuta(String rol) {
         return rol == null ? "—" : switch (rol) {
-            case "CHOFER" -> "Chofer";
-            case "ENCARGADO" -> "Encargado";
+            // «Encargado» ya no se da de alta: hacía lo mismo que un chofer. Quien lo tenía sigue entrando.
+            case "CHOFER", "ENCARGADO" -> "Chofer";
             case "ALMACEN" -> "Almacén";
             default -> rol;
         };
@@ -194,16 +194,26 @@ final class RutasDatos {
 
     // ------------------------------------------------------------------ lecturas
 
+    private static final int POR_CONSULTA = 1000;
+
     static List<Jornada> jornadas(Nube nube, Instant desde, Instant hasta, String sucursalId)
             throws IOException, ErrorNube {
         String filtro = "or=(estado.eq.EN_RUTA,and(salida.gte." + PanelNube.codificar(desde.toString())
                 + ",salida.lt." + PanelNube.codificar(hasta.toString()) + "))";
         String consulta = "v_ruta_jornadas?select=*&" + filtro
-                + (sucursalId == null ? "" : "&sucursal_id=eq." + sucursalId) + "&order=salida.desc&limit=1000";
+                + (sucursalId == null ? "" : "&sucursal_id=eq." + sucursalId) + "&order=salida.desc,jornada_id&limit=" + POR_CONSULTA;
+        // La nube da hasta mil por consulta: con 15 rutas, tres meses son más. Se piden todas.
         List<Jornada> lista = new ArrayList<>();
-        for (JsonNode f : nube.consultar(consulta)) {
-            lista.add(jornadas(f));
-        }
+        int llegaron;
+        int desdeFila = 0;
+        do {
+            llegaron = 0;
+            for (JsonNode f : nube.consultar(consulta + "&offset=" + desdeFila)) {
+                lista.add(jornadas(f));
+                llegaron++;
+            }
+            desdeFila += llegaron;
+        } while (llegaron == POR_CONSULTA);
         return lista;
     }
 
@@ -320,14 +330,13 @@ final class RutasDatos {
     }
 
     static List<Vehiculo> vehiculos(Nube nube) throws IOException, ErrorNube {
-        List<JsonNode> chequeos = new ArrayList<>();
-        nube.consultar("chequeos?select=vehiculo_id,fecha,resultado&order=fecha.desc&limit=500").forEach(chequeos::add);
         List<Vehiculo> lista = new ArrayList<>();
         for (JsonNode f : nube.consultar("vehiculos?select=id,numero_economico,placas,marca,modelo,anio,kilometraje,"
-                + "notas,activo&eliminado_en=is.null&order=numero_economico")) {
+                + "notas,activo,chequeos!vehiculo_id(fecha,resultado)&eliminado_en=is.null&order=numero_economico"
+                + "&chequeos.order=fecha.desc&chequeos.limit=1")) {
             String id = texto(f, "id");
-            JsonNode ultimo = chequeos.stream().filter(c -> id != null && id.equals(texto(c, "vehiculo_id")))
-                    .findFirst().orElse(null);
+            // El último de cada camión: con los últimos 500 de todos, uno parado salía como si nunca se hubiera revisado.
+            JsonNode ultimo = f.path("chequeos").get(0);
             lista.add(new Vehiculo(id, texto(f, "numero_economico"), texto(f, "placas"), texto(f, "marca"),
                     texto(f, "modelo"), enteroONulo(f, "anio"), enteroONulo(f, "kilometraje"), texto(f, "notas"),
                     si(f, "activo"), ultimo == null ? null : instante(ultimo, "fecha"),
@@ -519,7 +528,7 @@ final class RutasDatos {
                     "El camión con el que salió ya no está dado de alta o está desactivado.",
                     "Actívalo en Rutas › Vehículos y pulsa Reintentar."),
             new Explicacion(Pattern.compile("^(No existe la persona|La persona no existe o está desactivada)", Pattern.CASE_INSENSITIVE),
-                    "El chofer o encargado de ese envío está dado de baja o ya no existe.",
+                    "El chofer de ese envío está dado de baja o ya no existe.",
                     "Revísalo en Choferes y pulsa Reintentar."),
             new Explicacion(Pattern.compile("^La presentación .* no es del producto", Pattern.CASE_INSENSITIVE),
                     "El teléfono tiene un catálogo viejo.",

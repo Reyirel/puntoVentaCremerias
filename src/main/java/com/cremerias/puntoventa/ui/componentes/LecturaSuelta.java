@@ -39,8 +39,14 @@ public final class LecturaSuelta {
 
     /** Al llegar el Enter: el código si lo escribió el lector, o nulo si lo tecleó una persona. */
     public String tomar(long ahora) {
+        return tomar(ahora, c -> false);
+    }
+
+    /** @param conocido si es el código de un producto: así también se reconocen los de menos de 6 números */
+    public String tomar(long ahora, java.util.function.Predicate<String> conocido) {
         String codigo = leido.toString();
-        boolean delLector = codigo.length() >= LARGO_MINIMO && ahora - ultima <= HASTA_ENTER_MS;
+        boolean delLector = ahora - ultima <= HASTA_ENTER_MS
+                && (codigo.length() >= LARGO_MINIMO || codigo.length() >= 3 && conocido.test(codigo));
         leido.setLength(0);
         return delLector ? codigo : null;
     }

@@ -376,7 +376,7 @@ public class RutasPagina extends Pagina {
             tabla.acciones(
                     Accion.<Jornada>boton("mdi2m-map-marker-outline", "Ver en el mapa", j -> abrirMapa(j))
                             .si(j -> j.lat() != null && j.lng() != null),
-                    Accion.<Jornada>boton("mdi2e-eye-outline", "Ver ventas, chequeo y liquidación", j -> detalle(j, null)));
+                    Accion.<Jornada>boton("mdi2e-eye-outline", "Ver ventas, chequeo y dinero entregado", j -> detalle(j, null)));
             tabla.setAlActivar(j -> detalle(j, null));
             tabla.setVacio(new EstadoVacio("mdi2t-truck-outline", "Sin jornadas en este periodo.",
                     "Cada camión aparece aquí en cuanto el chofer inicia su día en la app. Prueba con otro periodo."));
@@ -1056,7 +1056,7 @@ public class RutasPagina extends Pagina {
                 d.cerrar();
                 a.avisos().exito(nueva ? "Ruta «" + nom + "» creada. Ahora ponle correo y contraseña con el celular de su renglón."
                         : "Ruta guardada.");
-                rutas.cargar();
+                RutasPagina.this.cargar(); // también «Para que salga tu primer camión»
             });
         };
         nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
@@ -1197,7 +1197,7 @@ public class RutasPagina extends Pagina {
             }, x -> {
                 d.cerrar();
                 a.avisos().exito(nuevo ? "Vehículo agregado." : "Vehículo guardado.");
-                vehiculos.cargar();
+                RutasPagina.this.cargar();
             });
         };
         numero.textProperty().addListener((o, x, y) -> campoNumero.setError(null));

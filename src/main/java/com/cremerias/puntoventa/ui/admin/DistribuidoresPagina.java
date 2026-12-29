@@ -26,12 +26,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Personal de ruta, igual que en el panel web: choferes, encargados (autorizan cancelaciones) y
+ * Personal de ruta, igual que en el panel web: choferes y
  * almacenistas (firman la carga y el cierre), cada uno con su PIN de 4 números para el teléfono.
  */
 public class DistribuidoresPagina extends Pagina {
 
-    private static final String[] ROLES = {"CHOFER", "ENCARGADO", "ALMACEN"};
+    private static final String[] ROLES = {"CHOFER", "ALMACEN"};
     private static final String TODOS = "Todos";
 
     private final Cargador carga = new Cargador();
@@ -55,10 +55,10 @@ public class DistribuidoresPagina extends Pagina {
 
     @Override
     protected Node construir() {
-        Button agregar = Ui.principal("Agregar chofer o encargado", "mdi2a-account-plus-outline");
+        Button agregar = Ui.principal("Agregar chofer", "mdi2a-account-plus-outline");
         agregar.setOnAction(e -> editar(null));
         VBox pagina = Ui.pagina("Choferes",
-                "Quién puede entrar al teléfono del camión: se elige su nombre y escribe su PIN de 4 números.", agregar);
+                "Quién puede entrar al teléfono del camión: con su usuario y su PIN de 4 números.", agregar);
 
         barra = new BarraHerramientas();
         barra.buscador("Buscar persona o usuario");
@@ -74,7 +74,7 @@ public class DistribuidoresPagina extends Pagina {
         tabla.dosLineas("Persona", p -> p.nombre() == null ? "—" : p.nombre(),
                 p -> p.usuario() == null ? null : "Usuario: " + p.usuario()).flexible(200);
         tabla.etiqueta("Es", Personal::rolTexto, v -> v, v -> Etiqueta.Tono.INFO).ancho(130)
-                .ayuda("Chofer: vende. Encargado: autoriza cancelaciones en el teléfono. Almacén: firma la carga y el cierre.");
+                .ayuda("Chofer: vende y entrega. Almacén: firma la carga y el cierre.");
         tabla.texto("Ruta", p -> nombreRuta(p.sucursalId())).flexible(150);
         tabla.etiqueta("En el teléfono", p -> p.activo() ? "Puede entrar" : "Dado de baja", v -> v,
                 v -> "Puede entrar".equals(v) ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(150);
@@ -85,7 +85,7 @@ public class DistribuidoresPagina extends Pagina {
         tabla.setAlActivar(this::editar);
         tabla.marcar("atenuada", p -> !p.activo());
         tabla.setVacio(new EstadoVacio("mdi2a-account-hard-hat-outline", "Aún no hay personal de ruta.",
-                "Agrega a los choferes, encargados y almacenistas con su PIN para que entren al teléfono del camión."));
+                "Agrega a los choferes y almacenistas con su PIN para que entren al teléfono del camión."));
         tabla.setSinResultados(EstadoVacio.sinResultados("Nadie coincide con los filtros.", barra::limpiar));
 
         VBox panel = Ui.panelTabla(barra, tabla);
@@ -113,7 +113,7 @@ public class DistribuidoresPagina extends Pagina {
         String t = barra.busqueda();
         String r = rol.getValue() == null ? TODOS : rol.getValue();
         tabla.setFiltro(p -> Texto.contiene(t, p.nombre(), p.usuario())
-                && (TODOS.equals(r) || r.equals(p.rol())));
+                && (TODOS.equals(r) || RutasDatos.rolRuta(r).equals(p.rolTexto())));
         barra.exportar(tabla, "Choferes");
         barra.setResultados(Texto.plural(tabla.mostrados(), "persona", "personas"));
     }
@@ -129,7 +129,7 @@ public class DistribuidoresPagina extends Pagina {
     /** Alta (sin {@code p}) o cambio de una persona del personal de ruta. */
     private void editar(Personal p) {
         boolean nuevo = p == null;
-        Dialogo d = new Dialogo(nuevo ? "Agregar chofer o encargado" : p.nombre(),
+        Dialogo d = new Dialogo(nuevo ? "Agregar chofer" : p.nombre(),
                 "Para entrar al teléfono del camión", "mdi2a-account-hard-hat-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
         ComboBox<Usuario> persona = new ComboBox<>();
@@ -150,7 +150,7 @@ public class DistribuidoresPagina extends Pagina {
         nombreNuevo.textProperty().addListener((o, x, y) -> campoNombreNuevo.setError(null));
         ComboBox<String> rolNuevo = new ComboBox<>(FXCollections.observableArrayList(ROLES));
         rolNuevo.setConverter(Combos.de(RutasDatos::rolRuta));
-        rolNuevo.setValue(nuevo ? "CHOFER" : p.rol());
+        rolNuevo.setValue(nuevo || !"ALMACEN".equals(p.rol()) ? "CHOFER" : p.rol());
         rolNuevo.setMaxWidth(Double.MAX_VALUE);
         List<Sucursal> rutas = new ArrayList<>();
         rutas.add(null);
@@ -197,7 +197,7 @@ public class DistribuidoresPagina extends Pagina {
             partes.add(campoNombreNuevo);
         }
         partes.add(Formulario.fila(Formulario.campo("Es", rolNuevo)
-                        .ayuda("Encargado: autoriza cancelaciones. Almacén: firma la carga."),
+                        .ayuda("Chofer: vende y entrega. Almacén: firma la carga."),
                 Formulario.campo("Ruta", ruta).ayuda(rutaNoLlega
                         ? "Su ruta todavía no llega a esta caja: si no la cambias, se queda igual."
                         : "«Cualquier ruta» si cubre varias.")));
@@ -235,8 +235,11 @@ public class DistribuidoresPagina extends Pagina {
                 return true;
             }, x -> {
                 d.cerrar();
-                a.avisos().exito(nombre + " ya aparece en el teléfono del camión como "
-                        + RutasDatos.rolRuta(rolNuevo.getValue()).toLowerCase() + ".");
+                if (nuevo) {
+                    AltasSinCaja.conQueEntra(a, nombre, u.usuario(), pin.getText());
+                } else {
+                    a.avisos().exito("Cambios guardados: " + nombre);
+                }
                 cargar();
             });
         };

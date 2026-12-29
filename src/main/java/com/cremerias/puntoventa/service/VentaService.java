@@ -215,6 +215,22 @@ public class VentaService {
         return cantidades;
     }
 
+    /** Lo que la sede deshabilitó mientras estaba en la venta (o en espera) ya no se cobra. */
+    private static void exigirQueSeVendan(Connection c, List<Renglon> renglones) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT 1 FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id
+                WHERE pr.id = ? AND pr.activo = 1 AND pr.eliminado_en IS NULL AND p.activo = 1 AND p.eliminado_en IS NULL""")) {
+            for (Renglon r : renglones) {
+                ps.setString(1, r.producto().id());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalStateException(r.producto().nombre() + " ya no se vende. Quítalo para cobrar lo demás.");
+                    }
+                }
+            }
+        }
+    }
+
     private static BigDecimal consumo(Producto p, BigDecimal cantidad) {
         return p.base(cantidad).add(p.mermaBase(cantidad));
     }
@@ -249,6 +265,7 @@ public class VentaService {
                             + "no lo venda. Quítalo para cobrar lo demás.");
                 }
             }
+            exigirQueSeVendan(c, renglones);
             // Se vuelven a leer los lotes: el precio y la existencia salen de la base, no de la pantalla.
             Map<String, Map<String, Long>> precios = lotes.preciosDeProductos(c, sucursalId,
                     renglones.stream().map(r -> r.producto().productoId()).toList());

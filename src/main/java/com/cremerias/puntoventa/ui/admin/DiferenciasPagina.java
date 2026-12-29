@@ -143,7 +143,7 @@ public class DiferenciasPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         tabla.setFiltro(x -> Texto.contiene(t, x.producto(), x.sucursal(), x.surtidoFolio(), x.preparo(), x.llevo(), x.recibio()));
-        barra.exportar(tabla, "Lo que no cuadro");
+        barra.exportar(tabla, "Lo que no cuadró");
         barra.setResultados(Texto.plural(tabla.mostrados(), "producto", "productos"));
     }
 }

@@ -157,7 +157,7 @@ public final class PrecioCaja {
             if (!detalle.isEmpty()) {
                 detalle.append(" + ");
             }
-            detalle.append(Cantidades.entero(base)).append(" pzas a precio de ").append(c.nombre());
+            detalle.append(Cantidades.piezas(base, factorPieza)).append(" pzas a precio de ").append(c.nombre());
         }
         if (cajaDe.isEmpty()) {
             return new Resultado(importe, null);
@@ -268,6 +268,7 @@ public final class PrecioCaja {
         BigDecimal[] queda = renglones.stream().map(Renglon::base).toArray(BigDecimal[]::new);
         List<List<Aporte>> aportes = new ArrayList<>();
         renglones.forEach(r -> aportes.add(new ArrayList<>()));
+        BigDecimal menor = renglones.stream().map(Renglon::factor).min(Comparator.naturalOrder()).orElseThrow();
         StringBuilder detalle = new StringBuilder();
         for (int k = 0; k < cajas.size(); k++) {
             Caja caja = cajas.get(k);
@@ -281,7 +282,7 @@ public final class PrecioCaja {
             }
             if (deEsta.signum() > 0) {
                 menores.stream().filter(i -> pone[i].signum() > 0).forEach(i -> aportes.get(i).add(new Aporte(caja, pone[i])));
-                detalle.append(detalle.isEmpty() ? "" : " + ").append(Cantidades.entero(deEsta)).append(" pzas a precio de ")
+                detalle.append(detalle.isEmpty() ? "" : " + ").append(Cantidades.piezas(deEsta, menor)).append(" pzas a precio de ")
                         .append(caja.nombre());
             }
         }
@@ -370,9 +371,10 @@ public final class PrecioCaja {
         return suma;
     }
 
-    /** Formato corto de una cantidad entera de piezas. */
     private static final class Cantidades {
-        static String entero(BigDecimal b) {
+        /** Cuántas piezas son. En lo que se lleva por kilos (barras de 0.400 kg), la cantidad base son kilos. */
+        static String piezas(BigDecimal base, BigDecimal pieza) {
+            BigDecimal b = pieza.stripTrailingZeros().scale() > 0 ? base.divide(pieza, 0, RoundingMode.HALF_UP) : base;
             return b.stripTrailingZeros().toPlainString();
         }
     }

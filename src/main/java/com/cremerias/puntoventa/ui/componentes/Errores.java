@@ -33,6 +33,7 @@ public final class Errores {
             + "que sí esté en la nube. Mientras, la caja sigue vendiendo y no se pierde nada.";
     static final String ARCHIVO = "No se pudo leer o guardar el archivo. Si está abierto en otro programa (como Excel), "
             + "ciérralo e inténtalo de nuevo.";
+    static final String MUY_GRANDE = "Alguno de los números es demasiado grande. Revisa la cantidad y el costo.";
     static final String GENERICO = "Ocurrió un error inesperado. Inténtalo de nuevo; si sigue pasando, avisa al administrador.";
 
     private Errores() {
@@ -53,6 +54,9 @@ public final class Errores {
             }
             if (t instanceof java.io.IOException && sinEspacio(t.getMessage())) {
                 return SIN_ESPACIO;
+            }
+            if (t instanceof ArithmeticException && String.valueOf(t.getMessage()).toLowerCase(Locale.ROOT).contains("overflow")) {
+                return MUY_GRANDE;
             }
             if (t instanceof java.nio.file.FileSystemException || t instanceof java.io.FileNotFoundException) {
                 return ARCHIVO;

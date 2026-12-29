@@ -75,7 +75,7 @@ public final class PasosTutorial {
                 Ilustraciones::atajos, id("gridAcciones")));
         pasos.add(new Paso("Cobra y entrega el ticket",
                 "Con F12 eliges cómo paga el cliente: efectivo, tarjeta, transferencia o una mezcla. Si paga en efectivo, "
-                        + "la caja calcula el cambio. Al terminar se imprime el ticket.",
+                        + "la caja calcula el cambio. Si quieren su ticket, pulsa «Imprimir ticket».",
                 Ilustraciones::cobro, id("botonCobrar")));
         pasos.add(new Paso("Cancelaciones, retiros y devoluciones",
                 "F8 quita la venta que estás capturando. Pero cancelar una venta ya cobrada (desde F5, ventas del turno), "
@@ -149,7 +149,7 @@ public final class PasosTutorial {
                 Ilustraciones::surtido, menu("surtidos", "Almacén")));
         pasos.add(new Paso("Las sucursales piden solas",
                 "Cuando algo llega a su mínimo, el pedido aparece en «Lo que piden», dentro de Surtir sucursales. Tú decides cuánto se manda o si "
-                        + "se rechaza. Al surtirla, «Verificar la carga con escáner» compara lo que sube al camión con lo "
+                        + "se rechaza. Al surtirlo, «Verificar la carga con escáner» compara lo que sube al camión con lo "
                         + "que se pidió.",
                 Ilustraciones::verificarCarga, menu("surtidos", "Almacén")));
         pasos.add(new Paso("El QR para el chofer",

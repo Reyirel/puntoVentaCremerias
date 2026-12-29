@@ -17,6 +17,8 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
@@ -25,6 +27,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -49,7 +52,9 @@ public class OrdenesPagina extends Pagina {
     private Map<String, BigDecimal> enAlmacen = Map.of();
     /** Cuánto le toca a cada orden de lo que hay en el almacén. */
     private Map<String, BigDecimal> toca = Map.of();
-    /** «Surtir todo lo que pide»: un botón por sucursal. */
+    /** Hasta estas sucursales caben en un renglón o dos de botones. */
+    private static final int MAX_BOTONES = 5;
+    /** «Surtir todo lo que pide»: un botón por sucursal, o un menú si son muchas. */
     private final FlowPane porSucursal = new FlowPane(8, 8);
     private Pestanas pestanas;
     private ToggleButton porAprobar;
@@ -176,7 +181,7 @@ public class OrdenesPagina extends Pagina {
         return h;
     }
 
-    /** Todo lo que pide una sucursal se manda en un solo viaje: un botón por sucursal, arriba de la lista. */
+    /** Todo lo que pide una sucursal se manda en un solo viaje: un botón por sucursal (o un menú), arriba de la lista. */
     private void actualizarPorSucursal() {
         Map<String, List<OrdenRepository.Orden>> grupos = new LinkedHashMap<>();
         pendientes.datos().stream().sorted(java.util.Comparator.comparing(OrdenRepository.Orden::sucursal, Texto.ORDEN))
@@ -185,7 +190,20 @@ public class OrdenesPagina extends Pagina {
         Label etiqueta = new Label("Surtir de una vez todo lo que pide:");
         etiqueta.getStyleClass().add("etiqueta-filtro");
         porSucursal.getChildren().add(etiqueta);
-        for (List<OrdenRepository.Orden> suyas : grupos.values()) {
+        if (grupos.size() > MAX_BOTONES) {
+            // Con muchas sucursales los botones se amontonan y tapan la lista: se elige de un menú.
+            MenuButton elegir = new MenuButton("Elige la sucursal", new FontIcon("mdi2t-truck-delivery-outline"));
+            for (List<OrdenRepository.Orden> suyas : grupos.values()) {
+                MenuItem opcion = new MenuItem(suyas.getFirst().sucursal() + " · "
+                        + Texto.plural(suyas.size(), "producto", "productos"));
+                opcion.setMnemonicParsing(false);
+                opcion.setOnAction(e -> surtir(suyas));
+                elegir.getItems().add(opcion);
+            }
+            porSucursal.getChildren().add(elegir);
+        }
+        for (List<OrdenRepository.Orden> suyas : grupos.size() > MAX_BOTONES ? List.<List<OrdenRepository.Orden>>of()
+                : grupos.values()) {
             String nombre = suyas.getFirst().sucursal();
             long conExistencia = suyas.stream().filter(o -> enAlmacen(o).signum() > 0).count();
             Button b = Ui.boton(nombre + " · " + Texto.plural(suyas.size(), "producto", "productos"),

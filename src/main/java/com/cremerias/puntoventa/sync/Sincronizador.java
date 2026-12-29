@@ -190,7 +190,7 @@ public class Sincronizador implements AutoCloseable {
         }, 0, INTERVALO_SEGUNDOS, TimeUnit.SECONDS);
         if (nube != null) {
             // Con la caja ya en marcha y de a pocos, para no detener a quien cobra.
-            ejecutor.schedule(this::olvidarLoSubido, 2, TimeUnit.MINUTES);
+            ejecutor.scheduleWithFixedDelay(this::olvidarLoSubido, 2, 24 * 60, TimeUnit.MINUTES);
         }
     }
 
@@ -207,7 +207,7 @@ public class Sincronizador implements AutoCloseable {
                 log.info("Se olvidaron {} cambios que subieron hace más de 30 días", total);
             }
         } catch (RuntimeException e) {
-            log.warn("No se pudo limpiar la lista de cambios ya subidos; se intenta al volver a abrir", e);
+            log.warn("No se pudo limpiar la lista de cambios ya subidos; se intenta mañana", e);
         }
     }
 

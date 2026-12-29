@@ -25,11 +25,12 @@ public class OrdenService {
     }
 
     public List<OrdenRepository.Orden> pendientes() {
-        return database.con(c -> ordenes.listar(c, "PENDIENTE", 500));
+        // Todos: con un tope se perdían los más viejos, que son los que más llevan esperando.
+        return database.con(c -> ordenes.listar(c, "PENDIENTE", -1));
     }
 
     public List<OrdenRepository.Orden> atendidas() {
-        return database.con(c -> ordenes.listar(c, null, 300));
+        return database.con(c -> ordenes.listar(c, null, 2000));
     }
 
     public int contarPendientes() {

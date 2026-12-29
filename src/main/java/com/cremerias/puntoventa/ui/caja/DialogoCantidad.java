@@ -42,6 +42,7 @@ final class DialogoCantidad {
         Label sufijo = new Label(granel ? "kg" : producto.cuantos(BigDecimal.TWO).substring(2));
         sufijo.getStyleClass().add("campo-dinero-signo");
         campo.setRight(sufijo);
+        campo.setAccessibleText(granel ? "Peso en kilos" : "Cantidad");
         Campos.soloNumeros(campo, granel ? 3 : 0);
         if (actual != null) {
             campo.setText(producto.unidad().normalizar(actual).toPlainString());
@@ -119,6 +120,7 @@ final class DialogoCantidad {
                 return;
             }
             sufijo.setText(porPeso.isSelected() ? "kg" : "pesos");
+            campo.setAccessibleText(porPeso.isSelected() ? "Peso en kilos" : "Importe en pesos");
             Campos.soloNumeros(campo, porPeso.isSelected() ? 3 : 2);
             campo.clear();
             llenarRapidos.run();

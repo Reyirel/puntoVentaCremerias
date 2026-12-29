@@ -65,8 +65,12 @@ final class DialogoCobro {
     private TextInputControl dondeCayo;
     private String loQueTenia;
 
-    private DialogoCobro(long total, Consumer<List<Pago>> alCobrar) {
+    /** Si lo escrito es el código de un producto (los hay de menos de 6 números). */
+    private final java.util.function.Predicate<String> esCodigo;
+
+    private DialogoCobro(long total, java.util.function.Predicate<String> esCodigo, Consumer<List<Pago>> alCobrar) {
         this.total = total;
+        this.esCodigo = esCodigo;
         dialogo = new Dialogo("Cobrar venta", "Elige la forma de pago · F1-F4 para cambiar", "mdi2c-cash-register",
                 Dialogo.Tono.EXITO);
         dialogo.setPrefWidth(620);
@@ -122,6 +126,8 @@ final class DialogoCobro {
         for (CampoDinero campo : List.of(recibido, mixtoEfectivo, mixtoTarjeta, mixtoTransferencia)) {
             campo.textProperty().addListener((o, a, b) -> actualizar());
         }
+        referenciaTarjeta.setAccessibleText("Número de autorización, opcional");
+        referenciaTransferencia.setAccessibleText("Referencia o clave de rastreo, opcional");
         referenciaTarjeta.setPromptText("Número de autorización (opcional)");
         referenciaTransferencia.setPromptText("Referencia o clave de rastreo (opcional)");
 
@@ -155,8 +161,9 @@ final class DialogoCobro {
         formas.getToggles().getFirst().setSelected(true);
     }
 
-    static void mostrar(Dialogos dialogos, long total, Consumer<List<Pago>> alCobrar) {
-        DialogoCobro cobro = new DialogoCobro(total, alCobrar);
+    static void mostrar(Dialogos dialogos, long total, java.util.function.Predicate<String> esCodigo,
+                        Consumer<List<Pago>> alCobrar) {
+        DialogoCobro cobro = new DialogoCobro(total, esCodigo, alCobrar);
         dialogos.mostrar(cobro.dialogo);
     }
 
@@ -336,7 +343,7 @@ final class DialogoCobro {
     }
 
     private void confirmar(Consumer<List<Pago>> alCobrar) {
-        if (lectura.tomar(System.currentTimeMillis()) != null) {
+        if (lectura.tomar(System.currentTimeMillis(), esCodigo) != null) {
             if (dondeCayo != null) {
                 dondeCayo.setText(loQueTenia);
             }

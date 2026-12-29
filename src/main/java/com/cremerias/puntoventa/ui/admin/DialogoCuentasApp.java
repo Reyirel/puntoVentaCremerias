@@ -195,7 +195,7 @@ final class DialogoCuentasApp {
                         : "Con este correo y contraseña entra a la página web del sistema.",
                 hoyCuenta, Formulario.fila(campoCorreo, campoNueva), botonesCuenta);
         VBox personal = Formulario.seccionSeparada("Personal de ruta (PIN)",
-                "Para que aparezca en el teléfono del camión: ahí se elige su nombre y escribe su PIN.",
+                "Para que aparezca en el teléfono del camión: ahí escribe su usuario y su PIN.",
                 hoyPersonal, Formulario.fila(Formulario.campo("Es", rol), Formulario.campo("Ruta", ruta), campoPin),
                 botonesPersonal);
         // El PIN del teléfono se pone en un solo lugar: «Nuevo usuario › En un camión» o Choferes.

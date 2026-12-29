@@ -144,6 +144,21 @@ class GastoServiceTest {
     }
 
     @Test
+    void elQueSeSaltoUnMesSeSigueEnsenandoPeroNoCuentaComoPendiente() {
+        Instant octubre = YearMonth.of(2026, 10).atDay(15).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        gastos.guardar(new Gasto(null, null, matriz, octubre, CategoriaGasto.RENTA, TipoGasto.FIJO, "RENTA OCTUBRE", 500000,
+                null, null, null), admin);
+        YearMonth diciembre = YearMonth.of(2026, 12);
+        assertTrue(gastos.fijosPorRepetir(admin, matriz, diciembre).isEmpty());
+        var salteados = gastos.salteados(admin, matriz, diciembre);
+        assertEquals(1, salteados.size());
+        gastos.repetirFijos(admin, salteados, diciembre);
+        assertEquals("RENTA DICIEMBRE", gastos.listar(admin, matriz, diciembre).getFirst().concepto());
+        assertTrue(gastos.salteados(admin, matriz, diciembre).isEmpty());
+        assertTrue(gastos.salteados(admin, matriz, YearMonth.of(2027, 5)).isEmpty(), "lo de hace cinco meses ya no");
+    }
+
+    @Test
     void laLuzTambienSeOfreceAunqueCambieDeMonto() {
         Instant dia15 = YearMonth.of(2026, 11).atDay(15).atStartOfDay(ZoneId.systemDefault()).toInstant();
         gastos.guardar(new Gasto(null, null, matriz, dia15, CategoriaGasto.ELECTRICIDAD, TipoGasto.VARIABLE,

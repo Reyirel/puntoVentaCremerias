@@ -81,6 +81,11 @@ public class CatalogoService {
                 : " Lo que queda ya caducó: no se puede vender.";
     }
 
+    /** Es justo el código de barras de algo que se vende aquí, por corto que sea. */
+    public boolean esCodigoDeBarras(String texto) {
+        return texto != null && porCodigo.containsKey(texto.strip());
+    }
+
     public void recargar() {
         String sucursal = sucursalId;
         List<Producto> lista = sucursal == null ? List.of() : database.con(c -> cargar(c, sucursal));

@@ -109,7 +109,7 @@ final class DialogoDondeSeVende {
                 : " · marca las sucursales que lo venden y desmarca la que ya no."),
                 "mdi2s-storefront-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(720);
-        String unidad = p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kilos" : "piezas";
+        String unidad = p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "g" : "pzas"; // la de los renglones
         List<Fila> filas = datos.sucursales().stream().map(x -> new Fila(x, p)).toList();
         boolean unicaSinMarcar = filas.size() == 1 && !filas.getFirst().dato.loVende();
         if (unicaSinMarcar) {
@@ -136,7 +136,7 @@ final class DialogoDondeSeVende {
         for (Fila f : filas) {
             Label tiene = Ui.texto(f.dato.loVende() ? Cantidades.formatear(p.unidad(), f.dato.existencia())
                     + (f.dato.enCamino().signum() > 0 ? " · vienen " + Cantidades.formatear(p.unidad(), f.dato.enCamino()) : "")
-                    : f.dato.asignado() ? "Ya no lo vende" + (f.dato.existencia().signum() > 0 ? " · quedan "
+                    : f.dato.asignado() ? "Ya no lo vende" + (f.dato.existencia().signum() > 0 ? "\nQuedan "
                     + Cantidades.formatear(p.unidad(), f.dato.existencia()) : "") : "Todavía no lo vende", "celda-secundaria");
             tiene.setMinWidth(Region.USE_PREF_SIZE);
             if (f.dato.loVende()) {
@@ -175,9 +175,8 @@ final class DialogoDondeSeVende {
                 }
                 d.limpiarError();
                 marcadas.forEach(f -> {
-                    // Igual que en «Poner mínimos y máximos»: 5 son 5 kilos, no 5 gramos.
-                    f.minimo.setText(Cantidades.aCaptura(p.unidad(), new java.math.BigDecimal(minimo)));
-                    f.maximo.setText(Cantidades.aCaptura(p.unidad(), new java.math.BigDecimal(maximo)));
+                    f.minimo.setText(minimo);
+                    f.maximo.setText(maximo);
                 });
             });
             contenido.add(mismo);

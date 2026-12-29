@@ -51,6 +51,14 @@ class LecturaCodigoTest {
     }
 
     @Test
+    void siNoSalenPiezasCompletasNoSeAnotaNada() {
+        assertTrue(LecturaCodigo.interpretar("1.5*7501000000011", catalogo).isEmpty());
+        assertTrue(LecturaCodigo.interpretar("0.4*7501000000011", catalogo).isEmpty());
+        assertEquals(new BigDecimal("6"), LecturaCodigo.interpretar("0.5*17501000000018", catalogo).orElseThrow().cantidadBase(),
+                "media caja de 12 sí son 6 completas");
+    }
+
+    @Test
     void unaPiezaDeQuesoSumaSuPesoYElGranelPidePesar() {
         assertEquals(new BigDecimal("0.800"), LecturaCodigo.interpretar("2*7501000000400", catalogo).orElseThrow().cantidadBase());
         assertTrue(LecturaCodigo.interpretar("2000000000001", catalogo).orElseThrow().pidePeso());

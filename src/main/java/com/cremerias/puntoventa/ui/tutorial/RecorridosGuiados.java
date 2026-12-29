@@ -160,6 +160,7 @@ public final class RecorridosGuiados {
                     "Escribe los números", Destino.ver(tabla()))),
             Map.entry("ordenes", Map.of(
                     "Cada pedido", Destino.ver(tabla()),
+                    "«Surtir…»", Destino.ver(tabla()),
                     "Si no alcanza para todas", Destino.ver(texto("En el almacén")),
                     "Rechazar", Destino.ver(primero(boton("Rechazar"), tabla())))),
             Map.entry("devoluciones", Map.of(
@@ -179,7 +180,7 @@ public final class RecorridosGuiados {
             Map.entry("cajas", Map.of(
                     "En línea", Destino.ver(padre(texto("En línea"))),
                     "Desconectada", Destino.ver(padre(texto("Desconectadas"))),
-                    "Con pendientes", Destino.ver(padre(texto("Con cambios por subir"))),
+                    "Con cambios por subir", Destino.ver(padre(texto("Con cambios por subir"))),
                     "Sin actualizar", Destino.ver(padre(texto("Sin actualizar"))))),
             Map.entry("indicadores", Map.of(
                     "Elige el periodo y la sucursal", Destino.ver(clase("segmentado")),
@@ -243,7 +244,8 @@ public final class RecorridosGuiados {
             Map.entry("sup.devoluciones", Map.of(
                     "Lo que ya se regresó", Destino.ver(tabla()))),
             Map.entry("rutas", Map.of(
-                    "Para que salga tu primer camión", Destino.ver(id("rutas-primeros-pasos")))),
+                    "Para que salga tu primer camión", Destino.ver(id("rutas-primeros-pasos")),
+                    "«Rutas»", Destino.ver(clase("rutas-vistas")))),
             Map.entry("usuarios", Map.of(
                     "Dar de alta a alguien", Destino.hacer(boton("Nuevo usuario"),
                             "Pulsa «Nuevo usuario» para abrir la ventana del alta. Te enseño qué va en cada campo.",
@@ -252,10 +254,10 @@ public final class RecorridosGuiados {
                                             + "nombre, su ruta y su PIN."),
                             mira(campo("Nombre completo"), "mdi2a-account-outline", "Su nombre",
                                     "El nombre completo de la persona. Así aparece en los tickets y en los cortes."),
-                            mira(campo("Rol"), "mdi2b-badge-account-outline", "Su puesto",
+                            mira(campo("Puesto"), "mdi2b-badge-account-outline", "Su puesto",
                                     "«Cajero» vende y cobra. «Supervisor» además autoriza y recibe los surtidos. "
                                             + "«Administrador» ve todo."),
-                            mira(campo("Sucursal"), "mdi2s-storefront-outline", "Su sucursal",
+                            mira(campo("¿En qué sucursal trabaja?"), "mdi2s-storefront-outline", "Su sucursal",
                                     "La tienda donde trabaja."),
                             mira(campo("Usuario para iniciar"), "mdi2l-login", "Su usuario",
                                     "Con lo que va a entrar, sin espacios. Por ejemplo «mlopez»."),

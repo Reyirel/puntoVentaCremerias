@@ -55,7 +55,7 @@ public class ProductosSucursalPagina extends Pagina {
     private enum Estado {
         TODOS("Todos los estados", null), EN_CAMINO("Viene en camino", EstadoInventario.EN_CAMINO),
         AGOTADO("Agotado", EstadoInventario.AGOTADO),
-        EN_MINIMO("En mínimo", EstadoInventario.EN_MINIMO), POR_REABASTECER("Orden pendiente", EstadoInventario.POR_REABASTECER),
+        EN_MINIMO("En mínimo", EstadoInventario.EN_MINIMO), POR_REABASTECER("Ya lo pidió", EstadoInventario.POR_REABASTECER),
         SIN_SURTIR("Aún sin surtir", EstadoInventario.SIN_SURTIR), CON_EXISTENCIA("Con existencia", EstadoInventario.OK);
 
         final String texto;
@@ -523,7 +523,7 @@ public class ProductosSucursalPagina extends Pagina {
             case EN_CAMINO -> "Viene en camino";
             case AGOTADO -> "Agotado";
             case EN_MINIMO -> "En mínimo";
-            case POR_REABASTECER -> "Orden pendiente";
+            case POR_REABASTECER -> "Ya lo pidió";
             case OK -> "Con existencia";
         };
     }
