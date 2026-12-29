@@ -41,6 +41,8 @@ Las migraciones están en [`migrations/`](migrations/) y se aplican en orden:
 | `…20261230090000_caducidad_obligatoria_y_suspender` | Tablas `productos_con_caducidad` (no entran sin fecha) y `suspensiones_sucursal` (lo que una tienda dejó de vender). Solo agrega; las cajas funcionan antes y después de aplicarla. |
 | `…20270102090000_carga_para_vender` | El chofer cuenta lo que lleva para vender y con eso queda recibido (ver `RUTA.md`) |
 | `…20270103090000_quien_gana` | Función `quien_gana(desde, hasta)`: la ganancia por sucursal y cuánto es del almacén, para la app móvil. Misma cuenta que `IndicadoresRepository`. Solo agrega |
+| `…20270106090000_ganancia_de_lo_convertido` | `quien_gana` también cuenta la ganancia del almacén en lo que la tienda convirtió, como la caja |
+| `…20270107090000_ventas_por_dia` | Función `ventas_por_dia(desde, hasta, zona)`: venta neta y tickets por sucursal y día, para las metas de la app |
 
 Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLite, `src/main/resources/db/migration`), para que la sincronización sea directa. Convenciones:
 

@@ -49,14 +49,14 @@ class LoQueQuedabaAbiertoTest extends EscenarioBase {
 
     @Test
     void lasContrasenasFacilesNoSeAceptan() {
-        for (String facil : List.of("123456", "654321", "111111", "abcdef", "Marisol", "corta")) {
-            assertThrows(IllegalArgumentException.class, () -> alta("marisol", facil, Rol.CAJERO), facil);
+        for (String facil : List.of("12345678", "87654321", "11111111", "abcdefgh", "Marisol8", "queso78", "corta")) {
+            assertThrows(IllegalArgumentException.class, () -> alta("marisol8", facil, Rol.CAJERO), facil);
         }
-        assertDoesNotThrow(() -> alta("marisol", "queso7", Rol.CAJERO));
-        assertThrows(IllegalArgumentException.class, () -> alta("jefa", "queso7", Rol.ADMINISTRADOR), "la del administrador pide 8");
+        assertDoesNotThrow(() -> alta("marisol8", "queso789", Rol.CAJERO));
+        assertThrows(IllegalArgumentException.class, () -> alta("jefa", "queso78", Rol.ADMINISTRADOR), "todas piden 8");
         assertDoesNotThrow(() -> alta("jefa", "queso789", Rol.ADMINISTRADOR));
         assertThrows(IllegalArgumentException.class,
-                () -> admin.usuarios().cambiarPassword(administrador, "queso7".toCharArray(), administrador));
+                () -> admin.usuarios().cambiarPassword(administrador, "queso78".toCharArray(), administrador));
     }
 
     @Test

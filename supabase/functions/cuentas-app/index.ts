@@ -159,14 +159,15 @@ async function administradorDeLaSesion(cabecera: string | null) {
 async function crearPersona(admin: { id: string; usuario: string }, datos: Record<string, unknown>) {
     const nombre = texto(datos.nombre);
     const usuario = texto(datos.usuario_nuevo);
-    const contrasena = typeof datos.contrasena_caja === 'string' ? datos.contrasena_caja : '';
+    // El teclado del teléfono agrega un espacio al final: guardado así, la persona ya no entraba.
+    const contrasena = texto(datos.contrasena_caja);
     const rol = texto(datos.rol).toUpperCase();
     let sucursalId = texto(datos.sucursal_id).toLowerCase() || null;
     if (!nombre) throw new Rechazo(400, 'Escribe el nombre completo.');
     if (!/^[A-Za-z0-9._-]{3,30}$/.test(usuario)) {
         throw new Rechazo(400, 'El usuario debe tener de 3 a 30 letras o números, sin espacios.');
     }
-    if (contrasena.trim().length < 6) throw new Rechazo(400, 'La contraseña debe tener al menos 6 caracteres.');
+    revisarContrasena(contrasena, usuario);
     if (!['ADMINISTRADOR', 'SUPERVISOR', 'CAJERO'].includes(rol)) throw new Rechazo(400, 'Elige el rol.');
     if (rol === 'ADMINISTRADOR') {
         // Como en la caja: el administrador trabaja en el almacén central.
@@ -198,6 +199,22 @@ async function crearPersona(admin: { id: string; usuario: string }, datos: Recor
     }
     await registrarAcceso(admin.usuario, admin.id, true, `Cuentas de la app: alta de ${usuario} desde el panel web`);
     return { id: nuevo.id, ...(await estado(nuevo as Persona)) };
+}
+
+// Las que cualquiera prueba primero (las mismas que rechaza la caja).
+const CONOCIDAS = new Set(['admin123', 'administrador', 'password', 'password1', 'contraseña', 'contrasena', '1234567890',
+    '123123123', '12121212', '11223344', '12344321', 'qwerty123', 'qwertyuiop', 'asdfghjkl', 'cremeria', 'cremeria1',
+    'cremeria123', 'abcd1234', '1q2w3e4r']);
+
+/** Una contraseña nueva: 8 letras o números, que quepa y que no sea fácil de adivinar. Las de antes siguen sirviendo. */
+function revisarContrasena(clave: string, usuario: string) {
+    if (clave.length < 8) throw new Rechazo(400, 'La contraseña debe tener al menos 8 letras o números.');
+    if (new TextEncoder().encode(clave).length > 72) throw new Rechazo(400, 'La contraseña es demasiado larga. Usa una más corta.');
+    const paso = clave.charCodeAt(1) - clave.charCodeAt(0);
+    const seguida = Math.abs(paso) <= 1 && [...clave.slice(1)].every((_, i) => clave.charCodeAt(i + 1) - clave.charCodeAt(i) === paso);
+    if (seguida || CONOCIDAS.has(clave.toLowerCase()) || clave.toLowerCase() === usuario.toLowerCase()) {
+        throw new Rechazo(400, 'Esa contraseña es muy fácil de adivinar. Usa otra que no sea su usuario, ni letras repetidas, ni números seguidos.');
+    }
 }
 
 async function buscarPersona(usuarioId: string): Promise<Persona> {
@@ -237,7 +254,7 @@ async function estado(persona: Persona) {
 
 async function guardarCuenta(admin: { id: string; usuario: string }, persona: Persona, correo: string, contrasena: string) {
     if (!CORREO.test(correo)) throw new Rechazo(400, 'Escribe un correo válido.');
-    if (contrasena.length < 8) throw new Rechazo(400, 'La contraseña debe tener al menos 8 caracteres.');
+    revisarContrasena(contrasena, correo.split('@')[0]);
 
     let cuentaId = await buscarCuenta(correo);
     if (cuentaId) {

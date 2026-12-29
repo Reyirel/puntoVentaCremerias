@@ -262,7 +262,7 @@ public final class RecorridosGuiados {
                             mira(campo("Usuario para iniciar"), "mdi2l-login", "Su usuario",
                                     "Con lo que va a entrar, sin espacios. Por ejemplo «mlopez»."),
                             mira(campo("Contraseña"), "mdi2k-key-outline", "Su contraseña",
-                                    "Al menos 6 letras o números; 8 si es administrador. Dísela a la persona."),
+                                    "Al menos 8 letras o números. Dísela a la persona."),
                             cerrarPractica("Crear usuario")),
                     "«Horario»", Destino.ver(boton("Horario")).conAntes(
                             haz(tabla(), "mdi2g-gesture-tap", "Elige a una persona",

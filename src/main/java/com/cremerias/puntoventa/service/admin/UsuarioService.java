@@ -66,7 +66,7 @@ public class UsuarioService {
         try {
             Permisos.exigirAdministrador(quien, "crear usuarios");
             validar(nombre, usuario, rol, sucursalId);
-            validarPassword(password, usuario, rol);
+            validarPassword(password, usuario);
             String hash = hasher.hash(password);
             return database.enTransaccion(c -> {
                 Permisos.exigirVigente(c, quien);
@@ -115,7 +115,7 @@ public class UsuarioService {
     public String cambiarPassword(Usuario usuario, char[] password, Usuario quien) {
         try {
             Permisos.exigirAdministrador(quien, "cambiar contraseñas");
-            validarPassword(password, usuario.usuario(), usuario.rol());
+            validarPassword(password, usuario.usuario());
             String hash = hasher.hash(password);
             return database.enTransaccion(c -> {
                 Permisos.exigirVigente(c, quien);
@@ -223,16 +223,12 @@ public class UsuarioService {
         }
     }
 
-    /** Cuántas letras o números pide la contraseña: la del administrador abre todo, también la página web. */
-    public static int minimoPassword(Rol rol) {
-        return rol == Rol.ADMINISTRADOR ? 8 : 6;
-    }
+    /** Cuántas letras o números pide una contraseña nueva, igual que en la app. Las de antes siguen sirviendo. */
+    public static final int MINIMO_PASSWORD = 8;
 
-    private static void validarPassword(char[] password, String usuario, Rol rol) {
-        int minimo = minimoPassword(rol);
-        if (password == null || password.length < minimo) {
-            throw new IllegalArgumentException("La contraseña debe tener al menos " + minimo + " letras o números"
-                    + (rol == Rol.ADMINISTRADOR ? " porque es de administrador." : "."));
+    private static void validarPassword(char[] password, String usuario) {
+        if (password == null || password.length < MINIMO_PASSWORD) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos " + MINIMO_PASSWORD + " letras o números.");
         }
         if (!PasswordHasher.cabe(password)) {
             throw new IllegalArgumentException("La contraseña es demasiado larga. Usa una más corta.");

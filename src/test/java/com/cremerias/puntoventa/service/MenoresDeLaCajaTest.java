@@ -71,9 +71,9 @@ class MenoresDeLaCajaTest extends EscenarioBase {
             assertThrows(IllegalArgumentException.class, () -> usuarios.crear("Persona Nueva", "nueva", clave.toCharArray(),
                     Rol.ADMINISTRADOR, almacen.id(), administrador), clave);
         }
-        assertThrows(IllegalArgumentException.class, () -> usuarios.crear("Persona Nueva", "nueva", "121212".toCharArray(),
+        assertThrows(IllegalArgumentException.class, () -> usuarios.crear("Persona Nueva", "nueva", "12121212".toCharArray(),
                 Rol.CAJERO, matriz.id(), administrador));
-        usuarios.crear("Persona Nueva", "nueva", "queso84".toCharArray(), Rol.CAJERO, matriz.id(), administrador);
+        usuarios.crear("Persona Nueva", "nueva", "queso842".toCharArray(), Rol.CAJERO, matriz.id(), administrador);
     }
 
     @Test
