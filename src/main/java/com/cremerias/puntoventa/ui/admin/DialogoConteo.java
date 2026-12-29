@@ -242,11 +242,6 @@ final class DialogoConteo {
                 }
                 recalcular[0].run();
             });
-            x.contado.focusedProperty().addListener((o, viejo, enfocado) -> {
-                if (enfocado) {
-                    Platform.runLater(x.contado::selectAll);
-                }
-            });
             // Enter baja al siguiente producto, como en una hoja; desde el último regresa al escáner. Nunca guarda.
             x.contado.setOnAction(e -> {
                 List<Renglon> orden = List.copyOf(renglones.values());

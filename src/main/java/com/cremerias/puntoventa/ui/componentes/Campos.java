@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /** Ayudas para campos de captura numérica. */
@@ -44,10 +45,25 @@ public final class Campos {
         return decimales == 0 ? t : t.replace(',', '.');
     }
 
+    /** Al entrar se selecciona lo que ya tenía, para escribir encima sin borrar. */
     public static void seleccionarAlEnfocar(TextField campo) {
         campo.focusedProperty().addListener((o, antes, ahora) -> {
             if (ahora) {
-                Platform.runLater(campo::selectAll);
+                seleccionar(campo);
+            }
+        });
+    }
+
+    /**
+     * Selecciona todo ahora y otra vez enseguida (un clic quita la selección). Si en ese instante ya se escribió algo,
+     * no lo toca: quedaba seleccionado y el segundo número borraba al primero (1.25 kg entraba como .25).
+     */
+    public static void seleccionar(TextField campo) {
+        campo.selectAll();
+        String tenia = campo.getText();
+        Platform.runLater(() -> {
+            if (Objects.equals(tenia, campo.getText())) {
+                campo.selectAll();
             }
         });
     }

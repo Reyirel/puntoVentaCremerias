@@ -191,11 +191,7 @@ final class DialogoHorario {
         campo.setPrefColumnCount(5);
         campo.setAlignment(Pos.CENTER);
         // Al entrar se selecciona la hora para escribir encima (09:00 → 08:30 sin borrar).
-        campo.focusedProperty().addListener((o, x, enfocado) -> {
-            if (enfocado) {
-                javafx.application.Platform.runLater(campo::selectAll);
-            }
-        });
+        Campos.seleccionarAlEnfocar(campo);
         return campo;
     }
 

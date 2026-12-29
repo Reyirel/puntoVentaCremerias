@@ -164,11 +164,6 @@ final class DialogoDevolucion {
             x.cantidad.getStyleClass().add("devolucion-cantidad");
             x.cantidad.setDisable(r.disponible().signum() <= 0);
             x.cantidad.setAccessibleText("Cantidad a devolver de " + r.descripcion());
-            x.cantidad.focusedProperty().addListener((o, a, enfocado) -> {
-                if (enfocado) {
-                    javafx.application.Platform.runLater(x.cantidad::selectAll);
-                }
-            });
             x.cantidad.textProperty().addListener((o, a, b) -> {
                 recalcular.run();
                 d.limpiarError();

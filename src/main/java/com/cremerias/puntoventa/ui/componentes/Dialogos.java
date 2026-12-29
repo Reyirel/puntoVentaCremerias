@@ -76,6 +76,10 @@ public class Dialogos {
         completa.setOnFinished(e -> {
             if (abiertos.contains(abierto)) {
                 dialogo.setOpacity(1);
+                // A veces se pidió el cursor antes de que la ventana se viera y se quedó en la pantalla de atrás.
+                if (deArriba() == dialogo && !tieneElCursor(dialogo)) {
+                    dialogo.enfocar();
+                }
             }
         });
         completa.play();
@@ -116,8 +120,7 @@ public class Dialogos {
             return;
         }
         Dialogo activo = abiertos.getLast().dialogo();
-        Node foco = raiz.getScene().getFocusOwner();
-        if (foco != null && (activo.isAncestor(foco) || enRecorrido(foco))) {
+        if (tieneElCursor(activo)) {
             return;
         }
         e.consume();
@@ -146,6 +149,12 @@ public class Dialogos {
         boolean repetido = enterDesde != 0 && ahora - enterDesde < REPETICION_MS;
         enterDesde = ahora;
         return repetido;
+    }
+
+    /** El cursor está en la ventana, o en la burbuja del recorrido que va encima. */
+    private boolean tieneElCursor(Dialogo dialogo) {
+        Node foco = raiz.getScene() == null ? null : raiz.getScene().getFocusOwner();
+        return foco != null && (dialogo.isAncestor(foco) || enRecorrido(foco));
     }
 
     /** La burbuja del recorrido guiado maneja sus propias teclas: no se mandan al diálogo de atrás. */

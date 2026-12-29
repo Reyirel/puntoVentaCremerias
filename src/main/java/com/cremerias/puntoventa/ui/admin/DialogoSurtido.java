@@ -760,11 +760,6 @@ final class DialogoSurtido {
             l.cantidad.setAlignment(Pos.CENTER_RIGHT);
             l.cantidad.getStyleClass().add("campo-cantidad-surtido");
             l.cantidad.setAccessibleText("Cantidad de " + p.nombre());
-            l.cantidad.focusedProperty().addListener((o, x, enfocado) -> {
-                if (enfocado) {
-                    javafx.application.Platform.runLater(l.cantidad::selectAll);
-                }
-            });
             l.cantidad.textProperty().addListener((o, x, y) -> recalcular[0].run());
             // Enter baja a la siguiente cantidad; desde la última regresa al escáner. Nunca registra el surtido.
             l.cantidad.setOnAction(e -> {

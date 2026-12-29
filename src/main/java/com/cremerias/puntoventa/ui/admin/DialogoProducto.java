@@ -411,7 +411,7 @@ final class DialogoProducto {
                 public void changed(javafx.beans.value.ObservableValue<? extends Boolean> o, Boolean x, Boolean enfocado) {
                     if (enfocado) {
                         nombre.focusedProperty().removeListener(this);
-                        javafx.application.Platform.runLater(nombre::selectAll);
+                        Campos.seleccionar(nombre);
                     }
                 }
             });

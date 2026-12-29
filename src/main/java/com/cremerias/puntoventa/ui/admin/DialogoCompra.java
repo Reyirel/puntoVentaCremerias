@@ -351,11 +351,6 @@ final class DialogoCompra {
             l.costo.setPromptText("0.00");
             l.costo.setPrefColumnCount(7);
             l.costo.setAccessibleText("Costo unitario de " + p.nombre());
-            l.costo.focusedProperty().addListener((o, x, enfocado) -> {
-                if (enfocado) {
-                    Platform.runLater(l.costo::selectAll);
-                }
-            });
             l.costo.textProperty().addListener((o, x, y) -> recalcular[0].run());
             // Propuesta: el costo de la última compra de este producto en esta presentación (casi siempre se repite).
             a.admin().compras().ultimoCosto(p.id(), pr == null ? null : pr.id()).ifPresent(costo -> {

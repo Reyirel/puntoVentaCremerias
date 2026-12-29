@@ -109,10 +109,11 @@ public class DevolucionSucursalService {
             List<Peps.Salida> salidas = salidas(c, sucursal, l, cantidad);
             long costo = 0;
             for (Peps.Salida s : salidas) {
+                // Antes de registrar la salida: cuenta lo que quedaba sin cobrar hasta aquí.
+                long cobrado = interno(c, s);
                 inventario.registrar(c, l.producto().id(), sucursal.id(), s.lote().id(), "DEVOLUCION_SUCURSAL_SALIDA",
                         s.cantidad().negate(), id, quien.id(), motivoLimpio);
                 costo += SurtidoService.costoSinEnvio(c, s.lote(), s.cantidad());
-                long cobrado = interno(c, s);
                 internoTotal += cobrado;
                 importes.merge(l.producto().id(), cobrado, Long::sum);
             }
@@ -214,15 +215,18 @@ public class DevolucionSucursalService {
      * Precio interno de lo que sale de un lote de la sucursal: la parte proporcional de lo que se le
      * cobró en el surtido que creó ese lote; si la tienda lo preparó con otro producto, la parte de lo que se le cobró
      * por aquel; si no vino de un surtido, su costo. Lo que otra tienda le mandó
-     * sin pasarle la deuda, y lo que ya tenía al empezar, nunca se le cobró: no hay nada que descontarle.
+     * sin pasarle la deuda, lo que ya tenía al empezar y lo que apareció de más en un conteo nunca se le cobró: no hay
+     * nada que descontarle.
      */
     private static long interno(Connection c, Peps.Salida s) throws SQLException {
-        return interno(c, s.lote().id(), s.lote().origen(), s.cantidad(), s.costoCentavos());
+        return interno(c, s.lote().id(), s.lote().origen(), s.cantidad(), s.costoCentavos(), null);
     }
 
-    private static long interno(Connection c, String loteId, String origen, BigDecimal cantidad, long costo)
-            throws SQLException {
-        if ("INICIAL".equals(origen)) {
+    /** @param conversionId si se usó para preparar otro producto, en cuál; nulo si sale ahora */
+    private static long interno(Connection c, String loteId, String origen, BigDecimal toda, long costo,
+                                String conversionId) throws SQLException {
+        BigDecimal cantidad = toda.subtract(sinCobrar(c, loteId, toda, conversionId));
+        if ("INICIAL".equals(origen) || cantidad.signum() <= 0) {
             return 0;
         }
         try (PreparedStatement ps = c.prepareStatement("""
@@ -238,17 +242,62 @@ public class DevolucionSucursalService {
                 }
             }
         }
-        return convertido(c, loteId, cantidad).orElse(costo);
+        Optional<Long> convertido = convertido(c, loteId, cantidad);
+        return convertido.isPresent() ? convertido.get() : RecepcionSurtidoService.proporcion(costo, cantidad, toda);
+    }
+
+    /**
+     * Cuánto de lo que sale de una entrada nunca se le cobró a la tienda, porque apareció de más en un conteo. Lo que
+     * apareció es lo primero que regresa: así, con lo que ya vendió, la tienda termina pagando justo lo que se le cobró.
+     * Un sobrante que solo compensa un faltante anterior sí se había cobrado.
+     *
+     * @param conversionId la conversión en que se usó, o nulo si sale ahora
+     */
+    private static BigDecimal sinCobrar(Connection c, String loteId, BigDecimal cantidad, String conversionId)
+            throws SQLException {
+        BigDecimal libre = BigDecimal.ZERO;
+        List<BigDecimal[]> salidas = new ArrayList<>(); // {cantidad, lo que no se había cobrado}
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT tipo, cantidad, referencia_id FROM movimientos_inventario
+                WHERE lote_id = ? AND tipo IN ('AJUSTE', 'DEVOLUCION_SUCURSAL_SALIDA', 'TRANSFORMACION_SALIDA',
+                                               'CANCELACION_SURTIDO')
+                ORDER BY fecha, rowid""")) {
+            ps.setString(1, loteId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BigDecimal movio = BigDecimal.valueOf(rs.getDouble(2)).setScale(3, RoundingMode.HALF_UP);
+                    if ("AJUSTE".equals(rs.getString(1))) {
+                        libre = libre.add(movio);
+                    } else if ("CANCELACION_SURTIDO".equals(rs.getString(1))) {
+                        // No llegó a la otra tienda y volvió aquí: queda como antes de mandarla.
+                        for (int i = salidas.size() - 1; i >= 0; i--) {
+                            if (salidas.get(i)[0].compareTo(movio) == 0) {
+                                libre = libre.add(salidas.remove(i)[1]);
+                                break;
+                            }
+                        }
+                    } else {
+                        BigDecimal suya = libre.max(BigDecimal.ZERO).min(movio.negate());
+                        if (conversionId != null && conversionId.equals(rs.getString(3))) {
+                            return suya;
+                        }
+                        libre = libre.subtract(suya);
+                        salidas.add(new BigDecimal[]{movio.negate(), suya});
+                    }
+                }
+            }
+        }
+        return libre.max(BigDecimal.ZERO).min(cantidad);
     }
 
     /** Lo que se le había cobrado por lo que usó para preparar este lote; vacío si no salió de una conversión. */
     private static Optional<Long> convertido(Connection c, String loteId, BigDecimal cantidad) throws SQLException {
-        record Usado(String loteId, String origen, BigDecimal cantidad, long costo) {
+        record Usado(String loteId, String origen, BigDecimal cantidad, long costo, String conversionId) {
         }
         List<Usado> usados = new ArrayList<>();
         BigDecimal producido = BigDecimal.ZERO;
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT l.id, l.origen, -m.cantidad, l.costo_unitario_centavos, t.cantidad_destino
+                SELECT l.id, l.origen, -m.cantidad, l.costo_unitario_centavos, t.cantidad_destino, t.id
                 FROM transformaciones t
                 JOIN movimientos_inventario m ON m.referencia_id = t.id AND m.tipo = 'TRANSFORMACION_SALIDA'
                 JOIN lotes l ON l.id = m.lote_id
@@ -258,7 +307,7 @@ public class DevolucionSucursalService {
                 while (rs.next()) {
                     BigDecimal usado = BigDecimal.valueOf(rs.getDouble(3));
                     usados.add(new Usado(rs.getString(1), rs.getString(2), usado, BigDecimal.valueOf(rs.getLong(4))
-                            .multiply(usado).setScale(0, RoundingMode.HALF_UP).longValueExact()));
+                            .multiply(usado).setScale(0, RoundingMode.HALF_UP).longValueExact(), rs.getString(6)));
                     producido = BigDecimal.valueOf(rs.getDouble(5));
                 }
             }
@@ -268,7 +317,7 @@ public class DevolucionSucursalService {
         }
         long total = 0;
         for (Usado u : usados) {
-            total += interno(c, u.loteId(), u.origen(), u.cantidad(), u.costo());
+            total += interno(c, u.loteId(), u.origen(), u.cantidad(), u.costo(), u.conversionId());
         }
         return Optional.of(RecepcionSurtidoService.proporcion(total, cantidad, producido));
     }

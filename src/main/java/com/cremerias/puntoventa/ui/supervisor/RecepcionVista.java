@@ -249,12 +249,6 @@ public class RecepcionVista {
             llego.setAlignment(Pos.CENTER_RIGHT);
             llego.getStyleClass().add("recepcion-llego");
             llego.setAccessibleText("Cantidad que llegó de " + l.producto());
-            // Al entrar al campo se selecciona el número: se escribe encima sin tener que borrar.
-            llego.focusedProperty().addListener((o, a, enfocado) -> {
-                if (enfocado) {
-                    javafx.application.Platform.runLater(llego::selectAll);
-                }
-            });
             Label unidadLlego = new Label(l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kg" : "pzas");
             unidadLlego.getStyleClass().add("unidad-campo");
             HBox celda = new HBox(6, llego, unidadLlego);
