@@ -468,7 +468,8 @@ public class ComisionService {
     }
 
     /**
-     * Lo que ya ganaron en los últimos tres meses y dejaría de salir por pagar si esa comisión se borra o se apaga. Si
+     * Lo que ya ganaron en los últimos tres meses, contando lo que va de esta semana o mes, y dejaría de salir por pagar si
+     * esa comisión se borra o se apaga. Si
      * otra de las que no se juntan toma su lugar, solo cuenta la diferencia.
      */
     public long sePerderia(Regla r) {
@@ -481,7 +482,7 @@ public class ComisionService {
     }
 
     private long porPagar(List<Regla> activas, LocalDate hoy) {
-        return calcular(activas, hoy.minusMonths(3), hoy).stream().filter(g -> g.porPagar(hoy)).mapToLong(Ganada::comisionCentavos).sum();
+        return calcular(activas, hoy.minusMonths(3), hoy).stream().filter(g -> !g.pagada()).mapToLong(Ganada::comisionCentavos).sum();
     }
 
     /** Dos comisiones que piden lo mismo a las mismas personas pagarían dos veces por la misma venta. */
@@ -542,7 +543,9 @@ public class ComisionService {
             Permisos.exigirVigente(c, quien);
             String ahora = Tiempo.ahora();
             try (PreparedStatement ps = c.prepareStatement(
-                    "UPDATE " + tabla(r) + " SET eliminado_en = ?, activo = 0, actualizado_en = ? WHERE id = ?")) {
+                    "UPDATE " + tabla(r) + " SET eliminado_en = CASE WHEN activo = 0 THEN actualizado_en ELSE ? END, activo = 0,"
+                            // Si ya estaba apagada dejó de contar desde entonces: la que la reemplazó sigue siendo su reemplazo.
+                            + " actualizado_en = ? WHERE id = ?")) {
                 ps.setString(1, ahora);
                 ps.setString(2, ahora);
                 ps.setString(3, r.id());
@@ -704,17 +707,19 @@ public class ComisionService {
     }
 
     /**
-     * "nueva>vieja": comisiones hechas después de borrar otra que contaba lo mismo (mismo tipo, producto o categoría y forma de
+     * "nueva>vieja": comisiones hechas después de borrar o apagar otra que contaba lo mismo (mismo tipo, producto o categoría y forma de
      * venderse), aunque ahora pague otra cantidad. Es como haberla editado. Dos que existieron a la vez no son reemplazo.
      */
     private static java.util.Set<String> reemplazos(Connection c) throws java.sql.SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 WITH r AS (
-                    SELECT id, tipo || '|' || medida || '|' || COALESCE(producto_id, '') AS que, creado_en, eliminado_en
+                    SELECT id, tipo || '|' || medida || '|' || COALESCE(producto_id, '') AS que, creado_en, eliminado_en,
+                           COALESCE(eliminado_en, CASE WHEN activo = 0 THEN actualizado_en END) AS dejo_de_contar
                     FROM reglas_comision
                     UNION ALL
-                    SELECT id, 'POR_GANANCIA|' || COALESCE(categoria_id, ''), creado_en, eliminado_en FROM comisiones_ganancia)
-                SELECT n.id || '>' || v.id FROM r n JOIN r v ON v.que = n.que AND v.eliminado_en <= n.creado_en
+                    SELECT id, 'POR_GANANCIA|' || COALESCE(categoria_id, ''), creado_en, eliminado_en,
+                           COALESCE(eliminado_en, CASE WHEN activo = 0 THEN actualizado_en END) FROM comisiones_ganancia)
+                SELECT n.id || '>' || v.id FROM r n JOIN r v ON v.que = n.que AND v.dejo_de_contar <= n.creado_en
                 LEFT JOIN condiciones_comision cn ON cn.id = n.id
                 LEFT JOIN condiciones_comision cv ON cv.id = v.id
                 WHERE n.eliminado_en IS NULL AND cn.presentacion_id IS cv.presentacion_id""");

@@ -47,13 +47,21 @@ public class OrdenRepository {
     /**
      * Un pedido que ya no hace falta se esconde: la tienda ya tiene su máximo, o volvió a pasar de su mínimo. No se cierra,
      * por lo mismo de arriba; si vuelve a bajar a su mínimo, sale otra vez. El que se hizo con la tienda arriba de su mínimo
-     * es el resto de un surtido que se decidió dejar pedido: ese espera hasta que la tienda se llene.
+     * es el resto de un surtido que se decidió dejar pedido: ese espera hasta que la tienda se llene. Si ya se llenó una vez,
+     * se cumplió: por vender una pieza no vuelve a salir, hasta que baje a su mínimo.
      */
     private static final String HACE_FALTA = """
              NOT EXISTS (SELECT 1 FROM limites_sucursal l
                  WHERE l.producto_id = o.producto_id AND l.sucursal_id = o.sucursal_id
                    AND (l.maximo <= MAX(0, %1$s)
-                        OR (o.existencia <= o.minimo AND l.minimo < %1$s)))
+                        OR (l.minimo < %1$s AND (o.existencia <= o.minimo OR EXISTS (
+                            SELECT 1 FROM (SELECT SUM(m.cantidad) OVER w AS habia, LEAD(m.fecha) OVER w AS hasta
+                                           FROM movimientos_inventario m
+                                           WHERE m.producto_id = o.producto_id AND m.sucursal_id = o.sucursal_id
+                                             AND NOT EXISTS (SELECT 1 FROM caducidades_lote k WHERE k.id = m.lote_id
+                                                             AND k.caduca_el < date('now', 'localtime'))
+                                           WINDOW w AS (ORDER BY m.fecha, m.rowid)) h
+                            WHERE ROUND(h.habia, 3) >= l.maximo AND (h.hasta IS NULL OR h.hasta > o.creado_en))))))
             """.formatted(TIENE_HOY);
 
     public Optional<Limite> limite(Connection c, String sucursalId, String productoId) throws SQLException {

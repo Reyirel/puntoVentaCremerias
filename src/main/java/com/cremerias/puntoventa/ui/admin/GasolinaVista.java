@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
+import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
@@ -275,8 +276,17 @@ final class GasolinaVista {
             }
             Carga datos = new Carga(nueva ? null : g.id(), nueva ? null : g.folio(), fecha.getValue(),
                     cual.getValue().id(), cual.getValue().nombre(), k, l, importe.centavosOCero(), quien.getText(), null);
-            a.guardar(d, nueva ? "Carga anotada" : "Carga corregida",
+            Runnable anotar = () -> a.guardar(d, nueva ? "Carga anotada" : "Carga corregida",
                     () -> a.admin().combustible().guardar(datos, a.usuario()), this::cargar);
+            Integer ultimo = cual.getValue().km();
+            // Un número de menos echa a perder lo que rinde el camión en esta carga y en la que sigue.
+            if (nueva && ultimo != null && k < ultimo && !fecha.getValue().isBefore(LocalDate.now())) {
+                DialogoConfirmacion.mostrar(a.dialogos(), "¿Está bien el kilometraje?", "Escribiste "
+                        + Texto.numero(k) + " km y la última vez " + cual.getValue().nombre() + " tenía " + Texto.numero(ultimo) + " km.",
+                        "Sí, está bien", false, anotar);
+                return;
+            }
+            anotar.run();
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton(nueva ? "Anotar carga" : "Guardar", "mdi2c-check", guardar, "accent");

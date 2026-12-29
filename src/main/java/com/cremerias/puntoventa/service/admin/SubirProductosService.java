@@ -108,6 +108,12 @@ public class SubirProductosService {
                 continue;
             }
             try {
+                for (String columna : donde.keySet()) {
+                    if (com.cremerias.puntoventa.util.LectorExcel.esError(dato(f, donde, columna))) {
+                        throw new IllegalArgumentException("Una celda trae una fórmula con error («" + dato(f, donde, columna)
+                                + "»). Escribe ahí el dato.");
+                    }
+                }
                 String codigo = dato(f, donde, "codigo de barras").replace(" ", "");
                 String clave = dato(f, donde, "clave corta");
                 repetido(usados, "b" + codigo, codigo, "El código ");

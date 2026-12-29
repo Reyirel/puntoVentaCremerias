@@ -183,6 +183,15 @@ public class InicialExcelService {
                 juntar(precios.putIfAbsent(presentacion(dato(f, donde, "presentacion")).id(),
                         ListaExcelService.centavos(precio, "El precio")), ListaExcelService.centavos(precio, "El precio"));
             }
+            String fecha = dato(f, donde, "cuando caduca");
+            if (!fecha.isEmpty()) {
+                LocalDate nueva = fecha(fecha);
+                if (caduca != null && !caduca.equals(nueva)) {
+                    throw new IllegalArgumentException("Tiene dos fechas de caducidad. Déjalo en un solo renglón, con todo lo que "
+                            + "hay y la fecha más próxima.");
+                }
+                caduca = nueva;
+            }
             if (!cuanto.isEmpty()) {
                 BigDecimal nueva = ListaExcelService.cantidad(producto.unidad(), cuanto, "Cuánto hay");
                 if (cantidad != null && cantidad.compareTo(nueva) != 0) {
@@ -195,10 +204,6 @@ public class InicialExcelService {
                 long nuevo = ListaExcelService.centavos(pagado, "Lo que costó");
                 juntar(costo, nuevo);
                 costo = nuevo;
-            }
-            String fecha = dato(f, donde, "cuando caduca");
-            if (!fecha.isEmpty()) {
-                caduca = fecha(fecha);
             }
         }
 

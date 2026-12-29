@@ -119,4 +119,19 @@ class InicialExcelTest extends EscenarioBase {
         de(leche).getFirst().set(CADUCA, "47500"); // así la guarda Excel
         assertEquals(LocalDate.of(2030, 1, 17), servicio.revisar(norte, lista, administrador).lineas().getFirst().caduca());
     }
+
+    @Test
+    void dosRenglonesConDistintaFechaNoSeJuntanSinDecirlo() {
+        llenar(leche, "10", "20", "900");
+        de(leche).getFirst().set(CADUCA, "15/03/2099");
+        List<String> otro = new ArrayList<>(de(leche).getFirst());
+        otro.set(CADUCA, "20/04/2099");
+        lista.add(otro);
+        for (String cuanto : List.of("10", "5")) {
+            otro.set(CUANTO, cuanto);
+            var r = servicio.revisar(norte, lista, administrador);
+            assertTrue(r.problemas().getFirst().motivo().startsWith("Tiene dos fechas de caducidad"), r.problemas().toString());
+            assertEquals(0, r.lineas().size());
+        }
+    }
 }

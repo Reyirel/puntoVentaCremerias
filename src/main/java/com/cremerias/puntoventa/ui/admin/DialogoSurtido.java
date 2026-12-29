@@ -102,6 +102,23 @@ final class DialogoSurtido {
         a.dialogos().mostrar(d);
     }
 
+    /** Costo y precios de la ganancia con la cantidad que tiene ahora el renglón. */
+    private static void ponerAlDia(AdminContexto a, Linea l, Sucursal s) {
+        BigDecimal cantidad = l.base();
+        if (l.costeo != null && l.costeo.salidas().stream().map(x -> x.cantidad()).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .compareTo(cantidad) == 0) {
+            return;
+        }
+        l.costeo = a.admin().surtidos().costear(l.producto, cantidad);
+        if (!l.automaticos.isEmpty()) {
+            a.admin().surtidos().preciosConMargen(s.id(), l.producto, l.costeo).forEach((presentacion, precio) -> {
+                if (l.automaticos.contains(presentacion)) {
+                    l.precios.put(presentacion, precio);
+                }
+            });
+        }
+    }
+
     /** Renglón del surtido en pantalla. */
     private static final class Linea {
         final ProductoCatalogo producto;
@@ -794,6 +811,8 @@ final class DialogoSurtido {
             redibujar[0].run();
         };
 
+        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
+        Runnable[] agregarYa = new Runnable[1];
         Runnable accionAgregar = () -> {
             errorCaptura.setVisible(false);
             ProductoCatalogo p = SelectorProducto.valor(selector);
@@ -811,6 +830,11 @@ final class DialogoSurtido {
                 cantidadNueva.requestFocus();
                 return;
             }
+            // Sumado a lo que ya estaba, un «5» pensado en kilos ya no se nota después: se pregunta aquí.
+            if (lineas.stream().anyMatch(l -> l.producto.id().equals(p.id()) && l.base().signum() > 0)
+                    && peso.pregunta(p, cantidadNueva.textProperty(), agregarYa[0])) {
+                return;
+            }
             BigDecimal factor = presentacionNueva.isVisible() && presentacionNueva.getValue() != null
                     ? presentacionNueva.getValue().factor() : BigDecimal.ONE;
             // Las piezas se redondean a piezas enteras; los kilos se quedan como se capturaron.
@@ -823,6 +847,7 @@ final class DialogoSurtido {
             cantidadNueva.clear();
             escaner.requestFocus();
         };
+        agregarYa[0] = accionAgregar;
         escaner.setOnAction(e -> {
             errorCaptura.setVisible(false);
             String texto = escaner.getText();
@@ -1117,7 +1142,6 @@ final class DialogoSurtido {
         /** Por qué ya no se manda lo que falta; nulo si se le deja pedido a la tienda. */
         String[] porQueNoElResto = {null};
         Runnable[] surtirAhora = new Runnable[1];
-        var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         Runnable surtir = () -> {
             if (sucursal.getValue() == null) {
                 campoSucursal.setError("Elige la sucursal que recibe.");
@@ -1186,6 +1210,9 @@ final class DialogoSurtido {
                     l.producto.nombre(), l.producto, l.cantidad.textProperty())).toList(), surtirAhora[0])) {
                 return;
             }
+            // El costo y los precios de la ganancia se calculan aparte: si la cantidad acaba de cambiar, aún son los de antes.
+            Sucursal paraQuien = sucursal.getValue();
+            enviar.forEach(l -> ponerAlDia(a, l, paraQuien));
             Linea sinPrecio = enviar.stream().filter(l -> !l.preciosCompletos()).findFirst().orElse(null);
             if (sinPrecio != null) {
                 d.mostrarError("Falta el precio de venta de " + sinPrecio.producto.nombre() + ": escríbelo en su renglón.");

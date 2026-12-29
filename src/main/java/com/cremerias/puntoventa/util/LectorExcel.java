@@ -75,6 +75,11 @@ public final class LectorExcel {
         }
     }
 
+    /** «#DIV/0!», «#N/A»…: la fórmula de esa celda no dio nada. */
+    public static boolean esError(String celda) {
+        return celda.matches("#[¡¿]?(DIV/0|N/[AD]|REF|VALUE|VALOR|NAME|NOMBRE|NUM|NULL|NULO|SPILL|DESBORDAMIENTO|CALC)[!?]?");
+    }
+
     private static String valor(Element celda, List<String> compartidos) {
         String tipo = celda.getAttribute("t");
         if (tipo.equals("inlineStr")) {
@@ -87,8 +92,9 @@ public final class LectorExcel {
                 int i = entero(crudo, -1);
                 yield i >= 0 && i < compartidos.size() ? compartidos.get(i) : "";
             }
-            case "str" -> crudo;
-            case "e", "b" -> ""; // «#N/A» o verdadero/falso no son un dato
+            // Un «#N/A» se pasa tal cual: en blanco parecía que no habían escrito nada y el renglón se saltaba sin avisar.
+            case "str", "e" -> crudo;
+            case "b" -> crudo.equals("1") ? "VERDADERO" : "FALSO";
             default -> numero(crudo);
         };
     }

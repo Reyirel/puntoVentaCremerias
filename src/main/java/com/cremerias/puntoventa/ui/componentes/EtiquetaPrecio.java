@@ -122,17 +122,30 @@ public final class EtiquetaPrecio {
         return caja;
     }
 
+    /**
+     * Las rayas de ese código, o null si trae letras que no se admiten. Solo con 13 números va como los de fábrica: con 12,
+     * esa forma le agrega uno al final y la caja no lo encontraba.
+     */
+    static BitMatrix rayas(String codigo) {
+        if (codigo.length() == 13) {
+            try {
+                return new EAN13Writer().encode(codigo, BarcodeFormat.EAN_13, 0, 1);
+            } catch (IllegalArgumentException noEsDeFabrica) {
+                // sigue abajo
+            }
+        }
+        try {
+            return new Code128Writer().encode(codigo, BarcodeFormat.CODE_128, 0, 1);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** Las barras como dibujo (no como imagen): el lector las lee aunque la impresora sea de poca calidad. */
     private static Node barras(String codigo) {
-        BitMatrix m;
-        try {
-            m = new EAN13Writer().encode(codigo, BarcodeFormat.EAN_13, 0, 1);
-        } catch (IllegalArgumentException noEsEan) {
-            try {
-                m = new Code128Writer().encode(codigo, BarcodeFormat.CODE_128, 0, 1);
-            } catch (IllegalArgumentException e) {
-                return null; // trae letras que un código de barras no admite
-            }
+        BitMatrix m = rayas(codigo);
+        if (m == null) {
+            return null;
         }
         double modulo = Math.min(1.2, (ANCHO - 16) / m.getWidth());
         Pane dibujo = new Pane();

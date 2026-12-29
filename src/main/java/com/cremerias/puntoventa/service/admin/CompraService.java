@@ -697,7 +697,7 @@ public class CompraService {
 
     /**
      * Devuelve mercancía del almacén al proveedor. Sale del lote indicado, si no de los lotes de la
-     * compra y si no de los más antiguos. Idempotente por {@code devolucionId}. Devuelve el folio.
+     * compra y si no de los más antiguos; siempre primero lo que ya caducó. Idempotente por {@code devolucionId}. Devuelve el folio.
      */
     public String devolverAProveedor(String devolucionId, Proveedor proveedor, String compraId,
                                      List<LineaDevolucion> lineas, String motivo, Tratamiento tratamiento,
@@ -808,7 +808,7 @@ public class CompraService {
         List<AlmacenService.SalidaLote> salidas = new ArrayList<>();
         BigDecimal restante = l.cantidad();
         BigDecimal disponible = BigDecimal.ZERO;
-        for (LoteRepository.Lote lote : candidatos) {
+        for (LoteRepository.Lote lote : com.cremerias.puntoventa.service.Peps.caducadoPrimero(c, candidatos)) {
             if (lote.existencia().signum() <= 0) {
                 continue;
             }

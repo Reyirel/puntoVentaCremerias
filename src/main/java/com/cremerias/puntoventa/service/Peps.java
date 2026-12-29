@@ -50,13 +50,19 @@ public final class Peps {
     /** Lo mismo, empezando por lo que ya caducó (lo que se saca justo por eso). */
     public static List<Salida> salidaCaducadoPrimero(Connection c, String productoId, String nombre, Unidad unidad,
                                                      String ubicacionId, BigDecimal cantidad) throws SQLException {
+        return salida(caducadoPrimero(c, LOTES.enPiso(c, productoId, ubicacionId)), nombre, unidad, cantidad, null,
+                BigDecimal.ZERO);
+    }
+
+    /** Las mismas entradas en su orden, pero las que ya caducaron van antes. */
+    public static List<LoteRepository.Lote> caducadoPrimero(Connection c, List<LoteRepository.Lote> lotes) throws SQLException {
         List<LoteRepository.Lote> primero = new ArrayList<>();
         List<LoteRepository.Lote> despues = new ArrayList<>();
-        for (LoteRepository.Lote lote : LOTES.enPiso(c, productoId, ubicacionId)) {
+        for (LoteRepository.Lote lote : lotes) {
             (caduco(c, lote.id()) ? primero : despues).add(lote);
         }
         primero.addAll(despues);
-        return salida(primero, nombre, unidad, cantidad, null, BigDecimal.ZERO);
+        return primero;
     }
 
     private static BigDecimal suma(List<LoteRepository.Lote> lotes) {

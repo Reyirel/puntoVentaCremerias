@@ -43,6 +43,12 @@ final class DialogoConteo {
     private DialogoConteo() {
     }
 
+    /** Lo que había al imprimir la hoja de cada lugar. Se cuenta con ella y se anota después: en medio se sigue vendiendo. */
+    private record Hoja(java.time.LocalDateTime cuando, Map<String, BigDecimal> habia) {
+    }
+
+    private static final Map<String, Hoja> HOJAS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private record Resultado(int hechos, List<String> fallas) {
     }
 
@@ -94,6 +100,35 @@ final class DialogoConteo {
         BigDecimal menor = x.contado().min(x.sistema);
         return x.contado().signum() > 0 && x.sistema.signum() > 0
                 && menor.multiply(BigDecimal.TEN).compareTo(x.contado().max(x.sistema)) < 0;
+    }
+
+    /** Se vendió o llegó algo entre imprimir la hoja y anotar lo contado: solo quien contó sabe qué fue primero. */
+    private static void preguntarCuando(AdminContexto a, Hoja hoja, List<Renglon> movidos, Runnable seguir) {
+        Dialogo d = new Dialogo("¿Cuándo los contaste?", null, "mdi2c-clock-outline", Dialogo.Tono.ADVERTENCIA);
+        StringBuilder m = new StringBuilder("Desde que imprimiste la hoja, a las ")
+                .append(java.time.format.DateTimeFormatter.ofPattern("H:mm").format(hoja.cuando()))
+                .append(", se vendió o llegó algo de:\n");
+        movidos.stream().limit(6).forEach(x -> m.append("\n• ").append(x.producto.nombre()).append(": había ")
+                .append(Cantidades.formatear(x.producto.unidad(), hoja.habia().get(x.producto.id()))).append(", ahora ")
+                .append(Cantidades.formatear(x.producto.unidad(), x.sistema)));
+        if (movidos.size() > 6) {
+            m.append("\n• y ").append(movidos.size() - 6).append(" más");
+        }
+        d.setContenido(Ui.texto(m.toString(), "dialogo-texto"));
+        Button regresar = d.agregarBoton("Regresar", null, d::cerrar, "flat");
+        d.agregarBoton("Hace un momento", null, () -> {
+            d.cerrar();
+            movidos.forEach(x -> hoja.habia().remove(x.producto.id()));
+            seguir.run();
+        });
+        d.agregarBoton("Al imprimir la hoja", null, () -> {
+            d.cerrar();
+            movidos.forEach(x -> x.habia(hoja.habia().get(x.producto.id())));
+            seguir.run();
+        }, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setFocoInicial(regresar);
+        a.dialogos().mostrar(d);
     }
 
     /** Las tiendas y, al final, el almacén: también hay que contarlo. */
@@ -353,6 +388,7 @@ final class DialogoConteo {
         cargarDeHoy.run();
 
         Map<String, BigDecimal> confirmados = new java.util.HashMap<>();
+        Runnable[] guardarOtraVez = new Runnable[1];
         Runnable aplicar = () -> {
             // Lo que se escribió sin dar Enter también cuenta: antes se perdía sin avisar.
             if (peso.isVisible() && peso.getText() != null && !peso.getText().isBlank()) {
@@ -374,6 +410,18 @@ final class DialogoConteo {
                 d.mostrarError("Escribe cuánto contaste de " + falta.producto.nombre() + ". Si ya no hay, pon 0.");
                 falta.contado.requestFocus();
                 return;
+            }
+            Hoja hoja = HOJAS.get(s.id());
+            if (hoja != null && hoja.cuando().isAfter(java.time.LocalDateTime.now().minusHours(20))) {
+                List<Renglon> movidos = contados.stream().filter(x -> hoja.habia().containsKey(x.producto.id())
+                        && hoja.habia().get(x.producto.id()).compareTo(x.sistema) != 0).toList();
+                if (!movidos.isEmpty()) {
+                    preguntarCuando(a, hoja, movidos, () -> {
+                        recalcular[0].run();
+                        guardarOtraVez[0].run();
+                    });
+                    return;
+                }
             }
             // «5» pensando en kilos se guardaría como 5 gramos y daría por perdido casi todo.
             Renglon raro = contados.stream().filter(x -> muyDistinto(x)
@@ -409,6 +457,10 @@ final class DialogoConteo {
             }, r -> {
                 int hechos = r.hechos();
                 List<String> fallas = r.fallas();
+                Hoja usada = HOJAS.get(s.id());
+                if (usada != null) {
+                    contados.forEach(x -> usada.habia().remove(x.producto.id()));
+                }
                 d.cerrar();
                 if (fallas.isEmpty() && hechos == 0) {
                     a.avisos().exito("Conteo sin diferencias: " + Texto.plural(contados.size(), "producto cuadra", "productos cuadran") + ".");
@@ -421,6 +473,7 @@ final class DialogoConteo {
                 alGuardar.run();
             });
         };
+        guardarOtraVez[0] = aplicar;
         // Para quien cuenta en la tienda: sin lo que dice el sistema, para que cuente de verdad.
         d.agregarBoton("Imprimir hoja", "mdi2p-printer-outline", () -> {
             if (renglones.isEmpty()) {
@@ -436,7 +489,13 @@ final class DialogoConteo {
             String problema = com.cremerias.puntoventa.ui.componentes.ListaImpresa.imprimir("Qué contar hoy",
                     lugar.getValue().nombre() + " · " + Formatos.fechaHoy() + " · Contó: ______________________", filas,
                     d.getScene().getWindow());
-            if (problema != null && !problema.isEmpty()) {
+            if (problema == null) {
+                String donde = lugar.getValue().id();
+                Map<String, BigDecimal> habia = new java.util.concurrent.ConcurrentHashMap<>();
+                renglones.values().forEach(x -> habia.put(x.producto.id(),
+                        x.producto.unidad().normalizar(a.admin().almacen().existencia(x.producto.id(), donde))));
+                HOJAS.put(donde, new Hoja(java.time.LocalDateTime.now(), habia));
+            } else if (!problema.isEmpty()) {
                 d.mostrarError(problema);
             }
         }, "flat");

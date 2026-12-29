@@ -115,13 +115,13 @@ class ComisionJustaTest extends EscenarioBase {
     void alBorrarlaSeSabeCuantoQuedabaPorPagar() {
         LocalDate ayer = hoy.minusDays(1);
         vende("8", ayer);
-        vende("8", hoy); // la de hoy va corriendo: todavía no se debe
+        vende("8", hoy); // todavía no se puede pagar, pero ya la ganaron
         Regla sola = meta(null, "Diaria", 5000, 5000, Periodo.DIARIO, null, null, null);
-        assertEquals(5000, admin.comisiones().sePerderia(sola));
+        assertEquals(10000, admin.comisiones().sePerderia(sola));
         Regla cien = meta(null, "De cien", 15000, 10000, Periodo.DIARIO, null, null, SOLA);
         meta(null, "De veinte", 3000, 2000, Periodo.DIARIO, null, null, SOLA);
-        assertEquals(8000, admin.comisiones().sePerderia(cien), "la de $20 toma su lugar");
+        assertEquals(16000, admin.comisiones().sePerderia(cien), "la de $20 toma su lugar");
         paga(ayer, ayer, "Diaria");
-        assertEquals(0, admin.comisiones().sePerderia(sola));
+        assertEquals(5000, admin.comisiones().sePerderia(sola), "queda lo de hoy");
     }
 }

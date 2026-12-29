@@ -3,6 +3,7 @@ package com.cremerias.puntoventa.ui.admin;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Ticket;
 import com.cremerias.puntoventa.service.VentaService;
+import com.cremerias.puntoventa.service.admin.ResumenDiaService;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.DialogoTicket;
@@ -40,13 +41,16 @@ public class VentasPagina extends Pagina {
 
     private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
 
-    private record Datos(List<VentaService.Registro> ventas, long devuelto, long ganancia, List<Sucursal> sucursales) {
+    private record Datos(List<VentaService.Registro> ventas, long devuelto, long ganancia, List<Sucursal> sucursales,
+                         ResumenDiaService.Camiones camiones) {
     }
 
     private final Cargador carga = new Cargador();
     /** Lo devuelto en estas fechas, de cualquier venta. */
     private long devueltoPeriodo;
     private long gananciaPeriodo;
+    /** Lo de los choferes no es de ninguna caja: sin decirlo, parecía que faltaban ventas. */
+    private final Label camiones = Ui.texto("", "campo-ayuda");
     private DatePicker desde;
     private DatePicker hasta;
     private ComboBox<Sucursal> sucursal;
@@ -142,7 +146,9 @@ public class VentasPagina extends Pagina {
         VBox zona = Ui.panelTabla(barra, tabla);
 
         javafx.scene.layout.VBox.setVgrow(zona, javafx.scene.layout.Priority.ALWAYS);
-        pagina.getChildren().addAll(resumen, pestanas, zona);
+        camiones.managedProperty().bind(camiones.visibleProperty());
+        camiones.setVisible(false);
+        pagina.getChildren().addAll(resumen, camiones, pestanas, zona);
         return Ui.ajustable(pagina, zona, 320);
     }
 
@@ -174,7 +180,8 @@ public class VentasPagina extends Pagina {
         tabla.cargando("Cargando ventas…");
         carga.cargar(() -> new Datos(a.ctx().ventas().listar(sucursalId, d, h, a.usuario()),
                 a.ctx().ventas().devueltoEn(sucursalId, d, h, a.usuario()),
-                a.ctx().ventas().gananciaEn(sucursalId, d, h, a.usuario()), a.admin().sucursales().activas()), datos -> {
+                a.ctx().ventas().gananciaEn(sucursalId, d, h, a.usuario()), a.admin().sucursales().tiendas(),
+                new ResumenDiaService(a.ctx().database()).camiones(d, h)), datos -> {
             List<Sucursal> opciones = new ArrayList<>();
             opciones.add(TODAS);
             datos.sucursales().stream().filter(x -> !x.esAlmacen()).forEach(opciones::add);
@@ -186,6 +193,9 @@ public class VentasPagina extends Pagina {
             }
             devueltoPeriodo = datos.devuelto();
             gananciaPeriodo = datos.ganancia();
+            camiones.setVisible(sucursalId == null && datos.camiones().tickets() > 0);
+            camiones.setText("Aparte, los camiones vendieron " + Dinero.formatear(datos.camiones().ventas()) + " en "
+                    + Texto.plural(datos.camiones().tickets(), "venta", "ventas") + ". Se ven en «Rutas y camiones».");
             tabla.setDatos(datos.ventas());
             filtrar();
         }, e -> tabla.error("No se pudieron cargar las ventas.", AdminContexto.mensaje(e), this::cargar));

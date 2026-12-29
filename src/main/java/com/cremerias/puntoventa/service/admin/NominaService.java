@@ -97,10 +97,10 @@ public class NominaService {
             }
             boolean existia = antes.isPresent();
             // Si cambió de tienda después de capturarla, se le pagaría dos veces la misma semana.
-            if (!existia && salarioCentavos + comidaCentavos > 0) {
+            if (salarioCentavos + comidaCentavos > 0) {
                 Optional<String> otra = nomina.otraTienda(c, sucursalId, usuarioId, semanaInicio);
                 if (otra.isPresent()) {
-                    throw new IllegalStateException("Esa semana ya está capturada en " + otra.get()
+                    throw new IllegalStateException(nombre(c, usuarioId) + "esa semana ya está capturada en " + otra.get()
                             + ". Para pasarla aquí, primero ponla allá en cero.");
                 }
             }

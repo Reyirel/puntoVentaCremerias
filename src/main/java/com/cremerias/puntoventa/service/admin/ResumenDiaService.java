@@ -31,6 +31,10 @@ public class ResumenDiaService {
                           long sobrantes) {
     }
 
+    /** Lo que vendieron los choferes con su teléfono: va aparte, no es de ninguna caja. */
+    public record Camiones(long ventas, int tickets) {
+    }
+
     private final Database database;
 
     public ResumenDiaService(Database database) {
@@ -80,6 +84,20 @@ public class ResumenDiaService {
         });
     }
 
+    public Camiones camiones(LocalDate desde, LocalDate hasta) {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(SUM(total_centavos), 0), COUNT(*)"
+                    + " FROM ruta_ventas WHERE estado = 'COMPLETADA' AND fecha >= ? AND fecha < ?")) {
+                ps.setString(1, inicio(desde));
+                ps.setString(2, inicio(hasta.plusDays(1)));
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    return new Camiones(rs.getLong(1), rs.getInt(2));
+                }
+            }
+        });
+    }
+
     public Persona persona(String usuarioId, LocalDate desde, LocalDate hasta) {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
@@ -110,6 +128,12 @@ public class ResumenDiaService {
 
     private static String inicio(LocalDate dia) {
         return Tiempo.formatear(dia.atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
+
+    /** Lo mismo, y al final lo de los camiones si vendieron algo. */
+    public static String texto(LocalDate dia, List<Tienda> tiendas, boolean terminado, Camiones camiones) {
+        return texto(dia, tiendas, terminado) + (camiones.tickets() == 0 ? "" : "\n\n*Camiones* (aparte del total): "
+                + Dinero.formatear(camiones.ventas()) + " en " + EnPalabras.plural(camiones.tickets(), "venta", "ventas"));
     }
 
     /** El resumen como se manda por mensaje. {@code terminado}: si el día todavía corre no se compara. */

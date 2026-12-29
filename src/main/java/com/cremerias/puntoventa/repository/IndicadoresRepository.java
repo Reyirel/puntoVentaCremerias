@@ -201,13 +201,28 @@ public class IndicadoresRepository {
 
     /**
      * De cada entrada de una tienda, lo que el almacén le gana por pieza o kilo: el precio al que se la dio menos lo que
-     * le costó. Lo que no llegó por un surtido (inventario inicial) no le deja nada al almacén.
+     * le costó. Lo que no llegó por un surtido (inventario inicial) no le deja nada al almacén. Lo que la tienda convirtió
+     * (un queso entero en paquetes) lleva la ganancia de la mercancía de donde salió.
      */
     private static final String MARGEN = """
-            JOIN (SELECT lote_destino_id AS lote,
-                         SUM(COALESCE(importe_interno_centavos, costo_total_centavos) - costo_total_centavos) * 1.0
-                             / SUM(cantidad) AS margen
-                  FROM surtido_detalle GROUP BY lote_destino_id) g ON g.lote = """;
+            JOIN (WITH RECURSIVE surtido(lote, margen) AS (
+                      SELECT lote_destino_id,
+                             SUM(COALESCE(importe_interno_centavos, costo_total_centavos) - costo_total_centavos) * 1.0
+                                 / SUM(cantidad)
+                      FROM surtido_detalle GROUP BY lote_destino_id),
+                  partes(lote, origen, parte) AS (
+                      SELECT t.lote_destino_id, m.lote_id, -m.cantidad * 1.0 / t.cantidad_destino
+                      FROM transformaciones t CROSS JOIN movimientos_inventario m ON m.referencia_id = t.id
+                      WHERE m.tipo = 'TRANSFORMACION_SALIDA'
+                      UNION ALL
+                      SELECT p.lote, m.lote_id, p.parte * -m.cantidad / t.cantidad_destino
+                      FROM partes p JOIN transformaciones t ON t.lote_destino_id = p.origen
+                      CROSS JOIN movimientos_inventario m ON m.referencia_id = t.id
+                      WHERE m.tipo = 'TRANSFORMACION_SALIDA')
+                  SELECT lote, margen FROM surtido
+                  UNION ALL
+                  SELECT p.lote, SUM(p.parte * s.margen) FROM partes p JOIN surtido s ON s.lote = p.origen
+                  GROUP BY p.lote) g ON g.lote = """;
 
     /**
      * La parte de la ganancia que es del almacén: lo que ganó en lo que la tienda ya vendió o perdió por su cuenta, menos

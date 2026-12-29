@@ -95,8 +95,9 @@ public class SurtidoService {
         public long costoUnitarioCentavos() {
             BigDecimal sale = salidas.stream().map(AlmacenService.SalidaLote::cantidad)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            return sale.signum() <= 0 ? 0
-                    : BigDecimal.valueOf(costoCentavos).divide(sale, 0, RoundingMode.HALF_UP).longValue();
+            // Del costo de cada entrada y no del importe, que ya viene al centavo: el de 1 gramo daba $80 en vez de $75.
+            return sale.signum() <= 0 ? 0 : salidas.stream().map(s -> s.cantidad().multiply(s.lote().costoExacto()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add).divide(sale, 0, RoundingMode.HALF_UP).longValue();
         }
     }
 

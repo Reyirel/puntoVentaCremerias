@@ -17,6 +17,7 @@ import com.cremerias.puntoventa.util.Tiempo;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -28,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Transformación de un producto en otro con existencia propia (p. ej. 5 kg de queso entero en 10
@@ -72,7 +74,8 @@ public class TransformacionService {
     /**
      * Registra la transformación (idempotente por {@code id}). En una sucursal, el lote nuevo necesita
      * precio para cada presentación activa del destino ({@code preciosDestino}); en el almacén los
-     * precios se fijan al surtir. Devuelve el folio.
+     * precios se fijan al surtir. Si sale de mercancía con distinta caducidad, se registra una por fecha: junta, todo lo
+     * nuevo caducaría con la más próxima. Devuelve el (primer) folio.
      */
     public String registrar(String id, Sucursal ubicacion, ProductoCatalogo origen, BigDecimal cantidadOrigen,
                             ProductoCatalogo destino, BigDecimal cantidadDestino, BigDecimal equivalencia,
@@ -116,63 +119,146 @@ public class TransformacionService {
             if (ya.isPresent()) {
                 return ya.get();
             }
-            String folio = bitacora.siguienteFolio(c, AccionBitacora.TRANSFORMACION.prefijo(), dispositivoId);
-            long costo = 0;
             // Sin lo caducado: si no, lo nuevo nacería caducado y no se podría vender.
             List<Peps.Salida> salidas = Peps.salidaVigente(c, origen.id(), origen.nombre(), origen.unidad(), ubicacion.id(),
                     consumido);
-            for (Peps.Salida s : salidas) {
-                inventario.registrar(c, origen.id(), ubicacion.id(), s.lote().id(), "TRANSFORMACION_SALIDA",
-                        s.cantidad().negate(), id, quien.id(), "Transformación " + folio);
-                costo += s.costoCentavos();
+            String folio = null;
+            Instant ahora = Instant.now();
+            List<Parte> partes = porFecha(c, salidas, origen, consumido, destino, producido, merma);
+            for (int i = 0; i < partes.size(); i++) {
+                String suyo = anotar(c, i == 0 ? id : UUID.nameUUIDFromBytes((id + "|" + i).getBytes(StandardCharsets.UTF_8))
+                        .toString(), ubicacion, origen, destino, equivalencia, partes.get(i), preciosDestino, nota, quien,
+                        Tiempo.formatear(ahora.plusMillis(i)));
+                folio = folio == null ? suyo : folio;
             }
             if (!ubicacion.esAlmacen()) {
                 reabastecimiento.revisar(c, ubicacion.id(), origen.id(), quien, dispositivoId);
             }
-            long costoUnitario = BigDecimal.valueOf(costo).divide(producido, 0, RoundingMode.HALF_UP).longValueExact();
-            String lote = lotes.insertar(c, folio, destino.id(), ubicacion.id(), "ENTRADA", id, producido, costoUnitario,
-                    quien.id());
-            if (!ubicacion.esAlmacen()) {
-                for (Presentacion p : destino.presentaciones()) {
-                    if (p.activo()) {
-                        lotes.insertarPrecio(c, lote, p.id(), preciosDestino.get(p.id()));
-                    }
+            return folio;
+        });
+    }
+
+    /** Lo que se convierte de una misma fecha de caducidad. */
+    private record Parte(List<Peps.Salida> salidas, BigDecimal consumido, BigDecimal producido, BigDecimal merma) {
+    }
+
+    /**
+     * Reparte lo producido entre las fechas de lo que salió, de la más próxima a la más lejana. La pieza que lleva de dos se
+     * queda con la próxima. Lo que no alcanza ni para una pieza se junta con lo anterior.
+     */
+    private List<Parte> porFecha(Connection c, List<Peps.Salida> salidas, ProductoCatalogo origen, BigDecimal consumido,
+                                 ProductoCatalogo destino, BigDecimal producido, BigDecimal merma) throws SQLException {
+        var grupos = caducidades.porFecha(c, salidas, s -> s.lote().id());
+        List<Parte> partes = new ArrayList<>();
+        java.util.Deque<Peps.Salida> quedan = new java.util.ArrayDeque<>();
+        grupos.forEach(g -> quedan.addAll(g.salidas()));
+        BigDecimal saco = BigDecimal.ZERO;
+        BigDecimal sacoHasta = BigDecimal.ZERO;
+        BigDecimal hizo = BigDecimal.ZERO;
+        BigDecimal perdio = BigDecimal.ZERO;
+        for (int i = 0; i < grupos.size(); i++) {
+            boolean ultimo = i == grupos.size() - 1;
+            saco = grupos.get(i).salidas().stream().map(Peps.Salida::cantidad).reduce(saco, BigDecimal::add);
+            BigDecimal lleva = ultimo ? producido : saco.multiply(producido).divide(consumido,
+                    destino.unidad() == Unidad.PZA ? 0 : 3, RoundingMode.CEILING).min(producido);
+            BigDecimal uso = ultimo ? consumido : lleva.multiply(consumido).divide(producido,
+                    origen.unidad() == Unidad.PZA ? 0 : 3, RoundingMode.HALF_UP).min(consumido);
+            boolean terminaTodo = lleva.compareTo(producido) == 0 || uso.compareTo(consumido) == 0;
+            if (terminaTodo) {
+                lleva = producido;
+                uso = consumido;
+            } else if (lleva.compareTo(hizo) <= 0 || uso.compareTo(sacoHasta) <= 0) {
+                continue; // no alcanza para una más: va con la que sigue
+            }
+            BigDecimal mermaHasta = terminaTodo ? merma : merma.multiply(lleva).divide(producido, 3, RoundingMode.HALF_UP);
+            partes.add(new Parte(tomar(quedan, uso.subtract(sacoHasta)), uso.subtract(sacoHasta), lleva.subtract(hizo),
+                    mermaHasta.subtract(perdio)));
+            sacoHasta = uso;
+            hizo = lleva;
+            perdio = mermaHasta;
+            if (terminaTodo) {
+                break;
+            }
+        }
+        return partes;
+    }
+
+    /** Toma esa cantidad de lo que va saliendo; la entrada que se parte reparte también su costo, al centavo. */
+    private static List<Peps.Salida> tomar(java.util.Deque<Peps.Salida> quedan, BigDecimal cantidad) {
+        List<Peps.Salida> suyas = new ArrayList<>();
+        BigDecimal falta = cantidad;
+        while (falta.signum() > 0 && !quedan.isEmpty()) {
+            Peps.Salida s = quedan.removeFirst();
+            if (s.cantidad().compareTo(falta) <= 0) {
+                suyas.add(s);
+                falta = falta.subtract(s.cantidad());
+                continue;
+            }
+            long costo = BigDecimal.valueOf(s.costoCentavos()).multiply(falta).divide(s.cantidad(), 0, RoundingMode.HALF_UP)
+                    .longValueExact();
+            suyas.add(new Peps.Salida(s.lote(), falta, costo));
+            quedan.addFirst(new Peps.Salida(s.lote(), s.cantidad().subtract(falta), s.costoCentavos() - costo));
+            falta = BigDecimal.ZERO;
+        }
+        return suyas;
+    }
+
+    private String anotar(Connection c, String id, Sucursal ubicacion, ProductoCatalogo origen, ProductoCatalogo destino,
+                          BigDecimal equivalencia, Parte parte, Map<String, Long> preciosDestino, String nota, Usuario quien,
+                          String ahora) throws SQLException {
+        BigDecimal consumido = parte.consumido();
+        BigDecimal producido = parte.producido();
+        BigDecimal merma = parte.merma();
+        String folio = bitacora.siguienteFolio(c, AccionBitacora.TRANSFORMACION.prefijo(), dispositivoId);
+        long costo = 0;
+        for (Peps.Salida s : parte.salidas()) {
+            inventario.registrar(c, origen.id(), ubicacion.id(), s.lote().id(), "TRANSFORMACION_SALIDA",
+                    s.cantidad().negate(), id, quien.id(), "Transformación " + folio);
+            costo += s.costoCentavos();
+        }
+        long costoUnitario = BigDecimal.valueOf(costo).divide(producido, 0, RoundingMode.HALF_UP).longValueExact();
+        String lote = lotes.insertar(c, folio, destino.id(), ubicacion.id(), "ENTRADA", id, producido, costoUnitario,
+                quien.id(), ahora);
+        if (!ubicacion.esAlmacen()) {
+            for (Presentacion p : destino.presentaciones()) {
+                if (p.activo()) {
+                    lotes.insertarPrecio(c, lote, p.id(), preciosDestino.get(p.id()));
                 }
             }
-            caducidades.heredar(c, lote, id, origen.id(), quien.id());
-            caducidades.exigirHeredada(c, lote, destino.id(), destino.nombre());
-            inventario.registrar(c, destino.id(), ubicacion.id(), lote, "TRANSFORMACION_ENTRADA", producido, id, quien.id(),
-                    "Transformación " + folio);
-            try (PreparedStatement ps = c.prepareStatement("""
-                    INSERT INTO transformaciones (id, folio, sucursal_id, producto_origen_id, cantidad_origen,
-                                                  producto_destino_id, cantidad_destino, equivalencia, merma_origen,
-                                                  costo_origen_centavos, costo_unitario_destino_centavos,
-                                                  lote_destino_id, nota, usuario_id, fecha)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
-                ps.setString(1, id);
-                ps.setString(2, folio);
-                ps.setString(3, ubicacion.id());
-                ps.setString(4, origen.id());
-                ps.setBigDecimal(5, consumido);
-                ps.setString(6, destino.id());
-                ps.setBigDecimal(7, producido);
-                ps.setBigDecimal(8, equivalencia);
-                ps.setBigDecimal(9, merma);
-                ps.setLong(10, costo);
-                ps.setLong(11, costoUnitario);
-                ps.setString(12, lote);
-                ps.setString(13, nota == null || nota.isBlank() ? null : nota.strip());
-                ps.setString(14, quien.id());
-                ps.setString(15, Tiempo.ahora());
-                ps.executeUpdate();
-            }
-            return bitacora.registrar(c, AccionBitacora.TRANSFORMACION, quien, dispositivoId, "transformaciones", id,
-                    "En " + ubicacion.nombre() + ": " + Cantidades.formatear(origen.unidad(), consumido) + " de "
-                            + origen.nombre() + " → " + Cantidades.formatear(destino.unidad(), producido) + " de "
-                            + destino.nombre() + " (costo " + Dinero.formatear(costo) + ", "
-                            + Dinero.formatear(costoUnitario) + " c/u" + (merma.signum() > 0 ? ", merma "
-                            + Cantidades.formatear(origen.unidad(), merma) : "") + ")", folio);
-        });
+        }
+        caducidades.heredar(c, lote, id, origen.id(), quien.id());
+        caducidades.exigirHeredada(c, lote, destino.id(), destino.nombre());
+        inventario.registrar(c, destino.id(), ubicacion.id(), lote, "TRANSFORMACION_ENTRADA", producido, id, quien.id(),
+                "Transformación " + folio);
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO transformaciones (id, folio, sucursal_id, producto_origen_id, cantidad_origen,
+                                              producto_destino_id, cantidad_destino, equivalencia, merma_origen,
+                                              costo_origen_centavos, costo_unitario_destino_centavos,
+                                              lote_destino_id, nota, usuario_id, fecha)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")) {
+            ps.setString(1, id);
+            ps.setString(2, folio);
+            ps.setString(3, ubicacion.id());
+            ps.setString(4, origen.id());
+            ps.setBigDecimal(5, consumido);
+            ps.setString(6, destino.id());
+            ps.setBigDecimal(7, producido);
+            ps.setBigDecimal(8, equivalencia);
+            ps.setBigDecimal(9, merma);
+            ps.setLong(10, costo);
+            ps.setLong(11, costoUnitario);
+            ps.setString(12, lote);
+            ps.setString(13, nota == null || nota.isBlank() ? null : nota.strip());
+            ps.setString(14, quien.id());
+            ps.setString(15, Tiempo.ahora());
+            ps.executeUpdate();
+        }
+        return bitacora.registrar(c, AccionBitacora.TRANSFORMACION, quien, dispositivoId, "transformaciones", id,
+                "En " + ubicacion.nombre() + ": " + Cantidades.formatear(origen.unidad(), consumido) + " de "
+                        + origen.nombre() + " → " + Cantidades.formatear(destino.unidad(), producido) + " de "
+                        + destino.nombre() + " (costo " + Dinero.formatear(costo) + ", "
+                        + Dinero.formatear(costoUnitario) + " c/u" + (merma.signum() > 0 ? ", merma "
+                        + Cantidades.formatear(origen.unidad(), merma) : "") + ")", folio);
     }
 
     public List<Transformacion> listar(String sucursalId, LocalDate desde, LocalDate hasta, Usuario quien) {

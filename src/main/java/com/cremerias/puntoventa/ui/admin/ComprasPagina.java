@@ -475,7 +475,7 @@ public class ComprasPagina extends Pagina {
     /** Regresa mercancía al proveedor; {@code compra} la liga a una compra (sale de sus lotes). */
     private void devolver(CompraService.Resumen compra) {
         List<CompraService.Proveedor> lista = proveedores.datos().stream().filter(CompraService.Proveedor::activo).toList();
-        Dialogo d = new Dialogo("Devolver a proveedor", compra == null ? "Al registrarla sale del almacén: primero lo más antiguo, a lo que costó."
+        Dialogo d = new Dialogo("Devolver a proveedor", compra == null ? "Al registrarla sale del almacén, a lo que costó: primero lo que ya caducó y luego lo más antiguo."
                 : "De la compra " + compra.folio() + " · " + compra.proveedor(), "mdi2k-keyboard-return", Dialogo.Tono.ADVERTENCIA);
         d.setPrefWidth(640);
         String devolucionId = Ids.nuevo();
@@ -570,7 +570,7 @@ public class ComprasPagina extends Pagina {
 
         d.setContenido(campoProveedor,
                 Formulario.seccionSeparada("Qué se regresa", compra == null
-                                ? null : "Al registrarla sale del almacén, de lo que entró con esa compra.",
+                                ? null : "Al registrarla sale del almacén, de lo que entró con esa compra: primero lo que ya caducó.",
                         captura, errorCaptura, listaLineas),
                 Formulario.seccionSeparada("Motivo y compensación",
                         "La compensación se acuerda con el proveedor; si aún no se sabe, queda «Por definir».",

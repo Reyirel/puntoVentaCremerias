@@ -35,8 +35,9 @@ final class DialogoResumenDia {
         Runnable cargar = () -> {
             copiar.setDisable(true);
             LocalDate fecha = LocalDate.now().minusDays(dia.getValor());
-            carga.cargar(() -> ResumenDiaService.texto(fecha, new ResumenDiaService(a.ctx().database()).tiendas(fecha),
-                    fecha.isBefore(LocalDate.now())), t -> {
+            ResumenDiaService resumen = new ResumenDiaService(a.ctx().database());
+            carga.cargar(() -> ResumenDiaService.texto(fecha, resumen.tiendas(fecha), fecha.isBefore(LocalDate.now()),
+                    resumen.camiones(fecha, fecha)), t -> {
                         texto.setText(t);
                         copiar.setDisable(false);
                     }, e -> d.mostrarError(AdminContexto.mensaje(e)));

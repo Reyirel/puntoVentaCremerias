@@ -427,6 +427,9 @@ public class ListaExcelService {
     }
 
     private static BigDecimal numero(String texto, String que) {
+        if (com.cremerias.puntoventa.util.LectorExcel.esError(texto.strip())) {
+            throw new IllegalArgumentException(que + " trae una fórmula con error («" + texto.strip() + "»). Escribe el número.");
+        }
         String limpio = texto.replace("$", "").replace(" ", "").strip();
         // «1,030» son mil treinta; «25,50» es veinticinco cincuenta.
         String sinMiles = limpio.matches("-?\\d{1,3}(,\\d{3})+(\\.\\d+)?") ? limpio.replace(",", "") : limpio.replace(',', '.');

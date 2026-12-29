@@ -340,13 +340,18 @@ public class ProductoAdminService {
     }
 
     /** Habilita de nuevo un producto de temporada ya vencido, con su nueva ventana de fechas. */
-    public String renovarTemporada(ProductoCatalogo producto, Temporada nueva, Usuario quien) {
+    public String renovarTemporada(ProductoCatalogo producto, Temporada escrita, Usuario quien) {
         com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "cambiar temporadas");
         if (producto.disponibilidad() != Disponibilidad.TEMPORADA) {
             throw new IllegalArgumentException("Solo los productos de temporada tienen ventana de fechas.");
         }
-        validarTemporada(nueva);
-        boolean activo = nueva.vigente(LocalDate.now(reloj));
+        validarTemporada(escrita);
+        LocalDate hoy = LocalDate.now(reloj);
+        if (escrita.vencida(hoy) && !escrita.repite()) {
+            throw new IllegalArgumentException("Esa temporada ya terminó. Elige una que todavía no pase.");
+        }
+        Temporada nueva = escrita.repite() ? escrita.siguienteVigente(hoy) : escrita;
+        boolean activo = nueva.vigente(hoy);
         return database.enTransaccion(c -> {
             com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
             productos.guardarTemporada(c, producto.id(), nueva);
