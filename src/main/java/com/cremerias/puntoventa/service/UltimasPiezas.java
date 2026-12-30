@@ -63,12 +63,14 @@ public class UltimasPiezas {
                 pedido.merge(p.productoId(), p.base(r.cantidad()).add(p.mermaBase(r.cantidad())), BigDecimal::add);
                 productos.putIfAbsent(p.productoId(), p);
             }
+            // De todos a la vez: sin internet lo pendiente crece, y leerlo por cada producto hacía esperar al cobrar.
+            Map<String, BigDecimal> sinSubir = porSubir(c, pedido.keySet(), sucursalId);
             List<Escaso> escasos = new ArrayList<>();
             for (Map.Entry<String, BigDecimal> e : pedido.entrySet()) {
                 Producto p = productos.get(e.getKey());
                 BigDecimal hay = lotes.paraVender(c, e.getKey(), sucursalId).stream()
                         .map(LoteRepository.Lote::existencia).reduce(BigDecimal.ZERO, BigDecimal::add);
-                BigDecimal porSubir = porSubir(c, e.getKey(), sucursalId);
+                BigDecimal porSubir = sinSubir.getOrDefault(e.getKey(), BigDecimal.ZERO.setScale(3));
                 BigDecimal poco = p.unidadBase() == Unidad.KG ? POCOS_KILOS : POCAS_PIEZAS;
                 // Sin internet, cada caja puede vender su parte de lo que había sin preguntar: así entre todas no
                 // pasan de lo que hay aunque ninguna sepa de las otras.
@@ -96,18 +98,26 @@ public class UltimasPiezas {
         }
     }
 
-    private static BigDecimal porSubir(Connection c, String productoId, String sucursalId) throws SQLException {
+    private static Map<String, BigDecimal> porSubir(Connection c, java.util.Set<String> productoIds, String sucursalId)
+            throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(SUM(m.milesimas), 0) FROM sync_outbox o
+                SELECT m.producto_id, SUM(m.milesimas) FROM sync_outbox o
                 JOIN movimientos_inventario m ON m.id = o.registro_id
                 WHERE o.tabla = 'movimientos_inventario' AND (o.enviado_en IS NULL OR o.enviado_en = ?)
-                  AND m.producto_id = ? AND m.sucursal_id = ?""")) {
+                  AND m.sucursal_id = ? AND m.producto_id IN (""" + String.join(",",
+                java.util.Collections.nCopies(productoIds.size(), "?")) + ") GROUP BY m.producto_id")) {
             ps.setString(1, com.cremerias.puntoventa.repository.SyncOutboxRepository.ENVIANDO);
-            ps.setString(2, productoId);
-            ps.setString(3, sucursalId);
+            ps.setString(2, sucursalId);
+            int n = 3;
+            for (String id : productoIds) {
+                ps.setString(n++, id);
+            }
             try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                return BigDecimal.valueOf(rs.getLong(1), 3);
+                Map<String, BigDecimal> suma = new java.util.HashMap<>();
+                while (rs.next()) {
+                    suma.put(rs.getString(1), BigDecimal.valueOf(rs.getLong(2), 3));
+                }
+                return suma;
             }
         }
     }

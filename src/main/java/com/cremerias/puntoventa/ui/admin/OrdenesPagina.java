@@ -223,7 +223,7 @@ public class OrdenesPagina extends Pagina {
         atendidas.cargando("Cargando pedidos…");
         carga.cargar(() -> {
             Map<String, BigDecimal> hay = new HashMap<>();
-            a.admin().almacen().existencias().forEach(e -> hay.put(e.producto().id(), e.existencia()));
+            hay.putAll(a.admin().almacen().paraSurtir()); // sin lo caducado: eso ya no se puede mandar
             return new Ordenes(a.admin().ordenes().pendientes(), a.admin().ordenes().atendidas(),
                     a.admin().sucursales().listar(), hay, a.admin().control().reparto(hay));
         }, o -> {

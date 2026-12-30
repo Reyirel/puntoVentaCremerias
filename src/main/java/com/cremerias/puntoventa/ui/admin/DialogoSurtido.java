@@ -367,22 +367,15 @@ final class DialogoSurtido {
         List<Faltante> enMinimo = new ArrayList<>();
         int sinMaximo = 0;
         List<Faltante> porEscribir = new ArrayList<>();
-        Map<String, BigDecimal> hay = new LinkedHashMap<>();
-        List<ProductoCatalogo> enAlmacen = new ArrayList<>();
-        for (var e : a.admin().almacen().existencias()) {
-            if (e.producto().activo() && e.existencia().signum() > 0) {
-                hay.put(e.producto().id(), e.existencia());
-                enAlmacen.add(e.producto());
-            }
-        }
+        Map<String, BigDecimal> hay = a.admin().almacen().paraSurtir();
         var suyos = a.admin().limites().listar(s.id());
         if (suyos.isEmpty()) {
-            enAlmacen.forEach(p -> porEscribir.add(new Faltante(p, BigDecimal.ZERO, hay.get(p.id()))));
+            a.admin().productos().listar().stream().filter(p -> p.activo() && hay.containsKey(p.id())).forEach(p -> porEscribir.add(new Faltante(p, BigDecimal.ZERO, hay.get(p.id()))));
         }
         for (var f : suyos) {
             if (f.enMinimo()) {
                 enMinimo.add(new Faltante(f.producto(), f.maximo().subtract(f.conLoQueViene().max(BigDecimal.ZERO)),
-                        a.admin().almacen().paraSurtir(f.producto().id())));
+                        hay.getOrDefault(f.producto().id(), BigDecimal.ZERO)));
             } else if (f.maximo().signum() == 0 && f.existencia().signum() <= 0) {
                 sinMaximo++;
                 if (hay.containsKey(f.producto().id())) {
@@ -1061,16 +1054,25 @@ final class DialogoSurtido {
                 return;
             }
             minimos.cargar(() -> faltantes(a, destino), f -> {
-                int n = f.enMinimo().size();
-                // Lo que ya está en la lista no se vuelve a ofrecer.
-                int otros = (int) f.porEscribir().stream().filter(x -> lineas.stream()
-                        .noneMatch(l -> l.producto.id().equals(x.producto().id()))).count();
-                llenarMinimos.setText(n > 0 ? textoMinimos + " · " + n : "Ver lo que hay para mandarle · " + otros);
-                llenarMinimos.setDisable(n + otros == 0);
-                llenarMinimos.setVisible(n + otros > 0);
                 if (agregarlos) {
                     llenarCon.accept(destino, f);
                 }
+                List<Faltante> pendientes = f.enMinimo().stream().filter(x -> lineas.stream()
+                        .noneMatch(l -> l.producto.id().equals(x.producto().id()))).toList();
+                int n = (int) pendientes.stream().filter(x -> x.enviar().signum() > 0).count();
+                int porComprar = pendientes.size() - n;
+                // Lo que ya está en la lista no se vuelve a ofrecer.
+                int otros = (int) f.porEscribir().stream().filter(x -> lineas.stream()
+                        .noneMatch(l -> l.producto.id().equals(x.producto().id()))).count();
+                // Lo que no hay en el almacén no se puede agregar: se dice aparte, para comprarlo.
+                llenarMinimos.setText(n > 0 ? textoMinimos + " · " + n : porComprar > 0 ? "Falta comprar · " + porComprar
+                        : "Ver lo que hay para mandarle · " + otros);
+                llenarMinimos.getTooltip().setText(n > 0
+                        ? "Agrega los productos de esta sucursal que llegaron a su mínimo, con lo que les falta para su máximo"
+                        : porComprar > 0 ? "Dice qué le falta a esta sucursal que no hay en el almacén, para comprarlo"
+                        : "Pone lo que hay en el almacén para que escribas cuánto le mandas");
+                llenarMinimos.setDisable(n + porComprar + otros == 0);
+                llenarMinimos.setVisible(n + porComprar + otros > 0);
             }, e -> {
                 llenarMinimos.setDisable(true);
                 llenarMinimos.setVisible(false);

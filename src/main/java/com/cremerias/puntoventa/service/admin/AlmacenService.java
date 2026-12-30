@@ -100,6 +100,18 @@ public class AlmacenService {
         return database.con(c -> LoteRepository.sumar(lotes.paraVender(c, productoId, almacenId())));
     }
 
+    /** Lo mismo, de todos los productos que tienen algo para mandar. */
+    public Map<String, BigDecimal> paraSurtir() {
+        return database.con(c -> {
+            Map<String, BigDecimal> hay = new HashMap<>();
+            for (LoteRepository.Lote l : lotes.paraVenderEnSucursal(c, almacenId)) {
+                hay.merge(l.productoId(), l.existencia(), BigDecimal::add);
+            }
+            hay.values().removeIf(x -> x.signum() <= 0);
+            return hay;
+        });
+    }
+
     /** Entrada de mercancía al almacén: crea un lote nuevo con su costo. Devuelve el folio. */
     public String reabastecer(ProductoCatalogo producto, BigDecimal cantidad, long costoUnitario, String notas,
                               Usuario quien) {
