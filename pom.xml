@@ -7,7 +7,7 @@
     <groupId>com.cremerias</groupId>
     <artifactId>puntoVentaCremerias</artifactId>
     <!-- empaquetar.ps1 le sube el ultimo numero en cada entrega; para un cambio grande, subir el de en medio. -->
-    <version>1.1.0</version>
+    <version>1.1.1</version>
     <name>puntoVentaCremerias</name>
 
     <properties>
