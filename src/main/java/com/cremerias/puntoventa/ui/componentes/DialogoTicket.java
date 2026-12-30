@@ -19,7 +19,21 @@ public final class DialogoTicket {
 
     public static void mostrar(Dialogos dialogos, Avisos avisos, String titulo, String subtitulo,
                                List<TicketTexto.Linea> lineas, Runnable alCerrar) {
+        mostrar(dialogos, avisos, titulo, subtitulo, lineas, alCerrar, false);
+    }
+
+    /** El comprobante de algo que se acaba de hacer (un corte, un surtido): con la palomita de «ya quedó». */
+    public static void mostrarHecho(Dialogos dialogos, Avisos avisos, String titulo, String subtitulo,
+                                    List<TicketTexto.Linea> lineas, Runnable alCerrar) {
+        mostrar(dialogos, avisos, titulo, subtitulo, lineas, alCerrar, true);
+    }
+
+    private static void mostrar(Dialogos dialogos, Avisos avisos, String titulo, String subtitulo,
+                                List<TicketTexto.Linea> lineas, Runnable alCerrar, boolean hecho) {
         Dialogo d = new Dialogo(titulo, subtitulo, "mdi2r-receipt-text-outline", Dialogo.Tono.INFO);
+        if (hecho) {
+            d.hecho();
+        }
         d.setPrefWidth(460);
         VBox papel = new VBox();
         papel.setMaxWidth(Region.USE_PREF_SIZE);

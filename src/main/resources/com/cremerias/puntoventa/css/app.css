@@ -2162,7 +2162,7 @@
     -fx-icon-size: 20px;
 }
 
-.notificacion.exito > .ikonli-font-icon { -fx-icon-color: -exito; }
+.palomita-trazo { -fx-stroke: -exito; -fx-fill: transparent; }
 .notificacion.info > .ikonli-font-icon { -fx-icon-color: -info; }
 .notificacion.advertencia > .ikonli-font-icon { -fx-icon-color: -aviso; }
 .notificacion.error > .ikonli-font-icon { -fx-icon-color: -peligro; }
@@ -3009,8 +3009,15 @@
     -fx-text-fill: -texto;
 }
 
-.tabla-carrito .table-row-cell:resaltada {
-    -fx-background-color: -borde-sutil, -acento-suave-hover;
+/* El renglón recién agregado se enciende un instante, también si está elegido (siempre lo está). */
+.tabla-carrito .table-row-cell:filled:selected:resaltada {
+    -fx-background-color: -borde-sutil, -acento, -acento-suave, -brillo;
+    -fx-background-insets: 0, 0 0 1 0, 0 0 1 3, 0 0 1 3;
+}
+
+.tabla-carrito .table-row-cell:filled:resaltada {
+    -fx-background-color: -borde-sutil, -superficie, -brillo;
+    -fx-background-insets: 0, 0 0 1 0, 0 0 1 0;
 }
 
 .tabla-carrito .table-cell {

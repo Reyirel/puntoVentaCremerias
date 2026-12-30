@@ -522,10 +522,7 @@ public class CortesController {
         fecha.setValue(LocalDate.now());
         actualizar();
         alCambiar.run();
-        avisos.exito("Corte de " + turno.dispositivoNombre() + " registrado" + (!esAdministrador ? "." : ": "
-                + (diferencia == 0 ? "la caja cuadró exacto." : (diferencia < 0 ? "faltan " : "sobran ")
-                + Dinero.formatear(Math.abs(diferencia)) + ".")));
-        DialogoTicket.mostrar(dialogos, avisos, "Corte de " + turno.dispositivoNombre(),
+        DialogoTicket.mostrarHecho(dialogos, avisos, "Corte de " + turno.dispositivoNombre() + " registrado",
                 !esAdministrador ? "Se contaron " + Dinero.formatear(contado) + ". La sede principal lo revisa."
                         : diferencia == 0 ? "La caja cuadró exacto." : (diferencia < 0 ? "Faltante de " : "Sobrante de ")
                         + Dinero.formatear(Math.abs(diferencia)), texto, null);

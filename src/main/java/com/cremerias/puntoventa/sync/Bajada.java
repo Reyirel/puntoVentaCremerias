@@ -74,6 +74,12 @@ class Bajada {
      * {@link #PREFIJO_CURSOR}: con eso se sabe si la caja ya bajó datos.
      */
     static final String PREFIJO_EXISTE = "nube.existe.";
+    /**
+     * Lo último que ya se guardó de cada tabla (registro -> hora en que cambió en la nube). Al repasar los últimos 15 s
+     * vienen otra vez los mismos: sin esto se guardaban de nuevo y las pantallas se refrescaban cada 10 s sin cambios.
+     */
+    private final Map<String, Map<String, String>> yaGuardados = new HashMap<>();
+    private static final int RECORDAR = 1000;
     private static final Duration VOLVER_A_BUSCAR = Duration.ofMinutes(30);
     private final Map<String, java.time.Instant> noEstan = new HashMap<>();
     private final Set<String> confirmadas = new java.util.HashSet<>();
@@ -90,9 +96,11 @@ class Bajada {
         this.database = database;
     }
 
-    /** @return cuántas filas se guardaron. */
+    /** @return cuántas filas nuevas o cambiadas se guardaron. */
     int bajar(Nube nube) throws IOException, ErrorNube {
         Map<String, Cursor> guardados = database.con(this::leerCursores);
+        // Sin cursor se pidió bajar la tabla completa otra vez: ahí sí se guarda todo.
+        yaGuardados.keySet().removeIf(tabla -> !guardados.containsKey(tabla));
         List<String> orden = lasQueEstan();
         JsonNode respuesta;
         while (true) {
@@ -180,7 +188,15 @@ class Bajada {
         if (filas.isEmpty()) {
             return 0;
         }
-        Resultado resultado = database.enTransaccionInmediata(c -> guardar(c, tabla, filas));
+        Map<String, String> nuevos = new java.util.LinkedHashMap<>();
+        Resultado resultado = database.enTransaccionInmediata(c -> guardar(c, tabla, filas, nuevos));
+        // Hasta aquí quedó escrito en la caja: antes no se recuerda.
+        yaGuardados.computeIfAbsent(tabla, t -> new java.util.LinkedHashMap<>() {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, String> masVieja) {
+                return size() > RECORDAR;
+            }
+        }).putAll(nuevos);
         if (resultado.error() != null) {
             // Se guardó hasta antes de la fila que falló; la siguiente vuelta se reintenta desde ahí.
             throw new ErrorNube(0, "No se pudo guardar en la caja un cambio de " + tabla + ": " + resultado.error());
@@ -194,6 +210,11 @@ class Bajada {
 
     /** Guarda las filas en la base local. Visible para pruebas. */
     Resultado guardar(Connection c, String tabla, JsonNode filas) throws SQLException {
+        return guardar(c, tabla, filas, new HashMap<>());
+    }
+
+    /** @param nuevos recibe lo que sí se guardó, para no guardarlo otra vez en el repaso */
+    private Resultado guardar(Connection c, String tabla, JsonNode filas, Map<String, String> nuevos) throws SQLException {
         boolean credenciales = TablasNube.CREDENCIALES.equals(tabla);
         String tablaLocal = credenciales ? "usuarios" : tabla;
         String llave = TablasNube.llave(tabla);
@@ -208,7 +229,9 @@ class Bajada {
         List<com.cremerias.puntoventa.service.admin.InventarioInicialService.Distinto> distintos = new ArrayList<>();
         for (JsonNode fila : filas) {
             String id = fila.path(llave).asText();
-            if (!sinSubir.contains(id)) {
+            String cambio = fila.path("sincronizado_en").asText();
+            boolean esLaMisma = !cambio.isEmpty() && cambio.equals(yaGuardados.getOrDefault(tabla, Map.of()).get(id));
+            if (!sinSubir.contains(id) && !esLaMisma) {
                 Savepoint punto = c.setSavepoint();
                 try {
                     if (credenciales) {
@@ -226,6 +249,7 @@ class Bajada {
                     }
                     c.releaseSavepoint(punto);
                     quitarDeEspera(c, tabla, id);
+                    nuevos.put(id, cambio);
                     guardadas++;
                 } catch (SQLException e) {
                     c.rollback(punto);

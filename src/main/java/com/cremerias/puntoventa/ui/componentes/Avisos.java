@@ -175,7 +175,7 @@ public class Avisos {
         cerrar.setTooltip(new Tooltip("Cerrar"));
         cerrar.setOnAction(e -> quitar.run());
         cerrar.setFocusTraversable(false);
-        aviso.getChildren().addAll(new FontIcon(icono), cuerpo, cerrar);
+        aviso.getChildren().addAll(tono.equals("exito") ? new Palomita(20) : new FontIcon(icono), cuerpo, cerrar);
 
         if (unoALaVez) {
             contenedor.getChildren().removeIf(n -> !n.getStyleClass().contains("error")

@@ -76,6 +76,31 @@ class RepetidosTest {
     }
 
     @Test
+    void alRepasarLoRecienteNoSeVuelveAGuardarLoMismo() throws Exception {
+        Bajada bajada = new Bajada(db);
+        bajada.bajar(nube);
+        ObjectNode categoria = nube.tablas.get("categorias").get("c-nube");
+        categoria.put("nombre", "Quesos").put("sincronizado_en", hace(20));
+
+        assertEquals(1, bajada.bajar(nube));
+        assertEquals(0, bajada.bajar(nube), "nadie cambió nada: las pantallas no se refrescan");
+
+        categoria.put("nombre", "Quesos frescos").put("sincronizado_en", hace(10));
+        assertEquals(1, bajada.bajar(nube));
+        assertEquals("Quesos frescos", uno("SELECT nombre FROM categorias WHERE id = 'c-nube'"));
+
+        // Al pedir la tabla completa otra vez, sí se guarda todo.
+        sql("DELETE FROM config_local WHERE clave = 'nube.bajada.categorias'");
+        assertEquals(1, bajada.bajar(nube));
+    }
+
+    private static String hace(int segundos) {
+        return java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).minusSeconds(segundos)
+                .truncatedTo(java.time.temporal.ChronoUnit.MICROS)
+                .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+    }
+
+    @Test
     void dosPersonasDistintasNoSeUnenDosProductosTomanClavesDistintasYLaColaNoCrece() throws Exception {
         nube.poner("usuarios", "u-nube", "usuario", "hjared", "nombre_completo", "Otra Persona", "rol", "CAJERO",
                 "activo", true, "sucursal_id", "alm");

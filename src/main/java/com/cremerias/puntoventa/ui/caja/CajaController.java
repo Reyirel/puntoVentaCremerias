@@ -109,6 +109,7 @@ public class CajaController {
     private static final Logger log = LoggerFactory.getLogger(CajaController.class);
     /** Se lanza desde la caja al registrar una venta (el panel del supervisor revisa los mínimos). */
     public static final EventType<Event> VENTA_REGISTRADA = new EventType<>(Event.ANY, "VENTA_REGISTRADA");
+    private static final double BRILLO = 0.38;
     private static final PseudoClass RESALTADA = PseudoClass.getPseudoClass("resaltada");
     private static final PseudoClass COMPACTA = PseudoClass.getPseudoClass("compacta");
     private static final PseudoClass BAJA = PseudoClass.getPseudoClass("baja");
@@ -138,6 +139,9 @@ public class CajaController {
     private final Avisos avisos;
     private final Carrito carrito = new Carrito();
     private final ObjectProperty<LineaVenta> resaltada = new SimpleObjectProperty<>();
+    /** Qué tan encendido está el renglón recién agregado: se prende de golpe y se apaga suave. */
+    private final javafx.beans.property.DoubleProperty brillo = new javafx.beans.property.SimpleDoubleProperty();
+    private Timeline apagarBrillo;
     private final DoubleProperty totalAnimado = new SimpleDoubleProperty(0);
     private final PauseTransition esperaBusqueda = new PauseTransition(Duration.millis(140));
     private final EventHandler<KeyEvent> filtroTeclas = this::teclas;
@@ -382,10 +386,18 @@ public class CajaController {
 
         tablaCarrito.setRowFactory(t -> {
             TableRow<LineaVenta> fila = new TableRow<>();
-            Runnable actualizar = () -> fila.pseudoClassStateChanged(RESALTADA,
-                    fila.getItem() != null && fila.getItem() == resaltada.get());
+            Runnable actualizar = () -> {
+                boolean esta = fila.getItem() != null && fila.getItem() == resaltada.get();
+                fila.pseudoClassStateChanged(RESALTADA, esta);
+                fila.setStyle(esta ? "-brillo: rgba(249, 115, 22, " + Math.round(brillo.get() * 100) / 100.0 + ");" : "");
+            };
             fila.itemProperty().addListener((o, a, b) -> actualizar.run());
             resaltada.addListener((o, a, b) -> actualizar.run());
+            brillo.addListener((o, a, b) -> {
+                if (fila.getItem() != null && fila.getItem() == resaltada.get()) {
+                    actualizar.run();
+                }
+            });
             return fila;
         });
     }
@@ -1105,16 +1117,20 @@ public class CajaController {
     }
 
     private void resaltar(LineaVenta linea) {
+        if (apagarBrillo != null) {
+            apagarBrillo.stop();
+        }
+        brillo.set(BRILLO);
         resaltada.set(linea);
         tablaCarrito.getSelectionModel().select(linea);
         tablaCarrito.scrollTo(linea);
-        PauseTransition quitar = new PauseTransition(Duration.millis(900));
-        quitar.setOnFinished(e -> {
-            if (resaltada.get() == linea) {
-                resaltada.set(null);
-            }
-        });
-        quitar.play();
+        // Con las animaciones apagadas se ve encendido un momento y se quita, sin desvanecerse.
+        apagarBrillo = new Timeline(new KeyFrame(Duration.millis(250), new KeyValue(brillo, BRILLO)),
+                new KeyFrame(Duration.millis(900), new KeyValue(brillo,
+                        com.cremerias.puntoventa.ui.componentes.Diseno.movimientoReducido() ? BRILLO : 0,
+                        Interpolator.EASE_BOTH)));
+        apagarBrillo.setOnFinished(e -> resaltada.set(null));
+        apagarBrillo.play();
     }
 
     private void mostrarUltimo(Producto producto, BigDecimal cantidad, long precio, long importe, String precioCaja,
@@ -1916,7 +1932,7 @@ public class CajaController {
             turno = null;
             actualizarInfoTurno();
             ctx.sincronizador().revisarAhora();
-            DialogoTicket.mostrar(dialogos, avisos, "Corte de caja realizado",
+            DialogoTicket.mostrarHecho(dialogos, avisos, "Corte de caja realizado",
                     deSucursal() ? "Contaste " + Dinero.formatear(contado) + ". La sede principal lo revisa."
                             : diferencia == 0 ? "La caja cuadró exacto." : (diferencia < 0 ? "Faltante de " : "Sobrante de ")
                             + Dinero.formatear(Math.abs(diferencia)),

@@ -61,7 +61,7 @@ public final class ArchivoListo {
     /** @param imprimir manda a la impresora lo mismo que trae el archivo y dice el problema, si hubo; nulo si no se imprime */
     public static void mostrar(Dialogos dialogos, Path archivo, String que, Function<Window, String> imprimir) {
         boolean pdf = archivo.toString().endsWith(".pdf");
-        Dialogo d = new Dialogo("Listo, ya está guardado", que, "mdi2c-check-circle-outline", Dialogo.Tono.ACENTO);
+        Dialogo d = new Dialogo("Listo, ya está guardado", que, "mdi2c-check-circle-outline", Dialogo.Tono.ACENTO).hecho();
         d.setPrefWidth(520);
         Label nombre = new Label(archivo.getFileName().toString(), new FontIcon(pdf ? "mdi2f-file-pdf-box" : "mdi2f-file-excel-outline"));
         nombre.getStyleClass().add("celda-principal");

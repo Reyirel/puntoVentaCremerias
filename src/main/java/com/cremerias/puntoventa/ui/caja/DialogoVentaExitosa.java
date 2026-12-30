@@ -22,7 +22,7 @@ final class DialogoVentaExitosa {
     static void mostrar(Dialogos dialogos, Ticket ticket, Runnable alImprimir, Runnable alTerminar,
                         java.util.function.Consumer<String> alEscanear) {
         Dialogo d = new Dialogo("¡Venta registrada!", "Folio " + ticket.folio(), "mdi2c-check-circle",
-                Dialogo.Tono.EXITO);
+                Dialogo.Tono.EXITO).hecho();
         d.setPrefWidth(460);
 
         VBox caja = new VBox(4);
@@ -80,7 +80,7 @@ final class DialogoVentaExitosa {
         d.setAlCancelar(terminar);
         d.setAlConfirmar(siguiente);
         d.setFocoInicial(nueva);
-        // Sin animación propia: el cambio se lee en cuanto sale.
+        // Solo se dibuja la palomita: el cambio se lee en cuanto sale.
         dialogos.mostrar(d);
     }
 

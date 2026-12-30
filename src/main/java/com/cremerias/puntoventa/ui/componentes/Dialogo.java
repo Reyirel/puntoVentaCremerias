@@ -56,6 +56,7 @@ public class Dialogo extends VBox {
     private final Label textoError = new Label();
     private final HBox pie = new HBox(8);
     private final Button botonCerrar = new Button();
+    private final HBox encabezado = new HBox(12);
     private final List<Button> botones = new ArrayList<>();
     private Button principal;
     private Runnable alConfirmar;
@@ -96,7 +97,7 @@ public class Dialogo extends VBox {
         botonCerrar.setFocusTraversable(false);
         botonCerrar.setOnAction(e -> cancelar());
 
-        HBox encabezado = new HBox(12, textos, botonCerrar);
+        encabezado.getChildren().addAll(textos, botonCerrar);
         encabezado.setAlignment(Pos.TOP_LEFT);
         encabezado.getStyleClass().add("dialogo-encabezado");
         // Solo los tonos que avisan algo llevan ícono; los formularios no lo necesitan.
@@ -141,6 +142,14 @@ public class Dialogo extends VBox {
         getChildren().addAll(encabezado, desplazable, pie);
         addEventFilter(KeyEvent.KEY_PRESSED, this::teclas);
         setAlCancelar(null);
+    }
+
+    /** Ya quedó hecho: el encabezado lleva la palomita verde que se dibuja sola, en lugar del ícono. */
+    public Dialogo hecho() {
+        encabezado.getChildren().removeIf(n -> n.getStyleClass().contains("dialogo-icono"));
+        encabezado.getChildren().addFirst(new Palomita(38));
+        encabezado.setAlignment(Pos.CENTER_LEFT);
+        return this;
     }
 
     /** El alto que de verdad hay: con la letra más grande, la ventana mide menos de lo que dice la escena. */
