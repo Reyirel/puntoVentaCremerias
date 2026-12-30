@@ -227,6 +227,7 @@ final class LimitesVista {
         VBox panel = Ui.panelTabla(barra, tabla);
         VBox.setVgrow(panel, Priority.ALWAYS);
         ayuda.setMaxWidth(Double.MAX_VALUE);
+        ayuda.setMinHeight(Region.USE_PREF_SIZE); // con la letra grande baja de renglón, no se corta
         HBox arriba = new HBox(16, ayuda, copiar);
         arriba.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(ayuda, Priority.ALWAYS);

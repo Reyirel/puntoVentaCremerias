@@ -197,7 +197,8 @@ public class AjustesPagina extends Pagina {
     private static Etiqueta.Tono tono(AjusteService.Motivo m) {
         return switch (m) {
             case SOBRANTE -> Etiqueta.Tono.EXITO;
-            case FALTANTE, CADUCIDAD, DANO -> Etiqueta.Tono.PELIGRO;
+            // El rojo es para lo que nadie sabe dónde quedó; lo dañado o caducado ya tiene su explicación.
+            case FALTANTE -> Etiqueta.Tono.PELIGRO;
             default -> Etiqueta.Tono.NEUTRO;
         };
     }
@@ -405,7 +406,7 @@ public class AjustesPagina extends Pagina {
         transformaciones.setClave(TransformacionService.Transformacion::id);
         transformaciones.fecha("Fecha", TransformacionService.Transformacion::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
         transformaciones.dosLineas("Folio", TransformacionService.Transformacion::folio,
-                TransformacionService.Transformacion::sucursal).ancho(184);
+                TransformacionService.Transformacion::sucursal).ancho(184).minimo(176);
         transformaciones.dosLineas("Se usó", TransformacionService.Transformacion::origen,
                 t -> Cantidades.formatear(t.unidadOrigen(), t.cantidadOrigen())).flexible(180);
         transformaciones.dosLineas("Se obtuvo", TransformacionService.Transformacion::destino,

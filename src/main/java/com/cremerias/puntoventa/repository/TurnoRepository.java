@@ -105,6 +105,19 @@ public class TurnoRepository {
         }
     }
 
+    /** Cuándo fue el último corte antes de ese momento. */
+    public Optional<Instant> ultimoCierreAntesDe(Connection c, String sucursalId, Instant antes) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT MAX(cerrado_en) FROM turnos_caja"
+                + " WHERE (? IS NULL OR sucursal_id = ?) AND estado = 'CERRADO' AND cerrado_en < ?")) {
+            ps.setString(1, sucursalId);
+            ps.setString(2, sucursalId);
+            ps.setString(3, Tiempo.formatear(antes));
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getString(1) != null ? Optional.of(Tiempo.leer(rs.getString(1))) : Optional.empty();
+            }
+        }
+    }
+
     private static Turno mapear(ResultSet rs) throws SQLException {
         return new Turno(rs.getString("id"), rs.getString("usuario_id"), rs.getString("nombre_completo"),
                 Tiempo.leer(rs.getString("abierto_en")), rs.getLong("fondo_inicial_centavos"),

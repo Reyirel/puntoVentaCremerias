@@ -3,6 +3,7 @@ package com.cremerias.puntoventa.ui.caja;
 import com.cremerias.puntoventa.model.VentaResumen;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
+import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.util.Dinero;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -38,7 +39,8 @@ final class DialogoVentasTurno {
         tabla.getStyleClass().addAll("tabla-ventas", "striped");
         tabla.setPrefHeight(420);
         tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        tabla.setPlaceholder(new Label("Aún no hay ventas en este turno."));
+        tabla.setPlaceholder(new EstadoVacio("mdi2r-receipt-text-outline",
+                "Aún no hay ventas en este turno.", "Aquí sale cada venta que cobres, con su ticket."));
 
         TableColumn<VentaResumen, String> folio = columna("Folio", v -> v.folio());
         folio.setPrefWidth(200);

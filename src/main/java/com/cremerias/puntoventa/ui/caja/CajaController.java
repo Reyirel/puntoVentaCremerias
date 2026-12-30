@@ -114,12 +114,11 @@ public class CajaController {
     private static final PseudoClass COMPACTA = PseudoClass.getPseudoClass("compacta");
     private static final PseudoClass BAJA = PseudoClass.getPseudoClass("baja");
     private static final PseudoClass MUY_BAJA = PseudoClass.getPseudoClass("muy-baja");
-    /** Lo que se recupera apretando los márgenes (app.css, «.caja:baja»). */
-    private static final double LO_QUE_GANA_BAJA = 60;
-    /** Medidas normales de la columna de acciones (app.css): margen, separación, «Cobrar» y «Último agregado». */
-    private static final double MARGEN = 20;
+    /** Medidas de la columna de acciones (app.css): márgenes, separación y «Cobrar», normales y en «.caja:baja». */
     private static final double SEPARACION = 14;
-    private static final double ALTO_COBRAR = 124;
+    private static final double SEPARACION_BAJA = 8;
+    private static final double MARGENES_Y_COBRAR = 2 * 20 + 124;
+    private static final double MARGENES_Y_COBRAR_BAJA = 2 * 12 + 96;
     private static final double ALTO_ULTIMO = 84;
     /** Por debajo de este ancho la cuenta usa letra más chica para no recortar «Total a pagar». */
     private static final double ANCHO_CUENTA_COMPACTA = 760;
@@ -192,6 +191,8 @@ public class CajaController {
     private boolean mostrada;
     /** Ya se agregó algo en esta venta (la tarjeta se muestra solo si cabe). */
     private boolean hayUltimo;
+    /** Lo último que midió {@link #acomodarAlto()}; sin medir todavía, no cabe nada de más. */
+    private double altoNecesario = Double.MAX_VALUE;
 
     public CajaController(Navegador navegador) {
         this.navegador = navegador;
@@ -1145,37 +1146,54 @@ public class CajaController {
                         + (producto.unidad() == Unidad.KG ? " /kg" : ""));
         ultimoImporte.setText("+" + Dinero.formatear(importe));
         hayUltimo = true;
-        acomodarAlto();
+        mostrarUltimoSiCabe();
         Animations.fadeInRight(tarjetaUltimo, Duration.millis(260)).playFromStart();
     }
 
     private void ocultarUltimo() {
         hayUltimo = false;
-        acomodarAlto();
+        mostrarUltimoSiCabe();
     }
 
     /**
      * En una pantalla baja no cabe toda la columna de acciones. Primero cede «Último agregado» (es el renglón
      * que queda resaltado en la venta) y, si todavía falta, se aprietan los márgenes: la cuenta y «Cobrar»
      * siempre se ven completos.
+     * <p>Siempre se mide empezando sin apretar: apretados, los botones piden menos, parecía que ya cabían, se
+     * aflojaban y la pantalla parpadeaba sin parar.
      */
     private void acomodarAlto() {
         double alto = raiz.getHeight();
         if (alto <= 0) {
             return;
         }
-        double necesita = 2 * MARGEN + ALTO_COBRAR;
-        for (Node n : lateral.getChildren()) {
-            if (n != tarjetaUltimo && n != botonCobrar && n.isManaged()) {
-                necesita += n.minHeight(-1) + SEPARACION;
-            }
-        }
-        tarjetaUltimo.setVisible(hayUltimo && necesita + ALTO_ULTIMO + SEPARACION <= alto);
-        raiz.pseudoClassStateChanged(BAJA, necesita > alto);
-        boolean muyBaja = necesita - LO_QUE_GANA_BAJA > alto;
+        raiz.pseudoClassStateChanged(MUY_BAJA, false);
+        raiz.pseudoClassStateChanged(BAJA, false);
+        altoNecesario = altoNecesario(MARGENES_Y_COBRAR, SEPARACION);
+        boolean baja = altoNecesario > alto;
+        raiz.pseudoClassStateChanged(BAJA, baja);
+        boolean muyBaja = baja && altoNecesario(MARGENES_Y_COBRAR_BAJA, SEPARACION_BAJA) > alto;
         raiz.pseudoClassStateChanged(MUY_BAJA, muyBaja);
         etiquetaRenglones.setVisible(!muyBaja); // ya no caben tres renglones; los artículos se siguen viendo
         etiquetaRenglones.setManaged(!muyBaja);
+        mostrarUltimoSiCabe();
+    }
+
+    /** Lo que pide la columna de acciones, sin «Último agregado», con los estilos que tiene puestos ahora. */
+    private double altoNecesario(double margenesYCobrar, double separacion) {
+        raiz.applyCss();
+        double necesita = margenesYCobrar;
+        for (Node n : lateral.getChildren()) {
+            if (n != tarjetaUltimo && n != botonCobrar && n.isManaged()) {
+                necesita += n.minHeight(-1) + separacion;
+            }
+        }
+        return necesita;
+    }
+
+    /** Aparte de {@link #acomodarAlto()}: se llama con cada producto y no hace falta volver a medir todo. */
+    private void mostrarUltimoSiCabe() {
+        tarjetaUltimo.setVisible(hayUltimo && altoNecesario + ALTO_ULTIMO + SEPARACION <= raiz.getHeight());
     }
 
     // =====================================================================
@@ -1897,7 +1915,12 @@ public class CajaController {
             return;
         }
         if (!carrito.vacio()) {
-            avisos.advertencia("Cobra, cancela o pon en espera la venta actual antes del corte.");
+            avisos.conAccion("Hay una venta sin cobrar. Cóbrala antes del corte o déjala en espera.",
+                    "Dejar en espera y hacer el corte", () -> {
+                        if (carrito.vacio() || guardarEnEspera()) {
+                            corteCaja();
+                        }
+                    });
             return;
         }
         hacerCorte(turno);

@@ -119,8 +119,8 @@ public class CierreMesPagina extends Pagina {
         pagos.setValor(Dinero.formatear(faltaGastos + faltaNomina)).setContexto("Gastos y sueldos");
         boolean sinSueldos = lista.stream().anyMatch(Cierre::sinSueldos);
         long mal = lista.stream().filter(c -> c.queda() < 0 && !c.sucursal().esAlmacen()).count();
-        queda.setValor(Dinero.formatear(total)).setTono(total < 0 ? Etiqueta.Tono.PELIGRO : sinSueldos ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO)
-                .setContexto(mal > 0 ? "No alcanza en " + mal
+        queda.setValor(Dinero.formatear(total)).setTono(total < 0 ? Etiqueta.Tono.PELIGRO : sinSueldos || mal > 0 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO)
+                .setContexto(mal > 0 ? "En " + Texto.plural(mal, "tienda", "tiendas") + " no alcanza"
                         : sinSueldos ? "Falta contar sueldos" : "Ya con todo pagado");
         if (maestro.estaAbierto()) {
             if (tabla.seleccionado() != null) {

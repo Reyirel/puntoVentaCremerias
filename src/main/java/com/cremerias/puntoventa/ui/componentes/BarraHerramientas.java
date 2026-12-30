@@ -75,6 +75,8 @@ public class BarraHerramientas extends VBox {
 
         resultados.getStyleClass().add("texto-resultados");
         resultados.setMinWidth(Region.USE_PREF_SIZE);
+        // Vacío no aparta lugar: Excel y PDF quedan en la orilla, como en las demás pantallas.
+        resultados.managedProperty().bind(resultados.textProperty().isNotEmpty());
         derecha.getChildren().add(resultados);
 
         adicionales.getStyleClass().add("filtros-adicionales");

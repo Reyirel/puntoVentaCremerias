@@ -39,7 +39,8 @@ final class DialogoVentasEspera {
 
         ListView<VentaEspera> lista = new ListView<>(FXCollections.observableArrayList(ventas));
         lista.getStyleClass().add("lista-espera");
-        lista.setPrefHeight(Math.min(360, ventas.size() * 72 + 4));
+        lista.setFixedCellSize(62);
+        lista.setPrefHeight(Math.min(6, ventas.size()) * 62 + 2);
         lista.setCellFactory(l -> new ListCell<>() {
             @Override
             protected void updateItem(VentaEspera v, boolean vacio) {

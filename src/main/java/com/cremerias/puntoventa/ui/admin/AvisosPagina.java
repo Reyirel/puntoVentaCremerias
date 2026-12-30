@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.service.AccesoService;
 import com.cremerias.puntoventa.service.SinVentaService;
 import com.cremerias.puntoventa.service.admin.AlertaService.Aviso;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
+import com.cremerias.puntoventa.ui.componentes.Columnas;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
@@ -72,13 +73,10 @@ public class AvisosPagina extends Pagina {
     private final Cargador carga = new Cargador();
     private final Cargador cargaHoy = new Cargador();
     private PrimerosPasos primeros;
-    private final javafx.scene.layout.FlowPane tarjetas = new javafx.scene.layout.FlowPane(16, 16);
-    /** El texto de cada tarjeta, por columna: dentro de un botón solo baja de renglón si se le dice el ancho. */
-    private final java.util.Map<Node, List<Node>> textosDeTarjetas = new java.util.IdentityHashMap<>();
     private static final double ANCHO_COLUMNA = 300;
     private static final double ANCHO_COLUMNA_MAXIMO = 480;
-    /** Orillas de la tarjeta, el número y su separación. */
-    private static final double ANCHO_SIN_TEXTO = 34 + 66 + 14;
+    /** Una columna por grupo; mientras carga, si falló o si no hay nada pendiente, lo que se dice va solo. */
+    private final VBox tarjetas = new VBox();
     private final Button elegirAvisos = Ui.boton("Elegir avisos", "mdi2b-bell-cog-outline", "flat", "small");
     private VBox porHacer;
     private VBox secciones;
@@ -134,7 +132,6 @@ public class AvisosPagina extends Pagina {
         HBox encabezado = new HBox(10, tituloPorHacer, ayudaPorHacer, espacio, elegirAvisos);
         encabezado.setAlignment(Pos.CENTER_LEFT);
         tarjetas.setId("por-hacer");
-        tarjetas.widthProperty().addListener((o, antes, ahora) -> acomodarColumnas());
         tarjetas.getChildren().add(EstadoVacio.cargando("Revisando pendientes…"));
         porHacer = new VBox(10, encabezado, tarjetas);
 
@@ -179,7 +176,6 @@ public class AvisosPagina extends Pagina {
         fecha.setMinWidth(Region.USE_PREF_SIZE);
         HBox h = new HBox(16, textos, fecha);
         h.setAlignment(Pos.CENTER_LEFT);
-        h.getStyleClass().add("inicio-encabezado");
         return h;
     }
 
@@ -187,7 +183,7 @@ public class AvisosPagina extends Pagina {
     private Node accionesRapidas() {
         Label titulo = new Label("Lo de todos los días");
         titulo.getStyleClass().add("inicio-seccion");
-        javafx.scene.layout.FlowPane botones = new javafx.scene.layout.FlowPane(12, 12);
+        Columnas botones = new Columnas(250, 400, 12);
         botones.getChildren().addAll(
                 accion("Qué pedir", "Lo que se va a acabar, por proveedor", "mdi2c-clipboard-list-outline",
                         () -> DialogoQuePedir.abrir(a)),
@@ -215,12 +211,14 @@ public class AvisosPagina extends Pagina {
         Label d = new Label(detalle);
         d.getStyleClass().add("accion-rapida-detalle");
         d.setWrapText(true);
-        d.setPrefWidth(200);
         d.setMinHeight(Region.USE_PREF_SIZE);
         VBox textos = new VBox(2, t, d);
+        textos.setAlignment(Pos.CENTER_LEFT);
+        textos.setMinWidth(0);
+        HBox.setHgrow(textos, Priority.ALWAYS);
         HBox contenido = new HBox(12, ico, textos);
         contenido.setAlignment(Pos.CENTER_LEFT);
-        Button b = new Button(null, contenido);
+        Button b = new Columnas.Tarjeta(contenido);
         b.getStyleClass().setAll("button", "accion-rapida");
         b.setAccessibleText(titulo + ". " + detalle);
         b.setOnAction(e -> alPulsar.run());
@@ -437,7 +435,6 @@ public class AvisosPagina extends Pagina {
         mostrar(porHacer, true);
         // Una columna por grupo, en su orden; la primera tarjeta de todas dice «Empieza aquí».
         List<Node> columnas = new ArrayList<>();
-        textosDeTarjetas.clear();
         boolean primera = true;
         for (Grupo g : Grupo.values()) {
             List<Tarea> delGrupo = t.stream().filter(x -> x.grupo() == g).toList();
@@ -455,36 +452,15 @@ public class AvisosPagina extends Pagina {
             encabezadoGrupo.setAlignment(Pos.CENTER_LEFT);
             VBox columna = new VBox(8, encabezadoGrupo, ayuda);
             columna.getStyleClass().addAll("por-hacer-columna", "grupo-" + g.name().toLowerCase());
-            List<Node> textos = new ArrayList<>();
-            textosDeTarjetas.put(columna, textos);
             for (Tarea x : delGrupo) {
-                Label texto = new Label(x.texto());
-                textos.add(texto);
-                columna.getChildren().add(tarjeta(x, primera, texto));
+                columna.getChildren().add(tarjeta(x, primera));
                 primera = false;
             }
             columnas.add(columna);
         }
-        tarjetas.getChildren().setAll(columnas);
-        acomodarColumnas();
-    }
-
-    /** Las columnas se reparten todo el ancho: con un ancho fijo quedaba un hueco a la derecha y la tercera se iba abajo. */
-    private void acomodarColumnas() {
-        double libre = tarjetas.getWidth();
-        List<Node> columnas = tarjetas.getChildren().stream().filter(n -> n.getStyleClass().contains("por-hacer-columna")).toList();
-        if (libre <= 0 || columnas.isEmpty()) {
-            return;
-        }
-        double hueco = tarjetas.getHgap();
-        int caben = (int) Math.max(1, Math.min(columnas.size(), (libre + hueco) / (ANCHO_COLUMNA + hueco)));
-        double ancho = Math.min(ANCHO_COLUMNA_MAXIMO, Math.floor((libre - hueco * (caben - 1)) / caben));
-        for (Node n : columnas) {
-            ((Region) n).setPrefWidth(ancho);
-            for (Node texto : textosDeTarjetas.getOrDefault(n, List.of())) {
-                ((Region) texto).setPrefWidth(ancho - ANCHO_SIN_TEXTO);
-            }
-        }
+        Columnas reparto = new Columnas(ANCHO_COLUMNA, ANCHO_COLUMNA_MAXIMO, 16);
+        reparto.getChildren().setAll(columnas);
+        tarjetas.getChildren().setAll(reparto);
     }
 
     private void verInicialDistinto(List<com.cremerias.puntoventa.service.admin.InventarioInicialService.PorRevisar> lista) {
@@ -543,13 +519,13 @@ public class AvisosPagina extends Pagina {
         return n == 1 ? singular : plural;
     }
 
-    private static Node tarjeta(Tarea t, boolean primera, Label texto) {
+    private static Node tarjeta(Tarea t, boolean primera) {
         Label numero = new Label(t.numero() > 999 ? "999+" : String.valueOf(t.numero()));
         numero.getStyleClass().add("por-hacer-numero");
         numero.setMinWidth(Region.USE_PREF_SIZE);
+        Label texto = new Label(t.texto());
         texto.getStyleClass().add("por-hacer-texto");
         texto.setWrapText(true);
-        // Dentro de un botón el texto no baja de renglón solo: con ancho fijo y alto libre se lee completo.
         texto.setMinHeight(Region.USE_PREF_SIZE);
         Label ir = new Label(t.accion() + " →");
         ir.getStyleClass().add("por-hacer-accion");
@@ -564,7 +540,7 @@ public class AvisosPagina extends Pagina {
         HBox.setHgrow(textos, Priority.ALWAYS);
         HBox contenido = new HBox(14, numero, textos);
         contenido.setAlignment(Pos.CENTER_LEFT);
-        Button b = new Button(null, contenido);
+        Button b = new Columnas.Tarjeta(contenido);
         b.getStyleClass().setAll("button", "por-hacer-tarjeta");
         if (primera) {
             b.getStyleClass().add("primera");

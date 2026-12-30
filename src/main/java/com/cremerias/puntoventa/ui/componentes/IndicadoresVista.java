@@ -497,6 +497,9 @@ public class IndicadoresVista {
         graficaSucursales.getStyleClass().addAll("grafica", "barras-horizontales");
         graficaSucursales.setPrefHeight(220);
         graficaSucursales.setCategoryGap(14);
+        graficaSucursales.setBarGap(0); // cada barra frente a su nombre
+        x.setAutoRanging(false);
+        x.setLowerBound(0);
 
         tablaConsolidado = new TablaDatos<>(Diseno.Densidad.COMPACTA);
         tablaConsolidado.setClave(f -> f.sucursal().id());
@@ -655,6 +658,13 @@ public class IndicadoresVista {
                         });
                         serie.getData().add(dato);
                     }
+                    // Pocos números abajo: el monto exacto está en la tabla y al pasar el cursor.
+                    NumberAxis montos = (NumberAxis) graficaSucursales.getXAxis();
+                    double tope = GraficaVentas.escala(ordenadas.isEmpty() ? 0 : ordenadas.getLast().ventaNeta() / 100.0);
+                    // Si alguna devolvió más de lo que vendió, su barra va hacia el otro lado y la escala la calcula JavaFX.
+                    montos.setAutoRanging(!ordenadas.isEmpty() && ordenadas.getFirst().ventaNeta() < 0);
+                    montos.setUpperBound(tope);
+                    montos.setTickUnit(tope / 5);
                     graficaSucursales.getData().setAll(List.of(serie));
                     graficaSucursales.setPrefHeight(Math.max(160, 40 * ordenadas.size() + 60));
                     zonaComparacion.getChildren().setAll(graficaSucursales);

@@ -111,6 +111,8 @@ public class ComprasPagina extends Pagina {
                 nuevaCompra();
             }
         });
+        // Sin botón, «¿Cómo se usa?» se recorre a la orilla en vez de quedarse flotando a media pantalla.
+        principal.managedProperty().bind(principal.visibleProperty());
         VBox pagina = Ui.pagina("Compras",
                 "Lo que entra al almacén con su proveedor, nota y costo; y lo que se le regresa.", principal);
 
@@ -154,6 +156,8 @@ public class ComprasPagina extends Pagina {
             principal.setVisible(!pestanaPagos.isSelected() && !pestanaComparar.isSelected());
             principal.setText(pestanaProveedores.isSelected() ? "Nuevo proveedor"
                     : pestanaDevoluciones.isSelected() ? "Devolver a proveedor" : "Nueva compra");
+            principal.setGraphic(new org.kordamp.ikonli.javafx.FontIcon(pestanaProveedores.isSelected() ? "mdi2p-plus"
+                    : pestanaDevoluciones.isSelected() ? "mdi2k-keyboard-return" : "mdi2c-cart-arrow-down"));
         });
         barraCompras.agregar(periodo());
         pagina.getChildren().addAll(pestanas, zona);
@@ -449,7 +453,7 @@ public class ComprasPagina extends Pagina {
         devoluciones.setClave(CompraService.DevolucionResumen::id);
         devoluciones.fecha("Fecha", CompraService.DevolucionResumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
         devoluciones.dosLineas("Folio", CompraService.DevolucionResumen::folio,
-                d -> d.compraFolio() == null ? null : "De la compra " + d.compraFolio()).ancho(190);
+                d -> d.compraFolio() == null ? null : "De la compra " + d.compraFolio()).ancho(190).minimo(180);
         devoluciones.texto("Proveedor", CompraService.DevolucionResumen::proveedor).ancho(200);
         devoluciones.textoLargo("Motivo", CompraService.DevolucionResumen::motivo).flexible(200);
         devoluciones.etiqueta("Compensación", CompraService.DevolucionResumen::tratamiento, CompraService.Tratamiento::nombre,

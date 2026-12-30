@@ -73,6 +73,11 @@ public class EncabezadoPagina extends HBox {
             }
         }
         acciones.getChildren().addAll(nodos);
+        // Con todos sus botones escondidos no aparta lugar.
+        acciones.managedProperty().unbind();
+        acciones.managedProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> acciones.getChildren().stream().anyMatch(Node::isManaged), acciones.getChildren().stream()
+                        .map(Node::managedProperty).toArray(javafx.beans.Observable[]::new)));
         return this;
     }
 

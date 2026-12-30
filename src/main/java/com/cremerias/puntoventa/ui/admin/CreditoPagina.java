@@ -87,6 +87,7 @@ public class CreditoPagina extends Pagina {
         metricaConAdeudo = resumen.agregar("Sucursales que deben");
 
         saldos = new TablaDatos<>(Diseno.Densidad.AMPLIA);
+        saldos.tabla().setAccessibleText("Lo que debe cada sucursal");
         saldos.setClave(s -> s.sucursal().id());
         saldos.dosLineas("Sucursal", s -> s.sucursal().nombre(), s -> s.sucursal().codigo()).flexible(150);
         saldos.nodo("Saldo", s -> {
@@ -137,6 +138,7 @@ public class CreditoPagina extends Pagina {
         cabecera.setStyle("-fx-padding: 18 20 16 20;");
 
         movimientos = new TablaDatos<>(Diseno.Densidad.NORMAL);
+        movimientos.tabla().setAccessibleText("Movimientos de la sucursal");
         movimientos.setClave(l -> l.movimiento().id());
         movimientos.fecha("Fecha", l -> l.movimiento().fecha(), Formatos.FECHA,
                 l -> Formatos.HORA.format(l.movimiento().fecha().atZone(java.time.ZoneId.systemDefault()))).ancho(108).minimo(106);

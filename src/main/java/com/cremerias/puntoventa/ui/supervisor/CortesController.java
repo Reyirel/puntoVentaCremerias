@@ -23,6 +23,7 @@ import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TicketTexto;
 import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.util.Dinero;
+import com.cremerias.puntoventa.util.EnPalabras;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -68,7 +69,8 @@ public class CortesController {
     private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
 
     /** Lo que se muestra, cargado fuera del hilo de la interfaz. */
-    private record Datos(List<ResumenTurno> abiertas, List<CorteRealizado> cortesHoy, List<CorteRealizado> cortesFecha) {
+    private record Datos(List<ResumenTurno> abiertas, List<CorteRealizado> cortesHoy, List<CorteRealizado> cortesFecha,
+                         Optional<LocalDate> ultimoDia) {
     }
 
     private final AppContext ctx;
@@ -176,6 +178,7 @@ public class CortesController {
 
         tablaCortes = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tablaCortes.setClave(c -> c.turno().id());
+        tablaCortes.tabla().setAccessibleText("Cortes realizados");
         tablaCortes.dosLineas("Caja", c -> c.turno().dispositivoNombre(),
                 c -> esAdministrador ? nombresSucursal.getOrDefault(c.turno().sucursalId(), "") : null).ancho(186);
         // Quién hizo el corte va junto al horario solo si fue otra persona (casi siempre es el mismo).
@@ -199,8 +202,6 @@ public class CortesController {
         tablaCortes.texto("Hizo el corte", CorteRealizado::cerradoPor).ancho(170).oculta();
         tablaCortes.acciones(TablaDatos.Accion.<CorteRealizado>boton("mdi2r-receipt-text-outline", "Ver ticket del corte",
                 this::verTicket));
-        tablaCortes.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "No hay cortes en esta fecha.",
-                "Elige otra fecha para ver sus cortes.").compacto());
         tablaCortes.setAlActivar(this::verTicket);
         tablaCortes.tabla().prefHeightProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
                 () -> 40.0 + Math.clamp(tablaCortes.tabla().getItems().size(), 4, 7) * 48,
@@ -282,9 +283,21 @@ public class CortesController {
         if (mostrarCarga) {
             tablaCortes.cargando("Cargando cortes…");
         }
-        carga.cargar(() -> new Datos(ctx.caja().abiertosDeSucursal(sucursal), ctx.caja().cortesDelDia(sucursal, LocalDate.now()),
-                ctx.caja().cortesDelDia(sucursal, dia)), this::pintar,
+        carga.cargar(() -> {
+            List<CorteRealizado> delDia = ctx.caja().cortesDelDia(sucursal, dia);
+            return new Datos(ctx.caja().abiertosDeSucursal(sucursal), ctx.caja().cortesDelDia(sucursal, LocalDate.now()),
+                    delDia, delDia.isEmpty() ? ctx.caja().ultimoDiaConCortes(sucursal, dia) : Optional.empty());
+        }, this::pintar,
                 e -> tablaCortes.error("No se pudieron cargar los cortes.", Errores.mensaje(e), this::actualizar));
+    }
+
+    /** Un día sin cortes lleva con un clic al último que sí tuvo, sin buscarlo en el calendario. */
+    private EstadoVacio sinCortes(Optional<LocalDate> ultimoDia) {
+        EstadoVacio e = new EstadoVacio("mdi2c-calculator-variant-outline", "No hay cortes en esta fecha.",
+                ultimoDia.isPresent() ? null : "Aquí queda cada corte cuando se cierra una caja.").compacto();
+        ultimoDia.ifPresent(dia -> e.accion("Ver los del " + EnPalabras.fecha(dia), "mdi2c-calendar-arrow-left",
+                () -> fecha.setValue(dia)));
+        return e;
     }
 
     private static final int ABIERTAS_A_LA_VISTA = 5;
@@ -325,6 +338,7 @@ public class CortesController {
         long efectivoPorRecoger = d.abiertas().stream().mapToLong(ResumenTurno::efectivoEsperado).sum();
         long vendidoCortes = d.cortesHoy().stream().mapToLong(CorteRealizado::totalVendido).sum();
         long diferencias = d.cortesHoy().stream().mapToLong(CorteRealizado::diferencia).sum();
+        tablaCortes.setVacio(sinCortes(d.ultimoDia()));
         tablaCortes.setDatos(d.cortesFecha());
         contadorCortes.setText(String.valueOf(d.cortesFecha().size()));
         if (!esAdministrador) {

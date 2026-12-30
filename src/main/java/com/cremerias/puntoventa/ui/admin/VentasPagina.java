@@ -140,8 +140,6 @@ public class VentasPagina extends Pagina {
                     default -> Etiqueta.Tono.AVISO;
                 }).ancho(140);
         tabla.acciones(Accion.<VentaService.Registro>boton("mdi2r-receipt-text-outline", "Ver ticket", this::verTicket));
-        tabla.setVacio(new EstadoVacio("mdi2c-cash-register", "No hay ventas en estas fechas.",
-                "Elige otro periodo en el botón de fechas (Ayer, Últimos 7 días, Este mes…)."));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos ventas con estos filtros.", barra::limpiar));
         VBox zona = Ui.panelTabla(barra, tabla);
 
@@ -196,9 +194,24 @@ public class VentasPagina extends Pagina {
             camiones.setVisible(sucursalId == null && datos.camiones().tickets() > 0);
             camiones.setText("Aparte, los camiones vendieron " + Dinero.formatear(datos.camiones().ventas()) + " en "
                     + Texto.plural(datos.camiones().tickets(), "venta", "ventas") + ". Se ven en «Rutas y camiones».");
+            tabla.setVacio(vacio(d));
             tabla.setDatos(datos.ventas());
             filtrar();
         }, e -> tabla.error("No se pudieron cargar las ventas.", AdminContexto.mensaje(e), this::cargar));
+    }
+
+    /** Sin ventas en un periodo corto se ofrece ver más días con un clic. */
+    private EstadoVacio vacio(LocalDate primerDia) {
+        LocalDate semana = LocalDate.now().minusDays(6);
+        LocalDate mes = LocalDate.now().minusDays(29);
+        LocalDate propuesto = primerDia.isAfter(semana) ? semana : primerDia.isAfter(mes) ? mes : null;
+        EstadoVacio e = new EstadoVacio("mdi2c-cash-register", "No hay ventas en estas fechas.",
+                propuesto == null ? "Elige otro periodo en el botón de fechas." : null);
+        return propuesto == null ? e : e.accion(propuesto == semana ? "Ver los últimos 7 días" : "Ver los últimos 30 días",
+                "mdi2c-calendar-range", () -> {
+                    hasta.setValue(LocalDate.now());
+                    desde.setValue(propuesto);
+                });
     }
 
     private void filtrar() {

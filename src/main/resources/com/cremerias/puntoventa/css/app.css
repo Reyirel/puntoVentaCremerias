@@ -927,57 +927,72 @@
     -fx-spacing: 0;
 }
 
-/* Encabezado de grupo: se pliega con un clic (la flecha dice si está abierto). */
-.nav-grupo {
-    -fx-background-color: transparent;
-    -fx-background-radius: 6;
-    -fx-border-width: 0;
-    -fx-padding: 8 8 3 12;
-    -fx-cursor: hand;
-}
-
-.nav-grupo:hover {
-    -fx-background-color: -nav-hover;
-}
-
-.nav-grupo:focused {
-    -fx-background-color: -nav-hover;
-}
-
-.nav-grupo-texto {
+/* Título corto: solo separa y nombra; no se toca. */
+.nav-titulo {
     -fx-text-fill: -nav-titulo;
-    -fx-font-family: "Inter SemiBold";
-    -fx-font-size: 12.5px;
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12px;
+    -fx-padding: 11 8 4 12;
 }
 
-.nav-grupo:hover .nav-grupo-texto {
-    -fx-text-fill: -nav-texto;
-}
-
-.nav-grupo-flecha {
-    -fx-icon-color: -nav-titulo;
-    -fx-icon-size: 15;
-}
-
-.nav-lateral.compacta .nav-grupo {
+.nav-lateral.compacta .nav-titulo {
     -fx-padding: 0;
+    -fx-min-height: 15;
+    -fx-pref-height: 15;
+    -fx-max-height: 15;
+    -fx-background-color: -nav-borde;
+    -fx-background-insets: 7 8 7 8;
+}
+
+/* «Más opciones»: una opción como las demás, apartada con una raya. */
+.nav-opcion.nav-grupo {
     -fx-border-color: -nav-borde;
     -fx-border-width: 1 0 0 0;
-    -fx-border-insets: 11 6 11 6;
-    -fx-min-height: 23;
-    -fx-max-height: 23;
+    -fx-border-insets: -6 0 0 0;
+    -fx-background-insets: 0;
+}
+
+.nav-flecha.ikonli-font-icon {
+    -fx-icon-color: -nav-titulo;
+    -fx-icon-size: 16px;
+}
+
+/* La marca de la pantalla abierta: va detrás de su opción y se desliza de una a otra. */
+.nav-marca-elegida {
+    /* La barrita solo pinta sus 3 px: completa detrás del fondo se asomaba por la otra orilla con la letra grande. */
+    -fx-background-color: linear-gradient(from 0px 0px to 3px 0px, -acento 0%, -acento 99%, transparent 100%), -nav-activo;
+    -fx-background-insets: 7 0 7 0, 0 0 0 3;
+    -fx-background-radius: 2, 0 7 7 0;
+}
+
+.nav-fila {
+    -fx-alignment: center-left;
+    -fx-spacing: 10;
+    -fx-padding: 0 9 0 11;
+}
+
+/* Todos los dibujos ocupan lo mismo: así los nombres quedan alineados. */
+.nav-icono {
+    -fx-min-width: 20;
+    -fx-pref-width: 20;
+    -fx-max-width: 20;
 }
 
 .nav-opcion {
     -fx-background-color: transparent;
-    -fx-background-radius: 6;
+    -fx-background-radius: 7;
     -fx-background-insets: 0;
     -fx-border-width: 0;
-    -fx-padding: 0 8 0 0;
+    -fx-padding: 0;
     -fx-min-height: 31px;
     -fx-pref-height: 31px;
     -fx-alignment: center-left;
     -fx-cursor: hand;
+}
+
+.nav-lateral:holgado .nav-opcion {
+    -fx-min-height: 35px;
+    -fx-pref-height: 35px;
 }
 
 .nav-opcion.con-detalle {
@@ -1006,26 +1021,12 @@
     -fx-icon-size: 18px;
 }
 
-.nav-opcion .nav-indicador {
-    -fx-background-color: transparent;
-    -fx-background-radius: 0 2 2 0;
-    -fx-min-width: 3;
-    -fx-max-width: 3;
-    -fx-min-height: 18;
-    -fx-max-height: 18;
-}
-
 .nav-opcion:hover {
     -fx-background-color: -nav-hover;
 }
 
 .nav-opcion:selected {
-    -fx-background-color: -nav-activo;
-    -fx-background-radius: 10;
-}
-
-.nav-opcion:selected .nav-indicador {
-    -fx-background-color: -acento;
+    -fx-background-color: transparent;
 }
 
 .nav-opcion:selected .nav-texto {
@@ -1044,6 +1045,7 @@
 
 .nav-opcion:selected:focus-visible {
     -fx-background-color: -nav-foco, -nav-activo;
+    -fx-background-insets: 0, 2;
 }
 
 .nav-contador {
@@ -1060,11 +1062,6 @@
     -fx-fill: -acento;
     -fx-stroke: -nav;
     -fx-stroke-width: 1.5;
-}
-
-.nav-contador.neutro {
-    -fx-background-color: -nav-neutro-fondo;
-    -fx-text-fill: -nav-neutro-texto;
 }
 
 .nav-lateral.compacta .nav-contador {
@@ -1885,9 +1882,10 @@
     -fx-text-fill: -texto;
 }
 
+/* La raya se pinta sola abajo (40 de alto menos 2): puesta detrás de todo se asomaba por las orillas con la letra grande. */
 .pestana:selected {
-    -fx-background-color: -acento, -fondo;
-    -fx-background-insets: 0, 0 0 2 0;
+    -fx-background-color: -fondo, -acento;
+    -fx-background-insets: 0 0 2 0, 38 0 0 0;
     -fx-text-fill: -texto;
     -fx-font-family: "Inter SemiBold";
 }
@@ -1898,8 +1896,8 @@
 }
 
 .pestana:selected:focus-visible {
-    -fx-background-color: -acento, -foco-anillo, -fondo;
-    -fx-background-insets: 0, 0 0 2 0, 4 2 6 2;
+    -fx-background-color: -foco-anillo, -fondo, -acento;
+    -fx-background-insets: 0 0 2 0, 4 2 6 2, 38 0 0 0;
 }
 
 .pestana .contador-pestana {
@@ -2095,6 +2093,11 @@
     -fx-padding: 10 12 10 12;
     -fx-spacing: 10;
     -fx-alignment: top-left;
+}
+
+/* Con un botón al lado: todo a la misma altura. */
+.nota-consecuencia.en-un-renglon {
+    -fx-alignment: center-left;
 }
 
 .nota-consecuencia .ikonli-font-icon {
@@ -2482,7 +2485,7 @@
 
 .grafica .axis {
     -fx-tick-label-fill: -texto-secundario;
-    -fx-tick-label-font-size: 12.5px;
+    -fx-tick-label-font: 12.5px "Inter";
     -fx-tick-length: 0;
     -fx-minor-tick-visible: false;
 }
@@ -3812,6 +3815,25 @@ HBox:con-pendientes .accion-texto {
     -fx-text-fill: -texto;
 }
 
+/* El resumen del día, como llega a WhatsApp. */
+.resumen-dia {
+    -fx-background-color: -superficie-sutil;
+    -fx-background-radius: 8;
+    -fx-padding: 14 16 14 16;
+    -fx-line-spacing: 3;
+}
+
+.resumen-dia-texto {
+    -fx-font-size: 13.5px;
+    -fx-fill: -texto;
+}
+
+.resumen-dia-fuerte {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13.5px;
+    -fx-fill: -texto;
+}
+
 .lista-espera .list-cell {
     -fx-padding: 10 12 10 12;
 }
@@ -4339,10 +4361,6 @@ HBox:con-pendientes .accion-texto {
 
 /* ---------- Inicio del administrador ---------- */
 /* Un renglón tranquilo: el naranja fuerte se queda para lo que toca hacer. */
-.inicio-encabezado {
-    -fx-padding: 0 4 0 4;
-}
-
 .inicio-saludo {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 24px;
@@ -4397,7 +4415,7 @@ HBox:con-pendientes .accion-texto {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 26px;
     -fx-text-fill: -texto;
-    -fx-min-width: 66;
+    -fx-min-width: 36;
 }
 
 .por-hacer-texto {
@@ -4423,7 +4441,6 @@ HBox:con-pendientes .accion-texto {
 /* «Lo de todos los días»: botones grandes que dicen lo que hacen. */
 .accion-rapida {
     -fx-min-height: 76px;
-    -fx-pref-height: 76px;
     -fx-background-color: -superficie;
     -fx-background-radius: 10;
     -fx-border-color: -borde;
@@ -4758,7 +4775,6 @@ HBox:con-pendientes .accion-texto {
 .nav-lateral.compacta.pocas .nav-opcion { -fx-min-height: 44; -fx-pref-height: 44; }
 /* Que se vea dónde está el teclado */
 .boton-cobrar:focus-visible { -fx-background-color: -texto, -superficie, -exito-solido; -fx-background-insets: -5, -3, 0; -fx-background-radius: 17, 15, 12; }
-.nav-grupo:focus-visible { -fx-background-color: -nav-foco, -nav-hover; -fx-background-insets: 0, 2; }
 .menu-item:focused { -fx-background-color: -acento-suave; }
 .menu-item:focused > .label { -fx-text-fill: -acento-texto; }
 /* Orilla de lo que se llena o se toca: 3 a 1 */

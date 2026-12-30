@@ -127,6 +127,13 @@ class CortesSucursalTest {
         assertEquals("Supervisor de Tienda", hoy.getFirst().cerradoPor());
         assertTrue(caja1.cortesDelDia(matriz, LocalDate.now().minusDays(1)).isEmpty());
         assertTrue(caja1.cortesDelDia(norte, LocalDate.now()).isEmpty());
+
+        // Desde un día vacío se llega al último que sí tuvo cortes; el mismo día y otra sucursal no cuentan.
+        LocalDate manana = LocalDate.now().plusDays(1);
+        assertEquals(LocalDate.now(), caja1.ultimoDiaConCortes(matriz, manana).orElseThrow());
+        assertEquals(LocalDate.now(), caja1.ultimoDiaConCortes(null, manana).orElseThrow());
+        assertTrue(caja1.ultimoDiaConCortes(matriz, LocalDate.now()).isEmpty());
+        assertTrue(caja1.ultimoDiaConCortes(norte, manana).isEmpty());
     }
 
     @Test

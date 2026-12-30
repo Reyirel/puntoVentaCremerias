@@ -13,7 +13,6 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -51,11 +50,8 @@ final class DialogoQuePedir {
         HBox arriba = new HBox(10, para, dias);
         arriba.setAlignment(Pos.CENTER_LEFT);
         VBox lista = new VBox(18);
-        lista.setStyle("-fx-padding: 0 14 0 0;");
-        ScrollPane rollo = new ScrollPane(lista);
-        rollo.setFitToWidth(true);
-        d.ajustarAlto(rollo, 130, 240, 480);
-        d.setContenido(arriba, rollo);
+        // Sin alto fijo: la ventana mide lo que haya por pedir y, si es mucho, se desplaza completa.
+        d.setContenido(arriba, lista);
         Cargador carga = new Cargador();
         Runnable cargar = () -> {
             lista.getChildren().setAll(EstadoVacio.cargando("Revisando qué se va a acabar…"));
@@ -88,17 +84,19 @@ final class DialogoQuePedir {
         if (!sin.isEmpty()) {
             grupos.put("", sin);
         }
-        grupos.values().forEach(g -> lista.getChildren().add(grupo(a, g)));
+        grupos.values().forEach(g -> lista.getChildren().add(grupo(a, g, grupos.size() == 1)));
     }
 
-    private static VBox grupo(AdminContexto a, List<Sugerencia> sugerencias) {
+    private static VBox grupo(AdminContexto a, List<Sugerencia> sugerencias, boolean unico) {
         String proveedor = sugerencias.getFirst().proveedor();
         Label titulo = new Label(proveedor == null ? "Todavía sin proveedor" : proveedor);
         titulo.getStyleClass().add("panel-titulo");
         Region espacio = Ui.espacio();
         HBox.setHgrow(espacio, Priority.ALWAYS);
         List<Renglon> renglones = new ArrayList<>();
-        Button copiar = Ui.principal("Copiar pedido", "mdi2c-content-copy");
+        // Un solo botón fuerte por ventana: con varios proveedores, ninguno grita más que otro.
+        Button copiar = unico ? Ui.principal("Copiar pedido", "mdi2c-content-copy")
+                : Ui.secundario("Copiar pedido", "mdi2c-content-copy");
         copiar.setAccessibleText("Copiar el pedido para " + titulo.getText());
         copiar.setOnAction(e -> {
             String mensaje = mensaje(renglones);

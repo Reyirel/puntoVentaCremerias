@@ -133,7 +133,7 @@ public class AdminController implements ConMenuLateral {
                 "turnos, cajas abiertas, efectivo, sobrantes, faltantes, diferencias");
         // Lo que no es de todos los días: plegado, para que a la vista queden solo nueve opciones. Nada se quita:
         // se abre con un clic, y «Ir a…» y los botones de Inicio llegan directo.
-        menu.grupo("Más opciones", true);
+        menu.grupoGuardado("Más opciones", "mdi2d-dots-horizontal");
         opcion("precios", "Ganancias y promociones", "mdi2p-percent-outline", PreciosPagina::new,
                 "ganancia, utilidad, canales, mayoreo, descuentos, promociones, ofertas");
         opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
@@ -170,7 +170,7 @@ public class AdminController implements ConMenuLateral {
                 "internet, conexión, computadoras, sin actualizar, versión");
         opcion("historial", "Historial", "mdi2h-history", HistorialPagina::new,
                 "movimientos, quién lo hizo, bitácora");
-        // Cada grupo queda como la persona lo dejó en esta caja.
+        // «Más opciones» queda como la persona lo dejó en esta caja.
         var prefs = navegador.contexto().preferencias();
         for (String g : menu.grupos()) {
             prefs.grupoPlegado(g).ifPresent(plegado -> menu.plegar(g, plegado, false));

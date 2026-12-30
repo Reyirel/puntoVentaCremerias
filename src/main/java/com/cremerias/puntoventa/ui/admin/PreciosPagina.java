@@ -892,7 +892,7 @@ public class PreciosPagina extends Pagina {
         enTienda.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         enTienda.setOnAction(e -> a.irA().accept("productos-sucursal#precios"));
         nota.getChildren().add(enTienda);
-        nota.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        nota.getStyleClass().add("en-un-renglon");
         return new VBox(Diseno.ESPACIO_M, nota, panel);
     }
 

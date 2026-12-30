@@ -196,6 +196,13 @@ public class CajaService {
         return database.con(c -> turnos.cerradosDeSucursal(c, sucursalId, desde, hasta));
     }
 
+    /** El último día con cortes antes de {@code dia}: para llegar a él sin buscarlo en el calendario. */
+    public Optional<LocalDate> ultimoDiaConCortes(String sucursalId, LocalDate dia) {
+        ZoneId zona = ZoneId.systemDefault();
+        return database.con(c -> turnos.ultimoCierreAntesDe(c, sucursalId, dia.atStartOfDay(zona).toInstant()))
+                .map(i -> i.atZone(zona).toLocalDate());
+    }
+
     public String dispositivoId() {
         return dispositivoId;
     }

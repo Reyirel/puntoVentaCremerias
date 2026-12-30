@@ -68,6 +68,7 @@ public class PaquetesPagina extends Pagina {
         barra.buscador("Buscar paquete o lo que lleva");
         barra.setAlCambiar(this::filtrar);
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
+        tabla.tabla().setAccessibleText("Paquetes");
         tabla.setClave(Paquete::productoId);
         tabla.dosLineas("Paquete", Paquete::nombre, PaquetesPagina::lleva).flexible(280);
         tabla.cantidad("Hay armados", Paquete::hay, p -> Unidad.PZA).ancho(124).ayuda("En el almacén.");
