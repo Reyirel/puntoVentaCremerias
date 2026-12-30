@@ -30,7 +30,14 @@ public final class Cargador {
         return hilo;
     });
 
+    private static final java.util.concurrent.atomic.AtomicInteger PENDIENTES = new java.util.concurrent.atomic.AtomicInteger();
+
     private int generacion;
+
+    /** Si hay algo leyéndose que todavía no se pone en la pantalla. */
+    public static boolean trabajando() {
+        return PENDIENTES.get() > 0;
+    }
 
     /** Carga en segundo plano; solo entrega el resultado de la petición más reciente. */
     public <T> void cargar(Callable<T> trabajo, Consumer<T> alTerminar, Consumer<Throwable> alFallar) {
@@ -67,14 +74,19 @@ public final class Cargador {
                 return trabajo.call();
             }
         };
-        tarea.setOnSucceeded(e -> alTerminar.accept(tarea.getValue()));
+        tarea.setOnSucceeded(e -> {
+            PENDIENTES.decrementAndGet();
+            alTerminar.accept(tarea.getValue());
+        });
         tarea.setOnFailed(e -> {
+            PENDIENTES.decrementAndGet();
             Throwable error = tarea.getException();
             if (!(error instanceof IllegalArgumentException || error instanceof IllegalStateException)) {
                 log.warn("Falló una operación en segundo plano", error);
             }
             alFallar.accept(error);
         });
+        PENDIENTES.incrementAndGet();
         HILOS.submit(tarea);
     }
 }

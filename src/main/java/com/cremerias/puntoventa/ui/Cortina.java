@@ -1,15 +1,16 @@
 package com.cremerias.puntoventa.ui;
 
+import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
+import javafx.animation.Animation;
 import javafx.animation.AnimationTimer;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
-import javafx.animation.KeyFrame;
-import javafx.animation.KeyValue;
-import javafx.animation.Timeline;
+import javafx.animation.ParallelTransition;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
+import javafx.scene.CacheHint;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
@@ -25,17 +26,28 @@ import java.util.function.Consumer;
  * El paso de la contraseña a la caja: el naranja de la marca se extiende sobre toda la ventana, detrás se prepara la
  * pantalla y luego se aclara. Tapa el momento en que la pantalla se arma, que antes se veía como un congelón. Mientras
  * se aclara se mide si se ve fluida: con eso la caja decide sola si esta computadora aguanta las animaciones.
+ *
+ * <p>Para que no se corte, mientras se mueve no se vuelve a dibujar nada: lo naranja, la marca y las dos pantallas son
+ * imágenes que solo se recorren o se aclaran, y no empieza a aclararse hasta que la pantalla nueva ya está quieta.
  */
 final class Cortina {
 
-    private static final Duration CERRAR = Duration.millis(260);
-    private static final Duration ABRIR = Duration.millis(380);
+    private static final Duration CERRAR = Duration.millis(340);
+    private static final Duration ABRIR = Duration.millis(440);
+    /** Arranca y frena despacio: sin el tirón del principio ni el alto seco del final. */
+    private static final Interpolator SUAVE = Interpolator.SPLINE(.45, .05, .25, 1);
     /** Más de esto entre un cuadro y otro (menos de 22 por segundo) ya se ve a brincos. */
     private static final double TRABADO_MS = 45;
+    /** Un cuadro así de rápido dice que la pantalla ya no está ocupada; tantos seguidos, que ya acabó de armarse. */
+    private static final double QUIETO_MS = 36;
+    private static final int QUIETOS = 5;
+    /** Lo más que se espera a que la pantalla nueva esté quieta: nadie se queda viendo lo naranja. */
+    private static final double ESPERA_MS = 700;
 
     private final StackPane raiz;
     private final Pane capa = new Pane();
-    private final StackPane marca = new StackPane();
+    private final StackPane fondo = new StackPane();
+    private final VBox marca;
 
     private Cortina(StackPane raiz) {
         this.raiz = raiz;
@@ -46,12 +58,14 @@ final class Cortina {
         nombre.getStyleClass().add("marca-titulo");
         Label lema = new Label("Punto de venta");
         lema.getStyleClass().add("marca-subtitulo");
-        VBox textos = new VBox(logo, nombre, lema);
-        textos.setAlignment(Pos.CENTER);
-        marca.getStyleClass().add("login-marca");
-        marca.getChildren().add(textos);
-        marca.setManaged(false);
-        capa.getChildren().add(marca);
+        marca = new VBox(logo, nombre, lema);
+        marca.setAlignment(Pos.CENTER);
+        fondo.getStyleClass().add("login-marca");
+        capa.getChildren().addAll(fondo, marca);
+        for (Node n : capa.getChildren()) {
+            n.setManaged(false);
+            comoImagen(n, true);
+        }
     }
 
     /**
@@ -64,27 +78,78 @@ final class Cortina {
             preparar.run();
             return;
         }
-        Cortina c = new Cortina(raiz);
-        raiz.getChildren().add(c.capa);
-        double ancho = raiz.getWidth();
-        double alto = raiz.getHeight();
-        double inicio = 0;
+        new Cortina(raiz).cerrar(desde, preparar, medida);
+    }
+
+    private void cerrar(Node desde, Runnable preparar, Consumer<Boolean> medida) {
+        Node entrada = raiz.getChildren().isEmpty() ? null : raiz.getChildren().getFirst();
+        comoImagen(entrada, true);
+        raiz.getChildren().add(capa);
+        acomodar();
+        ParallelTransition cerrar = new ParallelTransition();
         if (desde != null && desde.isVisible()) {
             Bounds b = raiz.sceneToLocal(desde.localToScene(desde.getLayoutBounds()));
-            inicio = b.getWidth();
+            cerrar.getChildren().add(recorrer(fondo, b.getWidth() - raiz.getWidth()));
+            // El logo sale justo de donde está en la entrada y llega al centro de la ventana.
+            cerrar.getChildren().add(recorrer(marca, (b.getWidth() - raiz.getWidth()) / 2));
+            if (desde.lookup(".marca-saludo") instanceof Label saludo && !saludo.getText().isEmpty()) {
+                cerrar.getChildren().add(despedir(saludo));
+            }
         } else {
-            c.capa.setOpacity(0);
+            capa.setOpacity(0);
+            cerrar.getChildren().add(aclarar(capa, CERRAR, 1));
         }
-        javafx.beans.property.DoubleProperty w = new javafx.beans.property.SimpleDoubleProperty(inicio == 0 ? ancho : inicio);
-        // La marca se queda al centro de lo naranja: al crecer, el logo se recorre solo hasta el centro.
-        w.addListener((o, x, y) -> c.marca.resizeRelocate(0, 0, y.doubleValue(), alto));
-        c.marca.resizeRelocate(0, 0, w.get(), alto);
-        Timeline cerrar = new Timeline(new KeyFrame(CERRAR,
-                new KeyValue(w, ancho, Interpolator.EASE_BOTH),
-                new KeyValue(c.capa.opacityProperty(), 1, Interpolator.EASE_OUT)));
         // Fuera de la animación: al preparar pueden salir avisos que esperan respuesta.
-        cerrar.setOnFinished(e -> Platform.runLater(() -> c.abrir(preparar, medida)));
-        cerrar.play();
+        cerrar.setOnFinished(e -> Platform.runLater(() -> {
+            comoImagen(entrada, false);
+            abrir(preparar, medida);
+        }));
+        // El primer cuadro hace las imágenes y tarda más: se empieza a mover después de ese.
+        cuandoEsteQuieto(2, 120, cerrar::play);
+    }
+
+    /** El «Buenas tardes» de abajo se va de a poco: al taparlo de golpe se notaba el cambio. */
+    private Animation despedir(Label saludo) {
+        Label copia = new Label(saludo.getText());
+        copia.getStyleClass().setAll(saludo.getStyleClass());
+        Bounds b = raiz.sceneToLocal(saludo.localToScene(saludo.getLayoutBounds()));
+        copia.setManaged(false);
+        copia.resizeRelocate(b.getMinX(), b.getMinY(), b.getWidth(), b.getHeight());
+        capa.getChildren().add(copia);
+        return aclarar(copia, CERRAR.multiply(.5), 0);
+    }
+
+    private void acomodar() {
+        double ancho = raiz.getWidth();
+        double alto = raiz.getHeight();
+        fondo.resizeRelocate(0, 0, ancho, alto);
+        marca.applyCss();
+        double w = Math.ceil(marca.prefWidth(-1));
+        double h = Math.ceil(marca.prefHeight(-1));
+        marca.resizeRelocate(Math.round((ancho - w) / 2), Math.round((alto - h) / 2), w, h);
+    }
+
+    private static Animation recorrer(Node n, double desdeX) {
+        TranslateTransition t = new TranslateTransition(CERRAR, n);
+        n.setTranslateX(desdeX);
+        t.setFromX(desdeX);
+        t.setToX(0);
+        t.setInterpolator(SUAVE);
+        return t;
+    }
+
+    private static Animation aclarar(Node n, Duration cuanto, double hasta) {
+        FadeTransition f = new FadeTransition(cuanto, n);
+        f.setToValue(hasta);
+        f.setInterpolator(Interpolator.EASE_BOTH);
+        return f;
+    }
+
+    private static void comoImagen(Node n, boolean si) {
+        if (n != null) {
+            n.setCache(si);
+            n.setCacheHint(si ? CacheHint.SPEED : CacheHint.DEFAULT);
+        }
     }
 
     private void abrir(Runnable preparar, Consumer<Boolean> medida) {
@@ -98,40 +163,57 @@ final class Cortina {
         raiz.getChildren().remove(capa);
         raiz.getChildren().add(capa);
         capa.setMouseTransparent(true);
-        marca.resizeRelocate(0, 0, raiz.getWidth(), raiz.getHeight());
+        // La ventana pudo crecer al entrar (la caja se abre a toda la pantalla).
+        raiz.layoutBoundsProperty().addListener(alCrecer);
+        acomodar();
         Node pantalla = raiz.getChildren().getFirst();
+        comoImagen(pantalla, true);
+        cuandoEsteQuieto(QUIETOS, ESPERA_MS, () -> descubrir(pantalla, medida));
+    }
+
+    private final javafx.beans.value.ChangeListener<Bounds> alCrecer = (o, antes, ahora) -> acomodar();
+
+    private void descubrir(Node pantalla, Consumer<Boolean> medida) {
+        // El logo se va primero: encima de los letreros de la pantalla nueva se veía encimado.
+        Animation irse = new ParallelTransition(aclarar(capa, ABRIR, 0), aclarar(marca, ABRIR.multiply(.45), 0));
+        Fluidez fluidez = new Fluidez();
+        irse.setOnFinished(e -> {
+            fluidez.stop();
+            raiz.layoutBoundsProperty().removeListener(alCrecer);
+            raiz.getChildren().remove(capa);
+            comoImagen(pantalla, false);
+            medida.accept(!trabado(fluidez.cuadros, fluidez.total()));
+        });
+        fluidez.start();
+        irse.play();
+    }
+
+    /** Espera a que pasen varios cuadros rápidos seguidos y sin nada cargando, con un tope. */
+    private static void cuandoEsteQuieto(int seguidos, double tope, Runnable seguir) {
         new AnimationTimer() {
-            private int cuadros;
+            private long primero;
+            private long antes;
+            private int quietos;
 
             @Override
-            public void handle(long ahora) {
-                // Los primeros cuadros son los de armar la pantalla: se aclara cuando ya está dibujada.
-                if (++cuadros == 3) {
+            public void handle(long marcaDeTiempo) {
+                long ahora = System.nanoTime();
+                if (primero == 0) {
+                    primero = ahora;
+                } else {
+                    quietos = quieto((ahora - antes) / 1e6, Cargador.trabajando()) ? quietos + 1 : 0;
+                }
+                antes = ahora;
+                if (quietos >= seguidos || (ahora - primero) / 1e6 > tope) {
                     stop();
-                    aclarar(pantalla, medida);
+                    seguir.run();
                 }
             }
         }.start();
     }
 
-    private void aclarar(Node pantalla, Consumer<Boolean> medida) {
-        TranslateTransition subir = new TranslateTransition(ABRIR, pantalla);
-        subir.setFromY(14);
-        subir.setToY(0);
-        subir.setInterpolator(Interpolator.SPLINE(.2, .7, .2, 1));
-        FadeTransition irse = new FadeTransition(ABRIR, capa);
-        irse.setToValue(0);
-        irse.setInterpolator(Interpolator.EASE_BOTH);
-        Fluidez fluidez = new Fluidez();
-        irse.setOnFinished(e -> {
-            fluidez.stop();
-            raiz.getChildren().remove(capa);
-            pantalla.setTranslateY(0);
-            medida.accept(!trabado(fluidez.cuadros, fluidez.total()));
-        });
-        fluidez.start();
-        subir.play();
-        irse.play();
+    static boolean quieto(double ms, boolean cargando) {
+        return ms <= QUIETO_MS && !cargando;
     }
 
     /** @param ms lo que tardaron todos esos cuadros */

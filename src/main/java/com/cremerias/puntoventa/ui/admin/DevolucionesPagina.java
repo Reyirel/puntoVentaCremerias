@@ -155,10 +155,11 @@ public class DevolucionesPagina extends Pagina {
             clientes.dosLineas("Folio", DevolucionService.Resumen::folio, d -> "Ticket " + d.ventaFolio()).ancho(210).minimo(210);
         }
         clientes.etiqueta("Tipo", DevolucionService.Resumen::tipo, t -> t == DevolucionService.Tipo.CAMBIO ? "Cambio"
-                : "Devolución", t -> t == DevolucionService.Tipo.CAMBIO ? Etiqueta.Tono.INFO : Etiqueta.Tono.AVISO).ancho(114);
-        clientes.dosLineas("Reembolso", d -> Dinero.formatear(d.reembolsoCentavos()), d -> d.metodo().nombre()).ancho(136);
+                : "Devolución", t -> t == DevolucionService.Tipo.CAMBIO ? Etiqueta.Tono.INFO : Etiqueta.Tono.AVISO).ancho(128).minimo(124);
+        clientes.dosLineas("Reembolso", d -> Dinero.formatear(d.reembolsoCentavos()), d -> d.metodo() == DevolucionService.Metodo.EFECTIVO ? "Efectivo"
+                : d.metodo().nombre()).ancho(110).minimo(104);
         if (fija == null) {
-            clientes.dinero("No vendible", DevolucionService.Resumen::costoNoVendibleCentavos).ancho(108)
+            clientes.dinero("No vendible", DevolucionService.Resumen::costoNoVendibleCentavos).ancho(112).minimo(110)
                     .ayuda("Costo de lo que regresó dañado o caducado (no vuelve a venderse).");
         }
         clientes.dosLineas("Motivo", DevolucionService.Resumen::motivo, d -> "Atendió " + d.usuario()

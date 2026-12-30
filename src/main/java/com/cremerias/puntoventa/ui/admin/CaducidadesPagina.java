@@ -69,8 +69,8 @@ public class CaducidadesPagina extends Pagina {
         tabla.dosLineas("Producto", Entrada::producto, Entrada::lugar).flexible(220);
         tabla.cantidad("Quedan", Entrada::cantidad, Entrada::unidad).ancho(116);
         tabla.dinero("Costó", Entrada::costoCentavos).ancho(120).ayuda("Lo que se perdería si no se vende.");
-        tabla.formato("Entró", Entrada::ingreso, (e, v) -> Formatos.fechaCorta(v)).ancho(120);
-        tabla.formato("Caduca", Entrada::caduca, (e, v) -> v == null ? "—" : Formatos.FECHA_CORTA.format(v)).ancho(120);
+        tabla.formato("Entró", Entrada::ingreso, (e, v) -> Formatos.fechaCorta(v)).ancho(120).minimo(100);
+        tabla.formato("Caduca", Entrada::caduca, (e, v) -> v == null ? "—" : Formatos.FECHA_CORTA.format(v)).ancho(120).minimo(100);
         tabla.etiqueta("Le quedan", e -> e.caduca() == null ? Long.MAX_VALUE : e.dias(LocalDate.now()), CaducidadesPagina::dias,
                 v -> v == Long.MAX_VALUE ? Etiqueta.Tono.NEUTRO : v <= 0 ? Etiqueta.Tono.PELIGRO
                         : v <= 7 ? Etiqueta.Tono.AVISO : Etiqueta.Tono.EXITO).ancho(130);

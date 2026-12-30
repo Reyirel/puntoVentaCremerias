@@ -93,6 +93,7 @@ public class CortesController {
     private Label contadorAbiertas;
     private VBox listaAbiertas;
     private Node sinAbiertas;
+    private HBox tituloAbiertas;
     private Label contadorCortes;
     private DatePicker fecha;
     private TablaDatos<CorteRealizado> tablaCortes;
@@ -149,11 +150,13 @@ public class CortesController {
         contadorAbiertas.getStyleClass().add("seccion-contador");
         listaAbiertas = new VBox();
         listaAbiertas.getStyleClass().addAll("panel", "cajas-abiertas");
-        sinAbiertas = new EstadoVacio("mdi2c-check-circle-outline", "No hay cajas abiertas.",
-                "Todas las cajas tienen su corte hecho.").tono("exito").compacto();
-        VBox panelSinAbiertas = new VBox(sinAbiertas);
-        panelSinAbiertas.getStyleClass().add("panel");
-        panelSinAbiertas.setAlignment(Pos.CENTER);
+        // Un renglón: el recuadro grande dejaba los cortes, que es lo que se viene a ver, fuera de la pantalla.
+        org.kordamp.ikonli.javafx.FontIcon bien = new org.kordamp.ikonli.javafx.FontIcon("mdi2c-check-circle-outline");
+        Label nadaAbierto = new Label("No hay cajas abiertas: todas tienen su corte hecho.");
+        nadaAbierto.setWrapText(true);
+        HBox panelSinAbiertas = new HBox(10, bien, nadaAbierto);
+        panelSinAbiertas.getStyleClass().addAll("panel", "renglon-vacio");
+        panelSinAbiertas.setAlignment(Pos.CENTER_LEFT);
         panelSinAbiertas.managedProperty().bind(panelSinAbiertas.visibleProperty());
         listaAbiertas.managedProperty().bind(listaAbiertas.visibleProperty());
         sinAbiertas = panelSinAbiertas;
@@ -199,14 +202,17 @@ public class CortesController {
         tablaCortes.setVacio(new EstadoVacio("mdi2c-calculator-variant-outline", "No hay cortes en esta fecha.",
                 "Elige otra fecha para ver sus cortes.").compacto());
         tablaCortes.setAlActivar(this::verTicket);
-        tablaCortes.tabla().setPrefHeight(40 + 7 * 48);
+        tablaCortes.tabla().prefHeightProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> 40.0 + Math.clamp(tablaCortes.tabla().getItems().size(), 4, 7) * 48,
+                tablaCortes.tabla().getItems()));
         tablaCortes.tabla().setMinHeight(40 + 3 * 48);
         VBox panelCortes = new VBox(tablaCortes.tabla());
         panelCortes.getStyleClass().add("panel-tabla");
         Diseno.recortarRedondeado(panelCortes, Diseno.RADIO_PANEL);
 
-        HBox tituloAbiertas = new HBox(10, titulo("Cajas abiertas"), contadorAbiertas);
+        tituloAbiertas = new HBox(10, titulo("Cajas abiertas"), contadorAbiertas);
         tituloAbiertas.setAlignment(Pos.CENTER_LEFT);
+        tituloAbiertas.managedProperty().bind(tituloAbiertas.visibleProperty());
         pagina.getChildren().setAll(encabezado, resumen, tituloAbiertas, listaAbiertas, sinAbiertas, tituloCortes,
                 panelCortes);
 
@@ -310,7 +316,9 @@ public class CortesController {
             listaAbiertas.getChildren().add(todas);
         }
         listaAbiertas.setVisible(!d.abiertas().isEmpty());
-        sinAbiertas.setVisible(d.abiertas().isEmpty());
+        // Al administrador ya se lo dice arriba «Cajas abiertas: 0, todas con su corte».
+        sinAbiertas.setVisible(d.abiertas().isEmpty() && !esAdministrador);
+        tituloAbiertas.setVisible(!d.abiertas().isEmpty() || !esAdministrador);
         contadorAbiertas.setText(String.valueOf(d.abiertas().size()));
 
         long vendidoAbiertas = d.abiertas().stream().mapToLong(ResumenTurno::ventaNeta).sum();

@@ -17,7 +17,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 public class EstadoVacio extends VBox {
 
     /** Alto del círculo del ícono (igual que en la hoja de estilos). */
-    private static final double ALTO_ICONO = 48;
+    private static final double ALTO_ICONO = 56;
 
     private final Label titulo = new Label();
     private final Label texto = new Label();
@@ -28,7 +28,7 @@ public class EstadoVacio extends VBox {
         getStyleClass().add("estado-vacio");
         setAlignment(Pos.CENTER);
         setMaxWidth(440);
-        icono = new StackPane(new FontIcon(literalIcono));
+        icono = new IconoDibujado(literalIcono);
         icono.getStyleClass().add("estado-vacio-icono");
         // Es lo único que se puede encoger: si no cabe entero, mejor no se dibuja.
         icono.heightProperty().addListener((o, antes, alto) -> icono.setVisible(alto.doubleValue() >= ALTO_ICONO));

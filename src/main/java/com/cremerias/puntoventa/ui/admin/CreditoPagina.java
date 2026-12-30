@@ -139,17 +139,17 @@ public class CreditoPagina extends Pagina {
         movimientos = new TablaDatos<>(Diseno.Densidad.NORMAL);
         movimientos.setClave(l -> l.movimiento().id());
         movimientos.fecha("Fecha", l -> l.movimiento().fecha(), Formatos.FECHA,
-                l -> Formatos.HORA.format(l.movimiento().fecha().atZone(java.time.ZoneId.systemDefault()))).ancho(108);
+                l -> Formatos.HORA.format(l.movimiento().fecha().atZone(java.time.ZoneId.systemDefault()))).ancho(108).minimo(106);
         movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre()
-                + (l.quitado() ? " (se quitó)" : ""), l -> l.movimiento().folio()).flexible(170);
+                + (l.quitado() ? " (se quitó)" : ""), l -> l.movimiento().folio()).flexible(150).minimo(148);
         movimientos.formato("Monto", l -> l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos(),
-                (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(128).minimo(122)
+                (l, v) -> (v < 0 ? "−" : "+") + Dinero.formatear(Math.abs(v))).numero().ancho(114).minimo(110)
                 .exportar(l -> Dinero.formatear(l.movimiento().esCargo() ? l.movimiento().montoCentavos()
                         : -l.movimiento().montoCentavos()))
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");
-        movimientos.dinero("Saldo", Linea::saldoDespues).ancho(122).minimo(118).ayuda("Saldo que quedó después del movimiento.");
-        movimientos.nodo("Nota", this::notaConQuitar).flexible(160)
+        movimientos.dinero("Saldo", Linea::saldoDespues).ancho(112).minimo(110).ayuda("Saldo que quedó después del movimiento.");
+        movimientos.nodo("Nota", this::notaConQuitar).flexible(230)
                 .exportar(l -> l.movimiento().nota() == null ? "" : l.movimiento().nota());
         movimientos.texto("Registró", l -> l.movimiento().usuario()).ancho(150).oculta().siempreEnExcel();
         movimientos.setVacio(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos de crédito.",

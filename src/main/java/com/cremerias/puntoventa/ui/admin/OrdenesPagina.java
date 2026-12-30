@@ -96,10 +96,10 @@ public class OrdenesPagina extends Pagina {
         pendientes.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).flexible(180);
         pendientes.dosLineas("Producto", OrdenRepository.Orden::producto, OrdenRepository.Orden::folio).flexible(170);
         pendientes.cantidad("Le quedaba", OrdenRepository.Orden::existencia, o -> Unidad.valueOf(o.unidad()),
-                        o -> "Mín. " + cantidad(o, o.minimo())).ancho(112).minimo(94)
+                        o -> "Mín. " + cantidad(o, o.minimo())).ancho(112).minimo(104)
                 .ayuda("Lo que tenía la sucursal cuando pidió, y el mínimo al que llegó.");
         pendientes.cantidad("Se pide", OrdenRepository.Orden::cantidadSugerida, o -> Unidad.valueOf(o.unidad()),
-                        o -> "Máx. " + cantidad(o, o.maximo())).ancho(112).minimo(104).clase("columna-fuerte")
+                        o -> "Máx. " + cantidad(o, o.maximo())).ancho(118).clase("columna-fuerte").minimo(116)
                 .ayuda("Lo que falta para llegar al máximo.");
         pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(124).minimo(112)
                 .ayuda("Lo que hay para mandarle. Si no alcanza para todas las que lo piden, dice cuánto le toca a "

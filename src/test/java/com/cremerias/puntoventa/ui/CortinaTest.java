@@ -15,4 +15,12 @@ class CortinaTest {
         assertTrue(Cortina.trabado(1, 380));
         assertTrue(Cortina.trabado(0, 0));
     }
+
+    @Test
+    void noSeAclaraMientrasLaPantallaNuevaSigueOcupada() {
+        assertTrue(Cortina.quieto(16, false));
+        assertTrue(Cortina.quieto(33, false)); // una computadora modesta que va parejo también cuenta como quieta
+        assertFalse(Cortina.quieto(128, false));
+        assertFalse(Cortina.quieto(16, true));
+    }
 }

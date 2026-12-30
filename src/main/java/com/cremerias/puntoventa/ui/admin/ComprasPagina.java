@@ -240,7 +240,7 @@ public class ComprasPagina extends Pagina {
         compras.setClave(CompraService.Resumen::id);
         compras.fecha("Fecha", CompraService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
         compras.dosLineas("Folio", CompraService.Resumen::folio,
-                c -> c.documento() == null ? null : "Nota " + c.documento()).ancho(170);
+                c -> c.documento() == null ? null : "Nota " + c.documento()).ancho(170).minimo(160);
         compras.texto("Proveedor", CompraService.Resumen::proveedor).flexible(180);
         var columnaLineas = compras.numero("Productos", CompraService.Resumen::lineas, String::valueOf).ancho(96);
         compras.dinero("Total", CompraService.Resumen::totalCentavos).ancho(124);

@@ -71,6 +71,8 @@ public class TablaDatos<T> {
     private static final String ANCHO_BASE = "tabla.anchoBase";
     /** Las columnas se encogen hasta este porcentaje de su ancho antes de desplazar la tabla de lado. */
     private static final double ENCOGIMIENTO_MAXIMO = 0.65;
+    /** Los números casi no se encogen: «−$9…» engaña, y un nombre recortado no. */
+    private static final double ENCOGIMIENTO_NUMERO = 0.88;
     /** En un monitor chico, también las columnas flexibles bajan de su mínimo hasta este porcentaje. */
     private static final double ENCOGIMIENTO_FLEXIBLE = 0.6;
     /** Lo que pide la tabla a su contenedor; el espacio de verdad se lo da la página. */
@@ -511,7 +513,8 @@ public class TablaDatos<T> {
         if (!c.isResizable() || Boolean.TRUE.equals(c.getProperties().get(SIN_ENCOGER))) {
             return base;
         }
-        return Math.min(base, Math.max(c.getMinWidth(), base * ENCOGIMIENTO_MAXIMO));
+        double hasta = c.getStyleClass().contains("columna-numero") ? ENCOGIMIENTO_NUMERO : ENCOGIMIENTO_MAXIMO;
+        return Math.min(base, Math.max(c.getMinWidth(), base * hasta));
     }
 
     /**

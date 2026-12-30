@@ -1658,13 +1658,13 @@
 }
 
 .estado-vacio-icono {
-    -fx-background-color: -neutro-suave;
-    -fx-background-radius: 24;
-    -fx-min-width: 48;
+    -fx-background-color: -acento-suave;
+    -fx-background-radius: 28;
+    -fx-min-width: 56;
     -fx-min-height: 0;
-    -fx-pref-height: 48;
-    -fx-max-width: 48;
-    -fx-max-height: 48;
+    -fx-pref-height: 56;
+    -fx-max-width: 56;
+    -fx-max-height: 56;
     -fx-alignment: center;
 }
 
@@ -1674,8 +1674,8 @@
 }
 
 .estado-vacio-icono .ikonli-font-icon {
-    -fx-icon-size: 24px;
-    -fx-icon-color: -texto-secundario;
+    -fx-icon-size: 28px;
+    -fx-icon-color: -acento-texto;
 }
 
 .estado-vacio.error .estado-vacio-icono {
@@ -3884,6 +3884,9 @@ HBox:con-pendientes .accion-texto {
 .tut-icono-suave { -fx-icon-color: -texto-secundario; }
 .tut-icono { -fx-icon-color: -texto-secundario; }
 .tut-icono-exito { -fx-icon-color: -exito; }
+/* «No hay nada pendiente» en un renglón, sin recuadro grande */
+.renglon-vacio { -fx-padding: 14 16; }
+.renglon-vacio .ikonli-font-icon { -fx-icon-color: -exito; -fx-icon-size: 20px; }
 .tut-icono-peligro { -fx-icon-color: -peligro; }
 .tut-icono-aviso { -fx-icon-color: -aviso; }
 .tut-icono-menu { -fx-icon-color: -nav-texto; }
