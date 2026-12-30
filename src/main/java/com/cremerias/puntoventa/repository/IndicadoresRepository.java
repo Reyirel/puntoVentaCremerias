@@ -74,51 +74,6 @@ public class IndicadoresRepository {
         }
     }
 
-    /** Devoluciones, ajustes y diferencias de caja del periodo (todo al costo, salvo lo reembolsado). */
-    public record Operacion(int devoluciones, long reembolsadoCentavos, long costoNoVendibleCentavos,
-                            long ajustesPerdidaCentavos, long ajustesSobranteCentavos, long faltantesCajaCentavos,
-                            long sobrantesCajaCentavos) {
-    }
-
-    public Operacion operacion(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
-        String d = Tiempo.formatear(desde);
-        String h = Tiempo.formatear(hastaExclusivo);
-        int devoluciones;
-        long reembolsado;
-        try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COUNT(*), COALESCE(SUM(reembolso_centavos), 0) FROM devoluciones_venta
-                WHERE sucursal_id = ? AND fecha >= ? AND fecha < ?""")) {
-            ps.setString(1, sucursalId);
-            ps.setString(2, d);
-            ps.setString(3, h);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                devoluciones = rs.getInt(1);
-                reembolsado = rs.getLong(2);
-            }
-        }
-        long noVendible = suma(c, """
-                SELECT COALESCE(SUM(x.costo_centavos), 0) FROM devolucion_venta_detalle x
-                JOIN devoluciones_venta v ON v.id = x.devolucion_id
-                WHERE v.sucursal_id = ? AND v.fecha >= ? AND v.fecha < ? AND x.estado_producto <> 'VENDIBLE'""",
-                sucursalId, d, h);
-        long perdida = -suma(c, """
-                SELECT COALESCE(SUM(costo_centavos), 0) FROM ajustes_inventario
-                WHERE sucursal_id = ? AND fecha >= ? AND fecha < ? AND cantidad < 0""", sucursalId, d, h);
-        long sobrante = suma(c, """
-                SELECT COALESCE(SUM(costo_centavos), 0) FROM ajustes_inventario
-                WHERE sucursal_id = ? AND fecha >= ? AND fecha < ? AND cantidad > 0""", sucursalId, d, h);
-        long faltantesCaja = -suma(c, """
-                SELECT COALESCE(SUM(diferencia_centavos), 0) FROM turnos_caja
-                WHERE sucursal_id = ? AND cerrado_en >= ? AND cerrado_en < ? AND diferencia_centavos < 0""",
-                sucursalId, d, h);
-        long sobrantesCaja = suma(c, """
-                SELECT COALESCE(SUM(diferencia_centavos), 0) FROM turnos_caja
-                WHERE sucursal_id = ? AND cerrado_en >= ? AND cerrado_en < ? AND diferencia_centavos > 0""",
-                sucursalId, d, h);
-        return new Operacion(devoluciones, reembolsado, noVendible, perdida, sobrante, faltantesCaja, sobrantesCaja);
-    }
-
     private static long suma(Connection c, String sql, String... parametros) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 0; i < parametros.length; i++) {

@@ -103,6 +103,8 @@ public final class DialogoCorte {
             boolean mostrarDif = empezo || r.efectivoEsperado() == 0;
             diferencia.setText(!mostrarDif ? "Escribe cuántos billetes y monedas de cada uno hay en el cajón"
                     : dif == 0 ? "Cuadra exacto" : (dif < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(dif)));
+            // Todavía sin contar: gris, no el verde de «Cuadra exacto».
+            diferencia.setStyle(mostrarDif ? "" : "-fx-text-fill: -texto-secundario;");
             diferencia.pseudoClassStateChanged(FALTANTE, mostrarDif && dif < 0);
             diferencia.pseudoClassStateChanged(SOBRANTE, mostrarDif && dif > 0);
             if (notasRef[0] != null) {

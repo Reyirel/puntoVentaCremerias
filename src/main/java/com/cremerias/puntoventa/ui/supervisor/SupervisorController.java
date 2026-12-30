@@ -1,6 +1,5 @@
 package com.cremerias.puntoventa.ui.supervisor;
 
-import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Sesion;
 import com.cremerias.puntoventa.service.InventarioSucursalService.Bajo;
 import com.cremerias.puntoventa.ui.ConMenuLateral;

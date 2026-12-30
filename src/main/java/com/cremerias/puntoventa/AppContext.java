@@ -281,12 +281,7 @@ public final class AppContext implements AutoCloseable {
      *
      * <p>Si el usuario o la contraseña no sirven, no cambia nada. Si funciona, cierra este contexto
      * y devuelve el nuevo.
-     */
-    public AppContext conectarALaNube(String usuario, char[] contrasena) throws IOException, ErrorNube {
-        return conectarALaNube(usuario, contrasena, null);
-    }
-
-    /**
+     *
      * @param conservar lo que decidió el administrador con los datos de antes: {@code true} los junta con los
      *                  de la nube, {@code false} empieza con los de la nube, {@code null} todavía no decide
      * @throws DatosPorDecidir si la nube no conoce esta computadora, hay datos de antes y nadie ha decidido

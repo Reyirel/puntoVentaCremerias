@@ -15,7 +15,6 @@ import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.util.Ids;
-import com.cremerias.puntoventa.util.Masa;
 import com.cremerias.puntoventa.util.MedidaEnNombre;
 import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
@@ -33,7 +32,6 @@ import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 /** Alta y edición de un producto con sus presentaciones. */
 final class DialogoProducto {

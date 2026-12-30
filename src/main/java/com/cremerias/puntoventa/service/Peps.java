@@ -147,14 +147,4 @@ public final class Peps {
             }
         }
     }
-
-    /** Si la ubicación es el almacén central. */
-    public static boolean esAlmacen(Connection c, String sucursalId) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT es_almacen FROM sucursales WHERE id = ?")) {
-            ps.setString(1, sucursalId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() && rs.getInt(1) == 1;
-            }
-        }
-    }
 }

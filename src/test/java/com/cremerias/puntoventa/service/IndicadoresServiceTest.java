@@ -17,7 +17,6 @@ import com.cremerias.puntoventa.model.TipoGasto;
 import com.cremerias.puntoventa.model.Turno;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.DispositivoRepository;
-import com.cremerias.puntoventa.repository.IndicadoresRepository;
 import com.cremerias.puntoventa.security.PasswordHasher;
 import com.cremerias.puntoventa.service.admin.Administracion;
 import com.cremerias.puntoventa.service.admin.ProductoAdminService;
@@ -166,14 +165,6 @@ class IndicadoresServiceTest {
         assertEquals(240, r.utilidadBruta());
         assertEquals(r.ventaNeta(), indicadores.ventaPorDia(admin, matriz, hoy, hoy).stream()
                 .mapToLong(IndicadoresService.VentaDia::totalCentavos).sum());
-
-        IndicadoresRepository.Operacion op = indicadores.calcularOperacion(admin, matriz, hoy, hoy);
-        assertEquals(1, op.devoluciones());
-        assertEquals(1500, op.reembolsadoCentavos());
-        assertEquals(210, op.costoNoVendibleCentavos());
-        assertEquals(210, op.ajustesPerdidaCentavos());
-        assertEquals(0, op.ajustesSobranteCentavos());
-        assertThrows(IllegalStateException.class, () -> indicadores.calcularOperacion(supervisor, admin.sucursalId(), hoy, hoy));
     }
 
     @Test

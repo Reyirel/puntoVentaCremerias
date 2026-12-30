@@ -376,17 +376,6 @@ public class ProductoRepository {
         }
     }
 
-    public Map<String, String> nombres(Connection c) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT id, nombre FROM productos");
-             ResultSet rs = ps.executeQuery()) {
-            Map<String, String> mapa = new HashMap<>();
-            while (rs.next()) {
-                mapa.put(rs.getString(1), rs.getString(2));
-            }
-            return mapa;
-        }
-    }
-
     private static ProductoCatalogo mapear(ResultSet rs, List<Presentacion> presentaciones) throws SQLException {
         return new ProductoCatalogo(rs.getString("id"), rs.getString("nombre"), rs.getString("categoria_id"),
                 rs.getString("categoria"), rs.getString("marca"), rs.getString("clave"), rs.getString("codigo_inventario"),

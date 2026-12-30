@@ -310,14 +310,6 @@ public class MenuLateral extends VBox {
         return boton;
     }
 
-    /** Ícono de la pantalla abierta: el encabezado de la página lo muestra en su cuadro naranja. */
-    private static final javafx.beans.property.StringProperty ICONO_ACTUAL =
-            new javafx.beans.property.SimpleStringProperty();
-
-    public static javafx.beans.property.ReadOnlyStringProperty iconoActualProperty() {
-        return ICONO_ACTUAL;
-    }
-
     /** Marca la opción como activa y actualiza la ruta de la barra superior. */
     public void seleccionar(String clave) {
         Opcion o = porClave.get(clave);
@@ -325,7 +317,6 @@ public class MenuLateral extends VBox {
             return;
         }
         o.boton().setSelected(true);
-        ICONO_ACTUAL.set(o.icono());
         grupoActual.set(o.grupo());
         paginaActual.set(o.texto());
         // Su grupo se acaba de abrir: se espera a que las opciones tomen su lugar.

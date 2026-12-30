@@ -151,6 +151,21 @@ public class RecepcionVista {
         return quedan;
     }
 
+    /**
+     * Un producto puede venir en dos renglones porque salió de dos entradas del almacén. Quien lo pesó todo junto escribe
+     * el total en uno: si pasa de ese renglón pero no de todo lo enviado, y los otros siguen sin contar, se reparte solo.
+     *
+     * @param enviadas lo enviado en cada renglón de ese producto
+     * @return cuánto queda en cada uno, o vacío si no hay nada que repartir
+     */
+    static List<BigDecimal> repartirTotal(List<BigDecimal> enviadas, BigDecimal deEste, BigDecimal escrito) {
+        BigDecimal total = enviadas.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (enviadas.size() < 2 || escrito.compareTo(deEste) <= 0 || escrito.compareTo(total) > 0) {
+            return List.of();
+        }
+        return repartir(enviadas, java.util.Collections.nCopies(enviadas.size(), BigDecimal.ZERO), escrito);
+    }
+
     private void recibir(RecepcionSurtidoService.PorRecibir p) {
         String trajo = ctx.admin().llegadas().encargados(p.surtidoId()).llevo();
         Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Cuenta cada producto y anota cuánto llegó bien. Si está completo, pulsa «Llegó completo»."
@@ -238,6 +253,19 @@ public class RecepcionVista {
                     + "todavía. ") + "La sede principal lo verá y decidirá.");
         };
         java.util.function.BooleanSupplier[] tomarLectura = new java.util.function.BooleanSupplier[1];
+        java.util.function.IntConsumer juntarPesado = i -> {
+            RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
+            List<Integer> suyos = java.util.stream.IntStream.range(0, p.lineas().size())
+                    .filter(k -> p.lineas().get(k).productoId().equals(l.productoId())).boxed().toList();
+            if (estaVacio(campos.get(i)) || suyos.stream().anyMatch(k -> k != i && !estaVacio(campos.get(k)))) {
+                return;
+            }
+            List<BigDecimal> quedan = leer(l.unidad(), campos.get(i).getText()).map(escrito -> repartirTotal(
+                    suyos.stream().map(k -> p.lineas().get(k).enviada()).toList(), l.enviada(), escrito)).orElse(List.of());
+            for (int k = 0; k < quedan.size(); k++) {
+                campos.get(suyos.get(k)).setText(escribir(l.unidad(), quedan.get(k)));
+            }
+        };
         int fila = 1;
         for (RecepcionSurtidoService.LineaEnviada l : p.lineas()) {
             Label nombre = new Label(l.producto());
@@ -277,7 +305,13 @@ public class RecepcionVista {
             motivo.setAccessibleText("Por qué no llegó completo " + l.producto());
             motivo.setVisible(false);
             motivo.valueProperty().addListener((o, a, b) -> recalcular.run());
+            int renglon = campos.size();
             campos.add(llego);
+            llego.focusedProperty().addListener((o, a, b) -> {
+                if (!b) {
+                    juntarPesado.accept(renglon);
+                }
+            });
             llego.textProperty().addListener((o, a, b) -> {
                 d.limpiarError();
                 recalcular.run();
@@ -296,7 +330,20 @@ public class RecepcionVista {
             HBox filaDanada = new HBox(6, danada, unidadDanada);
             filaDanada.setAlignment(Pos.CENTER_LEFT);
             danadas.add(danada);
-            grid.addRow(fila++, nombre, enviada, celda, estado, new VBox(6, motivo, filaDanada));
+            List<RecepcionSurtidoService.LineaEnviada> partes = p.lineas().stream()
+                    .filter(x -> x.productoId().equals(l.productoId())).toList();
+            VBox queEs = new VBox(nombre);
+            if (partes.size() > 1) {
+                Label parte = new Label("Parte " + (partes.indexOf(l) + 1) + " de " + partes.size() + " · en total "
+                        + Cantidades.formatear(l.unidad(), partes.stream()
+                        .map(RecepcionSurtidoService.LineaEnviada::enviada).reduce(BigDecimal.ZERO, BigDecimal::add)));
+                parte.getStyleClass().add("celda-secundaria");
+                parte.setWrapText(true);
+                queEs.getChildren().add(parte);
+                llego.setTooltip(new javafx.scene.control.Tooltip((l.unidad() == com.cremerias.puntoventa.model.Unidad.KG
+                        ? "Si lo pesaste todo junto" : "Si lo contaste todo junto") + ", escribe el total: se reparte solo"));
+            }
+            grid.addRow(fila++, queEs, enviada, celda, estado, new VBox(6, motivo, filaDanada));
         }
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
@@ -427,6 +474,7 @@ public class RecepcionVista {
             if (!agregarNoVenia[0].getAsBoolean()) {
                 return; // ahí mismo dice qué falta
             }
+            java.util.stream.IntStream.range(0, campos.size()).forEach(juntarPesado); // con Enter el cursor no sale del campo
             List<Integer> pendientes = java.util.stream.IntStream.range(0, campos.size())
                     .filter(i -> estaVacio(campos.get(i))).boxed().toList();
             if (!pendientes.isEmpty()) {

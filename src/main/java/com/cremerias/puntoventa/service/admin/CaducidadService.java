@@ -5,7 +5,6 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.CaducidadRepository;
 import com.cremerias.puntoventa.service.Permisos;
-import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Tiempo;
 
 import java.math.BigDecimal;

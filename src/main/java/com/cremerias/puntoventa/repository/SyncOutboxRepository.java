@@ -89,12 +89,11 @@ public class SyncOutboxRepository {
         }
     }
 
-    /** Toma hasta {@code limite} cambios pendientes posteriores a {@code despuesDe} y los marca como enviándose. */
-    public List<Pendiente> reclamar(Connection c, long despuesDe, int limite) throws SQLException {
-        return reclamar(c, despuesDe, limite, false);
-    }
-
-    /** @param insistir también los que ya se rechazaron muchas veces: la causa pudo corregirse */
+    /**
+     * Toma hasta {@code limite} cambios pendientes posteriores a {@code despuesDe} y los marca como enviándose.
+     *
+     * @param insistir también los que ya se rechazaron muchas veces: la causa pudo corregirse
+     */
     public List<Pendiente> reclamar(Connection c, long despuesDe, int limite, boolean insistir) throws SQLException {
         List<Pendiente> pendientes = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""

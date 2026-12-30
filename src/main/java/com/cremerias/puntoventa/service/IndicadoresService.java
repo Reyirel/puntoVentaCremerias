@@ -251,15 +251,6 @@ public class IndicadoresService {
         return porDia.entrySet().stream().map(e -> new VentaDia(e.getKey(), e.getValue())).toList();
     }
 
-    /** Devoluciones, ajustes de inventario y diferencias de caja del periodo, para revisar la operación. */
-    public IndicadoresRepository.Operacion calcularOperacion(Usuario quien, String sucursalId, LocalDate desde,
-                                                             LocalDate hasta) {
-        validarAlcance(quien, sucursalId);
-        validarRango(desde, hasta);
-        Rango periodo = rango(desde, hasta, ZoneId.systemDefault());
-        return database.con(c -> indicadores.operacion(c, sucursalId, periodo.inicio(), periodo.fin()));
-    }
-
     /** Kilos vendidos del periodo (gramaje neto) contra la meta de kilos, si el periodo es un solo mes. */
     public KilosResumen calcularKilos(Usuario quien, String sucursalId, LocalDate desde, LocalDate hasta) {
         validarAlcance(quien, sucursalId);

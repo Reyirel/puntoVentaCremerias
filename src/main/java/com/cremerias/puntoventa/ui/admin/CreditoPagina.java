@@ -193,14 +193,17 @@ public class CreditoPagina extends Pagina {
         });
         antiguedad.setWrapText(true);
         antiguedad.setMinHeight(Region.USE_PREF_SIZE);
-        HBox barraVista = new HBox(12, vista, antiguedad, Ui.espacio(), new HBox(excel, pdf));
+        // En su propio renglón: junto a los botones, en una pantalla angosta quedaba en una columna de una palabra.
+        antiguedad.managedProperty().bind(antiguedad.textProperty().isNotEmpty());
+        HBox barraVista = new HBox(12, vista, Ui.espacio(), new HBox(excel, pdf));
         barraVista.setAlignment(Pos.CENTER_LEFT);
         barraVista.setStyle("-fx-padding: 0 20 12 20;");
         StackPane tablas = new StackPane(movimientos.tabla());
         vista.valorProperty().addListener((o, x, v) -> tablas.getChildren().setAll(v == Vista.PENDIENTES
                 ? pendientes.tabla() : movimientos.tabla()));
 
-        VBox panelDetalle = new VBox(cabecera, barraVista, tablas);
+        VBox.setMargin(antiguedad, new javafx.geometry.Insets(0, 20, 12, 20));
+        VBox panelDetalle = new VBox(cabecera, barraVista, antiguedad, tablas);
         panelDetalle.getStyleClass().add("panel-tabla");
         VBox.setVgrow(tablas, Priority.ALWAYS);
         Diseno.recortarRedondeado(panelDetalle, Diseno.RADIO_PANEL);
