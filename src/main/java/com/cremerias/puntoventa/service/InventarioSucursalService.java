@@ -149,27 +149,33 @@ public class InventarioSucursalService {
      */
     public List<Bajo> enMinimo(String sucursalId) {
         return database.con(c -> {
+            // Es todo lo que hay menos lo caducado, y solo de esta tienda: se revisa al cambiar de pantalla, y ver la
+            // fecha movimiento por movimiento de todas las tiendas tardaba un segundo cada vez.
             try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT p.id, p.nombre, p.unidad, COALESCE(e.existencia, 0) AS existencia, l.minimo,
+                    WITH e AS MATERIALIZED (
+                        SELECT q.producto_id, (COALESCE((SELECT SUM(m.milesimas) FROM movimientos_inventario m
+                                    WHERE m.sucursal_id = q.sucursal_id AND m.producto_id = q.producto_id), 0)
+                                - COALESCE((SELECT SUM(m.milesimas) FROM lotes x
+                                    JOIN caducidades_lote k ON k.id = x.id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
+
+                                    JOIN movimientos_inventario m ON m.lote_id = x.id
+                                    WHERE x.producto_id = q.producto_id AND x.sucursal_id = q.sucursal_id), 0))
+                               / 1000.0 AS existencia
+                        FROM limites_sucursal q WHERE q.sucursal_id = ?1 AND q.maximo > 0)
+                    SELECT p.id, p.nombre, p.unidad, e.existencia, l.minimo,
                            (SELECT o.folio FROM ordenes_reabastecimiento o
                             WHERE o.sucursal_id = l.sucursal_id AND o.producto_id = l.producto_id
                               AND o.estado = 'PENDIENTE'
                             ORDER BY o.creado_en DESC LIMIT 1) AS orden
                     FROM limites_sucursal l
                     JOIN productos p ON p.id = l.producto_id AND p.eliminado_en IS NULL AND p.activo = 1
-                    LEFT JOIN (SELECT m.producto_id, m.sucursal_id, SUM(m.milesimas) / 1000.0 AS existencia
-                               FROM movimientos_inventario m
-                               WHERE NOT EXISTS (SELECT 1 FROM caducidades_lote k
-                                                 WHERE k.id = m.lote_id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
-                                                 )
-                               GROUP BY m.producto_id, m.sucursal_id) e
-                           ON e.producto_id = l.producto_id AND e.sucursal_id = l.sucursal_id
-                    WHERE l.sucursal_id = ? AND l.maximo > 0 AND COALESCE(e.existencia, 0) <= l.minimo
+                    JOIN e ON e.producto_id = l.producto_id
+                    WHERE l.sucursal_id = ?1 AND l.maximo > 0 AND e.existencia <= l.minimo
                       AND EXISTS (SELECT 1 FROM lotes x
                                   WHERE x.sucursal_id = l.sucursal_id AND x.producto_id = l.producto_id)
                       AND NOT """ + " " + com.cremerias.puntoventa.repository.SuspensionRepository.SUSPENDIDO + """
 
-                    ORDER BY COALESCE(e.existencia, 0) > 0, p.nombre""")) {
+                    ORDER BY e.existencia > 0, p.nombre""")) {
                 ps.setString(1, sucursalId);
                 try (ResultSet rs = ps.executeQuery()) {
                     List<Bajo> bajos = new ArrayList<>();
@@ -315,12 +321,14 @@ public class InventarioSucursalService {
                                                              Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT x.producto_id, ROUND(SUM(x.costo)), MIN(x.con_costo) FROM (
-                    SELECT m.producto_id, -m.cantidad * l.costo_exacto AS costo,
+                    SELECT s.producto_id, s.vendido * l.costo_exacto AS costo,
                            l.costo_unitario_centavos > 0 AS con_costo
-                    FROM ventas v
-                    JOIN movimientos_inventario m ON m.referencia_id = v.id AND m.tipo = 'VENTA'
-                    JOIN v_lotes l ON l.id = m.lote_id
-                    WHERE v.sucursal_id = ?1 AND v.estado = 'COMPLETADA' AND v.fecha >= ?2 AND v.fecha < ?3
+                    FROM (SELECT m.producto_id, m.lote_id, -SUM(m.cantidad) AS vendido
+                          FROM ventas v
+                          JOIN movimientos_inventario m ON m.referencia_id = v.id AND m.tipo = 'VENTA'
+                          WHERE v.sucursal_id = ?1 AND v.estado = 'COMPLETADA' AND v.fecha >= ?2 AND v.fecha < ?3
+                          GROUP BY m.producto_id, m.lote_id) s
+                    JOIN v_lotes l ON l.id = s.lote_id
                     UNION ALL
                     SELECT m.producto_id, -m.cantidad * l.costo_exacto, 1
                     FROM ventas v

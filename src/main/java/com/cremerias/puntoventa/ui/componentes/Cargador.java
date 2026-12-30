@@ -30,6 +30,14 @@ public final class Cargador {
         return hilo;
     });
 
+    /** Para repartir una carga grande sin ocupar toda la computadora: la caja puede estar cobrando. */
+    private static final ExecutorService VARIOS = Executors.newFixedThreadPool(
+            Math.clamp(Runtime.getRuntime().availableProcessors() - 1, 1, 3), r -> {
+                Thread hilo = new Thread(r, "carga-varios");
+                hilo.setDaemon(true);
+                return hilo;
+            });
+
     private static final java.util.concurrent.atomic.AtomicInteger PENDIENTES = new java.util.concurrent.atomic.AtomicInteger();
 
     private int generacion;
@@ -59,6 +67,31 @@ public final class Cargador {
                 alFallar.accept(e);
             }
         });
+    }
+
+    /**
+     * Lo mismo para cada cosa (p. ej. cada sucursal), varias a la vez y en el mismo orden. Se llama desde el trabajo de
+     * una carga, nunca desde el hilo de la interfaz, y lo que se pide no puede volver a llamar aquí.
+     */
+    public static <A, B> java.util.List<B> cadaUno(java.util.List<A> cosas, java.util.function.Function<A, B> trabajo) {
+        if (cosas.size() < 2) {
+            return cosas.stream().map(trabajo).toList();
+        }
+        var pedidos = cosas.stream().map(x -> VARIOS.submit(() -> trabajo.apply(x))).toList();
+        java.util.List<B> hechos = new java.util.ArrayList<>();
+        try {
+            for (var p : pedidos) {
+                hechos.add(p.get());
+            }
+            return hechos;
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Se interrumpió la carga.", e);
+        } finally {
+            pedidos.forEach(p -> p.cancel(false));
+        }
     }
 
     /** Olvida las cargas en curso (la pantalla se cerró o cambió de contexto). */

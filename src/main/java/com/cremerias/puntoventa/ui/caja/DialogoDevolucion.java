@@ -140,7 +140,11 @@ final class DialogoDevolucion {
             long suma = 0;
             for (Renglon x : renglones) {
                 long importe = x.reembolso();
-                x.importe.setText(x.capturada().isEmpty() ? "—" : Dinero.formatear(importe));
+                boolean deMas = x.capturada().filter(c -> c.compareTo(x.r.disponible()) > 0).isPresent();
+                // Se dice al escribirlo: «$0.00» no explicaba nada.
+                x.importe.setText(deMas ? "Máx. " + Cantidades.formatear(x.r.unidad(), x.r.disponible())
+                        : x.capturada().isEmpty() ? "—" : Dinero.formatear(importe));
+                x.cantidad.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("error"), deMas);
                 suma += importe;
             }
             total.setText(Dinero.formatear(suma));
@@ -178,7 +182,7 @@ final class DialogoDevolucion {
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setPrefViewportHeight(Math.min(260, 32 + 52.0 * venta.renglones().size()));
+        d.ajustarLista(scroll, grid, 370, 160, 260);
         scroll.getStyleClass().add("scroll-surtido");
 
         // Lo más común es que regrese todo lo que se llevó: un clic llena lo que falta por devolver.

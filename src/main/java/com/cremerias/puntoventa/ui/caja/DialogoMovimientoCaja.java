@@ -160,7 +160,16 @@ final class DialogoMovimientoCaja {
         d.agregarBoton("Cancelar", null, d::cerrar, "flat");
         d.agregarBoton("Registrar", "mdi2c-check", aceptar, "accent");
         d.setAlCancelar(d::cerrar);
-        d.setAlConfirmar(aceptar);
+        d.setAlConfirmar(() -> {
+            // Enter en el monto pasa a «¿Para qué?» con la lista abierta; antes salía un error sin haber hecho nada mal.
+            String para = concepto.getEditor().getText();
+            if (monto.isFocused() && monto.centavosOCero() > 0 && (para == null || para.isBlank())) {
+                concepto.requestFocus();
+                concepto.show();
+                return;
+            }
+            aceptar.run();
+        });
         d.setFocoInicial(monto);
         dialogos.mostrar(d);
     }

@@ -276,10 +276,14 @@ public class IndicadoresService {
      * (gastos, nómina y mermas al costo llegan en una fase posterior).
      */
     public KpisResumen calcularKpis(Usuario quien, String sucursalId, LocalDate desde, LocalDate hasta) {
+        return calcularKpis(quien, sucursalId, desde, hasta, calcular(quien, sucursalId, desde, hasta),
+                calcularVentasDetalle(quien, sucursalId, desde, hasta), calcularKilos(quien, sucursalId, desde, hasta));
+    }
+
+    /** Igual, con lo que ya se calculó de esa misma sucursal y periodo: no se recorren otra vez las ventas. */
+    public KpisResumen calcularKpis(Usuario quien, String sucursalId, LocalDate desde, LocalDate hasta, Resumen r,
+                                    VentasDetalle vd, KilosResumen kr) {
         validarAlcance(quien, sucursalId);
-        Resumen r = calcular(quien, sucursalId, desde, hasta);
-        VentasDetalle vd = calcularVentasDetalle(quien, sucursalId, desde, hasta);
-        KilosResumen kr = calcularKilos(quien, sucursalId, desde, hasta);
         Optional<MetaCapturada> meta = mismoMes(desde, hasta)
                 ? metaCapturada(quien, sucursalId, desde.getYear(), desde.getMonthValue()) : Optional.empty();
         IndicadoresRepository.Ponderaciones pond = database.con(indicadores::ponderaciones);
@@ -318,9 +322,13 @@ public class IndicadoresService {
      * igual que el costo de venta). Solo el administrador: gastos y nómina son suyos en exclusiva.
      */
     public UtilidadResumen calcularUtilidad(Usuario quien, String sucursalId, LocalDate desde, LocalDate hasta) {
+        return calcularUtilidad(quien, sucursalId, desde, hasta, calcular(quien, sucursalId, desde, hasta));
+    }
+
+    /** Igual, con el resumen que ya se calculó de esa misma sucursal y periodo. */
+    public UtilidadResumen calcularUtilidad(Usuario quien, String sucursalId, LocalDate desde, LocalDate hasta, Resumen r) {
         validarAdmin(quien);
         validarRango(desde, hasta);
-        Resumen r = calcular(quien, sucursalId, desde, hasta);
         ZoneId zona = ZoneId.systemDefault();
         Rango periodo = rango(desde, hasta, zona);
 
@@ -339,6 +347,11 @@ public class IndicadoresService {
      * sucursal: a diferencia de la utilidad neta, no depende de gastos ni nómina.
      */
     public InventarioResumen calcularInventario(Usuario quien, String sucursalId, LocalDate desde, LocalDate hasta) {
+        return calcularInventario(quien, sucursalId, desde, hasta, calcular(quien, sucursalId, desde, hasta));
+    }
+
+    /** Igual, con el resumen que ya se calculó de esa misma sucursal y periodo. */
+    public InventarioResumen calcularInventario(Usuario quien, String sucursalId, LocalDate desde, LocalDate hasta, Resumen r) {
         validarAlcance(quien, sucursalId);
         validarRango(desde, hasta);
         ZoneId zona = ZoneId.systemDefault();
@@ -350,8 +363,7 @@ public class IndicadoresService {
         long finalInventario = valor.fin();
         long promedio = (inicial + finalInventario) / 2;
 
-        long costoVenta = database.con(c -> indicadores.costoVenta(c, sucursalId, periodo.inicio(), periodo.fin()));
-        long costoVentaDiario = costoVenta / diasTranscurridos(desde, hasta, zona);
+        long costoVentaDiario = r.costoVenta() / diasTranscurridos(desde, hasta, zona);
         Optional<Double> diasInventario = costoVentaDiario == 0 ? Optional.empty()
                 : Optional.of(promedio / (double) costoVentaDiario);
 
@@ -366,8 +378,9 @@ public class IndicadoresService {
         List<ConsolidadoFila> filas = new ArrayList<>();
         for (Sucursal s : sucursales) {
             Resumen r = calcular(quien, s.id(), desde, hasta);
-            UtilidadResumen u = calcularUtilidad(quien, s.id(), desde, hasta);
-            KpisResumen kpis = calcularKpis(quien, s.id(), desde, hasta);
+            UtilidadResumen u = calcularUtilidad(quien, s.id(), desde, hasta, r);
+            KpisResumen kpis = calcularKpis(quien, s.id(), desde, hasta, r,
+                    calcularVentasDetalle(quien, s.id(), desde, hasta), calcularKilos(quien, s.id(), desde, hasta));
             filas.add(new ConsolidadoFila(s, r.ventaNeta(), r.costoVenta(), r.utilidadBruta(), u.gastosCentavos(),
                     u.utilidadNeta(), r.cumplimientoPct(), kpis.avanceTotalPonderado()));
         }

@@ -936,6 +936,11 @@ public class CajaController {
                 agregar(recien.get().producto(), conPeso(recien.get().cantidad(), cantidad));
                 return;
             }
+            encontrados = ctx.catalogo().buscar(texto, MAX_RESULTADOS);
+            if (!encontrados.isEmpty()) {
+                mostrarResultados(texto, encontrados);
+                return;
+            }
             Optional<String> sinPrecio = ctx.catalogo().productoSinPrecioAqui(texto);
             if (sinPrecio.isEmpty() && mostrarParecidos(texto)) {
                 listaResultados.getSelectionModel().selectFirst(); // con otro Enter se agrega
@@ -1052,7 +1057,7 @@ public class CajaController {
             return;
         }
         if (existenciaActual(producto).signum() <= 0) {
-            ctx.catalogo().recargar(); // pudo llegar un surtido desde la última venta
+            ctx.catalogo().recargar(List.of(producto.productoId())); // pudo llegar un surtido desde la última venta
         }
         if (existenciaActual(producto).signum() <= 0) {
             rechazarPorExistencia(producto.nombre() + " ya no tiene existencia", producto);
@@ -1114,7 +1119,7 @@ public class CajaController {
         }
         Optional<VentaService.Faltante> falta = faltaDe(producto, renglones);
         if (falta.isPresent()) {
-            ctx.catalogo().recargar();
+            ctx.catalogo().recargar(List.of(producto.productoId()));
             falta = faltaDe(producto, renglones);
         }
         falta.ifPresent(f -> rechazarPorExistencia(f.mensaje(), producto));
@@ -1498,7 +1503,7 @@ public class CajaController {
     private void ponerAlDia() {
         long antes = carrito.total();
         try {
-            ctx.catalogo().recargar();
+            ctx.catalogo().recargar(carrito.lineas().stream().map(l -> l.producto().productoId()).toList());
         } catch (RuntimeException e) {
             log.warn("No se pudieron releer los precios; al guardar se revisan de nuevo", e);
             return;
@@ -1529,6 +1534,7 @@ public class CajaController {
         }
         Ticket ticket;
         long seLeDijo = carrito.total();
+        List<String> vendidos = carrito.lineas().stream().map(l -> l.producto().productoId()).toList();
         try {
             ticket = ctx.ventas().registrar(ventaId, renglonesCarrito(), pagos, sesion, turno);
         } catch (RuntimeException e) {
@@ -1549,7 +1555,12 @@ public class CajaController {
                     + " y no " + Dinero.formatear(seLeDijo) + ". Revisa el cambio.");
         }
         ligarCambio(ticket);
-        ctx.catalogo().recargar();
+        ctx.catalogo().recargar(vendidos);
+        // Lo demás de la tienda (precios nuevos, lo que vendió otra caja) se repasa sin hacer esperar al cliente.
+        Cargador.ejecutar(() -> {
+            ctx.catalogo().repasar();
+            return null;
+        }, x -> { }, e -> log.warn("No se pudo repasar el catálogo", e));
         raiz.fireEvent(new Event(VENTA_REGISTRADA));
         ctx.sincronizador().revisarAhora();
         actualizarInfoTurno();

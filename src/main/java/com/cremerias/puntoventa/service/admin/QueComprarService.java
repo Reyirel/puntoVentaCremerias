@@ -67,13 +67,21 @@ public class QueComprarService {
                                    WHERE y.venta_detalle_id = d.id), 0))
                     FROM v_venta_detalle d
                     WHERE d.estado = 'COMPLETADA' AND d.fecha >= ? GROUP BY d.producto_id""", Tiempo.formatear(desde));
-            // Lo caducado sigue ahí, pero ya no se vende: no cuenta como que queda.
+            // Lo caducado sigue ahí, pero ya no se vende: no cuenta como que queda. Se suma por lote, que es lo que el
+            // índice resuelve solo; por movimiento tardaba un segundo en una tienda con años de ventas.
             Map<String, BigDecimal> existencias = sumas(c, """
-                    SELECT m.producto_id, SUM(m.milesimas) / 1000.0 FROM movimientos_inventario m
-                    WHERE m.sucursal_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM caducidades_lote k
-                        WHERE k.id = m.lote_id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
-                                                 )
-                    GROUP BY m.producto_id""", null);
+                    SELECT producto_id, SUM(hay) / 1000.0 FROM (
+                        SELECT l.producto_id, q.hay
+                        FROM (SELECT lote_id, SUM(milesimas) AS hay FROM movimientos_inventario
+                              WHERE lote_id IS NOT NULL GROUP BY lote_id) q
+                        JOIN lotes l ON l.id = q.lote_id
+                        WHERE q.hay <> 0 AND NOT EXISTS (SELECT 1 FROM caducidades_lote k
+                            WHERE k.id = l.id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
+                                                     )
+                        UNION ALL
+                        SELECT producto_id, milesimas FROM movimientos_inventario
+                        WHERE lote_id IS NULL AND sucursal_id IS NOT NULL)
+                    GROUP BY producto_id""", null);
             Map<String, Origen> origenes = origenes(c);
             List<Sugerencia> lista = new ArrayList<>();
             for (ProductoCatalogo p : productos.listar(c)) {

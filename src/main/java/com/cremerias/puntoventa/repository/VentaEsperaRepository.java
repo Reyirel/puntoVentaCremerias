@@ -56,13 +56,14 @@ public class VentaEsperaRepository {
         return id;
     }
 
+    /** La última que se apartó va primero: casi siempre es la del cliente que regresa. */
     public List<VentaEspera> listarEspera(Connection c) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT e.id, e.nota, e.creado_en, COUNT(d.id), e.total_centavos, e.cambio_id
                 FROM ventas_espera e
                 LEFT JOIN ventas_espera_detalle d ON d.venta_espera_id = e.id
                 WHERE e.tipo = 'ESPERA'
-                GROUP BY e.id ORDER BY e.creado_en""");
+                GROUP BY e.id ORDER BY e.creado_en DESC""");
              ResultSet rs = ps.executeQuery()) {
             List<VentaEspera> lista = new ArrayList<>();
             while (rs.next()) {

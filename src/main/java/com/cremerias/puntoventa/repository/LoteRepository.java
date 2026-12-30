@@ -124,9 +124,12 @@ public class LoteRepository {
     /** Lo que ya caducó en la ubicación, de cada producto: sigue ahí hasta que alguien lo saca, pero no se vende. */
     public Map<String, BigDecimal> caducado(Connection c, String sucursalId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT m.producto_id, SUM(m.milesimas) / 1000.0 FROM movimientos_inventario m
-                JOIN caducidades_lote k ON k.id = m.lote_id AND k.caduca_el < ?
-                WHERE m.sucursal_id = ? GROUP BY m.producto_id""")) {
+                SELECT producto_id, SUM(hay) / 1000.0 FROM (
+                    SELECT l.producto_id, (SELECT SUM(m.milesimas) FROM movimientos_inventario m
+                                           WHERE m.lote_id = l.id) AS hay
+                    FROM lotes l JOIN caducidades_lote k ON k.id = l.id AND k.caduca_el < ?
+                    WHERE l.sucursal_id = ?)
+                WHERE hay IS NOT NULL GROUP BY producto_id""")) {
             ps.setString(1, hoy());
             ps.setString(2, sucursalId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -280,13 +283,22 @@ public class LoteRepository {
     }
 
     public Map<String, Detenido> detenidos(Connection c, String sucursalId) throws SQLException {
+        return detenidos(c, sucursalId, null);
+    }
+
+    /** @param productoId solo ese producto, o nulo para todos */
+    public Map<String, Detenido> detenidos(Connection c, String sucursalId, String productoId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT l.producto_id, MAX(%s), MAX(COALESCE(k.caduca_el < ?, 0))
                 FROM lotes l
                 LEFT JOIN caducidades_lote k ON k.id = l.id
-                WHERE l.sucursal_id = ? AND %s > 0 GROUP BY l.producto_id""".formatted(EN_CAMINO, QUEDA))) {
+                WHERE l.sucursal_id = ? %s AND %s > 0 GROUP BY l.producto_id""".formatted(EN_CAMINO,
+                productoId == null ? "" : "AND l.producto_id = ?", QUEDA))) {
             ps.setString(1, hoy());
             ps.setString(2, sucursalId);
+            if (productoId != null) {
+                ps.setString(3, productoId);
+            }
             try (ResultSet rs = ps.executeQuery()) {
                 Map<String, Detenido> detenidos = new HashMap<>();
                 while (rs.next()) {

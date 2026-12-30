@@ -2611,6 +2611,7 @@
 
 .campo-cantidad-surtido:error,
 .recepcion-llego:error,
+.devolucion-cantidad:error,
 .recepcion-danada:error {
     -fx-background-color: -peligro, -peligro-suave;
     -fx-background-insets: 0, 1;

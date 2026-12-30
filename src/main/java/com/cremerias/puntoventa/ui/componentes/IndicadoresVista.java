@@ -504,11 +504,11 @@ public class IndicadoresVista {
         tablaConsolidado = new TablaDatos<>(Diseno.Densidad.COMPACTA);
         tablaConsolidado.setClave(f -> f.sucursal().id());
         tablaConsolidado.dosLineas("Sucursal", f -> f.sucursal().nombre(), f -> f.sucursal().codigo()).flexible(170);
-        tablaConsolidado.dinero("Venta", IndicadoresService.ConsolidadoFila::ventaNeta).ancho(120);
-        tablaConsolidado.dinero("Costo", IndicadoresService.ConsolidadoFila::costoVenta).ancho(120);
-        tablaConsolidado.dinero("Ganancia", IndicadoresService.ConsolidadoFila::utilidadBruta).ancho(130);
-        tablaConsolidado.dinero("Gastos", IndicadoresService.ConsolidadoFila::gastosCentavos).ancho(120);
-        tablaConsolidado.dinero("Te queda", IndicadoresService.ConsolidadoFila::utilidadNeta).ancho(130)
+        tablaConsolidado.dinero("Venta", IndicadoresService.ConsolidadoFila::ventaNeta).ancho(140);
+        tablaConsolidado.dinero("Costo", IndicadoresService.ConsolidadoFila::costoVenta).ancho(140);
+        tablaConsolidado.dinero("Ganancia", IndicadoresService.ConsolidadoFila::utilidadBruta).ancho(140);
+        tablaConsolidado.dinero("Gastos", IndicadoresService.ConsolidadoFila::gastosCentavos).ancho(140);
+        tablaConsolidado.dinero("Te queda", IndicadoresService.ConsolidadoFila::utilidadNeta).ancho(140)
                 .ayuda("La ganancia, menos gastos, nómina, comisiones ya pagadas y pérdidas.");
         tablaConsolidado.formato("Meta venta", f -> f.cumplimientoPct().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
                 .numero().ancho(110).ayuda("Avance de la meta de venta del mes (solo si el periodo es un mes).");
@@ -595,14 +595,16 @@ public class IndicadoresVista {
             return;
         }
         actualizando.setVisible(cargado);
-        carga.cargar(() -> new Datos(sucursalId, desde, hasta,
-                servicio.calcular(usuario, sucursalId, desde, hasta),
-                servicio.calcularVentasDetalle(usuario, sucursalId, desde, hasta),
-                servicio.calcularKilos(usuario, sucursalId, desde, hasta),
-                servicio.calcularKpis(usuario, sucursalId, desde, hasta),
-                esAdmin ? servicio.calcularInventario(usuario, sucursalId, desde, hasta) : null,
-                esAdmin ? servicio.calcularUtilidad(usuario, sucursalId, desde, hasta) : null,
-                servicio.ventaPorDia(usuario, sucursalId, desde, hasta)), d -> {
+        carga.cargar(() -> {
+            IndicadoresService.Resumen resumen = servicio.calcular(usuario, sucursalId, desde, hasta);
+            IndicadoresService.VentasDetalle ventas = servicio.calcularVentasDetalle(usuario, sucursalId, desde, hasta);
+            IndicadoresService.KilosResumen kilos = servicio.calcularKilos(usuario, sucursalId, desde, hasta);
+            return new Datos(sucursalId, desde, hasta, resumen, ventas, kilos,
+                    servicio.calcularKpis(usuario, sucursalId, desde, hasta, resumen, ventas, kilos),
+                    esAdmin ? servicio.calcularInventario(usuario, sucursalId, desde, hasta, resumen) : null,
+                    esAdmin ? servicio.calcularUtilidad(usuario, sucursalId, desde, hasta, resumen) : null,
+                    servicio.ventaPorDia(usuario, sucursalId, desde, hasta));
+        }, d -> {
             actualizando.setVisible(false);
             cargado = true;
             zonaContenido.getChildren().setAll(contenido);
@@ -625,7 +627,8 @@ public class IndicadoresVista {
 
     private void cargarConsolidado(LocalDate desde, LocalDate hasta) {
         tablaConsolidado.cargando("Calculando la comparación…");
-        cargaConsolidado.cargar(() -> servicio.calcularConsolidado(usuario, sucursalesSeleccionables.get(), desde, hasta),
+        cargaConsolidado.cargar(() -> Cargador.cadaUno(sucursalesSeleccionables.get(), s ->
+                        servicio.calcularConsolidado(usuario, List.of(s), desde, hasta).getFirst()),
                 filas -> {
                     tablaConsolidado.setDatos(filas.stream()
                             .sorted(Comparator.comparingLong(IndicadoresService.ConsolidadoFila::ventaNeta).reversed()).toList());

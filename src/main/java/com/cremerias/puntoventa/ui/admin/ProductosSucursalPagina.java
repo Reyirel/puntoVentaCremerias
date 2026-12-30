@@ -230,11 +230,11 @@ public class ProductosSucursalPagina extends Pagina {
                         f -> enCamino(f.fila().producto().unidad(), f.fila().enCamino())).ancho(150)
                 .ayuda("Lo que ya está en la tienda. Lo que viene en camino va aparte: se vende cuando lo reciba.").columna());
         columnasInventario.add(secundaria(tabla.formato("Mínimo", f -> f.fila().minimo(),
-                (f, v) -> f.fila().maximo().signum() == 0 ? "—" : Cantidades.formatear(f.fila().producto().unidad(), v))
-                .numero().ancho(110).ayuda("Al llegar aquí, la sucursal pide lo que le falta.").columna()));
+                (f, v) -> f.fila().maximo().signum() == 0 ? "Sin mínimo" : Cantidades.formatear(f.fila().producto().unidad(), v))
+                .numero().ancho(110).ayuda("Al llegar aquí, la sucursal pide lo que le falta. «Sin mínimo» = no se pide solo.").columna()));
         columnasInventario.add(secundaria(tabla.formato("Máximo", f -> f.fila().maximo(),
-                (f, v) -> v.signum() == 0 ? "Sin mínimo" : Cantidades.formatear(f.fila().producto().unidad(), v))
-                .numero().ancho(116).ayuda("Lo que se pide es hasta llegar a este máximo. «Sin mínimo» = no se pide solo.")
+                (f, v) -> v.signum() == 0 ? "—" : Cantidades.formatear(f.fila().producto().unidad(), v))
+                .numero().ancho(116).ayuda("Lo que se pide es hasta llegar a este máximo.")
                 .columna()));
         // Todas las filas dicen su estado (una celda vacía parece un error); lo normal va en gris para
         // que las excepciones resalten.
@@ -245,14 +245,14 @@ public class ProductosSucursalPagina extends Pagina {
 
         // Precios y costos
         columnasPrecios.add(tabla.formato("Precio principal", f -> precioPrincipal(f), (f, v) -> v < 0 ? "Sin precio"
-                        : nombrePrincipal(f) + " · " + Dinero.formatear(v)).ancho(190)
+                        : nombrePrincipal(f) + " · " + Dinero.formatear(v)).ancho(164)
                 .ayuda("Precio actual de la presentación principal (de lo más antiguo que le queda).").columna());
-        columnasPrecios.add(secundaria(tabla.textoLargo("Otros precios", ProductosSucursalPagina::otrosPrecios).ancho(200)
+        columnasPrecios.add(secundaria(tabla.textoLargo("Otros precios", ProductosSucursalPagina::otrosPrecios).ancho(150)
                 .columna()));
-        columnasPrecios.add(secundaria(tabla.dinero("Costo", FilaDetallada::costoPromedioCentavos).ancho(132)
+        columnasPrecios.add(secundaria(tabla.dinero("Costo", FilaDetallada::costoPromedioCentavos).ancho(110)
                 .ayuda("Valor del inventario entre la existencia.").columna()));
         columnasPrecios.add(tabla.formato("Ganas", ProductosSucursalPagina::ganas, (f, v) -> v == Long.MIN_VALUE ? "—"
-                        : Dinero.formatear(v)).numero().ancho(120)
+                        : Dinero.formatear(v)).numero().ancho(110)
                 .ayuda("El precio principal menos lo que te costó. No descuenta gastos ni sueldos.").columna());
 
         columnasPrecios.add(tabla.acciones(TablaDatos.Accion.<FilaDetallada>boton("mdi2t-tag-outline", "Cambiar precio",
@@ -458,13 +458,8 @@ public class ProductosSucursalPagina extends Pagina {
         tabla.setVacio(vacio(s));
         tabla.cargando("Cargando productos de " + (todas ? "todas las sucursales" : s.nombre()) + "…");
         List<Sucursal> elegidas = todas ? sucursal.getItems().stream().filter(x -> x.id() != null).toList() : List.of(s);
-        carga.cargar(() -> {
-            List<FilaDetallada> lista = new ArrayList<>();
-            for (Sucursal real : elegidas) {
-                lista.addAll(a.ctx().inventarioSucursal().listarDetallado(a.usuario(), real, desde, hasta));
-            }
-            return lista;
-        }, lista -> {
+        carga.cargar(() -> Cargador.cadaUno(elegidas, real -> a.ctx().inventarioSucursal()
+                .listarDetallado(a.usuario(), real, desde, hasta)).stream().flatMap(List::stream).toList(), lista -> {
             tabla.setDatos(lista);
             filtrar();
             if (maestro.estaAbierto() && tabla.seleccionado() != null) {

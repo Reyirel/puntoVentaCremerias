@@ -57,6 +57,8 @@ public class CatalogoService {
     private volatile Map<String, Integer> lugarEnVentas = Map.of();
     private volatile java.util.Set<String> suspendidos = java.util.Set.of();
     private volatile Map<String, LoteRepository.Detenido> detenidos = Map.of();
+    /** Sube cada vez que cambia lo que hay en memoria. */
+    private volatile long version;
 
     public CatalogoService(Database database, String sucursalId) {
         this.database = database;
@@ -92,9 +94,76 @@ public class CatalogoService {
         return texto != null && porCodigo.containsKey(texto.strip());
     }
 
+    /** Vuelve a leer todo lo que vende la tienda. */
     public void recargar() {
         String sucursal = sucursalId;
-        List<Producto> lista = sucursal == null ? List.of() : database.con(c -> cargar(c, sucursal));
+        Lectura todo = leer(sucursal, null);
+        synchronized (this) {
+            poner(todo.productos(), todo);
+        }
+    }
+
+    /**
+     * Lo mismo, solo de esos productos. Al cobrar basta con los de la venta: con cientos de productos, releer toda la
+     * tienda dos veces por venta se sentía.
+     */
+    public void recargar(java.util.Collection<String> productoIds) {
+        java.util.Set<String> cuales = java.util.Set.copyOf(productoIds);
+        if (sucursalId == null || cuales.isEmpty()) {
+            return;
+        }
+        Lectura nuevos = leer(sucursalId, cuales);
+        synchronized (this) {
+            Map<String, List<Producto>> porProducto = new HashMap<>();
+            nuevos.productos().forEach(p -> porProducto.computeIfAbsent(p.productoId(), k -> new ArrayList<>()).add(p));
+            List<Producto> lista = new ArrayList<>(indice.size());
+            for (Indexado item : indice) {
+                Producto p = item.producto();
+                if (!cuales.contains(p.productoId())) {
+                    lista.add(p);
+                } else if (porProducto.containsKey(p.productoId())) {
+                    lista.addAll(porProducto.remove(p.productoId())); // todas sus presentaciones, en su mismo lugar
+                }
+            }
+            if (porProducto.isEmpty()) {
+                Map<String, LoteRepository.Detenido> parados = new HashMap<>(detenidos);
+                parados.keySet().removeAll(cuales);
+                parados.putAll(nuevos.detenidos());
+                poner(lista, new Lectura(lista, parados, nuevos.suspendidos()));
+                return;
+            }
+        }
+        recargar(); // alguno apenas empieza a venderse aquí: falta su lugar en la lista
+    }
+
+    /**
+     * El repaso de toda la tienda, para otro hilo. Si mientras leía se vendió algo, lo leído ya es viejo y no se pone:
+     * esa otra venta hace su propio repaso.
+     */
+    public void repasar() {
+        long antes = version;
+        String sucursal = sucursalId;
+        Lectura todo = leer(sucursal, null);
+        synchronized (this) {
+            if (version == antes && java.util.Objects.equals(sucursal, sucursalId)) {
+                poner(todo.productos(), todo);
+            }
+        }
+    }
+
+    private record Lectura(List<Producto> productos, Map<String, LoteRepository.Detenido> detenidos,
+                           java.util.Set<String> suspendidos) {
+    }
+
+    private Lectura leer(String sucursal, java.util.Set<String> solo) {
+        return sucursal == null ? new Lectura(List.of(), Map.of(), java.util.Set.of())
+                : database.con(c -> cargar(c, sucursal, solo));
+    }
+
+    private void poner(List<Producto> lista, Lectura leido) {
+        version++;
+        detenidos = Map.copyOf(leido.detenidos());
+        suspendidos = leido.suspendidos();
         List<Indexado> nuevoIndice = new ArrayList<>(lista.size());
         Map<String, Producto> codigos = new HashMap<>();
         Map<String, Producto> claves = new HashMap<>();
@@ -123,22 +192,32 @@ public class CatalogoService {
         porId = Map.copyOf(ids);
     }
 
-    private List<Producto> cargar(Connection c, String sucursalId) throws SQLException {
+    /** @param solo esos productos, o nulo para todos */
+    private Lectura cargar(Connection c, String sucursalId, java.util.Set<String> solo) throws SQLException {
         Map<String, List<LoteRepository.Lote>> lotesPorProducto = new HashMap<>();
-        for (LoteRepository.Lote lote : lotes.paraVenderEnSucursal(c, sucursalId)) {
-            lotesPorProducto.computeIfAbsent(lote.productoId(), k -> new ArrayList<>()).add(lote);
+        Map<String, LoteRepository.Detenido> parados = new HashMap<>();
+        if (solo == null) {
+            for (LoteRepository.Lote lote : lotes.paraVenderEnSucursal(c, sucursalId)) {
+                lotesPorProducto.computeIfAbsent(lote.productoId(), k -> new ArrayList<>()).add(lote);
+            }
+            parados.putAll(lotes.detenidos(c, sucursalId));
+        } else {
+            for (String id : solo) {
+                lotesPorProducto.put(id, lotes.paraVender(c, id, sucursalId));
+                parados.putAll(lotes.detenidos(c, sucursalId, id));
+            }
         }
-        detenidos = Map.copyOf(lotes.detenidos(c, sucursalId));
-        Map<String, Map<String, Long>> precios = lotes.preciosDeSucursal(c, sucursalId);
+        Map<String, Map<String, Long>> precios = solo == null ? lotes.preciosDeSucursal(c, sucursalId)
+                : lotes.preciosDeProductos(c, sucursalId, solo);
         Map<String, BigDecimal> existencias = new HashMap<>();
         // La misma cuenta que hace la venta: sin lo que viene en camino ni lo caducado.
         lotesPorProducto.forEach((productoId, suyos) -> existencias.put(productoId, suyos.stream()
                 .map(LoteRepository.Lote::existencia).reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(3, RoundingMode.HALF_UP)));
         // Lo que esta tienda dejó de vender sigue en la búsqueda, sin nada para vender: así la caja dice por qué.
-        suspendidos = java.util.Set.copyOf(new com.cremerias.puntoventa.repository.SuspensionRepository()
+        java.util.Set<String> yaNoVende = java.util.Set.copyOf(new com.cremerias.puntoventa.repository.SuspensionRepository()
                 .deSucursal(c, sucursalId));
-        suspendidos.forEach(existencias::remove);
+        yaNoVende.forEach(existencias::remove);
         // Escalas de mayoreo que pueden aplicar en la sucursal, por producto.
         Map<String, List<Escala>> escalasPorProducto = new HashMap<>();
         for (Escala e : preciosRepo.escalasDeSucursal(c, sucursalId)) {
@@ -165,8 +244,13 @@ public class CatalogoService {
                 JOIN productos p ON p.id = pr.producto_id
                 LEFT JOIN categorias c ON c.id = p.categoria_id
                 WHERE pr.activo = 1 AND pr.eliminado_en IS NULL AND p.activo = 1 AND p.eliminado_en IS NULL
-                ORDER BY p.nombre COLLATE NOCASE, pr.es_principal DESC, pr.nombre""");
-             ResultSet rs = ps.executeQuery()) {
+                """ + (solo == null ? "" : "AND pr.producto_id IN (" + String.join(",", java.util.Collections.nCopies(solo.size(), "?")) + ")")
+                + " ORDER BY p.nombre COLLATE NOCASE, pr.es_principal DESC, pr.nombre")) {
+            int n = 1;
+            for (String id : solo == null ? java.util.Set.<String>of() : solo) {
+                ps.setString(n++, id);
+            }
+            ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 String productoId = rs.getString("producto_id");
                 PreciosLote.Tramos tramos = PreciosLote.de(lotesPorProducto.getOrDefault(productoId, List.of()),
@@ -191,7 +275,7 @@ public class CatalogoService {
                         BigDecimal.valueOf(rs.getDouble("merma_pct"))));
             }
         }
-        return conCajas(lista);
+        return new Lectura(conCajas(lista), parados, yaNoVende);
     }
 
     /**

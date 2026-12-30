@@ -60,15 +60,19 @@ public class SinVentaService {
         // productos en un año de ventas tardaba varios segundos después de cada cobro.
         boolean todos = rol == Rol.ADMINISTRADOR;
         String soloConAviso = todos ? "" : " AND p.aviso_plazo IS NOT NULL";
-        // Para todos los productos se recorren las ventas una sola vez. Para unos cuantos conviene ir de la venta más
-        // reciente hacia atrás (eso hace el «+»), y detenerse en la primera que lo traiga.
+        // Casi todo se vendió hace poco: se recorren una vez las ventas de estas dos semanas, y solo lo que no sale ahí
+        // se busca en las de antes, por producto. Para unos cuantos conviene ir de la venta más reciente hacia atrás
+        // (eso hace el «+»), y detenerse en la primera que lo traiga.
         String juntarUltimas = !todos ? "" : """
                 WITH ultimas AS MATERIALIZED (
                     SELECT v.sucursal_id, d.producto_id, MAX(v.fecha) AS fecha
                     FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
-                    WHERE v.estado = 'COMPLETADA' GROUP BY v.sucursal_id, d.producto_id)
-                """;
-        String ultimaVenta = todos ? "(SELECT x.fecha FROM ultimas x WHERE x.sucursal_id = s.id AND x.producto_id = p.id)"
+                    WHERE v.estado = 'COMPLETADA' AND v.fecha >= '%s' GROUP BY v.sucursal_id, d.producto_id)
+                """.formatted(Tiempo.formatear(ahora.minus(Duration.ofDays(15))));
+        String ultimaVenta = todos ? """
+                COALESCE((SELECT x.fecha FROM ultimas x WHERE x.sucursal_id = s.id AND x.producto_id = p.id),
+                         (SELECT MAX(v.fecha) FROM venta_detalle d CROSS JOIN ventas v ON v.id = d.venta_id
+                          WHERE d.producto_id = p.id AND v.sucursal_id = s.id AND v.estado = 'COMPLETADA'))"""
                 : """
                 (SELECT MAX(v.fecha) FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
                             WHERE +d.producto_id = p.id AND v.sucursal_id = s.id AND v.estado = 'COMPLETADA')""";
