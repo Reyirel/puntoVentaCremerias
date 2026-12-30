@@ -39,7 +39,7 @@ class ComisionesAvisosEtiquetasTest extends EscenarioBase {
     /** Lo de hoy todavía va corriendo y no se puede pagar. */
     private void quePaseUnDia() {
         dia = hoy.minusDays(1);
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + dia + "T18:00:00.000Z'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + dia + "T18:00:00.000Z'"));
     }
 
     private Regla porPieza(String id, String nombre, String cada, long comision, String usuarioId, Extras extras) {
@@ -66,7 +66,7 @@ class ComisionesAvisosEtiquetasTest extends EscenarioBase {
         var turno = caja.abrir(cajero, 0);
         vender(turno, articulo(LECHE), "6");
         String otra = vender(turno, articulo(LECHE), "4").ventaId();
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET usuario_id = '" + supervisor.id() + "' WHERE id = '" + otra + "'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET usuario_id = '" + supervisor.id() + "' WHERE id = '" + otra + "'"));
     }
 
     private Map<String, Long> porQuien(String nombre) {
@@ -103,7 +103,7 @@ class ComisionesAvisosEtiquetasTest extends EscenarioBase {
         porPieza(null, "Equipo", "10", 1000, null, equipo(Reparto.IGUAL));
         admin.comisiones().pagar(ganadas("Equipo"), administrador);
         assertTrue(ganadas("Equipo").stream().allMatch(g -> g.diferencia() == 0));
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
         assertEquals(-1000, ganadas("Equipo").stream().mapToLong(Ganada::diferencia).sum());
     }
 
@@ -131,7 +131,7 @@ class ComisionesAvisosEtiquetasTest extends EscenarioBase {
         assertTrue(ganadas("Cajas").getFirst().logrado().startsWith("2 ×"), ganadas("Cajas").getFirst().logrado());
         assertEquals(1, admin.comisiones().deDonde(ganadas("Cajas").getFirst(), administrador).ventas().size(), "la venta suelta no cuenta");
         assertTrue(regla("Cajas").descripcion().contains("×"));
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
         assertTrue(ganadas("Cajas").isEmpty());
         assertThrows(IllegalArgumentException.class, () -> admin.comisiones().guardar(new Regla(null, null, "Mal", Tipo.META_TOTAL,
                 Medida.UNIDADES, null, null, null, null, 1000, 100, Periodo.DIARIO, null, null, null, null, true)
@@ -159,7 +159,7 @@ class ComisionesAvisosEtiquetasTest extends EscenarioBase {
         assertEquals(0, ganadas("Chica", "Grande").stream().mapToLong(Ganada::diferencia).sum());
         assertEquals(chica.extras(), regla("Chica").extras());
         // Si se cancela la venta, entonces sí se avisa lo que se pagó de más, una sola vez.
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
         assertEquals(-2500, ganadas("Chica", "Grande").stream().mapToLong(Ganada::diferencia).sum());
     }
 

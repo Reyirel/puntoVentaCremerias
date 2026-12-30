@@ -205,16 +205,16 @@ public final class TicketTexto {
                 out.agregar(linea, Enfasis.DESTACADO);
             }
             out.ambos("  " + com.cremerias.puntoventa.util.Cantidades.formatear(l.unidad(), l.cantidad()),
-                    Dinero.formatear(l.costoCentavos()));
+                    Dinero.formatear(l.internoCentavos()));
             for (var precio : l.precios().entrySet()) {
                 out.agregar("    Precio " + precio.getKey() + ": " + Dinero.formatear(precio.getValue()));
             }
         }
         out.separador();
-        out.ambos("TOTAL ENVIADO (COSTO)", Dinero.formatear(r.costoCentavos()), Enfasis.DESTACADO);
+        // Esta hoja llega a la tienda con la mercancía: dice lo que se le cobra, nunca lo que costó comprarla.
+        out.ambos("TOTAL ENVIADO", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
         out.ambos("Valor a precio de venta", Dinero.formatear(r.ventaCentavos()));
         if (r.formaPago() == com.cremerias.puntoventa.service.admin.SurtidoService.FormaPago.CREDITO) {
-            // Se le cobra el precio interno, que no siempre es el costo: sin esto el saldo no se entiende.
             out.ambos("Se cobra al recibirlo", Dinero.formatear(r.internoCentavos()), Enfasis.DESTACADO);
             out.ambos("Saldo de hoy", Dinero.saldo(d.saldoCredito()));
         } else {

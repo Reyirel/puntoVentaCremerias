@@ -72,7 +72,7 @@ class SegundaRondaTest extends EscenarioBase {
         // Semana del lunes 27 de abril al domingo 3 de mayo de 2026: 2 en abril y 2 en mayo.
         for (String fecha : List.of("2026-04-29T18:00:00.000Z", "2026-05-02T18:00:00.000Z")) {
             Ticket t = vender(turno, refresco, "2");
-            db.enTransaccion(c -> {
+            Candados.sin(db, c -> {
                 try (var ps = c.prepareStatement("UPDATE ventas SET fecha = ? WHERE id = ?")) {
                     ps.setString(1, fecha);
                     ps.setString(2, t.ventaId());
@@ -227,7 +227,7 @@ class SegundaRondaTest extends EscenarioBase {
     }
 
     private void ejecutar(String sql) {
-        db.con(c -> {
+        Candados.sin(db, c -> {
             try (var st = c.createStatement()) {
                 return st.executeUpdate(sql);
             }

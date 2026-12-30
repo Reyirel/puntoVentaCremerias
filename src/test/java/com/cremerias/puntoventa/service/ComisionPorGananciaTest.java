@@ -75,7 +75,7 @@ class ComisionPorGananciaTest extends EscenarioBase {
         costo("1000");
         vender(caja.abrir(cajero, 0), articulo(LECHE), "10");
         regla("Todo", "10", null);
-        db.con(c -> c.createStatement().execute("UPDATE ventas SET estado = 'CANCELADA'"));
+        Candados.sin(db, c -> c.createStatement().execute("UPDATE ventas SET estado = 'CANCELADA'"));
         assertTrue(ganadas().isEmpty());
     }
 

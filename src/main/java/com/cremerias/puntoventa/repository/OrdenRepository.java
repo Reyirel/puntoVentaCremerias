@@ -33,9 +33,9 @@ public class OrdenRepository {
      */
     private static String tieneHoy() {
         return """
-            ROUND(COALESCE((SELECT SUM(m.cantidad) FROM movimientos_inventario m
+            ROUND(COALESCE((SELECT SUM(m.milesimas) / 1000.0 FROM movimientos_inventario m
                  WHERE m.producto_id = o.producto_id AND m.sucursal_id = o.sucursal_id), 0)
-                 - COALESCE((SELECT SUM(m.cantidad) FROM lotes x
+                 - COALESCE((SELECT SUM(m.milesimas) / 1000.0 FROM lotes x
                      JOIN caducidades_lote k ON k.id = x.id AND k.caduca_el < %s
                      JOIN movimientos_inventario m ON m.lote_id = x.id
                      WHERE x.producto_id = o.producto_id AND x.sucursal_id = o.sucursal_id), 0), 3)""".formatted(FechaSql.hoy());
@@ -61,7 +61,7 @@ public class OrdenRepository {
                  WHERE l.producto_id = o.producto_id AND l.sucursal_id = o.sucursal_id
                    AND (l.maximo <= MAX(0, %1$s)
                         OR (l.minimo < %1$s AND (o.existencia <= o.minimo OR EXISTS (
-                            SELECT 1 FROM (SELECT SUM(m.cantidad) OVER w AS habia, LEAD(m.fecha) OVER w AS hasta
+                            SELECT 1 FROM (SELECT SUM(m.milesimas) OVER w / 1000.0 AS habia, LEAD(m.fecha) OVER w AS hasta
                                            FROM movimientos_inventario m
                                            WHERE m.producto_id = o.producto_id AND m.sucursal_id = o.sucursal_id
                                              AND NOT EXISTS (SELECT 1 FROM caducidades_lote k WHERE k.id = m.lote_id

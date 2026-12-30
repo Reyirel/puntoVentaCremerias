@@ -55,7 +55,7 @@ class DineroYMercanciaTest extends EscenarioBase {
     }
 
     private void sql(String sql) {
-        db.enTransaccion(c -> c.createStatement().executeUpdate(sql));
+        Candados.sin(db, c -> c.createStatement().executeUpdate(sql));
     }
 
     private Sucursal tienda(String codigo) {

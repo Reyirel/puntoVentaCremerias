@@ -39,7 +39,7 @@ class FechasYPrecioEspecialTest extends EscenarioBase {
         var turno = caja.abrir(cajero, 0);
         for (int dia : new int[]{0, 2, 4}) {
             String id = vender(turno, articulo(LECHE), "10").ventaId();
-            db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + lunes.plusDays(dia)
+            Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + lunes.plusDays(dia)
                     + "T18:00:00.000Z' WHERE id = '" + id + "'"));
         }
         return numero("SELECT SUM(total_centavos) FROM ventas") / 3;
@@ -87,7 +87,7 @@ class FechasYPrecioEspecialTest extends EscenarioBase {
         assertEquals(0, semana().getFirst().diferencia(), "cambiar las fechas no es que devuelva dinero");
         // Con las fechas largas otra vez, lo que se cancele sí se avisa.
         meta(r.id(), 3 * porDia, null, hoy);
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
         assertEquals(-15000, semana().getFirst().diferencia());
     }
 

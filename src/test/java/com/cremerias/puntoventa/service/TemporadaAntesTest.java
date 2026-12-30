@@ -26,7 +26,7 @@ class TemporadaAntesTest extends EscenarioBase {
     private final LocalDate hoy = LocalDate.now();
 
     private void sql(String sql) {
-        db.enTransaccion(c -> c.createStatement().executeUpdate(sql));
+        Candados.sin(db, c -> c.createStatement().executeUpdate(sql));
     }
 
     /** La leche se vuelve de temporada con esas fechas, sin nada en ningún lado y con mínimo 5 y máximo 20 en la tienda. */

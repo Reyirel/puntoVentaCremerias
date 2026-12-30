@@ -148,7 +148,7 @@ class LoQueQuedabaAbiertoTest extends EscenarioBase {
         var turno = caja.abrir(cajero, 0);
         vender(turno, articulo(LECHE), "10");
         String otra = vender(turno, articulo(LECHE), "4").ventaId();
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET sucursal_id = '" + norte.id() + "' WHERE id = '" + otra + "'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET sucursal_id = '" + norte.id() + "' WHERE id = '" + otra + "'"));
         ProductoCatalogo leche = catalogoAdmin(LECHE);
         admin.comisiones().guardar(new Regla(null, null, "Equipo", Tipo.META_CANTIDAD, Medida.UNIDADES, leche.id(), null, leche.unidad(),
                 new BigDecimal("8"), 0, 1000, Periodo.DIARIO, null, null, null, null, true)

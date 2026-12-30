@@ -236,6 +236,11 @@ public class VentaService {
     }
 
     public Ticket registrar(List<Renglon> renglones, List<Pago> pagos, Sesion sesion, Turno turno) {
+        return registrar(Ids.nuevo(), renglones, pagos, sesion, turno);
+    }
+
+    /** @param ventaId con el que se apartó la mercancía en la nube, si hizo falta */
+    public Ticket registrar(String ventaId, List<Renglon> renglones, List<Pago> pagos, Sesion sesion, Turno turno) {
         if (renglones.isEmpty()) {
             throw new IllegalArgumentException("La venta no tiene productos.");
         }
@@ -253,7 +258,6 @@ public class VentaService {
         String sucursalId = turno.sucursalId();
         // Con el turno de otra tienda, la venta saldría de la mercancía y de la caja de esa tienda.
         Permisos.exigirAlcance(usuario, sucursalId, "vender");
-        String ventaId = Ids.nuevo();
 
         long total = database.enTransaccion(c -> {
             turnos.exigirAbierto(c, turno.id());

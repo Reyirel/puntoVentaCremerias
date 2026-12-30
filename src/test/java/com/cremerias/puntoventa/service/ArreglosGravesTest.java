@@ -40,7 +40,7 @@ class ArreglosGravesTest extends EscenarioBase {
     private static final String LECHE = "Leche entera 1 L";
 
     private void ejecutar(String sql) {
-        db.con(c -> c.createStatement().executeUpdate(sql));
+        Candados.sin(db, c -> c.createStatement().executeUpdate(sql));
     }
 
     private Sucursal norte() {

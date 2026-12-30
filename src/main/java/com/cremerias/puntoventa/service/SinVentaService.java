@@ -83,7 +83,7 @@ public class SinVentaService {
                            p.aviso_plazo, p.aviso_unidad, p.aviso_admin, p.aviso_supervisor, p.aviso_caja,
                            (SELECT MIN(l.fecha_ingreso) FROM lotes l
                             WHERE l.sucursal_id = s.id AND l.producto_id = p.id
-                              AND (SELECT ROUND(SUM(m.cantidad), 3) FROM movimientos_inventario m
+                              AND (SELECT SUM(m.milesimas) / 1000.0 FROM movimientos_inventario m
                                    WHERE m.lote_id = l.id) > 0) AS llego_lo_que_hay
                     FROM v_existencias e
                     JOIN sucursales s ON s.id = e.sucursal_id

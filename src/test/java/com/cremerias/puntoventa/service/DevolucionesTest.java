@@ -71,7 +71,7 @@ class DevolucionesTest extends EscenarioBase {
         Ticket viejo = vender(turno, refresco, "1");
         Ticket nuevo = vender(turno, refresco, "2");
         String otraCaja = matriz.codigo() + "-ZZ99" + viejo.folio().substring(viejo.folio().lastIndexOf('-'));
-        db.enTransaccion(c -> {
+        Candados.sin(db, c -> {
             try (var ps = c.prepareStatement("UPDATE ventas SET folio = ?, fecha = '2999-01-01T00:00:00Z' WHERE id = ?")) {
                 ps.setString(1, otraCaja);
                 ps.setString(2, nuevo.ventaId());
@@ -101,7 +101,7 @@ class DevolucionesTest extends EscenarioBase {
     }
 
     private void cambiarPago(String sql) {
-        db.enTransaccion(c -> {
+        Candados.sin(db, c -> {
             try (var st = c.createStatement()) {
                 st.executeUpdate(sql);
             }

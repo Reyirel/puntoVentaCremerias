@@ -179,6 +179,7 @@ class Subida {
                     for (int i = 1; i <= meta.getColumnCount(); i++) {
                         poner(fila, meta.getColumnName(i), rs.getObject(i));
                     }
+                    fila.remove("milesimas"); // se calcula aquí con la cantidad (V38)
                     if ("sucursales".equals(tabla)) {
                         // El tipo (tienda o ruta) lo decide la nube; la caja nunca lo cambia.
                         fila.remove("tipo");

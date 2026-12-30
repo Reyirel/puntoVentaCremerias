@@ -68,7 +68,7 @@ class CalendarioPersonalTest extends EscenarioBase {
     }
 
     private void sql(String s) {
-        db.con(c -> c.createStatement().execute(s));
+        Candados.sin(db, c -> c.createStatement().execute(s));
     }
 
     private void sesion(LocalDate dia, String inicio, String fin) {

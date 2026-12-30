@@ -22,7 +22,8 @@ public class InventarioRepository {
             ps.setString(3, sucursalId);
             ps.setString(4, loteId);
             ps.setString(5, tipo);
-            ps.setBigDecimal(6, cantidad);
+            // Hasta el gramo: con más decimales, cada computadora y la nube redondearían por su lado.
+            ps.setBigDecimal(6, cantidad.setScale(3, java.math.RoundingMode.HALF_UP));
             ps.setString(7, referenciaId);
             ps.setString(8, usuarioId);
             ps.setString(9, Tiempo.ahora());

@@ -143,7 +143,7 @@ class QuintaRondaTest extends EscenarioBase {
 
     private void venderAyer() {
         vender(caja.abrir(cajero, 0), articulo(LECHE), "10");
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + HOY.minusDays(1) + "T18:00:00.000Z'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + HOY.minusDays(1) + "T18:00:00.000Z'"));
     }
 
     private void comision(String nombre, String cada, long importe) {

@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 abstract class EscenarioLibre extends EscenarioBase {
     final LocalDate hoy = LocalDate.now();
     static BigDecimal n(String x) { return new BigDecimal(x); }
-    void sql(String s) { db.enTransaccion(c -> c.createStatement().executeUpdate(s)); }
+    void sql(String s) { Candados.sin(db, c -> c.createStatement().executeUpdate(s)); }
     Sucursal tienda(String codigo) {
         admin.sucursales().guardar(null, codigo, "Tienda " + codigo, null, null, administrador);
         return admin.sucursales().listar().stream().filter(s -> codigo.equals(s.codigo())).findFirst().orElseThrow();

@@ -26,8 +26,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Panel del administrador (almacén central). El menú lateral va en el orden en que se hace el trabajo:
- * sucursales y su gente, productos, almacén y al final las cuentas. Cada página se crea una sola vez
+ * Panel del administrador (almacén central). El menú lateral deja a la vista lo de todos los días
+ * (almacén, productos, ventas y cortes) y junta lo demás en «Más opciones». Cada página se crea una sola vez
  * (conserva filtros, selección y posición) y se recarga al mostrarse.
  * Los avisos y órdenes pendientes se revisan cada 30 s fuera del hilo de la interfaz.
  *
@@ -111,8 +111,6 @@ public class AdminController implements ConMenuLateral {
                 "temporada terminada, exceso, arriba del máximo, de más, dinero parado, mandar a otra tienda");
         junto("surtidos", "no-cuadro", "Lo que no cuadró", DiferenciasPagina::new,
                 "diferencias de la semana, faltantes, sobrantes, quién preparó, quién llevó");
-        opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
-                "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
         opcion("rutas", "Rutas y camiones", "mdi2m-map-marker-path", RutasPagina::new,
                 "cargas, celular del chofer, vehículos, chequeo, gasolina, combustible");
         junto("rutas", "rutas", "Rutas y camiones", null, "");
@@ -123,8 +121,6 @@ public class AdminController implements ConMenuLateral {
         menu.grupo("Productos");
         opcion("productos", "Productos", "mdi2p-package-variant-closed", ProductosPagina::new,
                 "catálogo, categorías, presentaciones, códigos de barras, temporada, dónde se vende");
-        opcion("precios", "Ganancias y promociones", "mdi2p-percent-outline", PreciosPagina::new,
-                "ganancia, utilidad, canales, mayoreo, descuentos, promociones, ofertas");
         opcion("productos-sucursal", "Productos por sucursal", "mdi2v-view-list-outline", ProductosSucursalPagina::new,
                 "cambiar precio, subir precio, existencias de una sucursal, límites, mínimos, máximos, rotación");
         menu.grupo("Ventas y dinero");
@@ -135,6 +131,13 @@ public class AdminController implements ConMenuLateral {
                 "reembolsos, cambios, regresar mercancía al almacén");
         opcion("cortes", "Cortes de caja", "mdi2c-calculator-variant-outline", CortesPagina::new,
                 "turnos, cajas abiertas, efectivo, sobrantes, faltantes, diferencias");
+        // Lo que no es de todos los días: plegado, para que a la vista queden solo nueve opciones. Nada se quita:
+        // se abre con un clic, y «Ir a…» y los botones de Inicio llegan directo.
+        menu.grupo("Más opciones", true);
+        opcion("precios", "Ganancias y promociones", "mdi2p-percent-outline", PreciosPagina::new,
+                "ganancia, utilidad, canales, mayoreo, descuentos, promociones, ofertas");
+        opcion("ajustes", "Ajustes de inventario", "mdi2c-clipboard-edit-outline", AjustesPagina::new,
+                "mermas, conteo físico, contar con escáner, sobrantes, faltantes, caducidad, transformaciones");
         opcion("gastos", "Gastos y sueldos", "mdi2c-cash-minus", GastosPagina::new,
                 "renta, luz, pagos");
         junto("gastos", "gastos", "Gastos", null, "");
@@ -156,8 +159,6 @@ public class AdminController implements ConMenuLateral {
                 "proyección, pronóstico, va a alcanzar, faltará dinero, cierre del mes");
         junto("indicadores", "mayoreo", "Ventas de mayoreo", MayoreoPagina::new,
                 "ventas por volumen, descuentos por cantidad");
-        // Lo que se hace de vez en cuando: plegado para que el menú no abrume.
-        menu.grupo("Configuración", true);
         opcion("sucursales", "Sucursales", "mdi2s-storefront-outline", SucursalesPagina::new,
                 "tiendas, cremerías, canal de precios");
         opcion("usuarios", "Usuarios y horarios", "mdi2a-account-group-outline", UsuariosPagina::new,

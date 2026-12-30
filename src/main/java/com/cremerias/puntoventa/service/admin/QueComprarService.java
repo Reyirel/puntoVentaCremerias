@@ -69,7 +69,7 @@ public class QueComprarService {
                     WHERE d.estado = 'COMPLETADA' AND d.fecha >= ? GROUP BY d.producto_id""", Tiempo.formatear(desde));
             // Lo caducado sigue ahí, pero ya no se vende: no cuenta como que queda.
             Map<String, BigDecimal> existencias = sumas(c, """
-                    SELECT m.producto_id, SUM(m.cantidad) FROM movimientos_inventario m
+                    SELECT m.producto_id, SUM(m.milesimas) / 1000.0 FROM movimientos_inventario m
                     WHERE m.sucursal_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM caducidades_lote k
                         WHERE k.id = m.lote_id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
                                                  )

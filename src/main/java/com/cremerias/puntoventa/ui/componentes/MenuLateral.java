@@ -227,7 +227,13 @@ public class MenuLateral extends VBox {
         }
         g.flecha.setIconLiteral(g.plegado ? "mdi2c-chevron-right" : "mdi2c-chevron-down");
         g.encabezado.setAccessibleText(g.titulo + (g.plegado ? ", plegado" : ", abierto"));
-        g.encabezado.setTooltip(new Tooltip(g.plegado ? "Mostrar lo de " + g.titulo : "Plegar " + g.titulo));
+        // Plegado dice qué hay adentro: así se encuentra algo sin tener que abrirlo.
+        Tooltip ayudaGrupo = new Tooltip(g.plegado ? "Muestra: " + g.claves.stream()
+                .map(clave -> porClave.get(clave).texto()).collect(java.util.stream.Collectors.joining(", "))
+                : "Pliega «" + g.titulo + "»");
+        ayudaGrupo.setWrapText(true);
+        ayudaGrupo.setMaxWidth(320);
+        g.encabezado.setTooltip(ayudaGrupo);
         int pendientes = 0;
         for (String clave : g.claves) {
             String t = porClave.get(clave).contador().getText();

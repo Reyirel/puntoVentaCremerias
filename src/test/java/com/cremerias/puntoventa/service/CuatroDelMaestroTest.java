@@ -33,7 +33,7 @@ class CuatroDelMaestroTest extends EscenarioBase {
     private final LocalDate hoy = LocalDate.now();
 
     private void sql(String s) {
-        db.con(c -> c.createStatement().executeUpdate(s));
+        Candados.sin(db, c -> c.createStatement().executeUpdate(s));
     }
 
     // ------------------------------------------------------------------ en camino

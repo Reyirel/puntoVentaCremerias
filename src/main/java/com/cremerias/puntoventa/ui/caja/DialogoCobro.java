@@ -68,7 +68,8 @@ final class DialogoCobro {
     /** Si lo escrito es el código de un producto (los hay de menos de 6 números). */
     private final java.util.function.Predicate<String> esCodigo;
 
-    private DialogoCobro(long total, java.util.function.Predicate<String> esCodigo, Consumer<List<Pago>> alCobrar) {
+    private DialogoCobro(long total, java.util.function.Predicate<String> esCodigo, Consumer<List<Pago>> alCobrar,
+                         Runnable alRegresar) {
         this.total = total;
         this.esCodigo = esCodigo;
         dialogo = new Dialogo("Cobrar venta", "Elige la forma de pago · F1-F4 para cambiar", "mdi2c-cash-register",
@@ -131,10 +132,14 @@ final class DialogoCobro {
         referenciaTarjeta.setPromptText("Número de autorización (opcional)");
         referenciaTransferencia.setPromptText("Referencia o clave de rastreo (opcional)");
 
-        dialogo.agregarBoton("Regresar", null, dialogo::cerrar, "flat");
+        Runnable regresar = () -> {
+            dialogo.cerrar();
+            alRegresar.run();
+        };
+        dialogo.agregarBoton("Regresar", null, regresar, "flat");
         botonCobrar = dialogo.agregarBoton("Cobrar", "mdi2c-check-circle", () -> confirmar(alCobrar),
                 "success", "large", "boton-cobrar-final");
-        dialogo.setAlCancelar(dialogo::cerrar);
+        dialogo.setAlCancelar(regresar);
         dialogo.setAlConfirmar(() -> confirmar(alCobrar));
         dialogo.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             Forma nueva = switch (e.getCode()) {
@@ -161,9 +166,10 @@ final class DialogoCobro {
         formas.getToggles().getFirst().setSelected(true);
     }
 
+    /** @param alRegresar se cerró sin cobrar */
     static void mostrar(Dialogos dialogos, long total, java.util.function.Predicate<String> esCodigo,
-                        Consumer<List<Pago>> alCobrar) {
-        DialogoCobro cobro = new DialogoCobro(total, esCodigo, alCobrar);
+                        Consumer<List<Pago>> alCobrar, Runnable alRegresar) {
+        DialogoCobro cobro = new DialogoCobro(total, esCodigo, alCobrar, alRegresar);
         dialogos.mostrar(cobro.dialogo);
     }
 

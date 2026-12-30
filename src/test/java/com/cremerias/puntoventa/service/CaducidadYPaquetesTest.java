@@ -34,7 +34,7 @@ class CaducidadYPaquetesTest extends EscenarioBase {
     }
 
     private void vaciarAlmacen() {
-        db.enTransaccion(c -> c.createStatement().executeUpdate(
+        Candados.sin(db, c -> c.createStatement().executeUpdate(
                 "DELETE FROM movimientos_inventario WHERE sucursal_id = '" + almacen.id() + "'"));
     }
 

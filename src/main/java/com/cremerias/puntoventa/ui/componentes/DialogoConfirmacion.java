@@ -11,6 +11,12 @@ public final class DialogoConfirmacion {
 
     public static void mostrar(Dialogos dialogos, String titulo, String mensaje, String textoConfirmar,
                                boolean peligroso, Runnable alConfirmar) {
+        mostrar(dialogos, titulo, mensaje, textoConfirmar, peligroso, alConfirmar, () -> { });
+    }
+
+    /** @param alRegresar se cerró sin confirmar */
+    public static void mostrar(Dialogos dialogos, String titulo, String mensaje, String textoConfirmar,
+                               boolean peligroso, Runnable alConfirmar, Runnable alRegresar) {
         Dialogo d = new Dialogo(titulo, null,
                 peligroso ? "mdi2a-alert-outline" : "mdi2i-information-outline",
                 peligroso ? Dialogo.Tono.PELIGRO : Dialogo.Tono.ACENTO);
@@ -18,12 +24,16 @@ public final class DialogoConfirmacion {
         texto.setWrapText(true);
         texto.getStyleClass().add("dialogo-texto");
         d.setContenido(texto);
-        Button regresar = d.agregarBoton("Regresar", null, d::cerrar, "flat");
+        Runnable dejarlo = () -> {
+            d.cerrar();
+            alRegresar.run();
+        };
+        Button regresar = d.agregarBoton("Regresar", null, dejarlo, "flat");
         Button confirmar = d.agregarBoton(textoConfirmar, null, () -> {
             d.cerrar();
             alConfirmar.run();
         }, peligroso ? "danger" : "accent");
-        d.setAlCancelar(d::cerrar);
+        d.setAlCancelar(dejarlo);
         if (peligroso) {
             // Lo que no tiene vuelta no se aprieta con Enter por costumbre: hay que pulsarlo.
             d.setFocoInicial(regresar);

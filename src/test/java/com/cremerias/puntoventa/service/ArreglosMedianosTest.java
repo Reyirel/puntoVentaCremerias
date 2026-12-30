@@ -26,7 +26,7 @@ class ArreglosMedianosTest extends EscenarioBase {
     private final LocalDate hoy = LocalDate.now();
 
     private void ejecutar(String sql) {
-        db.con(c -> c.createStatement().executeUpdate(sql));
+        Candados.sin(db, c -> c.createStatement().executeUpdate(sql));
     }
 
     private Sucursal norte() {

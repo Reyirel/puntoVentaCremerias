@@ -85,7 +85,7 @@ class InventarioDelDiaTest extends EscenarioBase {
     }
 
     private void contadoHace(int dias) {
-        db.con(c -> c.createStatement().execute("UPDATE bitacora SET fecha = '" + LocalDate.now().minusDays(dias)
+        Candados.sin(db, c -> c.createStatement().execute("UPDATE bitacora SET fecha = '" + LocalDate.now().minusDays(dias)
                 + "T18:00:00.000Z' WHERE accion = 'CONTEO'"));
     }
 
@@ -139,7 +139,7 @@ class InventarioDelDiaTest extends EscenarioBase {
         Sucursal norte = norte();
         ProductoCatalogo leche = catalogoAdmin(LECHE);
         // Se vacía la tienda para que lo que salga sea lo que se le surtió a crédito.
-        db.con(c -> c.createStatement().execute("DELETE FROM movimientos_inventario WHERE sucursal_id = '" + matriz.id() + "'"));
+        Candados.sin(db, c -> c.createStatement().execute("DELETE FROM movimientos_inventario WHERE sucursal_id = '" + matriz.id() + "'"));
         Map<String, Long> precios = new HashMap<>();
         leche.presentaciones().forEach(p -> precios.put(p.id(), 100_000L));
         String surtido = admin.surtidos().registrar(matriz, SurtidoService.FormaPago.CREDITO,

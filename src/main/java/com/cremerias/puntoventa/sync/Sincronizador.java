@@ -258,6 +258,19 @@ public class Sincronizador implements AutoCloseable {
         return Apartados.apartarTodos(nubeDePrueba != null ? nubeDePrueba : nube, dispositivoId, claves);
     }
 
+    /** Aparta lo poco que queda mientras se cobra. Sin internet contesta en ese momento, sin esperar a la red. */
+    public MercanciaApartada.Resultado apartarMercancia(String sucursalId, String ventaId,
+                                                        java.util.List<com.cremerias.puntoventa.service.UltimasPiezas.Escaso> escasos) {
+        if (nubeDePrueba == null && nube != null && !enLinea()) {
+            return MercanciaApartada.Resultado.de(MercanciaApartada.Estado.SIN_COMPROBAR);
+        }
+        return MercanciaApartada.apartar(nubeDePrueba != null ? nubeDePrueba : nube, dispositivoId, sucursalId, ventaId, escasos);
+    }
+
+    public void soltarMercancia(String ventaId) {
+        MercanciaApartada.soltar(nubeDePrueba != null ? nubeDePrueba : nube, dispositivoId, ventaId);
+    }
+
     /** Las fotos de un surtido que se recibió en otra computadora; vacío si esta caja no usa la nube. */
     public java.util.List<String> fotosSurtido(String surtidoId) throws java.io.IOException, ErrorNube {
         java.util.List<String> fotos = new java.util.ArrayList<>();

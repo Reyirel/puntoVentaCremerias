@@ -922,9 +922,9 @@ public final class Ilustraciones {
         return menu(new String[][]{
                 {"mdi2h-home-outline", "Inicio", "Lo pendiente de hoy y tus botones de siempre"},
                 {"mdi2w-warehouse", "Almacén", "Compras, inventario, surtir y rutas"},
-                {"mdi2p-package-variant-closed", "Productos", "Catálogo, precios y qué vende cada sucursal"},
-                {"mdi2c-cash-multiple", "Ventas y dinero", "Ventas, cortes, gastos, sueldos e indicadores"},
-                {"mdi2c-cog-outline", "Configuración", "Sucursales, usuarios, cajas e historial"}});
+                {"mdi2p-package-variant-closed", "Productos", "Catálogo, y precios y existencias de cada sucursal"},
+                {"mdi2c-cash-multiple", "Ventas y dinero", "Las ventas y los cortes de todas las cajas"},
+                {"mdi2d-dots-horizontal", "Más opciones", "Ganancias, gastos, indicadores, sucursales, usuarios…"}});
     }
 
     /** El menú lateral del supervisor: lo de su sucursal. */

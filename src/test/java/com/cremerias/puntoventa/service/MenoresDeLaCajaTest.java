@@ -27,7 +27,7 @@ class MenoresDeLaCajaTest extends EscenarioBase {
     private static final String LECHE = "Leche entera 1 L";
 
     private void sql(String sql) {
-        db.enTransaccion(c -> c.createStatement().executeUpdate(sql));
+        Candados.sin(db, c -> c.createStatement().executeUpdate(sql));
     }
 
     @Test

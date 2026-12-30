@@ -30,7 +30,7 @@ class QuePedirYResumenTest extends EscenarioBase {
     }
 
     private void vaciarAlmacen(String producto) {
-        db.enTransaccion(c -> c.createStatement().executeUpdate("UPDATE movimientos_inventario SET cantidad = 0 "
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE movimientos_inventario SET cantidad = 0 "
                 + "WHERE producto_id = '" + producto + "' AND sucursal_id = '" + almacen.id() + "'"));
     }
 

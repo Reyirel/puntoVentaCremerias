@@ -29,7 +29,7 @@ class ReportesTest extends EscenarioBase {
 
     @BeforeEach
     void sinVentasDeEjemplo() {
-        db.enTransaccion(c -> c.createStatement().executeUpdate(
+        Candados.sin(db, c -> c.createStatement().executeUpdate(
                 "UPDATE ventas SET fecha = '2001-01-01T00:00:00.000Z'"));
         turno = caja.abrir(cajero, 0);
     }
@@ -43,7 +43,7 @@ class ReportesTest extends EscenarioBase {
 
     private void mover(Ticket t, LocalDateTime cuando) {
         String fecha = Tiempo.formatear(cuando.atZone(ZoneId.systemDefault()).toInstant());
-        db.enTransaccion(c -> c.createStatement().executeUpdate(
+        Candados.sin(db, c -> c.createStatement().executeUpdate(
                 "UPDATE ventas SET fecha = '" + fecha + "' WHERE id = '" + t.ventaId() + "'"));
     }
 

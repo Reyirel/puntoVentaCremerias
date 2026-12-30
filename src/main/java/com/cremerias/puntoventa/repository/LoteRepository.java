@@ -44,7 +44,7 @@ public class LoteRepository {
     }
 
     /** Lo que queda de cada entrada. Se suma solo la que se pide: sumar todas en cada venta tardaba más con los meses. */
-    private static final String QUEDA = "COALESCE((SELECT ROUND(SUM(m.cantidad), 3) FROM movimientos_inventario m"
+    private static final String QUEDA = "COALESCE((SELECT SUM(m.milesimas) / 1000.0 FROM movimientos_inventario m"
             + " WHERE m.lote_id = l.id), 0)";
     private static final String SELECT = """
             SELECT l.id, l.folio, l.producto_id, l.sucursal_id, l.origen, l.cantidad_inicial,
@@ -124,7 +124,7 @@ public class LoteRepository {
     /** Lo que ya caducó en la ubicación, de cada producto: sigue ahí hasta que alguien lo saca, pero no se vende. */
     public Map<String, BigDecimal> caducado(Connection c, String sucursalId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT m.producto_id, SUM(m.cantidad) FROM movimientos_inventario m
+                SELECT m.producto_id, SUM(m.milesimas) / 1000.0 FROM movimientos_inventario m
                 JOIN caducidades_lote k ON k.id = m.lote_id AND k.caduca_el < ?
                 WHERE m.sucursal_id = ? GROUP BY m.producto_id""")) {
             ps.setString(1, hoy());
@@ -250,7 +250,7 @@ public class LoteRepository {
     /** Lo que hay y lo que viene en camino, sin lo que ya caducó: con eso se decide si hace falta pedir. */
     public BigDecimal existenciaVigente(Connection c, String productoId, String sucursalId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(SUM(m.cantidad), 0) FROM movimientos_inventario m
+                SELECT COALESCE(SUM(m.milesimas), 0) / 1000.0 FROM movimientos_inventario m
                 WHERE m.producto_id = ? AND m.sucursal_id = ?
                   AND NOT EXISTS (SELECT 1 FROM caducidades_lote k WHERE k.id = m.lote_id AND k.caduca_el < ?)""")) {
             ps.setString(1, productoId);
@@ -265,7 +265,7 @@ public class LoteRepository {
 
     public BigDecimal existencia(Connection c, String productoId, String sucursalId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT COALESCE(SUM(cantidad), 0) FROM movimientos_inventario WHERE producto_id = ? AND sucursal_id = ?")) {
+                "SELECT COALESCE(SUM(milesimas), 0) / 1000.0 FROM movimientos_inventario WHERE producto_id = ? AND sucursal_id = ?")) {
             ps.setString(1, productoId);
             ps.setString(2, sucursalId);
             try (ResultSet rs = ps.executeQuery()) {

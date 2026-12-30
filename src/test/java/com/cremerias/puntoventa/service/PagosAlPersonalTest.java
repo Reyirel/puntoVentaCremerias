@@ -34,7 +34,7 @@ class PagosAlPersonalTest extends EscenarioBase {
     @BeforeEach
     void venderHaceDosSemanas() {
         vender(caja.abrir(cajero, 0), articulo(LECHE), "10");
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + lunes.plusDays(2) + "T18:00:00.000Z'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + lunes.plusDays(2) + "T18:00:00.000Z'"));
         vendido = numero("SELECT SUM(total_centavos) FROM ventas");
     }
 
@@ -90,7 +90,7 @@ class PagosAlPersonalTest extends EscenarioBase {
     void siRegresaronAlgoDespuesSeAvisaSinTocarLoPagado() {
         regla(null, vendido, 15000, Periodo.SEMANAL);
         admin.comisiones().pagar(semana(), administrador);
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA'"));
         assertEquals(15000, semana().getFirst().comisionCentavos());
         assertEquals(-15000, semana().getFirst().diferencia());
     }
@@ -149,7 +149,7 @@ class PagosAlPersonalTest extends EscenarioBase {
 
     @Test
     void loQueVaCorriendoNoSePagaYSoloElAdministradorPaga() {
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '"
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '"
                 + com.cremerias.puntoventa.util.Tiempo.ahora() + "'"));
         regla(null, 1000, 15000, Periodo.MENSUAL);
         List<Ganada> corriendo = admin.comisiones().calcular(LocalDate.now(), LocalDate.now());

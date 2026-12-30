@@ -237,7 +237,7 @@ public class SucursalService {
             }
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT 1 FROM movimientos_inventario WHERE sucursal_id = ?
-                    GROUP BY producto_id HAVING SUM(cantidad) > 0.0005 LIMIT 1""")) {
+                    GROUP BY producto_id HAVING SUM(milesimas) > 0 LIMIT 1""")) {
                 ps.setString(1, sucursal.id());
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {

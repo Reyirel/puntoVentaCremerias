@@ -24,7 +24,12 @@ import com.cremerias.puntoventa.service.CajaService.TipoMovimiento;
 import com.cremerias.puntoventa.service.CatalogoService;
 import com.cremerias.puntoventa.service.DevolucionService;
 import com.cremerias.puntoventa.service.SinVentaService;
+import com.cremerias.puntoventa.service.UltimasPiezas;
 import com.cremerias.puntoventa.service.VentaService;
+import com.cremerias.puntoventa.sync.MercanciaApartada;
+import com.cremerias.puntoventa.ui.componentes.Cargador;
+import com.cremerias.puntoventa.util.Cantidades;
+import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.ui.Navegador;
 import com.cremerias.puntoventa.ui.componentes.Avisos;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
@@ -1220,6 +1225,7 @@ public class CajaController {
 
     /** Cambia con cada venta que se cobra, se cancela o se pone en espera. */
     private int ventaEnCurso;
+    private boolean revisandoLoUltimo;
 
     private void vaciarCarrito() {
         ventaEnCurso++;
@@ -1308,7 +1314,99 @@ public class CajaController {
             return;
         }
         avisos.quitarErrores();
-        DialogoCobro.mostrar(dialogos, carrito.total(), ctx.catalogo()::esCodigoDeBarras, this::registrarVenta);
+        revisarLoUltimo();
+    }
+
+    /**
+     * Si queda poco y la tienda usa más de una caja, se aparta en la nube para que la otra no venda lo mismo. Casi
+     * siempre no hay nada que revisar y el cobro se abre al momento.
+     */
+    private void revisarLoUltimo() {
+        String ventaId = Ids.nuevo();
+        List<UltimasPiezas.Escaso> escasos = List.of();
+        try {
+            escasos = ctx.ultimasPiezas().revisar(renglonesCarrito(), turno.sucursalId());
+        } catch (RuntimeException e) {
+            log.warn("No se pudo ver si queda poco; se cobra como siempre", e);
+        }
+        if (escasos.isEmpty()) {
+            abrirCobro(ventaId, false);
+            return;
+        }
+        if (revisandoLoUltimo) {
+            return;
+        }
+        revisandoLoUltimo = true;
+        // Casi siempre contesta antes: solo se avisa si el internet va lento.
+        javafx.animation.PauseTransition tarda = new javafx.animation.PauseTransition(javafx.util.Duration.millis(600));
+        tarda.setOnFinished(x -> avisos.info("Revisando con las otras cajas…"));
+        tarda.play();
+        List<UltimasPiezas.Escaso> revisar = escasos;
+        String sucursalId = turno.sucursalId();
+        int venta = ventaEnCurso;
+        List<VentaService.Renglon> renglones = renglonesCarrito();
+        Cargador.ejecutar(() -> ctx.sincronizador().apartarMercancia(sucursalId, ventaId, revisar), r -> {
+            tarda.stop();
+            revisandoLoUltimo = false;
+            if (venta != ventaEnCurso || !renglones.equals(renglonesCarrito()) || dialogos.hayAbierto()) {
+                // Se siguió capturando mientras contestaba: se vuelve a cobrar con lo que hay ahora.
+                soltar(ventaId);
+                return;
+            }
+            switch (r.estado()) {
+                case APARTADA -> abrirCobro(ventaId, true);
+                case NO_APLICA -> abrirCobro(ventaId, false);
+                default -> preguntarPorLoUltimo(ventaId, revisar, r);
+            }
+        }, e -> {
+            tarda.stop();
+            revisandoLoUltimo = false;
+            abrirCobro(ventaId, false);
+        });
+    }
+
+    /** Quien cobra tiene la mercancía enfrente: es quien de verdad sabe si todavía hay. */
+    private void preguntarPorLoUltimo(String ventaId, List<UltimasPiezas.Escaso> escasos, MercanciaApartada.Resultado r) {
+        String titulo;
+        String porque;
+        List<UltimasPiezas.Escaso> cuales = escasos;
+        if (r.estado() == MercanciaApartada.Estado.NO_ALCANZA) {
+            java.util.Set<String> faltan = r.faltan().stream().map(MercanciaApartada.Falta::productoId)
+                    .collect(java.util.stream.Collectors.toSet());
+            cuales = escasos.stream().filter(e -> faltan.contains(e.productoId())).toList();
+            String otra = r.faltan().stream().map(MercanciaApartada.Falta::otraCaja).filter(java.util.Objects::nonNull)
+                    .findFirst().orElse(null);
+            titulo = "Parece que otra caja vendió lo último";
+            porque = otra == null ? "Otra caja de la tienda acaba de vender de esto:" : otra + " está cobrando esto ahora:";
+        } else {
+            titulo = "¿Tienes aquí la mercancía?";
+            porque = (r.sinSenal().isEmpty() ? "Queda poco y ahora no se puede revisar con las otras cajas:"
+                    : "Queda poco y no se sabe qué ha vendido " + String.join(" ni ", r.sinSenal()) + ", que está sin internet:");
+        }
+        DialogoConfirmacion.mostrar(dialogos, titulo, porque + "\n\n"
+                        + String.join("\n", cuales.stream().map(e -> "• " + e.nombre() + ": lleva "
+                                + Cantidades.formatear(e.unidadBase(), e.pide())).toList())
+                        + "\n\nSi la tienes en la mano, cóbrala. Si no, regresa y quítala de la venta.",
+                "Sí la tengo, cobrar", r.estado() == MercanciaApartada.Estado.NO_ALCANZA, () -> abrirCobro(ventaId, true), () -> {
+                    soltar(ventaId);
+                    enfocarBusqueda();
+                });
+    }
+
+    private void abrirCobro(String ventaId, boolean apartada) {
+        DialogoCobro.mostrar(dialogos, carrito.total(), ctx.catalogo()::esCodigoDeBarras,
+                pagos -> registrarVenta(ventaId, pagos, apartada), () -> {
+                    if (apartada) {
+                        soltar(ventaId);
+                    }
+                });
+    }
+
+    private void soltar(String ventaId) {
+        Cargador.ejecutar(() -> {
+            ctx.sincronizador().soltarMercancia(ventaId);
+            return null;
+        }, x -> { }, e -> { });
     }
 
     private void ajustarCarritoAExistencia() {
@@ -1362,16 +1460,19 @@ public class CajaController {
                 .toList();
     }
 
-    private void registrarVenta(List<Pago> pagos) {
+    private void registrarVenta(String ventaId, List<Pago> pagos, boolean apartada) {
         if (!cajaAbierta()) {
             return;
         }
         Ticket ticket;
         long seLeDijo = carrito.total();
         try {
-            ticket = ctx.ventas().registrar(renglonesCarrito(), pagos, sesion, turno);
+            ticket = ctx.ventas().registrar(ventaId, renglonesCarrito(), pagos, sesion, turno);
         } catch (RuntimeException e) {
             log.error("No se pudo registrar la venta", e);
+            if (apartada) {
+                soltar(ventaId);
+            }
             // Otra caja pudo vender mientras tanto: al volver a cobrar ya van la existencia y el precio nuevos.
             ponerAlDia();
             DialogoConfirmacion.aviso(dialogos, "No se pudo registrar la venta",

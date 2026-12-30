@@ -65,6 +65,7 @@ public final class AppContext implements AutoCloseable {
     private final CatalogoService catalogo;
     private final CajaService caja;
     private final VentaService ventas;
+    private final com.cremerias.puntoventa.service.UltimasPiezas ultimasPiezas;
     private final VentaEsperaService ventasEspera;
     private final InventarioSucursalService inventarioSucursal;
     private final SinVentaService sinVenta;
@@ -89,6 +90,7 @@ public final class AppContext implements AutoCloseable {
         this.catalogo = catalogo;
         this.caja = caja;
         this.ventas = new VentaService(database, caja.dispositivoId());
+        this.ultimasPiezas = new com.cremerias.puntoventa.service.UltimasPiezas(database, caja.dispositivoId());
         this.ventasEspera = new VentaEsperaService(database);
         this.inventarioSucursal = new InventarioSucursalService(database);
         this.sinVenta = new SinVentaService(database, Clock.systemDefaultZone());
@@ -416,6 +418,11 @@ public final class AppContext implements AutoCloseable {
 
     public VentaService ventas() {
         return ventas;
+    }
+
+    /** De qué queda tan poco que otra caja pudo vender lo mismo. */
+    public com.cremerias.puntoventa.service.UltimasPiezas ultimasPiezas() {
+        return ultimasPiezas;
     }
 
     public VentaEsperaService ventasEspera() {

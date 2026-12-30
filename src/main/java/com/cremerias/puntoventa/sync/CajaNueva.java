@@ -96,6 +96,8 @@ public final class CajaNueva {
             List<String> tablas = new ArrayList<>(List.of("ventas_espera_detalle", "ventas_espera"));
             tablas.addAll(TablasNube.ORDEN.reversed().stream().filter(TablasNube::seSincroniza).toList());
             try (Statement st = c.createStatement()) {
+                // Se cambia todo por lo de la nube: solo aquí se pueden borrar ventas y cortes (ver V38).
+                st.executeUpdate("INSERT OR REPLACE INTO config_local (clave, valor) VALUES ('candados.abiertos', '1')");
                 // Esta terminal (la primera caja de la base) se queda con su id: puede que ya esté
                 // registrada en la nube con él. Las demás cajas llegan de la nube.
                 st.executeUpdate("UPDATE dispositivo SET sucursal_id = NULL");
@@ -107,6 +109,7 @@ public final class CajaNueva {
                 st.executeUpdate("DELETE FROM sync_outbox");
                 st.executeUpdate("DELETE FROM config_local WHERE clave LIKE '" + Bajada.PREFIJO_CURSOR + "%'");
                 st.executeUpdate("DELETE FROM config_local WHERE clave LIKE '" + Bajada.PREFIJO_EXISTE + "%'");
+                st.executeUpdate("DELETE FROM config_local WHERE clave = 'candados.abiertos'");
             }
             // Si la base no tenía caja, esta terminal se da de alta antes que las que bajen.
             new DispositivoRepository().obtenerOCrear(c, null);

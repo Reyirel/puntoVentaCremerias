@@ -186,7 +186,7 @@ public class VentaRepository {
     public List<ProductoVendido> productosDeVenta(Connection c, String ventaId)
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT m.producto_id, p.nombre, p.unidad, -SUM(m.cantidad)
+                SELECT m.producto_id, p.nombre, p.unidad, -SUM(m.milesimas) / 1000.0
                 FROM movimientos_inventario m JOIN productos p ON p.id = m.producto_id
                 WHERE m.referencia_id = ? AND m.tipo = 'VENTA'
                 GROUP BY m.producto_id ORDER BY p.nombre""")) {

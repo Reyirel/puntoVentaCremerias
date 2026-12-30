@@ -127,13 +127,13 @@ public final class PasosTutorial {
                         + "a resolverlo.",
                 Ilustraciones::avisos, menu("avisos", null)));
         pasos.add(new Paso("Todo está en el menú de la izquierda",
-                "Va en el orden en que se trabaja. Lo que es de lo mismo está junto, con pestañas arriba. ¿No "
+                "Arriba está lo de todos los días; lo demás se abre en «Más opciones». ¿No "
                         + "encuentras algo? Escríbelo en «Ir a…» (Ctrl+K). Y «¿Cómo se usa?» te enseña cada pantalla.",
                 Ilustraciones::menu, fija("nav-lateral")));
         pasos.add(new Paso("Primero: tus sucursales y su personal",
-                "Están en Configuración, al final del menú. Da de alta cada tienda y después a quien trabaja en ella, con su puesto y su sucursal. El supervisor "
+                "Están en «Más opciones», al final del menú. Da de alta cada tienda y después a quien trabaja en ella, con su puesto y su sucursal. El supervisor "
                         + "autoriza en la caja las cancelaciones, los retiros y las devoluciones.",
-                () -> Ilustraciones.autorizacion("¿Puedo hacer un retiro?"), menu("sucursales", "Configuración")));
+                () -> Ilustraciones.autorizacion("¿Puedo hacer un retiro?"), menu("sucursales", "Más opciones")));
         pasos.add(new Paso("Después: tus productos y dónde se venden",
                 "Cada producto se da de alta una sola vez. Al crearlo eliges en qué sucursales se vende, con su mínimo y "
                         + "su máximo. Para asignar muchos de una vez, o copiar los de otra tienda, usa «Agregar productos a una tienda» "
@@ -161,12 +161,12 @@ public final class PasosTutorial {
                         + "qué vendió cada uno, su chequeo y si entregó el dinero.",
                 Ilustraciones::ruta, menu("rutas", "Almacén")));
         pasos.add(new Paso("El dinero",
-                "En «Ventas y dinero» están las ventas y los cortes de todas las cajas, los gastos y los sueldos. Aquí "
-                        + "se revisa que cada caja haya cuadrado.",
+                "En «Ventas y dinero» están las ventas y los cortes de todas las cajas: aquí se revisa que cada una "
+                        + "haya cuadrado. Los gastos y los sueldos están en «Más opciones».",
                 Ilustraciones::corte, menu("cortes", "Ventas y dinero")));
         pasos.add(new Paso("Cómo va el negocio",
-                "En Indicadores ves cuánto se vende, cuánto se gana y qué sucursal va mejor. En Historial queda quién hizo "
+                "En «Más opciones» están Indicadores, con cuánto se vende y se gana, e Historial, con quién hizo "
                         + "cada cosa y cuándo.",
-                Ilustraciones::indicadores, menu("indicadores", "Ventas y dinero")));
+                Ilustraciones::indicadores, menu("indicadores", "Más opciones")));
     }
 }

@@ -157,7 +157,7 @@ public class InventarioSucursalService {
                             ORDER BY o.creado_en DESC LIMIT 1) AS orden
                     FROM limites_sucursal l
                     JOIN productos p ON p.id = l.producto_id AND p.eliminado_en IS NULL AND p.activo = 1
-                    LEFT JOIN (SELECT m.producto_id, m.sucursal_id, ROUND(SUM(m.cantidad), 3) AS existencia
+                    LEFT JOIN (SELECT m.producto_id, m.sucursal_id, SUM(m.milesimas) / 1000.0 AS existencia
                                FROM movimientos_inventario m
                                WHERE NOT EXISTS (SELECT 1 FROM caducidades_lote k
                                                  WHERE k.id = m.lote_id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """

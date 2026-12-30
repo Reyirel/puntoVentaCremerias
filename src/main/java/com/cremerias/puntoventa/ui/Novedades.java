@@ -63,7 +63,8 @@ final class Novedades {
                         "Lo de las tiendas y también lo que lleva para vender. Si algo falta no sale hasta que le contestes en «Rutas y camiones», pestaña «Entregas»."),
                 new Novedad("mdi2c-cash-clock", "La tienda debe solo lo que recibió",
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
-                cursor,
+                new Novedad("mdi2d-dots-horizontal", "Menú más corto",
+                        "A la izquierda queda lo de todos los días. Gastos, indicadores, ganancias, sucursales, usuarios y lo demás están abajo, en «Más opciones»."),
                 new Novedad("mdi2h-history", "El Historial ya junta todo",
                         "Ventas, mercancía, precios, gastos y quién entró. Toca un renglón para ver qué cambió, quién fue y en qué computadora."));
     }

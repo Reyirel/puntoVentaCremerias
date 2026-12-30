@@ -40,7 +40,7 @@ class ComisionJustaTest extends EscenarioBase {
 
     private Ticket vende(String piezas, LocalDate dia) {
         Ticket t = vender(turno, articulo("Refresco de cola 600 ml"), piezas);
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + dia + "T18:00:00.000Z' WHERE id = '"
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET fecha = '" + dia + "T18:00:00.000Z' WHERE id = '"
                 + t.ventaId() + "'"));
         return t;
     }
@@ -54,7 +54,7 @@ class ComisionJustaTest extends EscenarioBase {
     }
 
     private void cancela(Ticket t) {
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA' WHERE id = '" + t.ventaId() + "'"));
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET estado = 'CANCELADA' WHERE id = '" + t.ventaId() + "'"));
     }
 
     private Regla meta(String id, String nombre, long meta, long premio, Periodo periodo, LocalDate desde, LocalDate hasta, Extras extras) {
@@ -151,7 +151,7 @@ class ComisionJustaTest extends EscenarioBase {
         LocalDate ayer = hoy.minusDays(1);
         vende("10", ayer);
         Ticket enNorte = vende("10", ayer);
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET sucursal_id = '" + norte.id() + "' WHERE id = '"
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET sucursal_id = '" + norte.id() + "' WHERE id = '"
                 + enNorte.ventaId() + "'"));
         Regla deMatriz = enTienda("Matriz", matriz.id(), 1000);
         paga(ayer, ayer, "Matriz");
@@ -188,12 +188,12 @@ class ComisionJustaTest extends EscenarioBase {
         Extras segunVendio = new Extras(null, null, Reparto.SEGUN_VENTA, 0, false);
         vende("5", ayer);
         Ticket regresado = vende("10", ayer);
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET usuario_id = '" + supervisor.id() + "' WHERE id = '"
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET usuario_id = '" + supervisor.id() + "' WHERE id = '"
                 + regresado.ventaId() + "'"));
         // En Norte: el cajero solo un queso, y otra persona los refrescos que llegaron a la meta.
         Ticket queso = vender(turno, articulo("Queso Oaxaca"), "1");
         Ticket deOtro = vende("10", ayer);
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET sucursal_id = '" + norte.id() + "', fecha = '" + ayer
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET sucursal_id = '" + norte.id() + "', fecha = '" + ayer
                 + "T18:00:00.000Z', usuario_id = CASE id WHEN '" + queso.ventaId() + "' THEN usuario_id ELSE '"
                 + supervisor.id() + "' END WHERE id IN ('" + queso.ventaId() + "', '" + deOtro.ventaId() + "')"));
         cancela(regresado);
@@ -211,7 +211,7 @@ class ComisionJustaTest extends EscenarioBase {
         vende("10", ayer);
         Ticket suyo = vende("1", ayer);
         meta(null, "Equipo", 10000, 1000, Periodo.DIARIO, null, null, new Extras(null, null, Reparto.IGUAL, 0, false));
-        db.con(c -> c.createStatement().executeUpdate("UPDATE ventas SET usuario_id = '" + supervisor.id() + "' WHERE id = '"
+        Candados.sin(db, c -> c.createStatement().executeUpdate("UPDATE ventas SET usuario_id = '" + supervisor.id() + "' WHERE id = '"
                 + suyo.ventaId() + "'"));
         assertEquals(2, admin.comisiones().calcular(ayer, ayer).size());
         regresarTodo(suyo);
