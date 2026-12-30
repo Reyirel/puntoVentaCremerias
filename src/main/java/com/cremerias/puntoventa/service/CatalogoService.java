@@ -367,6 +367,16 @@ public class CatalogoService {
                 .toList();
     }
 
+    /** Los que se escriben o suenan casi igual, para cuando no se encontró nada («oxaca», «chiguagua», «jamon serano»). */
+    public List<Producto> parecidos(String texto, int limite) {
+        Map<String, Integer> vendidos = lugarEnVentas;
+        return indice.stream().map(Indexado::producto)
+                .filter(p -> com.cremerias.puntoventa.util.SuenaIgual.responde(texto, p.nombre()))
+                .sorted(Comparator.<Producto>comparingInt(p -> vendidos.getOrDefault(p.id(), Integer.MAX_VALUE))
+                        .thenComparing(Producto::nombre, String.CASE_INSENSITIVE_ORDER))
+                .limit(limite).toList();
+    }
+
     private static int puntaje(String nombre, Busqueda busqueda) {
         if (!busqueda.enNormalizado(nombre)) {
             return -1;

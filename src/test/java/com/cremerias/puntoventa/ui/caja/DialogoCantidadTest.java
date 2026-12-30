@@ -21,4 +21,14 @@ class DialogoCantidadTest {
         }
         assertFalse(DialogoCantidad.pareceCodigo(null));
     }
+
+    @Test
+    void sinPuntoYDeCienEnAdelanteSonGramos() {
+        for (String s : new String[]{"100", "250", "1500", "49999"}) {
+            assertTrue(DialogoCantidad.sonGramos(s), s);
+        }
+        for (String s : new String[]{"0.250", ".5", "2", "12", "60", "99", "100.5", "50000", "750123", "", null}) {
+            assertFalse(DialogoCantidad.sonGramos(s), s);
+        }
+    }
 }

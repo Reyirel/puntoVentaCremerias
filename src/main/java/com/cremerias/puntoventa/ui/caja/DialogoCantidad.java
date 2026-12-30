@@ -42,7 +42,8 @@ final class DialogoCantidad {
         Label sufijo = new Label(granel ? "kg" : producto.cuantos(BigDecimal.TWO).substring(2));
         sufijo.getStyleClass().add("campo-dinero-signo");
         campo.setRight(sufijo);
-        campo.setAccessibleText(granel ? "Peso en kilos" : "Cantidad");
+        campo.setAccessibleText(granel ? "Peso en kilos, o en gramos sin punto" : "Cantidad");
+        campo.setPromptText(granel ? "0.250 o 250" : "");
         Campos.soloNumeros(campo, granel ? 3 : 0);
         if (actual != null) {
             campo.setText(producto.unidad().normalizar(actual).toPlainString());
@@ -96,6 +97,9 @@ final class DialogoCantidad {
                 return Optional.empty();
             }
             BigDecimal valor = new BigDecimal(texto);
+            if (granel && porPeso.isSelected() && sonGramos(texto)) {
+                valor = valor.movePointLeft(3);
+            }
             if (granel && porImporte.isSelected()) {
                 if (producto.precioCentavos() == 0) {
                     return Optional.empty();
@@ -108,6 +112,9 @@ final class DialogoCantidad {
 
         Runnable actualizar = () -> {
             error.setVisible(false);
+            if (granel && porPeso.isSelected()) {
+                sufijo.setText(sonGramos(campo.getText()) ? "g" : "kg");
+            }
             vistaPrevia.setText(cantidad.get()
                     .map(c -> producto.cuantos(c) + enGramos(producto, c) + "  ·  "
                             + Dinero.formatear(seCobra(producto, c)))
@@ -120,7 +127,8 @@ final class DialogoCantidad {
                 return;
             }
             sufijo.setText(porPeso.isSelected() ? "kg" : "pesos");
-            campo.setAccessibleText(porPeso.isSelected() ? "Peso en kilos" : "Importe en pesos");
+            campo.setAccessibleText(porPeso.isSelected() ? "Peso en kilos, o en gramos sin punto" : "Importe en pesos");
+            campo.setPromptText(porPeso.isSelected() ? "0.250 o 250" : "");
             Campos.soloNumeros(campo, porPeso.isSelected() ? 3 : 2);
             campo.clear();
             llenarRapidos.run();
@@ -165,7 +173,8 @@ final class DialogoCantidad {
                 campo.requestFocus();
                 return;
             }
-            if (granel && porPeso.isSelected() && valor.get().compareTo(BigDecimal.valueOf(50)) >= 0
+            if (granel && porPeso.isSelected() && !sonGramos(campo.getText())
+                    && valor.get().compareTo(BigDecimal.valueOf(50)) >= 0
                     && !campo.getText().equals(confirmado[0])) {
                 confirmado[0] = campo.getText();
                 BigDecimal enKilos = producto.unidad().normalizar(valor.get().movePointLeft(3));
@@ -195,6 +204,14 @@ final class DialogoCantidad {
     /** Siete cifras o más antes del punto: nadie vende eso, es el lector de códigos. */
     static boolean pareceCodigo(String texto) {
         return texto != null && texto.strip().matches("[\\d,]{7,}(\\.\\d*)?");
+    }
+
+    /**
+     * «250» sin punto son 250 gramos, como en el resto del sistema: nadie se lleva cien kilos de queso del mostrador.
+     * Entre 50 y 99 no se sabe, y ahí se pregunta.
+     */
+    static boolean sonGramos(String texto) {
+        return texto != null && texto.strip().matches("[1-9]\\d{2,3}|[1-4]\\d{4}");
     }
 
     /** «0.250 kg = 250 g»: la báscula y la gente hablan en gramos. De un kilo en adelante no hace falta. */

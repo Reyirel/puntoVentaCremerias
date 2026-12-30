@@ -795,7 +795,12 @@ public class CajaController {
         }
         boolean campoVacio = campoBusqueda.getText() == null || campoBusqueda.getText().isEmpty();
         switch (e.getCode()) {
-            case F1 -> enfocarBusqueda();
+            case F1 -> {
+                enfocarBusqueda();
+                if (campoVacio && cajaAbierta()) {
+                    mostrarMasVendidos(); // lo mismo que el botón de la lupa, que dice «F1»
+                }
+            }
             case F2 -> editarCantidadSeleccionada();
             case F3 -> ponerEnEspera();
             case F4 -> recuperarEspera();
@@ -932,6 +937,10 @@ public class CajaController {
                 return;
             }
             Optional<String> sinPrecio = ctx.catalogo().productoSinPrecioAqui(texto);
+            if (sinPrecio.isEmpty() && mostrarParecidos(texto)) {
+                listaResultados.getSelectionModel().selectFirst(); // con otro Enter se agrega
+                return;
+            }
             avisos.error(sinPrecio.isPresent()
                     ? sinPrecio.get() + " existe, pero aún no se puede vender en esta sucursal: no se le ha "
                             + "surtido o no tiene precio. Avisa al administrador."
@@ -959,7 +968,26 @@ public class CajaController {
             ocultarResultados();
             return;
         }
-        mostrarResultados(texto, ctx.catalogo().buscar(texto, MAX_RESULTADOS));
+        List<Producto> encontrados = ctx.catalogo().buscar(texto, MAX_RESULTADOS);
+        if (!encontrados.isEmpty() || !mostrarParecidos(texto)) {
+            mostrarResultados(texto, encontrados);
+        }
+    }
+
+    /**
+     * «oxaca» no está, pero sí «Oaxaca». Se ofrecen sin elegir ninguno: que Enter no venda algo que nadie pidió.
+     *
+     * @return si hay algo parecido
+     */
+    private boolean mostrarParecidos(String texto) {
+        List<Producto> parecidos = ctx.catalogo().parecidos(texto, MAX_RESULTADOS);
+        if (parecidos.isEmpty()) {
+            return false;
+        }
+        mostrarResultados(texto, parecidos);
+        listaResultados.getSelectionModel().clearSelection();
+        resultadosTitulo.setText("No hay «" + texto + "». ¿Buscabas esto?");
+        return true;
     }
 
     private void mostrarResultados(String texto, List<Producto> productos) {
@@ -1527,10 +1555,14 @@ public class CajaController {
         actualizarInfoTurno();
         revisarSinVenta();
         DialogoVentaExitosa.mostrar(dialogos, ticket, () -> imprimir(TicketTexto.lineasVenta(ticket)), this::enfocarBusqueda,
-                codigo -> {
+                letra -> {
+                    if (ticket.cambioCentavos() > 0) {
+                        avisos.exito("Cambio de la venta anterior: " + Dinero.formatear(ticket.cambioCentavos()));
+                    }
                     enfocarBusqueda();
-                    campoBusqueda.setText(codigo);
-                    procesarCaptura();
+                    lector.tecla(letra, System.nanoTime() / 1_000_000);
+                    campoBusqueda.setText(letra);
+                    campoBusqueda.end();
                 });
     }
 

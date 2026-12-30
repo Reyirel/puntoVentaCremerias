@@ -36,4 +36,14 @@ class RepartirRecepcionTest {
         assertEquals(n("5", "13"), RecepcionVista.repartir(n("5", "10"), n("5", "10"), new BigDecimal("3")));
         assertEquals(n("12"), RecepcionVista.repartir(n("5"), n("0"), new BigDecimal("12")));
     }
+
+    @Test
+    void losGramosSePasanAKilosSoloCuandoNoHayDuda() {
+        var kg = com.cremerias.puntoventa.model.Unidad.KG;
+        assertEquals(new BigDecimal("8.000"), RecepcionVista.enKilos(kg, "8000", new BigDecimal("8")).orElseThrow());
+        assertEquals(new BigDecimal("0.250"), RecepcionVista.enKilos(kg, "250", new BigDecimal("0.5")).orElseThrow());
+        assertEquals(java.util.Optional.empty(), RecepcionVista.enKilos(kg, "110", new BigDecimal("100")));
+        assertEquals(java.util.Optional.empty(), RecepcionVista.enKilos(kg, "8.5", new BigDecimal("8")));
+        assertEquals(java.util.Optional.empty(), RecepcionVista.enKilos(com.cremerias.puntoventa.model.Unidad.PZA, "800", BigDecimal.ONE));
+    }
 }

@@ -99,8 +99,7 @@ public class SupervisorController implements ConMenuLateral {
 
         // En la caja los avisos quedan arriba del botón de cobrar; en las demás vistas, en la esquina.
         contenido.getChildren().addListener((ListChangeListener<Node>) c ->
-                navegador.avisos().setMargenInferior(vistaCaja != null && contenido.getChildren().contains(vistaCaja.nodo())
-                        ? 185 : 24));
+                acomodarAvisos(vistaCaja != null && contenido.getChildren().contains(vistaCaja.nodo())));
         // Al cobrar en la caja se revisa enseguida si algún producto llegó a su mínimo.
         contenido.addEventHandler(CajaController.VENTA_REGISTRADA, e -> actualizarContador());
         // El aviso de mínimos espera a que el panel esté en pantalla (al mostrarlo se limpian los avisos).
@@ -138,6 +137,12 @@ public class SupervisorController implements ConMenuLateral {
     }
 
     /** A dónde llevan las guías por tarea. */
+    /** Uno a la vez solo en la caja, para no tapar «Cobrar»: en lo demás quitaba el «Recibido» antes de leerlo. */
+    private void acomodarAvisos(boolean enCaja) {
+        navegador.avisos().setMargenInferior(enCaja ? 185 : 24);
+        navegador.avisos().setUnoALaVez(enCaja);
+    }
+
     private void ir(String clave) {
         switch (clave) {
             case "caja" -> onCaja();

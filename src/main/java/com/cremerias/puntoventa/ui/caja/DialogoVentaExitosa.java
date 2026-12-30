@@ -12,15 +12,14 @@ import javafx.scene.layout.VBox;
 /** Confirmación de la venta con el cambio en grande. */
 final class DialogoVentaExitosa {
 
-    /** Entre las letras que manda un lector no pasa tanto tiempo: lo de antes no era del mismo código. */
-    private static final long PAUSA_MS = 700;
     private static final long VER_CAMBIO_MS = 700;
 
     private DialogoVentaExitosa() {
     }
 
+    /** @param alEscribir la primera letra o número de lo siguiente: la ventana ya se cerró y lo demás cae en la búsqueda */
     static void mostrar(Dialogos dialogos, Ticket ticket, Runnable alImprimir, Runnable alTerminar,
-                        java.util.function.Consumer<String> alEscanear) {
+                        java.util.function.Consumer<String> alEscribir) {
         Dialogo d = new Dialogo("¡Venta registrada!", "Folio " + ticket.folio(), "mdi2c-check-circle",
                 Dialogo.Tono.EXITO).hecho();
         d.setPrefWidth(460);
@@ -41,7 +40,7 @@ final class DialogoVentaExitosa {
         for (Ticket.PagoTicket p : ticket.pagos()) {
             detalle.getChildren().add(fila(p.metodo().nombre(), Dinero.formatear(p.recibidoCentavos())));
         }
-        Label seguir = new Label("Escanea el siguiente producto para seguir");
+        Label seguir = new Label("Escanea o escribe el siguiente producto para seguir");
         seguir.getStyleClass().add("texto-ayuda");
         seguir.setMaxWidth(Double.MAX_VALUE);
         seguir.setAlignment(Pos.CENTER);
@@ -51,27 +50,19 @@ final class DialogoVentaExitosa {
             d.cerrar();
             alTerminar.run();
         };
-        // Lo que se escanea con esta ventana abierta es del siguiente cliente: no se pierde.
-        StringBuilder escaneado = new StringBuilder();
-        long[] ultimaTecla = {0};
         long abierta = System.currentTimeMillis();
+        // Lo que se escanea o se escribe con esta ventana abierta es del siguiente cliente: pasa a la búsqueda desde la
+        // primera letra. Juntándolo aquí, el espacio de «leche entera» pulsaba «Nueva venta» y se vendía otra leche.
         d.addEventFilter(javafx.scene.input.KeyEvent.KEY_TYPED, e -> {
             String c = e.getCharacter();
-            if (c.isEmpty() || Character.isISOControl(c.charAt(0)) || c.isBlank()) {
-                return;
+            if (!c.isEmpty() && Character.isLetterOrDigit(c.charAt(0)) && !e.isShortcutDown() && !e.isAltDown()) {
+                e.consume();
+                d.cerrar();
+                alEscribir.accept(c);
             }
-            long ahora = System.currentTimeMillis();
-            if (ahora - ultimaTecla[0] > PAUSA_MS) {
-                escaneado.setLength(0);
-            }
-            ultimaTecla[0] = ahora;
-            escaneado.append(c);
         });
         Runnable siguiente = () -> {
-            if (escaneado.length() >= 3) {
-                d.cerrar();
-                alEscanear.accept(escaneado.toString());
-            } else if (System.currentTimeMillis() - abierta > VER_CAMBIO_MS) {
+            if (System.currentTimeMillis() - abierta > VER_CAMBIO_MS) {
                 terminar.run();
             } // un Enter de más al cobrar: que alcance a leerse el cambio
         };

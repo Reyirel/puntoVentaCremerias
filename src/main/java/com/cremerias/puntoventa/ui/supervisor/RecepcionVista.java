@@ -182,8 +182,10 @@ public class RecepcionVista {
         }
         grid.getColumnConstraints().getFirst().setHgrow(Priority.ALWAYS);
         String[] titulos = {"Producto", "Enviado", "Llegó bien", "Diferencia", "¿Por qué?"};
+        Label tituloPorQue = new Label();
         for (int i = 0; i < titulos.length; i++) {
-            Label t = new Label(titulos[i]);
+            Label t = i == titulos.length - 1 ? tituloPorQue : new Label();
+            t.setText(titulos[i]);
             t.getStyleClass().add("grid-surtido-encabezado");
             grid.add(t, i, 0);
         }
@@ -207,7 +209,9 @@ public class RecepcionVista {
             int sobran = noVenia.size();
             for (int i = 0; i < p.lineas().size(); i++) {
                 RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
-                Optional<BigDecimal> llego = leer(l.unidad(), campos.get(i).getText());
+                String escrito = campos.get(i).getText();
+                Optional<BigDecimal> llego = enKilos(l.unidad(), escrito, enviadoDe(p, l))
+                        .or(() -> leer(l.unidad(), escrito));
                 BigDecimal dif = llego.map(x -> l.enviada().subtract(x)).orElse(null);
                 boolean invalida = llego.isEmpty();
                 boolean pendiente = estaVacio(campos.get(i));
@@ -241,6 +245,7 @@ public class RecepcionVista {
                             : (dif.compareTo(BigDecimal.ONE) == 0 ? "Falta " : "Faltan ") + Cantidades.formatear(l.unidad(), dif), danado ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO);
                 }
             }
+            tituloPorQue.setVisible(faltan > 0);
             if (botonConfirmar[0] != null) {
                 botonConfirmar[0].setText(sinContar + invalidas > 0 || faltan + sobran == 0 ? "Confirmar lo que llegó"
                         : "Confirmar con diferencias");
@@ -255,6 +260,8 @@ public class RecepcionVista {
         java.util.function.BooleanSupplier[] tomarLectura = new java.util.function.BooleanSupplier[1];
         java.util.function.IntConsumer juntarPesado = i -> {
             RecepcionSurtidoService.LineaEnviada l = p.lineas().get(i);
+            enKilos(l.unidad(), campos.get(i).getText(), enviadoDe(p, l))
+                    .ifPresent(kilos -> campos.get(i).setText(escribir(l.unidad(), kilos)));
             List<Integer> suyos = java.util.stream.IntStream.range(0, p.lineas().size())
                     .filter(k -> p.lineas().get(k).productoId().equals(l.productoId())).boxed().toList();
             if (estaVacio(campos.get(i)) || suyos.stream().anyMatch(k -> k != i && !estaVacio(campos.get(k)))) {
@@ -333,6 +340,7 @@ public class RecepcionVista {
             List<RecepcionSurtidoService.LineaEnviada> partes = p.lineas().stream()
                     .filter(x -> x.productoId().equals(l.productoId())).toList();
             VBox queEs = new VBox(nombre);
+            queEs.setAlignment(Pos.CENTER_LEFT);
             if (partes.size() > 1) {
                 Label parte = new Label("Parte " + (partes.indexOf(l) + 1) + " de " + partes.size() + " · en total "
                         + Cantidades.formatear(l.unidad(), partes.stream()
@@ -348,7 +356,7 @@ public class RecepcionVista {
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setPrefViewportHeight(Math.min(300, 52 + 46.0 * p.lineas().size()));
+        d.ajustarLista(scroll, grid, 275, 180, 520);
         scroll.getStyleClass().add("scroll-surtido");
         // Verificar con el lector: cada escaneo suma a su producto. Lo ya contado se queda.
         List<com.cremerias.puntoventa.model.ProductoCatalogo> catalogo = ctx.admin().productos().listar();
@@ -462,9 +470,13 @@ public class RecepcionVista {
         notas.setPromptText("Ej. La caja de crema venía golpeada");
         resumen.setWrapText(true);
         resumen.getStyleClass().add("campo-ayuda");
-        d.setContenido(verificar, bloqueEscaner, scroll, bloqueNoVenia, resumen,
-                Formulario.opcional("Fotos", com.cremerias.puntoventa.ui.componentes.FotosSurtido.agregar(d, fotos)),
-                Formulario.opcional("Notas", notas));
+        // Juntas en un renglón: lo que se ahorra de alto es para la lista, que puede traer muchos productos.
+        Region campoFotos = Formulario.opcional("Fotos", com.cremerias.puntoventa.ui.componentes.FotosSurtido.agregar(d, fotos));
+        Region campoNotas = Formulario.opcional("Notas", notas);
+        campoFotos.setMinWidth(Region.USE_PREF_SIZE);
+        campoNotas.setMinWidth(180);
+        HBox.setHgrow(campoNotas, Priority.ALWAYS);
+        d.setContenido(verificar, bloqueEscaner, scroll, bloqueNoVenia, resumen, new HBox(20, campoFotos, campoNotas));
         recalcular.run();
 
         Runnable confirmar = () -> {
@@ -694,6 +706,12 @@ public class RecepcionVista {
         dialogos.mostrar(c);
     }
 
+    /** Todo lo enviado de ese producto, sumando sus partes. */
+    private static BigDecimal enviadoDe(RecepcionSurtidoService.PorRecibir p, RecepcionSurtidoService.LineaEnviada l) {
+        return p.lineas().stream().filter(x -> x.productoId().equals(l.productoId()))
+                .map(RecepcionSurtidoService.LineaEnviada::enviada).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     /** Sin nada escrito el producto sigue sin contar; un 0 sí es una cuenta: no llegó nada. */
     private static boolean estaVacio(TextField campo) {
         return campo.getText() == null || campo.getText().isBlank();
@@ -712,6 +730,18 @@ public class RecepcionVista {
             return Cantidades.aCaptura(unidad, cantidad);
         }
         return cantidad.setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * En el resto del sistema el peso va en gramos: si de 8 kg escriben «8000», son 8 kilos y no 7992 de más. Solo cuando
+     * no cabe duda: sin punto y más de veinte veces lo enviado.
+     */
+    static Optional<BigDecimal> enKilos(com.cremerias.puntoventa.model.Unidad unidad, String escrito, BigDecimal enviado) {
+        if (unidad != com.cremerias.puntoventa.model.Unidad.KG || escrito == null || !escrito.strip().matches("\\d{3,6}")) {
+            return Optional.empty();
+        }
+        BigDecimal n = new BigDecimal(escrito.strip());
+        return n.compareTo(enviado.multiply(BigDecimal.valueOf(20))) > 0 ? Optional.of(n.movePointLeft(3)) : Optional.empty();
     }
 
     private static Optional<BigDecimal> leer(com.cremerias.puntoventa.model.Unidad unidad, String texto) {

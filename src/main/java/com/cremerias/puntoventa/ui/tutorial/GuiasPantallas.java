@@ -65,7 +65,7 @@ public final class GuiasPantallas {
                                     + "Con el buscador vacío salen los más vendidos."),
                     p("mdi2n-numeric", "¿Cuántos? Cambia la cantidad",
                             "Para cobrar varios iguales, escanéalo varias veces o pulsa F2 y escribe la cantidad. "
-                                    + "Lo de granel (queso, crema) pide el peso en kilos. Supr quita el renglón elegido."),
+                                    + "Lo de granel (queso, crema) pide el peso: 0.250 o 250 es un cuarto de kilo. Supr quita el renglón elegido."),
                     p("mdi2p-package-variant-closed", "El precio de caja se pone solo",
                             "Si juntas las piezas de una caja completa (por ejemplo 12 leches), el sistema cobra el "
                                     + "precio de caja, que es más barato, y lo marca en verde. No tienes que hacer nada."),

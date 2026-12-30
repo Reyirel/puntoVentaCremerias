@@ -126,15 +126,11 @@ public class Dialogo extends VBox {
             if (escena != null) {
                 desplazable.maxHeightProperty().bind(alto(escena).subtract(ALTO_MARCO));
                 pseudoClassStateChanged(BAJA, alto(escena).get() < ALTO_BAJA);
-                alto(escena).addListener((x, y, alto) ->
-                        pseudoClassStateChanged(BAJA, alto.doubleValue() < ALTO_BAJA));
-                escena.focusOwnerProperty().addListener((x, y, foco) -> {
-                    if (getScene() == escena) {
-                        javafx.application.Platform.runLater(() -> mostrarCampo(foco));
-                    }
-                });
             }
         });
+        mientrasSeVe(this, Dialogo::alto, (x, y, alto) -> pseudoClassStateChanged(BAJA, alto.doubleValue() < ALTO_BAJA));
+        mientrasSeVe(this, javafx.scene.Scene::focusOwnerProperty, (x, y, foco) ->
+                javafx.application.Platform.runLater(() -> mostrarCampo(foco)));
 
         pie.getStyleClass().add("dialogo-pie");
         pie.setAlignment(Pos.CENTER_RIGHT);
@@ -154,6 +150,23 @@ public class Dialogo extends VBox {
         return this;
     }
 
+    /**
+     * Escucha algo de la ventana principal solo mientras {@code nodo} está en ella. La principal vive todo el día: sin
+     * dejar de escucharla, cada ventana ya cerrada se quedaba en la memoria y la caja se hacía lenta venta tras venta.
+     */
+    static <T> void mientrasSeVe(Node nodo, java.util.function.Function<javafx.scene.Scene,
+            javafx.beans.value.ObservableValue<T>> que, javafx.beans.value.ChangeListener<? super T> alCambiar) {
+        List<javafx.beans.value.ObservableValue<T>> escuchado = new java.util.ArrayList<>(1);
+        nodo.sceneProperty().addListener((o, antes, escena) -> {
+            escuchado.forEach(x -> x.removeListener(alCambiar));
+            escuchado.clear();
+            if (escena != null) {
+                escuchado.add(que.apply(escena));
+                escuchado.getFirst().addListener(alCambiar);
+            }
+        });
+    }
+
     /** El alto que de verdad hay: con la letra más grande, la ventana mide menos de lo que dice la escena. */
     private static javafx.beans.property.ReadOnlyDoubleProperty alto(javafx.scene.Scene escena) {
         return escena.getRoot().lookup(".app-raiz") instanceof Region r ? r.heightProperty() : escena.heightProperty();
@@ -170,6 +183,18 @@ public class Dialogo extends VBox {
             if (escena != null) {
                 tabla.prefHeightProperty().bind(Bindings.createDoubleBinding(
                         () -> Math.clamp(alto(escena).get() - ALTO_MARCO - resto, minimo, maximo), alto(escena)));
+            }
+        });
+    }
+
+    /** Una lista larga se desplaza por dentro; la corta se ve completa y sin barra. */
+    public void ajustarLista(ScrollPane lista, Region contenido, double resto, double minimo, double maximo) {
+        sceneProperty().addListener((o, a, escena) -> {
+            if (escena != null) {
+                lista.prefViewportHeightProperty().bind(Bindings.createDoubleBinding(
+                        () -> Math.min(contenido.getHeight() + 2,
+                                Math.clamp(alto(escena).get() - ALTO_MARCO - resto, minimo, maximo)),
+                        contenido.heightProperty(), alto(escena)));
             }
         });
     }
@@ -252,16 +277,16 @@ public class Dialogo extends VBox {
             }
         };
         acomodar.run();
+        javafx.beans.value.ChangeListener<Number> alCambiar = (x, y, ancho) -> {
+            boolean caben = ancho.doubleValue() >= anchoParaLosDos;
+            if (caben != junto[0]) {
+                junto[0] = caben;
+                acomodar.run();
+            }
+        };
+        mientrasSeVe(caja, javafx.scene.Scene::widthProperty, alCambiar);
         caja.sceneProperty().addListener((o, a, escena) -> {
             if (escena != null) {
-                javafx.beans.value.ChangeListener<Number> alCambiar = (x, y, ancho) -> {
-                    boolean caben = ancho.doubleValue() >= anchoParaLosDos;
-                    if (caben != junto[0] && caja.getScene() == escena) {
-                        junto[0] = caben;
-                        acomodar.run();
-                    }
-                };
-                escena.widthProperty().addListener(alCambiar);
                 alCambiar.changed(null, null, escena.getWidth());
             }
         });
