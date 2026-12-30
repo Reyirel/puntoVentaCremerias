@@ -124,6 +124,9 @@ public class IndicadoresVista {
     private Label avanceTotal;
     private TablaDatos<IndicadoresService.ConsolidadoFila> tablaConsolidado;
     private BarChart<Number, String> graficaSucursales;
+    /** Lo que ya se vio crecer: al ponerse al día con una venta nueva las barras no vuelven a empezar. */
+    private String graficaVista;
+    private String comparacionVista;
     private StackPane zonaComparacion;
     private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
     private static final int EN_LA_GRAFICA = 10;
@@ -655,6 +658,11 @@ public class IndicadoresVista {
                     graficaSucursales.getData().setAll(List.of(serie));
                     graficaSucursales.setPrefHeight(Math.max(160, 40 * ordenadas.size() + 60));
                     zonaComparacion.getChildren().setAll(graficaSucursales);
+                    String vista = desde + "|" + hasta;
+                    if (!vista.equals(comparacionVista)) {
+                        comparacionVista = vista;
+                        Cifras.crecer(graficaSucursales, true);
+                    }
                 },
                 e -> tablaConsolidado.error("No se pudo calcular la comparación.", Errores.mensaje(e), () -> cargarConsolidado(desde, hasta)));
     }
@@ -863,6 +871,11 @@ public class IndicadoresVista {
         grafica.setMeta(metaDiaria, Math.max(maximo / 100.0, metaDiaria == null ? 0 : metaDiaria));
         grafica.setCategoryGap(puntos.size() > 20 ? 3 : 10);
         zonaGrafica.getChildren().setAll(grafica);
+        String vista = d.sucursalId() + "|" + d.desde() + "|" + d.hasta();
+        if (!vista.equals(graficaVista)) {
+            graficaVista = vista;
+            Cifras.crecer(grafica, false);
+        }
     }
 
     private static boolean mismoMes(Datos d) {
@@ -1007,7 +1020,7 @@ public class IndicadoresVista {
         }
 
         void valor(String cifra, String texto) {
-            valor.setText(cifra);
+            Cifras.poner(valor, cifra);
             contexto.setText(texto);
         }
 
@@ -1023,7 +1036,7 @@ public class IndicadoresVista {
                 return;
             }
             barra.setVisible(avance >= 0);
-            barra.setProgress(Math.max(0, avance));
+            Cifras.llenar(barra, Math.max(0, avance));
             barra.getStyleClass().removeAll("exito", "advertencia", "peligro");
             if (estado != null) {
                 barra.getStyleClass().add(estado);

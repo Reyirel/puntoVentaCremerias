@@ -151,7 +151,7 @@ public class ResumenMetricas extends HBox {
         }
 
         public Metrica setValor(String texto) {
-            valor.setText(texto);
+            Cifras.poner(valor, texto);
             return this;
         }
 
