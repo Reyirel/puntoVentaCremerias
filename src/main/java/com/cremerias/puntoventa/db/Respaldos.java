@@ -29,15 +29,52 @@ public class Respaldos {
     /** Copias completas en el mismo disco: las de estos días y una por semana del último mes. */
     private static final int RECIENTES = 7;
     private static final int SEMANAS = 4;
+    /**
+     * Desde este tamaño, revisar y copiar la base ya no se hace antes de abrir: con decenas de tiendas pesa gigas y la
+     * caja tardaría minutos en dejar entrar. Se hace un rato después, mientras se trabaja, y se guardan menos copias.
+     */
+    static final long GRANDE = 500L * 1024 * 1024;
+    private static final int RECIENTES_GRANDE = 3;
+    private static final int SEMANAS_GRANDE = 2;
+    /** Aunque falte lugar en el disco, las copias más nuevas no se quitan. */
+    private static final int MINIMAS = 2;
+    /** Señal de que la revisión de fondo encontró la base dañada: al volver a abrir se ofrece el respaldo. */
+    private static final String REVISAR = "revisar_al_abrir";
     private static final long SALTO_FOLIOS = 1000;
 
     private final Database database;
     private final Path carpeta;
+    private final long grande;
     private volatile Exception falla;
 
     public Respaldos(Database database, Path carpeta) {
+        this(database, carpeta, GRANDE);
+    }
+
+    /** @param grande desde cuántos bytes la base se revisa y se copia ya con la caja abierta */
+    Respaldos(Database database, Path carpeta, long grande) {
         this.database = database;
         this.carpeta = carpeta;
+        this.grande = grande;
+    }
+
+    /** Pesa tanto que revisarla y copiarla antes de abrir haría esperar a quien va a cobrar. */
+    public boolean esGrande() {
+        try {
+            return Files.size(database.archivo()) >= grande;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Lo que se hace antes de abrir. Con una base grande solo se revisa si la última revisión de fondo la encontró mal. */
+    public void revisarAlAbrir() throws IOException {
+        Path marca = carpeta.resolve(REVISAR);
+        if (esGrande() && !Files.exists(marca)) {
+            return;
+        }
+        exigirSana(database.archivo());
+        Files.deleteIfExists(marca);
     }
 
     public void respaldarSiCorresponde() {
@@ -53,13 +90,38 @@ public class Respaldos {
             }
             // También antes: con el disco lleno, quitar las que sobran es lo que hace lugar.
             depurar();
+            hacerLugar();
+            if (esGrande()) {
+                exigirSana(database.archivo());
+            }
             respaldar();
             depurar();
             falla = null;
         } catch (Exception e) {
             falla = e;
+            if (estaDanada(e)) {
+                anotarDano();
+            }
             // Un respaldo fallido no debe impedir que la caja opere.
             log.warn("No se pudo crear el respaldo automático", e);
+        }
+    }
+
+    private void anotarDano() {
+        try {
+            Files.writeString(carpeta.resolve(REVISAR), "");
+        } catch (IOException e) {
+            log.warn("No se pudo anotar que la base está dañada", e);
+        }
+    }
+
+    /** Si la copia de hoy no cabe, se quitan las más viejas: la de hoy sirve más. */
+    private void hacerLugar() throws IOException {
+        List<Path> existentes = deVerdad();
+        long hacenFalta = Files.size(database.archivo()) / 10 * 11;
+        for (int i = existentes.size() - 1; i >= MINIMAS && Files.getFileStore(carpeta).getUsableSpace() < hacenFalta; i--) {
+            Files.deleteIfExists(existentes.get(i));
+            log.warn("Se quitó el respaldo {} para hacer lugar al de hoy", existentes.get(i));
         }
     }
 
@@ -339,13 +401,15 @@ public class Respaldos {
 
     private void depurar() throws IOException {
         List<Path> existentes = deVerdad();
+        int recientes = esGrande() ? RECIENTES_GRANDE : RECIENTES;
+        int guardar = esGrande() ? SEMANAS_GRANDE : SEMANAS;
         java.util.Set<java.time.LocalDate> semanas = new java.util.HashSet<>();
-        for (Path viejo : existentes.subList(Math.min(RECIENTES, existentes.size()), existentes.size())) {
+        for (Path viejo : existentes.subList(Math.min(recientes, existentes.size()), existentes.size())) {
             java.time.LocalDate lunes = java.time.LocalDate.parse(viejo.getFileName().toString().substring(10, 18),
                             DateTimeFormatter.BASIC_ISO_DATE)
                     .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
             // Vienen de la más nueva a la más vieja: de cada semana se queda la última.
-            if (semanas.size() >= SEMANAS || !semanas.add(lunes)) {
+            if (semanas.size() >= guardar || !semanas.add(lunes)) {
                 Files.deleteIfExists(viejo);
             }
         }

@@ -69,14 +69,20 @@ public class ReconciliacionService {
     public List<Negativo> negativos(Usuario quien) {
         Permisos.exigirAdministrador(quien, "revisar existencias negativas");
         return database.con(c -> {
+            // Si a un producto le falta, alguna de sus entradas está en negativo: solo se revisan esos. Juntar todas las
+            // entradas de todas las tiendas tardaba segundos cada vez que se abría Inicio.
             try (PreparedStatement ps = c.prepareStatement("""
+                    WITH q AS MATERIALIZED (
+                        SELECT DISTINCT x.sucursal_id, x.producto_id
+                        FROM v_existencias_lote e JOIN lotes x ON x.id = e.lote_id WHERE e.existencia < 0)
                     SELECT l.sucursal_id, s.nombre, l.producto_id, p.nombre, p.unidad,
-                           ROUND(SUM(COALESCE(e.existencia, 0)), 3) AS existencia,
-                           SUM(CASE WHEN COALESCE(e.existencia, 0) < 0 THEN 1 ELSE 0 END) AS negativos
-                    FROM lotes l
+                           ROUND(SUM(l.hay), 3) AS existencia,
+                           SUM(CASE WHEN l.hay < 0 THEN 1 ELSE 0 END) AS negativos
+                    FROM (SELECT x.*, COALESCE((SELECT SUM(CAST(ROUND(m.cantidad * 1000) AS INTEGER)) / 1000.0
+                                                FROM movimientos_inventario m WHERE m.lote_id = x.id), 0) AS hay
+                          FROM q CROSS JOIN lotes x ON x.producto_id = q.producto_id AND x.sucursal_id = q.sucursal_id) l
                     JOIN sucursales s ON s.id = l.sucursal_id
                     JOIN productos p ON p.id = l.producto_id
-                    LEFT JOIN v_existencias_lote e ON e.lote_id = l.id
                     WHERE NOT %s
                     GROUP BY l.sucursal_id, l.producto_id
                     HAVING existencia < 0 OR negativos > 0

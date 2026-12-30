@@ -101,7 +101,7 @@ public class OrdenesPagina extends Pagina {
         pendientes.cantidad("Se pide", OrdenRepository.Orden::cantidadSugerida, o -> Unidad.valueOf(o.unidad()),
                         o -> "Máx. " + cantidad(o, o.maximo())).ancho(118).clase("columna-fuerte").minimo(116)
                 .ayuda("Lo que falta para llegar al máximo.");
-        pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(124).minimo(112)
+        pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(144).minimo(136)
                 .ayuda("Lo que hay para mandarle. Si no alcanza para todas las que lo piden, dice cuánto le toca a "
                         + "cada una según lo que pidió.");
         pendientes.nodo("", this::botonesDecision).ancho(170).minimo(170);

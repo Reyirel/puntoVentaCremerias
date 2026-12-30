@@ -67,7 +67,11 @@ public class SinVentaService {
                 WITH ultimas AS MATERIALIZED (
                     SELECT v.sucursal_id, d.producto_id, MAX(v.fecha) AS fecha
                     FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
-                    WHERE v.estado = 'COMPLETADA' AND v.fecha >= '%s' GROUP BY v.sucursal_id, d.producto_id)
+                    WHERE v.estado = 'COMPLETADA' AND v.fecha >= '%s' GROUP BY v.sucursal_id, d.producto_id),
+                llegadas AS MATERIALIZED (
+                    SELECT l.sucursal_id, l.producto_id, MIN(l.fecha_ingreso) AS fecha
+                    FROM v_existencias_lote q JOIN lotes l ON l.id = q.lote_id
+                    WHERE q.existencia > 0 GROUP BY l.sucursal_id, l.producto_id)
                 """.formatted(Tiempo.formatear(ahora.minus(Duration.ofDays(15))));
         String ultimaVenta = todos ? """
                 COALESCE((SELECT x.fecha FROM ultimas x WHERE x.sucursal_id = s.id AND x.producto_id = p.id),
@@ -76,6 +80,12 @@ public class SinVentaService {
                 : """
                 (SELECT MAX(v.fecha) FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
                             WHERE +d.producto_id = p.id AND v.sucursal_id = s.id AND v.estado = 'COMPLETADA')""";
+        // Lo mismo con lo más antiguo que le queda a cada tienda: para todas a la vez se junta una sola vez.
+        String loQueQueda = todos ? "(SELECT x.fecha FROM llegadas x WHERE x.sucursal_id = s.id AND x.producto_id = p.id)" : """
+                (SELECT MIN(l.fecha_ingreso) FROM lotes l
+                            WHERE l.sucursal_id = s.id AND l.producto_id = p.id
+                              AND (SELECT SUM(CAST(ROUND(m.cantidad * 1000) AS INTEGER)) FROM movimientos_inventario m
+                                   WHERE m.lote_id = l.id) > 0)""";
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement(juntarUltimas + """
                     SELECT s.id, s.nombre, p.id, p.nombre, p.unidad, e.existencia,
@@ -85,10 +95,8 @@ public class SinVentaService {
                             WHERE l.sucursal_id = s.id AND l.producto_id = p.id) AS primer_lote,
                            COALESCE(a.dias_sin_venta, ?) AS dias,
                            p.aviso_plazo, p.aviso_unidad, p.aviso_admin, p.aviso_supervisor, p.aviso_caja,
-                           (SELECT MIN(l.fecha_ingreso) FROM lotes l
-                            WHERE l.sucursal_id = s.id AND l.producto_id = p.id
-                              AND (SELECT SUM(m.milesimas) / 1000.0 FROM movimientos_inventario m
-                                   WHERE m.lote_id = l.id) > 0) AS llego_lo_que_hay
+                           """ + " " + loQueQueda + """
+                            AS llego_lo_que_hay
                     FROM v_existencias e
                     JOIN sucursales s ON s.id = e.sucursal_id
                     JOIN productos p ON p.id = e.producto_id

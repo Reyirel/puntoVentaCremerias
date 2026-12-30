@@ -153,9 +153,9 @@ public class InventarioSucursalService {
             // fecha movimiento por movimiento de todas las tiendas tardaba un segundo cada vez.
             try (PreparedStatement ps = c.prepareStatement("""
                     WITH e AS MATERIALIZED (
-                        SELECT q.producto_id, (COALESCE((SELECT SUM(m.milesimas) FROM movimientos_inventario m
+                        SELECT q.producto_id, (COALESCE((SELECT SUM(CAST(ROUND(m.cantidad * 1000) AS INTEGER)) FROM movimientos_inventario m
                                     WHERE m.sucursal_id = q.sucursal_id AND m.producto_id = q.producto_id), 0)
-                                - COALESCE((SELECT SUM(m.milesimas) FROM lotes x
+                                - COALESCE((SELECT SUM(CAST(ROUND(m.cantidad * 1000) AS INTEGER)) FROM lotes x
                                     JOIN caducidades_lote k ON k.id = x.id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
 
                                     JOIN movimientos_inventario m ON m.lote_id = x.id

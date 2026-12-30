@@ -83,6 +83,12 @@ public class SucursalService {
         return database.con(c -> consultar(c, "WHERE activo = 1 AND eliminado_en IS NULL AND tipo = 'RUTA'"));
     }
 
+    /** Todos los camiones, también los deshabilitados: para separarlos de las tiendas en las listas. */
+    public java.util.Set<String> idsRutas() {
+        return database.con(c -> consultar(c, "WHERE eliminado_en IS NULL AND tipo = 'RUTA'")).stream().map(Sucursal::id)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
     /** ¿La sucursal es una ruta (camión que vende con la app del teléfono)? */
     public boolean esRuta(String sucursalId) {
         return database.con(c -> {
@@ -103,10 +109,11 @@ public class SucursalService {
         return lista;
     }
 
+    /** Las tiendas primero y los camiones después: revueltos por nombre, quince camiones tapaban las tiendas. */
     private static List<Sucursal> consultar(Connection c, String filtro) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT id, codigo, nombre, direccion, telefono, activo, es_almacen FROM sucursales
-                """ + filtro + " ORDER BY nombre COLLATE NOCASE");
+                """ + filtro + " ORDER BY tipo = 'RUTA', nombre COLLATE NOCASE");
              ResultSet rs = ps.executeQuery()) {
             List<Sucursal> lista = new ArrayList<>();
             while (rs.next()) {
@@ -237,7 +244,7 @@ public class SucursalService {
             }
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT 1 FROM movimientos_inventario WHERE sucursal_id = ?
-                    GROUP BY producto_id HAVING SUM(milesimas) > 0 LIMIT 1""")) {
+                    GROUP BY producto_id HAVING SUM(CAST(ROUND(cantidad * 1000) AS INTEGER)) > 0 LIMIT 1""")) {
                 ps.setString(1, sucursal.id());
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {

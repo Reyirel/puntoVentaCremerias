@@ -94,6 +94,24 @@ public final class Cargador {
         }
     }
 
+    /**
+     * Empieza algo tardado mientras la carga sigue con lo demás; {@code get()} espera su resultado. Con las mismas
+     * reglas que {@link #cadaUno}.
+     */
+    public static <T> java.util.function.Supplier<T> aparte(java.util.function.Supplier<T> trabajo) {
+        var pedido = VARIOS.submit(trabajo::get);
+        return () -> {
+            try {
+                return pedido.get();
+            } catch (java.util.concurrent.ExecutionException e) {
+                throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Se interrumpió la carga.", e);
+            }
+        };
+    }
+
     /** Olvida las cargas en curso (la pantalla se cerró o cambió de contexto). */
     public void cancelar() {
         generacion++;

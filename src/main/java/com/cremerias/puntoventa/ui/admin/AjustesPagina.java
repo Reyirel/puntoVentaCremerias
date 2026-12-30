@@ -267,7 +267,10 @@ public class AjustesPagina extends Pagina {
                 };
         motivo.setCellFactory(celdasMotivo);
         motivo.setButtonCell(celdasMotivo.call(null));
-        motivo.setValue(motivoInicial != null ? motivoInicial : AjusteService.Motivo.FALTANTE);
+        // Sin uno puesto: con Enter se registraba «Faltante físico» aunque fuera mercancía caducada o de más.
+        motivo.setPromptText("Elige qué pasó");
+        motivo.setValue(motivoInicial);
+        Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         Segmentado<Direccion> direccion = new Segmentado<Direccion>().opcion(Direccion.ENTRA, "Entra", "mdi2p-plus")
                 .opcion(Direccion.SALE, "Sale", "mdi2m-minus");
         Formulario.Campo campoDireccion = Formulario.campo("La existencia", direccion);
@@ -311,7 +314,7 @@ public class AjustesPagina extends Pagina {
             }
             existencia.setText(Cantidades.formatear(p.unidad(), actual[0]));
             Optional<BigDecimal> c = Cantidades.desdeCaptura(p.unidad(), cantidad.getText());
-            if (c.isPresent() && c.get().signum() > 0) {
+            if (m != null && c.isPresent() && c.get().signum() > 0) {
                 BigDecimal nueva = direccion.getValor() == Direccion.ENTRA ? actual[0].add(c.get()) : actual[0].subtract(c.get());
                 despues.setText("Queda en " + Cantidades.formatear(p.unidad(), nueva)
                         + (nueva.signum() < 0 ? " (no alcanza: no se puede sacar más de lo que hay)" : ""));
@@ -341,7 +344,10 @@ public class AjustesPagina extends Pagina {
             cargarExistencia.run();
         });
         lugar.valueProperty().addListener((o, x, y) -> cargarExistencia.run());
-        motivo.valueProperty().addListener((o, x, y) -> vista.run());
+        motivo.valueProperty().addListener((o, x, y) -> {
+            campoMotivo.setError(null);
+            vista.run();
+        });
         direccion.valorProperty().addListener((o, x, y) -> vista.run());
         cantidad.textProperty().addListener((o, x, y) -> {
             campoCantidad.setError(null);
@@ -351,7 +357,7 @@ public class AjustesPagina extends Pagina {
         nota.textProperty().addListener((o, x, y) -> campoNota.setError(null));
         cargarExistencia.run();
 
-        d.setContenido(Formulario.fila(campoLugar, Formulario.campo("Motivo", motivo)), campoProducto,
+        d.setContenido(Formulario.fila(campoLugar, campoMotivo), campoProducto,
                 Formulario.fila(campoDireccion, campoCantidad), resumen, campoDocumento, campoNota);
         var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         Runnable[] otraVez = new Runnable[1];
@@ -366,6 +372,10 @@ public class AjustesPagina extends Pagina {
             Optional<BigDecimal> c = p == null ? Optional.empty() : DialogoCompra.base(p, cantidad.getText());
             if (p != null && c.isEmpty()) {
                 campoCantidad.setError("Escribe una cantidad mayor a cero.");
+                valido = false;
+            }
+            if (m == null) {
+                campoMotivo.setError("Elige qué pasó.");
                 valido = false;
             }
             if (m != null && m.pideDocumento() && documento.getText().isBlank()) {

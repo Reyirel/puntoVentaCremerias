@@ -42,8 +42,14 @@ public class SucursalesPagina extends Pagina {
                             long conExistencia) {
     }
 
-    private record Datos(List<Sucursal> sucursales, List<Avance> avances) {
+    private record Datos(List<Sucursal> sucursales, List<Avance> avances, java.util.Set<String> rutas) {
     }
+
+    private enum Ver { TODAS, TIENDAS, CAMIONES }
+
+    /** Solo sale si hay camiones: sin ellos no hay nada que separar. */
+    private Segmentado<Ver> ver;
+    private java.util.Set<String> rutas = java.util.Set.of();
 
     private final Cargador carga = new Cargador();
     private final Cargador cargaDetalle = new Cargador();
@@ -77,6 +83,12 @@ public class SucursalesPagina extends Pagina {
 
         barra = new BarraHerramientas();
         barra.buscador("Buscar nombre, código o dirección");
+        ver = new Segmentado<Ver>().opcion(Ver.TODAS, "Todas").opcion(Ver.TIENDAS, "Tiendas").opcion(Ver.CAMIONES, "Camiones");
+        ver.setValor(Ver.TODAS);
+        ver.managedProperty().bind(ver.visibleProperty());
+        ver.setVisible(false);
+        ver.valorProperty().addListener((o, x, y) -> filtrar());
+        barra.agregar(ver);
         barra.setAlCambiar(this::filtrar);
 
         tabla = new TablaDatos<>(Diseno.Densidad.AMPLIA);
@@ -136,6 +148,7 @@ public class SucursalesPagina extends Pagina {
     public void abrir(String seccion) {
         if (seccion.startsWith("ver:")) {
             porVer = seccion.substring("ver:".length());
+            ver.setValor(Ver.TODAS);
             barra.limpiar();
             cargar();
             return;
@@ -151,7 +164,10 @@ public class SucursalesPagina extends Pagina {
 
     private void cargar() {
         tabla.cargando("Cargando sucursales…");
-        carga.cargar(() -> new Datos(a.admin().sucursales().listar(), a.admin().puestaEnMarcha().revisar().sucursales()), datos -> {
+        carga.cargar(() -> new Datos(a.admin().sucursales().listar(), a.admin().puestaEnMarcha().revisar().sucursales(),
+                a.admin().sucursales().idsRutas()), datos -> {
+            rutas = datos.rutas();
+            ver.setVisible(!rutas.isEmpty());
             avances.clear();
             datos.avances().forEach(x -> avances.put(x.sucursal().id(), x));
             tabla.setDatos(datos.sucursales());
@@ -174,8 +190,9 @@ public class SucursalesPagina extends Pagina {
 
     private void filtrar() {
         String t = barra.busqueda();
-        tabla.setFiltro(s -> Texto.contiene(t, s.nombre(), s.codigo(), s.direccion()));
-        long activas = tabla.datos().stream().filter(Sucursal::activo).count();
+        Ver v = ver.isVisible() && ver.getValor() != null ? ver.getValor() : Ver.TODAS;
+        tabla.setFiltro(s -> (v == Ver.TODAS || (v == Ver.CAMIONES) == rutas.contains(s.id())) && Texto.contiene(t, s.nombre(), s.codigo(), s.direccion()));
+        long activas = tabla.visibles().stream().filter(Sucursal::activo).count();
         barra.exportar(tabla, "Sucursales");
         barra.setResultados(tabla.cuantos("sucursal", "sucursales") + " · " + activas
                 + (activas == 1 ? " activa" : " activas"));

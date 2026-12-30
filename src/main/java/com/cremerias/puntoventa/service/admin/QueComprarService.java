@@ -72,14 +72,14 @@ public class QueComprarService {
             Map<String, BigDecimal> existencias = sumas(c, """
                     SELECT producto_id, SUM(hay) / 1000.0 FROM (
                         SELECT l.producto_id, q.hay
-                        FROM (SELECT lote_id, SUM(milesimas) AS hay FROM movimientos_inventario
+                        FROM (SELECT lote_id, SUM(CAST(ROUND(cantidad * 1000) AS INTEGER)) AS hay FROM movimientos_inventario
                               WHERE lote_id IS NOT NULL GROUP BY lote_id) q
                         JOIN lotes l ON l.id = q.lote_id
                         WHERE q.hay <> 0 AND NOT EXISTS (SELECT 1 FROM caducidades_lote k
                             WHERE k.id = l.id AND k.caduca_el < """ + com.cremerias.puntoventa.util.FechaSql.hoy() + """
                                                      )
                         UNION ALL
-                        SELECT producto_id, milesimas FROM movimientos_inventario
+                        SELECT producto_id, CAST(ROUND(cantidad * 1000) AS INTEGER) FROM movimientos_inventario
                         WHERE lote_id IS NULL AND sucursal_id IS NOT NULL)
                     GROUP BY producto_id""", null);
             Map<String, Origen> origenes = origenes(c);

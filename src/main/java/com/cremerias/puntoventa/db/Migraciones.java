@@ -69,7 +69,8 @@ public class Migraciones {
             "V35__calendario_del_personal.sql",
             "V36__vigencias_de_comision.sql",
             "V37__condiciones_de_comision.sql",
-            "V38__candados_y_enteros.sql"
+            "V38__candados_y_enteros.sql",
+            "V39__indices_con_muchas_tiendas.sql"
     );
 
     /**

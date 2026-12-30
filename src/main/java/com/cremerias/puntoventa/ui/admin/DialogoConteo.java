@@ -463,7 +463,10 @@ final class DialogoConteo {
             if (raro != null) {
                 d.mostrarError(raro.producto.nombre() + ": contaste " + Cantidades.formatear(raro.producto.unidad(), raro.contado())
                         + " y el sistema dice " + Cantidades.formatear(raro.producto.unidad(), raro.sistema)
-                        + ". Si está bien, vuelve a pulsar «Guardar conteo».");
+                        + "."
+                        + (raro.producto.unidad() == Unidad.KG && raro.contado().signum() > 0 && !raro.contado.getText().contains(".")
+                                ? " ¿Son kilos? Escríbelo con punto: " + raro.contado.getText().strip() + ".0." : "")
+                        + " Si está bien, vuelve a pulsar «Guardar conteo».");
                 raro.contado.requestFocus();
                 return;
             }

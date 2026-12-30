@@ -476,7 +476,7 @@ public class DevolucionService {
         }
         Map<String, BigDecimal> yaRegreso = new HashMap<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT m.lote_id, SUM(m.milesimas) / 1000.0
+                SELECT m.lote_id, SUM(CAST(ROUND(m.cantidad * 1000) AS INTEGER)) / 1000.0
                 FROM movimientos_inventario m JOIN devoluciones_venta d ON d.id = m.referencia_id
                 WHERE d.venta_id = ? AND m.tipo = 'DEVOLUCION_CLIENTE' AND m.producto_id = ?
                 GROUP BY m.lote_id""")) {

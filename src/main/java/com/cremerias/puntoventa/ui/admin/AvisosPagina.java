@@ -235,23 +235,28 @@ public class AvisosPagina extends Pagina {
             hoy = new Hoy(0, 0, 0, 0, 0, 0);
             pintarPorHacer();
         });
-        carga.cargar(() -> new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
-                a.admin().alertas().productosSinVenta(), a.admin().sucursales().tiendas(),
+        carga.cargar(() -> {
+            // Lo que revisa todas las tiendas va a la vez: una cosa tras otra, con decenas de tiendas tardaba segundos.
+            var sinVenta = Cargador.aparte(() -> a.admin().alertas().productosSinVenta());
+            var porAcabarse = Cargador.aparte(() -> new com.cremerias.puntoventa.service.admin.QueComprarService(
+                    a.ctx().database()).sugerencias(DIAS_POR_ACABARSE).size());
+            var porCaducar = Cargador.aparte(() -> a.admin().caducidades().porCaducar(a.usuario(), java.time.LocalDate.now(),
+                    com.cremerias.puntoventa.service.admin.CaducidadService.DIAS_DE_AVISO));
+            return new Pendientes(a.admin().ordenes().pendientes(), a.ctx().auth().accesos().pendientes(),
+                sinVenta.get(), a.admin().sucursales().tiendas(),
                 a.ctx().reconciliacion().porContar(a.usuario()).size(),
                 a.admin().llegadas().porAclarar(a.usuario()),
                 a.admin().completar().contarSinCodigo(), a.admin().completar().contarSinCategoria(),
                 a.admin().completar().contarSinCosto(),
-                new com.cremerias.puntoventa.service.admin.QueComprarService(a.ctx().database())
-                        .sugerencias(DIAS_POR_ACABARSE).size(),
-                a.admin().caducidades().porCaducar(a.usuario(), java.time.LocalDate.now(),
-                        com.cremerias.puntoventa.service.admin.CaducidadService.DIAS_DE_AVISO),
+                porAcabarse.get(), porCaducar.get(),
                 a.admin().reportes().pagosPendientes(a.usuario(), java.time.LocalDate.now()),
                 com.cremerias.puntoventa.service.admin.EscritosDosFormas.buscar(a.admin().productos().listar()),
                 a.admin().credito().porConfirmar(a.admin().sucursales().tiendas(), a.usuario()).size(),
                 a.admin().recepciones().canceladosQueLlegaron().size(),
                 (int) a.admin().sobrantesTemporada().listar(a.usuario()).stream().map(s -> s.producto().id()).distinct().count(),
                 a.ctx().auth().accesos().rechazadosHoy(), a.admin().alertas().apagados(),
-                a.admin().avisoRespaldos().pendientes(), a.admin().inventarioInicial().porRevisar()), p -> {
+                a.admin().avisoRespaldos().pendientes(), a.admin().inventarioInicial().porRevisar());
+        }, p -> {
                     ultimos = p;
                     pintar(p);
                 },

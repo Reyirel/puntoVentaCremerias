@@ -135,11 +135,15 @@ public final class AppContext implements AutoCloseable {
         Migraciones migraciones = new Migraciones(database);
         if (Files.exists(database.archivo())) {
             if (!seguirConDano) {
-                Respaldos.exigirSana(database.archivo());
+                try {
+                    respaldos.revisarAlAbrir();
+                } catch (IOException e) {
+                    log.warn("No se pudo quitar la señal de base dañada", e);
+                }
             }
             if (migraciones.hayPorAplicar()) {
                 respaldos.respaldarAntesDeActualizar();
-            } else {
+            } else if (!respaldos.esGrande()) {
                 respaldos.respaldarSiCorresponde();
             }
         }
@@ -231,7 +235,13 @@ public final class AppContext implements AutoCloseable {
                 new CajaService(database, dispositivoId), administracion, porConectar);
         // Muchas cajas nunca se apagan: el respaldo diario no puede depender de que alguien abra el programa.
         Runnable avisar = () -> administracion.avisoRespaldos().revisar(respaldos.ultimo(), respaldos.causa());
-        nuevo.respaldoDiario.schedule(avisar, 1, TimeUnit.MINUTES);
+        nuevo.respaldoDiario.schedule(() -> {
+            if (respaldos.esGrande()) {
+                // No se hizo al abrir para no hacer esperar: se hace ya que la persona está trabajando.
+                respaldos.respaldarSiCorresponde();
+            }
+            avisar.run();
+        }, 3, TimeUnit.MINUTES);
         nuevo.respaldoDiario.scheduleWithFixedDelay(() -> {
             respaldos.respaldarSiCorresponde();
             avisar.run();

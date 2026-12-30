@@ -67,6 +67,8 @@ public class ProductosSucursalPagina extends Pagina {
         }
     }
 
+    /** Cuáles son camiones, para no llamarles tiendas. */
+    private java.util.Set<String> rutas = java.util.Set.of();
     private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
     private static final String TODAS_CAT = "Todas";
     private static final String TODAS_MARCAS = "Todas";
@@ -417,11 +419,15 @@ public class ProductosSucursalPagina extends Pagina {
         if (enLimites()) {
             limites.mostrar(null);
         }
-        Cargador.ejecutar(() -> new Object[]{a.admin().sucursales().listar(), a.admin().productos().listar()}, datos -> {
+        Cargador.ejecutar(() -> new Object[]{a.admin().sucursales().listar(), a.admin().productos().listar(),
+                a.admin().sucursales().idsRutas()}, datos -> {
             @SuppressWarnings("unchecked")
             List<Sucursal> reales = (List<Sucursal>) datos[0];
             @SuppressWarnings("unchecked")
             List<ProductoCatalogo> catalogo = (List<ProductoCatalogo>) datos[1];
+            @SuppressWarnings("unchecked")
+            java.util.Set<String> camiones = (java.util.Set<String>) datos[2];
+            rutas = camiones;
             Sucursal actual = sucursal.getValue();
             List<Sucursal> opciones = new ArrayList<>();
             opciones.add(TODAS);
@@ -504,8 +510,9 @@ public class ProductosSucursalPagina extends Pagina {
         long vistos = distintos(tabla.visibles(), f -> f.fila().producto().id());
         long todos = distintos(tabla.datos(), f -> f.fila().producto().id());
         long sucursales = distintos(tabla.visibles(), f -> f.sucursal().id());
+        boolean conCamiones = tabla.visibles().stream().anyMatch(f -> rutas.contains(f.sucursal().id()));
         return (vistos == todos ? "" : Texto.numero(vistos) + " de ") + Texto.plural(todos, "producto", "productos")
-                + (sucursales > 1 ? " en " + sucursales + " tiendas" : "");
+                + (sucursales > 1 ? " en " + sucursales + (conCamiones ? " lugares" : " tiendas") : "");
     }
 
     private static long distintos(List<FilaDetallada> filas, java.util.function.Function<FilaDetallada, String> clave) {

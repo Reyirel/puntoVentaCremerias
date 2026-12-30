@@ -63,6 +63,46 @@ class RespaldosTest {
     }
 
     @Test
+    void unaBaseGrandeNoHaceEsperarAlAbrirPeroSuDanoSeAvisa() throws Exception {
+        Respaldos grande = new Respaldos(db, carpeta.resolve("respaldos"), 1);
+        assertTrue(grande.esGrande());
+        assertFalse(respaldos.esGrande());
+        int[] lugar = db.con(c -> {
+            c.createStatement().execute("INSERT INTO contadores (clave, valor) VALUES ('PRUEBA', 7)");
+            c.createStatement().execute("PRAGMA wal_checkpoint(TRUNCATE)");
+            try (var rs = c.createStatement().executeQuery("SELECT rootpage, (SELECT page_size FROM pragma_page_size)"
+                    + " FROM sqlite_master WHERE name = 'contadores'")) {
+                rs.next();
+                return new int[] {rs.getInt(1), rs.getInt(2)};
+            }
+        });
+        grande.respaldarSiCorresponde();
+        assertEquals(1, archivos().size());
+        try (var f = new java.io.RandomAccessFile(db.archivo().toFile(), "rw")) {
+            f.seek((long) (lugar[0] - 1) * lugar[1]);
+            f.write(new byte[lugar[1]]);
+        }
+        grande.revisarAlAbrir(); // no se revisa: se abre de inmediato
+        Files.setLastModifiedTime(archivos().getFirst(), FileTime.from(Instant.now().minus(Duration.ofHours(25))));
+        grande.respaldarSiCorresponde();
+        assertEquals(1, archivos().stream().filter(p -> p.toString().endsWith(".db")).count(), "Lo dañado no se copia");
+        org.junit.jupiter.api.Assertions.assertThrows(Respaldos.DanoParcial.class, grande::revisarAlAbrir,
+                "Al volver a abrir se ofrece el respaldo");
+    }
+
+    @Test
+    void deUnaBaseGrandeSeGuardanMenosCopias() throws IOException {
+        for (int dia = 1; dia <= 28; dia++) {
+            Files.write(carpeta.resolve("respaldos/cremerias_202001%02d_080000.db".formatted(dia)), new byte[] {1});
+        }
+        for (Path p : archivos()) {
+            Files.setLastModifiedTime(p, FileTime.from(Instant.now().minus(Duration.ofDays(30))));
+        }
+        new Respaldos(db, carpeta.resolve("respaldos"), 1).respaldarSiCorresponde();
+        assertEquals(5, archivos().size(), "Las tres más nuevas y una de cada una de dos semanas");
+    }
+
+    @Test
     void sabeCuandoLaBaseSeVaAActualizar() {
         assertFalse(new Migraciones(db).hayPorAplicar(), "Ya está al día");
         Database vieja = new Database(carpeta.resolve("vieja.db"));
