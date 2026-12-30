@@ -92,7 +92,7 @@ final class DialogoDondeSeVende {
         Cargador.ejecutar(() -> {
             ProductoCatalogo p = producto.get();
             return new Datos(p, a.admin().limites().enSucursales(p.id()),
-                    a.admin().almacen().existencia(p.id(), a.admin().almacen().almacenId()));
+                    a.admin().almacen().paraSurtir(p.id()));
         }, datos -> {
             if (datos.sucursales().isEmpty()) {
                 a.avisos().conAccion("Todavía no hay sucursales donde venderlo.", "Nueva sucursal",

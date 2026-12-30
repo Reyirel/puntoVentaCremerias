@@ -264,7 +264,7 @@ public final class GuiasPantallas {
                                     "Si el proveedor te manda su factura en XML, elígela y se ponen solos los productos, "
                                             + "cuánto llegó y a qué costo. También puedes repetir lo de su última compra."),
                             p("mdi2g-gift-outline", "Mercancía de regalo",
-                                    "Si el proveedor te regaló piezas, escríbelas en «De regalo». Entran al "
+                                    "Si el proveedor te regaló piezas, da clic en «De regalo» y escríbelas. Entran al "
                                             + "almacén y lo que pagaste se reparte entre todo lo que llegó."),
                             p("mdi2c-cash-check", "«Pagos en caja»",
                               "Lo que las tiendas le pagaron a un proveedor con dinero de la caja, y si ya está registrada esa compra."),

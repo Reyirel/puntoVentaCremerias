@@ -177,15 +177,19 @@ public class ControlService {
                  ResultSet rs = ps.executeQuery()) {
                 List<Nivel> lista = new ArrayList<>();
                 Map<String, Map<String, BigDecimal>> porTienda = new HashMap<>();
+                Map<String, Map<String, BigDecimal>> yaCaduco = new HashMap<>(); // no se puede mandar a otra: no sobra
                 while (rs.next()) {
                     Map<String, BigDecimal> suyo = porTienda.get(rs.getString(1));
                     if (suyo == null) {
                         suyo = new com.cremerias.puntoventa.repository.LoteRepository().enCamino(c, rs.getString(1));
                         porTienda.put(rs.getString(1), suyo);
+                        yaCaduco.put(rs.getString(1),
+                                new com.cremerias.puntoventa.repository.LoteRepository().caducado(c, rs.getString(1)));
                     }
                     viene.put(rs.getString(1) + rs.getString(3), suyo.getOrDefault(rs.getString(3), BigDecimal.ZERO));
                     lista.add(new Nivel(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                            Unidad.valueOf(rs.getString(5)), cantidad(rs, 6), cantidad(rs, 7), cantidad(rs, 8), rs.getLong(9)));
+                            Unidad.valueOf(rs.getString(5)), cantidad(rs, 6).subtract(yaCaduco.get(rs.getString(1))
+                                    .getOrDefault(rs.getString(3), BigDecimal.ZERO)), cantidad(rs, 7), cantidad(rs, 8), rs.getLong(9)));
                 }
                 return lista;
             }

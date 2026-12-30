@@ -297,8 +297,8 @@ public class SupervisorController implements ConMenuLateral {
     }
 
     private void revisarMinimos(List<Bajo> bajos) {
-        menu.setDetalle("productos", bajos.isEmpty() ? "Existencias y precios" : bajos.size() == 1 ? "1 se está acabando"
-                        : bajos.size() + " se están acabando",
+        menu.setDetalle("productos", bajos.isEmpty() ? "Existencias y precios" : bajos.size() == 1 ? "1 por acabarse"
+                        : bajos.size() + " por acabarse",
                 !bajos.isEmpty());
         if (contenido.getScene() == null) {
             return;

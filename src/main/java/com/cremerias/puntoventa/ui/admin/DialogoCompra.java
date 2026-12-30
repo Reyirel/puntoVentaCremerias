@@ -711,8 +711,9 @@ final class DialogoCompra {
         d.separarBotones();
         d.agregarBoton("Registrar compra", "mdi2c-check", registrar, "accent", "large");
         d.setAlCancelar(d::cerrar);
-        // Enter avanza como en una hoja: producto → Agregar → pagado → bonificado → costo → siguiente
-        // producto. Registrar la compra siempre es con el botón (nunca por un Enter de más).
+        // Enter avanza como en una hoja: producto → Agregar → cuánto compraste → cuánto costó → el siguiente que falte, o
+        // otro producto. El regalo se brinca (se llega con Tab o un clic): casi nunca hay, y quien seguía escribiendo el
+        // costo metía 940 piezas regaladas sin darse cuenta. Registrar la compra siempre es con el botón (nunca por un Enter de más).
         d.setAlConfirmar(() -> {
             javafx.scene.Node foco = d.getScene() == null ? null : d.getScene().getFocusOwner();
             if (foco == selector.getEditor() || foco == selector || foco == presentacionNueva || foco == agregar) {
@@ -729,16 +730,13 @@ final class DialogoCompra {
                 return;
             }
             for (Linea l : lineas) {
-                if (foco == l.pagada) {
-                    l.bonificada.requestFocus();
-                    return;
-                }
-                if (foco == l.bonificada) {
+                if (foco == l.pagada || foco == l.bonificada) {
                     l.costo.requestFocus();
                     return;
                 }
                 if (foco == l.costo) {
-                    selector.requestFocus();
+                    lineas.stream().skip(lineas.indexOf(l) + 1L).filter(Linea::enBlanco).findFirst()
+                            .ifPresentOrElse(x -> x.pagada.requestFocus(), selector::requestFocus);
                     return;
                 }
             }
