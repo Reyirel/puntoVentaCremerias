@@ -266,6 +266,12 @@ public class TablaDatos<T> {
         return filtrados.size();
     }
 
+    /** Para el contador de la barra: «43 productos» o, con búsqueda o filtros, «3 de 43 productos». */
+    public String cuantos(String uno, String varios) {
+        String todos = Texto.plural(total(), uno, varios);
+        return mostrados() == total() ? todos : Texto.numero(mostrados()) + " de " + todos;
+    }
+
     public void setFiltro(Predicate<T> filtro) {
         this.filtro = filtro;
         refiltrar();

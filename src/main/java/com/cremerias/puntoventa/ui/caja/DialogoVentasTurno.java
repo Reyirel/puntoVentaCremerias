@@ -37,7 +37,7 @@ final class DialogoVentasTurno {
 
         TableView<VentaResumen> tabla = new TableView<>();
         tabla.getStyleClass().addAll("tabla-ventas", "striped");
-        tabla.setPrefHeight(420);
+        d.ajustarAlto(tabla, 40, 200, 420);
         tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tabla.setPlaceholder(new EstadoVacio("mdi2r-receipt-text-outline",
                 "Aún no hay ventas en este turno.", "Aquí sale cada venta que cobres, con su ticket."));

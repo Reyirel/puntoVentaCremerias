@@ -206,7 +206,7 @@ public class UsuariosPagina extends Pagina {
                 && (TODOS_ROLES.equals(r) || f.usuario().rol().nombre().equals(r)));
         long bloqueados = tabla.datos().stream().filter(f -> estado(f) == Estado.BLOQUEADO).count();
         barra.exportar(tabla, "Usuarios");
-        barra.setResultados(Texto.plural(tabla.total(), "usuario", "usuarios")
+        barra.setResultados(tabla.cuantos("usuario", "usuarios")
                 + (bloqueados > 0 ? " · " + bloqueados + " con acceso bloqueado" : ""));
     }
 

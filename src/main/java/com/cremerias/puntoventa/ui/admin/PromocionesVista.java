@@ -113,7 +113,7 @@ final class PromocionesVista {
         tabla.setFiltro(e -> Texto.contiene(t, producto(e.productoId()), presentacion(e), e.sucursalId() == null
                 ? TODAS.nombre() : sucursales.containsKey(e.sucursalId()) ? sucursales.get(e.sucursalId()).nombre() : ""));
         barra.exportar(tabla, "Promociones");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "promoción", "promociones"));
+        barra.setResultados(tabla.cuantos("promoción", "promociones"));
     }
 
     static String estado(Escala e) {

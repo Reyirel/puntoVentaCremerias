@@ -557,7 +557,7 @@ public class CajaController {
         panelResultados.setVisible(false);
         listaResultados.setFixedCellSize(60);
         listaResultados.setCellFactory(l -> new CeldaResultado());
-        listaResultados.setPlaceholder(new Label("No hay productos que coincidan."));
+        listaResultados.setPlaceholder(new Label("Prueba con otra palabra o con su clave."));
         listaResultados.setOnMouseClicked(e -> {
             Producto p = listaResultados.getSelectionModel().getSelectedItem();
             if (p != null) {
@@ -638,6 +638,7 @@ public class CajaController {
             unidad.getStyleClass().add("resultado-unidad");
             VBox precios = new VBox(0, precio, unidad);
             precios.setAlignment(Pos.CENTER_RIGHT);
+            precios.setMinWidth(88); // lo que queda de cada uno sale en la misma columna
 
             Label existencia = new Label(p.sinExistencia() ? "Sin existencia"
                     : "Quedan " + p.unidadBase().formatear(p.existencia()));
@@ -934,7 +935,7 @@ public class CajaController {
             avisos.error(sinPrecio.isPresent()
                     ? sinPrecio.get() + " existe, pero aún no se puede vender en esta sucursal: no se le ha "
                             + "surtido o no tiene precio. Avisa al administrador."
-                    : "No se encontró ningún producto con \"" + texto + "\". Revisa el código o búscalo por nombre.");
+                    : "No se encontró ningún producto con «" + texto + "». Revisa el código o búscalo por nombre.");
             Animations.shakeX(campoBusqueda, 6).playFromStart();
             campoBusqueda.selectAll();
         } else {
@@ -963,7 +964,7 @@ public class CajaController {
 
     private void mostrarResultados(String texto, List<Producto> productos) {
         listaResultados.getItems().setAll(productos);
-        resultadosTitulo.setText(productos.isEmpty() ? "Sin resultados para \"" + texto + "\""
+        resultadosTitulo.setText(productos.isEmpty() ? "Sin resultados para «" + texto + "»"
                 : productos.size() == 1 ? "1 producto encontrado" : productos.size() + " productos encontrados");
         listaResultados.setPrefHeight(productos.isEmpty() ? 60 : Math.min(7, productos.size()) * 60 + 2);
         if (!productos.isEmpty()) {
@@ -1612,7 +1613,7 @@ public class CajaController {
             }
             enfocarBusqueda();
         }, v -> DialogoConfirmacion.mostrar(dialogos, "¿Descartar la venta en espera?",
-                "Se eliminará la venta pausada" + (v.nota() != null ? " \"" + v.nota() + "\"" : "") + ".",
+                "Se eliminará la venta pausada" + (v.nota() != null ? " «" + v.nota() + "»" : "") + ".",
                 "Descartar", true, () -> {
                     ctx.ventasEspera().descartar(v.id());
                     actualizarContadorEspera();

@@ -2154,12 +2154,14 @@
     -fx-background-radius: 8, 7;
     -fx-padding: 12 8 12 14;
     -fx-spacing: 10;
-    -fx-alignment: top-left;
+    -fx-alignment: center-left;
     -fx-effect: dropshadow(gaussian, -sombra-fuerte, 22, 0, 0, 6);
     -fx-min-width: 340;
     -fx-pref-width: 380;
     -fx-max-width: 380;
 }
+
+.notificacion.con-accion { -fx-alignment: top-left; }
 
 .notificacion > .ikonli-font-icon {
     -fx-icon-size: 20px;
@@ -4762,6 +4764,7 @@ HBox:con-pendientes .accion-texto {
 .menu-item { -fx-padding: 12 12 12 10; }
 .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell { -fx-padding: 10 12 10 10; }
 .notificacion .button.boton-icono { -fx-min-width: 44; -fx-min-height: 44; -fx-pref-width: 44; -fx-pref-height: 44; -fx-max-width: 44; -fx-max-height: 44; }
+.tabla-ventas .column-header.columna-derecha .label { -fx-alignment: center-right; }
 /* Apagado: el texto de adentro ya no se apaga dos veces */
 .button:disabled .label, .toggle-button:disabled .label { -fx-opacity: 1; }
 /* «Cobrar» sin productos: gris legible */

@@ -146,6 +146,7 @@ public class Avisos {
         texto.setWrapText(true);
         texto.setMinWidth(0);
         VBox cuerpo = new VBox(8, texto);
+        cuerpo.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(cuerpo, Priority.ALWAYS);
 
         HBox aviso = new HBox(10);
@@ -155,6 +156,7 @@ public class Avisos {
         Runnable quitar = () -> contenedor.getChildren().remove(aviso);
 
         if (textoAccion != null) {
+            aviso.getStyleClass().add("con-accion");
             Button boton = new Button(textoAccion);
             boton.getStyleClass().addAll("small", "flat", "accent");
             boton.setOnAction(e -> {

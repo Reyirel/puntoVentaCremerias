@@ -164,7 +164,7 @@ final class GasolinaVista {
         String t = barra.busqueda();
         tabla.setFiltro(g -> delMes.test(g) && Texto.contiene(t, g.responsable(), g.vehiculo()));
         barra.exportar(tabla, "Gasolina");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "carga", "cargas"));
+        barra.setResultados(tabla.cuantos("carga", "cargas"));
 
         List<Carga> suyas = todas.stream().filter(delMes).toList();
         BigDecimal total = suyas.stream().map(Carga::litros).reduce(BigDecimal.ZERO, BigDecimal::add);

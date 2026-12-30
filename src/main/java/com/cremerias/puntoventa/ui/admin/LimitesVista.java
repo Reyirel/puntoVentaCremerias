@@ -494,7 +494,7 @@ final class LimitesVista {
                 });
         long sinControl = filas.stream().filter(e -> e.reposicion() == Reposicion.SIN_CONTROL).count();
         barra.exportar(tabla, "Mínimos y máximos");
-        barra.setResultados(Texto.plural(tabla.total(), "producto", "productos") + " · " + sinControl + " sin mínimo");
+        barra.setResultados(tabla.cuantos("producto", "productos") + " · " + sinControl + " sin mínimo");
     }
 
     private void actualizarCambios() {

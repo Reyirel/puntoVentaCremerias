@@ -251,8 +251,7 @@ public class OrdenesPagina extends Pagina {
         }
         TablaDatos<OrdenRepository.Orden> visible = porAprobar.isSelected() ? pendientes : atendidas;
         barra.exportar(visible, "Lo que piden");
-        barra.setResultados(visible.mostrados() == visible.total() ? Texto.plural(visible.total(), "pedido", "pedidos")
-                : Texto.numero(visible.mostrados()) + " de " + Texto.plural(visible.total(), "pedido", "pedidos"));
+        barra.setResultados(visible.cuantos("pedido", "pedidos"));
     }
 
     private void surtir(List<OrdenRepository.Orden> ordenes) {

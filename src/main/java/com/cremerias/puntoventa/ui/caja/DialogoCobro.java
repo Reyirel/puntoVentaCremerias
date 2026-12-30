@@ -22,6 +22,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -180,6 +181,9 @@ final class DialogoCobro {
         kbd.getStyleClass().add("kbd");
         ToggleButton boton = new ToggleButton();
         acomodos.add(baja -> {
+            // Los cuatro del mismo ancho; en un renglón no: «Transferencia» con su ícono no cabría.
+            boton.setPrefWidth(baja ? Region.USE_COMPUTED_SIZE : 100);
+            boton.setMinWidth(baja ? Region.USE_PREF_SIZE : 0);
             if (baja) {
                 HBox contenido = new HBox(8, icon, nombre);
                 contenido.setAlignment(Pos.CENTER);

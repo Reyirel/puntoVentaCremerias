@@ -148,6 +148,6 @@ public class MayoreoPagina extends Pagina {
         String t = barra.busqueda();
         tabla.setFiltro(m -> Texto.contiene(t, m.producto()));
         barra.exportar(tabla, "Mayoreo");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "producto", "productos"));
+        barra.setResultados(tabla.cuantos("producto", "productos"));
     }
 }

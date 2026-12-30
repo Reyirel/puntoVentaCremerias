@@ -102,7 +102,9 @@ public class DistribuidoresPagina extends Pagina {
     }
 
     private void cargar() {
-        if (tabla.total() == 0) {     tabla.cargando("Consultando el personal de ruta…"); }
+        if (tabla.total() == 0) {
+            tabla.cargando("Consultando el personal de ruta…");
+        }
         carga.cargar(() -> RutasDatos.personal(a.ctx().sincronizador().nube()), lista -> {
             tabla.setDatos(lista);
             filtrar();
@@ -115,7 +117,7 @@ public class DistribuidoresPagina extends Pagina {
         tabla.setFiltro(p -> Texto.contiene(t, p.nombre(), p.usuario())
                 && (TODOS.equals(r) || RutasDatos.rolRuta(r).equals(p.rolTexto())));
         barra.exportar(tabla, "Choferes");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "persona", "personas"));
+        barra.setResultados(tabla.cuantos("persona", "personas"));
     }
 
     private String nombreRuta(String sucursalId) {

@@ -259,7 +259,7 @@ public class VentasPagina extends Pagina {
         metricaCanceladas.setValor(canceladasN).setContexto("El ticket dice por qué")
                 .setTono(canceladasN > 0 ? Etiqueta.Tono.AVISO : null);
         barra.exportar(tabla, "Ventas");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "venta", "ventas"));
+        barra.setResultados(tabla.cuantos("venta", "ventas"));
     }
 
     private void verTicket(VentaService.Registro v) {

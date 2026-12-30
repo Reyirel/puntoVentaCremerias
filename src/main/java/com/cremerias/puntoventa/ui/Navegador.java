@@ -151,8 +151,8 @@ public class Navegador {
         if (cambio) {
             int aplicado = (int) Math.round(escala.getX() * 100);
             avisos.infoUnico("tamano", aplicado < tamano
-                    ? "Pantalla al " + aplicado + " %: es lo más grande que cabe en este monitor"
-                    : "Pantalla al " + tamano + " %");
+                    ? "Letra al " + aplicado + " %: es lo más grande que cabe en este monitor"
+                    : "Letra: " + InicioController.nombreTamano(tamano));
         }
     }
 

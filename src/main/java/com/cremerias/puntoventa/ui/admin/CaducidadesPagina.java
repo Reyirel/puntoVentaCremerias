@@ -131,7 +131,7 @@ public class CaducidadesPagina extends Pagina {
                 && (v == Ver.SIN_FECHA ? e.caduca() == null && (!t.isEmpty() || conFecha.contains(e.productoId())) : e.caduca() != null
                 && (v == Ver.CON_FECHA || !e.caduca().isAfter(limite))));
         barra.exportar(tabla, "Caducidades");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "entrada", "entradas") + (v == Ver.SIN_FECHA ? "" : " · "
+        barra.setResultados(tabla.cuantos("entrada", "entradas") + (v == Ver.SIN_FECHA ? "" : " · "
                 + Dinero.formatear(tabla.visibles().stream().mapToLong(Entrada::costoCentavos).sum())));
     }
 

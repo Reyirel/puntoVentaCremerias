@@ -168,7 +168,7 @@ public class AsistenciaPagina extends Pagina {
         int faltas = tabla.visibles().stream().mapToInt(Persona::faltas).sum();
         int retardos = tabla.visibles().stream().mapToInt(Persona::retardos).sum();
         barra.exportar(tabla, "Entradas");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "empleado", "empleados") + " · "
+        barra.setResultados(tabla.cuantos("empleado", "empleados") + " · "
                 + Texto.plural(faltas, "falta", "faltas") + " · " + Texto.plural(retardos, "retardo", "retardos"));
     }
 

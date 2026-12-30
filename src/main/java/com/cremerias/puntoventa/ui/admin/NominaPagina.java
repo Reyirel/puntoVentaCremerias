@@ -209,7 +209,7 @@ public class NominaPagina extends Pagina {
         tabla.setFiltro(n -> Texto.contiene(t, n.usuario(), nombres.get(n.sucursalId())));
         pagarTodo.setDisable(porPagar().isEmpty());
         barra.exportar(tabla, "Nómina");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "registro", "registros")
+        barra.setResultados(tabla.cuantos("registro", "registros")
                 + (t.isBlank() ? "" : " · " + Dinero.formatear(tabla.visibles().stream().mapToLong(Nomina::total).sum())));
     }
 

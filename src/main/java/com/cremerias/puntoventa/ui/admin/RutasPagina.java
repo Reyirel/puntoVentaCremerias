@@ -398,7 +398,9 @@ public class RutasPagina extends Pagina {
 
         void cargar() {
             nodo();
-            if (tabla.total() == 0) {     tabla.cargando("Consultando las jornadas en la nube…"); }
+            if (tabla.total() == 0) {
+                tabla.cargando("Consultando las jornadas en la nube…");
+            }
             Periodo p = periodo.getValue() == null ? Periodo.HOY : periodo.getValue();
             ZoneId zona = ZoneId.systemDefault();
             Instant desde = LocalDate.now(zona).minusDays(p.diasAtras).atStartOfDay(zona).toInstant();
@@ -482,7 +484,7 @@ public class RutasPagina extends Pagina {
             String t = barra.busqueda();
             tabla.setFiltro(j -> Texto.contiene(t, j.ruta(), j.vehiculo(), j.chofer()));
             barra.exportar(tabla, "Jornadas de ruta");
-            barra.setResultados(Texto.plural(tabla.mostrados(), "jornada", "jornadas"));
+            barra.setResultados(tabla.cuantos("jornada", "jornadas"));
         }
 
         private void reintentar(Envio envio) {
@@ -739,7 +741,9 @@ public class RutasPagina extends Pagina {
 
         void cargar() {
             nodo();
-            if (tabla.total() == 0) {     tabla.cargando("Consultando los pedidos…"); }
+            if (tabla.total() == 0) {
+                tabla.cargando("Consultando los pedidos…");
+            }
             int d = dias.getValue() == null ? 7 : dias.getValue().dias;
             carga.cargar(() -> RutasDatos.pedidos(nube(), d), lista -> {
                 tabla.setDatos(lista);
@@ -759,7 +763,7 @@ public class RutasPagina extends Pagina {
         private void filtrar() {
             String t = barra.busqueda();
             tabla.setFiltro(p -> Texto.contiene(t, p.folio(), p.para(), p.ruta()));
-            barra.setResultados(Texto.plural(tabla.mostrados(), "entrega", "entregas"));
+            barra.setResultados(tabla.cuantos("entrega", "entregas"));
         }
 
         /** Solo lo que toca hacer con ese pedido; si no hay nada, no sale botón. */
@@ -885,7 +889,9 @@ public class RutasPagina extends Pagina {
 
         void cargar() {
             nodo();
-            if (tabla.total() == 0) {     tabla.cargando("Consultando las rutas…"); }
+            if (tabla.total() == 0) {
+                tabla.cargando("Consultando las rutas…");
+            }
             carga.cargar(() -> new Object[]{RutasDatos.rutas(nube()), RutasDatos.vehiculos(nube())}, r -> {
                 @SuppressWarnings("unchecked") List<Ruta> rs = (List<Ruta>) r[0];
                 @SuppressWarnings("unchecked") List<Vehiculo> vs = (List<Vehiculo>) r[1];
@@ -899,7 +905,7 @@ public class RutasPagina extends Pagina {
         private void filtrar() {
             String t = barra.busqueda();
             tabla.setFiltro(r -> Texto.contiene(t, r.nombre(), r.prefijo()));
-            barra.setResultados(Texto.plural(tabla.mostrados(), "ruta", "rutas"));
+            barra.setResultados(tabla.cuantos("ruta", "rutas"));
         }
 
         private void telefonos(Ruta r) {
@@ -1124,7 +1130,9 @@ public class RutasPagina extends Pagina {
 
         void cargar() {
             nodo();
-            if (tabla.total() == 0) {     tabla.cargando("Consultando los vehículos…"); }
+            if (tabla.total() == 0) {
+                tabla.cargando("Consultando los vehículos…");
+            }
             carga.cargar(() -> RutasDatos.vehiculos(nube()), vs -> {
                 listaVehiculos = vs;
                 tabla.setDatos(vs);
@@ -1135,7 +1143,7 @@ public class RutasPagina extends Pagina {
         private void filtrar() {
             String t = barra.busqueda();
             tabla.setFiltro(v -> Texto.contiene(t, v.numero(), v.placas(), v.descripcion()));
-            barra.setResultados(Texto.plural(tabla.mostrados(), "vehículo", "vehículos"));
+            barra.setResultados(tabla.cuantos("vehículo", "vehículos"));
         }
     }
 
@@ -1273,7 +1281,9 @@ public class RutasPagina extends Pagina {
 
         void cargar() {
             nodo();
-            if (tabla.total() == 0) {     tabla.cargando("Consultando el chequeo…"); }
+            if (tabla.total() == 0) {
+                tabla.cargando("Consultando el chequeo…");
+            }
             carga.cargar(() -> RutasDatos.puntosChequeo(nube()), (Chequeo c) -> {
                 pintando = true;
                 bloquea.setSelected(c.bloqueaSalida());

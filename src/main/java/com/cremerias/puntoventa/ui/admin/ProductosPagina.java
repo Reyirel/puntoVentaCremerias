@@ -315,10 +315,8 @@ public class ProductosPagina extends Pagina {
             marcar.alRecargar();
         }
         barra.exportar(tabla, "Productos");
-        barra.setResultados(tabla.mostrados() == tabla.total()
-                ? Texto.plural(tabla.total(), "producto", "productos")
-                + (sinSucursal.isEmpty() ? "" : " · " + sinSucursal.size() + " sin sucursal")
-                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "producto", "productos"));
+        barra.setResultados(tabla.cuantos("producto", "productos")
+                + (tabla.mostrados() < tabla.total() || sinSucursal.isEmpty() ? "" : " · " + sinSucursal.size() + " sin sucursal"));
     }
 
     /** Lo escaneado con el lector: solo dígitos y de 6 o más (las claves y PLU son más cortas). */

@@ -115,7 +115,7 @@ public class PaquetesPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         tabla.setFiltro(p -> Texto.contiene(t, p.nombre(), lleva(p)));
-        barra.setResultados(Texto.plural(tabla.mostrados(), "paquete", "paquetes"));
+        barra.setResultados(tabla.cuantos("paquete", "paquetes"));
     }
 
     private void quitar(Paquete p) {

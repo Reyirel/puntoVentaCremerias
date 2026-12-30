@@ -174,7 +174,7 @@ public class DeSobraPagina extends Pagina {
         String t = barraTemporada.busqueda();
         temporada.setFiltro(s -> Texto.contiene(t, s.producto().nombre(), s.lugar().nombre()));
         barraTemporada.exportar(temporada, "Quedó de temporada");
-        barraTemporada.setResultados(Texto.plural(temporada.mostrados(), "renglón", "renglones") + " · "
+        barraTemporada.setResultados(temporada.cuantos("renglón", "renglones") + " · "
                 + Dinero.formatear(temporada.visibles().stream().mapToLong(Sobrante::costoCentavos).sum()));
     }
 
@@ -204,7 +204,7 @@ public class DeSobraPagina extends Pagina {
         String t = barra.busqueda();
         tabla.setFiltro(x -> Texto.contiene(t, x.producto(), x.sucursal(), x.destino()));
         barra.exportar(tabla, "Lo que sobra");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "producto", "productos") + " · "
+        barra.setResultados(tabla.cuantos("producto", "productos") + " · "
                 + Dinero.formatear(tabla.visibles().stream().mapToLong(DeSobra::costoCentavos).sum()));
     }
 }

@@ -266,9 +266,9 @@ public class DevolucionesPagina extends Pagina {
                         .mapToLong(DevolucionSucursalService.Resumen::costoCentavos).sum()))
                 .setContexto(Texto.plural(sucursales.visibles().size(), "devolución", "devoluciones") + " (lo que costó)");
         barraClientes.exportar(clientes, "Devoluciones de clientes");
-        barraClientes.setResultados(Texto.plural(clientes.mostrados(), "devolución", "devoluciones"));
+        barraClientes.setResultados(clientes.cuantos("devolución", "devoluciones"));
         barraSucursales.exportar(sucursales, "Devoluciones de sucursales");
-        barraSucursales.setResultados(Texto.plural(sucursales.mostrados(), "devolución", "devoluciones"));
+        barraSucursales.setResultados(sucursales.cuantos("devolución", "devoluciones"));
     }
 
     private void comprobante(DevolucionService.Resumen d) {

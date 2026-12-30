@@ -205,7 +205,7 @@ public class ComprasPagina extends Pagina {
         String t = barraComparar.busqueda();
         comparados.setFiltro(x -> Texto.contiene(t, x.producto()) || x.ofertas().stream().anyMatch(o -> Texto.contiene(t, o.proveedor())));
         barraComparar.exportar(comparados, "Quién vende más barato");
-        barraComparar.setResultados(Texto.plural(comparados.mostrados(), "producto", "productos"));
+        barraComparar.setResultados(comparados.cuantos("producto", "productos"));
     }
 
     private HBox periodoActual;
@@ -296,8 +296,8 @@ public class ComprasPagina extends Pagina {
         List<CompraService.Resumen> visibles = compras.visibles();
         metricaTotal.setValor(Dinero.formatear(visibles.stream().mapToLong(CompraService.Resumen::totalCentavos).sum()))
                 .setContexto(periodoTexto());
-        barraCompras.exportar(compras, "Compras");        barraCompras.setResultados(compras.mostrados() == compras.total() ? Texto.plural(compras.total(), "compra", "compras")
-                : Texto.numero(compras.mostrados()) + " de " + Texto.plural(compras.total(), "compra", "compras"));
+        barraCompras.exportar(compras, "Compras");
+        barraCompras.setResultados(compras.cuantos("compra", "compras"));
     }
 
     private String periodoTexto() {
@@ -389,7 +389,8 @@ public class ComprasPagina extends Pagina {
     private void filtrarProveedores() {
         String t = barraProveedores.busqueda();
         proveedores.setFiltro(p -> Texto.contiene(t, p.nombre(), p.rfc(), p.contacto()));
-        barraProveedores.exportar(proveedores, "Proveedores");        barraProveedores.setResultados(Texto.plural(proveedores.mostrados(), "proveedor", "proveedores"));
+        barraProveedores.exportar(proveedores, "Proveedores");
+        barraProveedores.setResultados(proveedores.cuantos("proveedor", "proveedores"));
     }
 
     private void cambiarActivo(CompraService.Proveedor p) {
@@ -439,7 +440,7 @@ public class ComprasPagina extends Pagina {
         pagos.setFiltro(p -> Texto.contiene(t, p.proveedor(), p.nota(), p.sucursal(), p.cajero(), p.compraFolio(),
                 p.estado().nombre()));
         barraPagos.exportar(pagos, "Pagos a proveedores en caja");
-        barraPagos.setResultados(Texto.plural(pagos.mostrados(), "pago", "pagos") + " · "
+        barraPagos.setResultados(pagos.cuantos("pago", "pagos") + " · "
                 + Dinero.formatear(pagos.visibles().stream().mapToLong(CompraService.PagoEnCaja::montoCentavos).sum()));
     }
 
@@ -473,7 +474,8 @@ public class ComprasPagina extends Pagina {
     private void filtrarDevoluciones() {
         String t = barraDevoluciones.busqueda();
         devoluciones.setFiltro(d -> Texto.contiene(t, d.folio(), d.proveedor(), d.motivo(), d.compraFolio()));
-        barraDevoluciones.exportar(devoluciones, "Devoluciones a proveedor");        barraDevoluciones.setResultados(Texto.plural(devoluciones.mostrados(), "devolución", "devoluciones"));
+        barraDevoluciones.exportar(devoluciones, "Devoluciones a proveedor");
+        barraDevoluciones.setResultados(devoluciones.cuantos("devolución", "devoluciones"));
     }
 
     /** Regresa mercancía al proveedor; {@code compra} la liga a una compra (sale de sus lotes). */

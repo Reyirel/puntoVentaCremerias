@@ -175,8 +175,8 @@ public class ProductosVista {
             case CON_EXISTENCIA -> f.existencia().signum() > 0;
             case SIN_SURTIR -> !f.surtido();
         });
-        barra.exportar(tabla, "Productos de la sucursal");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "producto", "productos")
-                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "producto", "productos"));
+        barra.exportar(tabla, "Productos de la sucursal");
+        barra.setResultados(tabla.cuantos("producto", "productos"));
     }
 
     private static boolean coincide(Fila f, String texto) {

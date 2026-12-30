@@ -272,9 +272,7 @@ public class EstadoCajasPagina extends Pagina {
                     case DESACTUALIZADAS -> c.activa() && desactualizada(c);
                 });
         barra.exportar(tabla, "Estado de las cajas");
-        barra.setResultados(tabla.mostrados() == tabla.total()
-                ? Texto.plural(tabla.total(), "caja", "cajas")
-                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "caja", "cajas"));
+        barra.setResultados(tabla.cuantos("caja", "cajas"));
     }
 
     private static Etiqueta.Tono tono(Conexion c) {

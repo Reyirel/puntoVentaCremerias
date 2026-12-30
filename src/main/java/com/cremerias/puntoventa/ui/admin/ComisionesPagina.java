@@ -273,7 +273,8 @@ public class ComisionesPagina extends Pagina {
         String t = barraReglas.busqueda();
         reglas.setFiltro(r -> Texto.contiene(t, r.nombre(), r.producto(), r.usuario(), r.sucursal()));
         long activas = reglas.datos().stream().filter(r -> estado(r) == 0).count();
-        barraReglas.exportar(reglas, "Comisiones");        barraReglas.setResultados(Texto.plural(reglas.total(), "comisión", "comisiones") + " · " + activas
+        barraReglas.exportar(reglas, "Comisiones");
+        barraReglas.setResultados(reglas.cuantos("comisión", "comisiones") + " · " + activas
                 + (activas == 1 ? " activa" : " activas"));
     }
 

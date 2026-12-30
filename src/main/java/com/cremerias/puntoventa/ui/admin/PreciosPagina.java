@@ -316,8 +316,8 @@ public class PreciosPagina extends Pagina {
         Mostrar m = mostrarReglas.getValue() == null ? Mostrar.VIGENTES : mostrarReglas.getValue();
         reglas.setFiltro(r -> (f.canal == null || f.canal == r.canal()) && situacion(r).visible(m)
                 && Texto.contiene(t, alcance(r), donde(r.sucursalId()), r.folio(), r.notas()));
-        barraReglas.exportar(reglas, "Ganancias");        barraReglas.setResultados(reglas.mostrados() == reglas.total() ? Texto.plural(reglas.total(), "ganancia", "ganancias")
-                : Texto.numero(reglas.mostrados()) + " de " + Texto.plural(reglas.total(), "ganancia", "ganancias"));
+        barraReglas.exportar(reglas, "Ganancias");
+        barraReglas.setResultados(reglas.cuantos("ganancia", "ganancias"));
     }
 
     private void actualizarMetricas(List<ReglaPrecio> lista) {
@@ -661,9 +661,8 @@ public class PreciosPagina extends Pagina {
         Mostrar m = mostrarEscalas.getValue() == null ? Mostrar.VIGENTES : mostrarEscalas.getValue();
         escalas.setFiltro(e -> Situacion.de(e.activo(), e.vigenteDesde(), e.vigenteHasta()).visible(m)
                 && Texto.contiene(t, nombreProducto(e.productoId()), presentacionEscala(e), donde(e.sucursalId())));
-        barraEscalas.exportar(escalas, "Mayoreo");        barraEscalas.setResultados(escalas.mostrados() == escalas.total()
-                ? Texto.plural(escalas.total(), "precio", "precios")
-                : Texto.numero(escalas.mostrados()) + " de " + Texto.plural(escalas.total(), "precio", "precios"));
+        barraEscalas.exportar(escalas, "Mayoreo");
+        barraEscalas.setResultados(escalas.cuantos("precio", "precios"));
     }
 
     private void desactivarEscala(Escala e) {
@@ -933,8 +932,8 @@ public class PreciosPagina extends Pagina {
     private void filtrarLista() {
         String t = barraLista.busqueda();
         lista.setFiltro(f -> AlmacenPagina.coincide(f.producto(), t) || Texto.contiene(t, f.producto().categoria()));
-        barraLista.exportar(lista, "Lista de precios");        barraLista.setResultados(lista.mostrados() == lista.total() ? Texto.plural(lista.total(), "producto", "productos")
-                : Texto.numero(lista.mostrados()) + " de " + Texto.plural(lista.total(), "producto", "productos"));
+        barraLista.exportar(lista, "Lista de precios");
+        barraLista.setResultados(lista.cuantos("producto", "productos"));
     }
 
     // ------------------------------------------------------------------ carga

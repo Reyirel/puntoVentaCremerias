@@ -80,7 +80,8 @@ public class Dialogo extends VBox {
         etiquetaTitulo.getStyleClass().add("dialogo-titulo");
         etiquetaTitulo.setWrapText(true);
         VBox textos = new VBox(3, etiquetaTitulo);
-        if (subtitulo != null && !subtitulo.isBlank()) {
+        boolean conSubtitulo = subtitulo != null && !subtitulo.isBlank();
+        if (conSubtitulo) {
             Label etiquetaSubtitulo = new Label(subtitulo);
             etiquetaSubtitulo.getStyleClass().add("dialogo-subtitulo");
             etiquetaSubtitulo.setWrapText(true);
@@ -98,12 +99,13 @@ public class Dialogo extends VBox {
         botonCerrar.setOnAction(e -> cancelar());
 
         encabezado.getChildren().addAll(textos, botonCerrar);
-        encabezado.setAlignment(Pos.TOP_LEFT);
+        encabezado.setAlignment(conSubtitulo ? Pos.TOP_LEFT : Pos.CENTER_LEFT); // solo título: el ícono va a su altura
         encabezado.getStyleClass().add("dialogo-encabezado");
         // Solo los tonos que avisan algo llevan ícono; los formularios no lo necesitan.
         if (tono == Tono.PELIGRO || tono == Tono.ADVERTENCIA || tono == Tono.EXITO) {
             HBox caja = new HBox(new FontIcon(icono));
             caja.getStyleClass().add("dialogo-icono");
+            caja.setAlignment(encabezado.getAlignment());
             encabezado.getChildren().addFirst(caja);
         }
 

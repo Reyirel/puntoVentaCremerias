@@ -354,8 +354,8 @@ public class SurtidosPagina extends Pagina {
                 .setContexto(visibles.isEmpty() ? "Sin surtidos" : porRecibir == 0 ? "Todo llegó" : "de " + Texto.plural(visibles.size(), "surtido", "surtidos"));
         metricaCredito.setValor(Dinero.formatear(credito.stream().mapToLong(SurtidoService.Resumen::internoCentavos).sum()))
                 .setContexto(Texto.plural(credito.size(), "surtido", "surtidos") + " a crédito");
-        barra.exportar(tabla, "Surtidos");        barra.setResultados(tabla.mostrados() == tabla.total() ? Texto.plural(tabla.total(), "surtido", "surtidos")
-                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "surtido", "surtidos"));
+        barra.exportar(tabla, "Surtidos");
+        barra.setResultados(tabla.cuantos("surtido", "surtidos"));
     }
 
     private String periodoTexto() {

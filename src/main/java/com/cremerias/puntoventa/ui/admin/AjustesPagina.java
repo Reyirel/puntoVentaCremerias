@@ -212,8 +212,8 @@ public class AjustesPagina extends Pagina {
         metricaPerdida.setValor(Dinero.formatear(perdida)).setContexto("Faltantes, caducidad, daños y otras salidas")
                 .setTono(perdida > 0 ? Etiqueta.Tono.PELIGRO : null);
         metricaSobrante.setValor(Dinero.formatear(sobrante)).setContexto(periodoTexto());
-        barraAjustes.exportar(ajustes, "Ajustes de inventario");        barraAjustes.setResultados(ajustes.mostrados() == ajustes.total() ? Texto.plural(ajustes.total(), "ajuste", "ajustes")
-                : Texto.numero(ajustes.mostrados()) + " de " + Texto.plural(ajustes.total(), "ajuste", "ajustes"));
+        barraAjustes.exportar(ajustes, "Ajustes de inventario");
+        barraAjustes.setResultados(ajustes.cuantos("ajuste", "ajustes"));
     }
 
     private String periodoTexto() {
@@ -433,7 +433,8 @@ public class AjustesPagina extends Pagina {
     private void filtrarTransformaciones() {
         String t = barraTransformaciones.busqueda();
         transformaciones.setFiltro(x -> Texto.contiene(t, x.folio(), x.origen(), x.destino()));
-        barraTransformaciones.exportar(transformaciones, "Productos convertidos");        barraTransformaciones.setResultados(Texto.plural(transformaciones.mostrados(), "conversión", "conversiones"));
+        barraTransformaciones.exportar(transformaciones, "Productos convertidos");
+        barraTransformaciones.setResultados(transformaciones.cuantos("conversión", "conversiones"));
     }
 
     private void transformar() {

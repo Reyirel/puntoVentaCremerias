@@ -246,10 +246,8 @@ public class AlmacenPagina extends Pagina {
                 && (TODAS.equals(cat) || cat.equals(x.producto().categoria())));
         long valor = tabla.visibles().stream().mapToLong(AlmacenService.Existencia::valorCentavos).sum();
         barra.exportar(tabla, "Inventario");
-        barra.setResultados(tabla.mostrados() == tabla.total()
-                ? Texto.plural(tabla.total(), "producto", "productos") + valorAlmacen
-                : Texto.numero(tabla.mostrados()) + " de " + Texto.plural(tabla.total(), "producto", "productos")
-                + " · " + Dinero.formatear(valor));
+        barra.setResultados(tabla.cuantos("producto", "productos")
+                + (tabla.mostrados() == tabla.total() ? valorAlmacen : " · " + Dinero.formatear(valor)));
     }
 
     static boolean coincide(ProductoCatalogo p, String busqueda) {

@@ -178,7 +178,7 @@ final class DialogoDevolucion {
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setPrefViewportHeight(Math.min(260, 56 + 52.0 * venta.renglones().size()));
+        scroll.setPrefViewportHeight(Math.min(260, 32 + 52.0 * venta.renglones().size()));
         scroll.getStyleClass().add("scroll-surtido");
 
         // Lo más común es que regrese todo lo que se llevó: un clic llena lo que falta por devolver.

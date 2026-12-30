@@ -45,7 +45,7 @@ public class InicioController {
     private static final int[] TAMANOS = {100, 115, 130, 150};
     private static final String[] NOMBRES_TAMANO = {"Normal", "Grande", "Más grande", "Muy grande"};
 
-    private static String nombreTamano(int porcentaje) {
+    static String nombreTamano(int porcentaje) {
         for (int i = 0; i < TAMANOS.length; i++) {
             if (TAMANOS[i] == porcentaje) {
                 return NOMBRES_TAMANO[i];

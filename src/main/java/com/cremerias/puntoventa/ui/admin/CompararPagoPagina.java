@@ -164,6 +164,6 @@ public class CompararPagoPagina extends Pagina {
         String t = barra.busqueda();
         tabla.setFiltro(p -> Texto.contiene(t, p.nombre()));
         barra.exportar(tabla, "Sueldo o comisión");
-        barra.setResultados(Texto.plural(tabla.mostrados(), "empleado", "empleados"));
+        barra.setResultados(tabla.cuantos("empleado", "empleados"));
     }
 }
