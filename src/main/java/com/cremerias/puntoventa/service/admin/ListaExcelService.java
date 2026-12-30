@@ -97,14 +97,18 @@ public class ListaExcelService {
                             p == null || d.costoPromedioCentavos() <= 0 ? ""
                                     : pesos(Dinero.importe(d.costoPromedioCentavos(), p.presentacion().factor())),
                             p == null ? "" : pesos(p.precioCentavos()), "",
-                            primera ? unidad == Unidad.KG ? "gramos" : "piezas" : "",
-                            primera ? Cantidades.aCaptura(unidad, f.minimo()) : "", "",
-                            primera ? Cantidades.aCaptura(unidad, f.maximo()) : "", ""));
+                            primera ? unidad == Unidad.KG ? "kilos" : "piezas" : "",
+                            primera ? Cantidades.aCapturaKilos(unidad, f.minimo()) : "", "",
+                            primera ? Cantidades.aCapturaKilos(unidad, f.maximo()) : "", ""));
                     primera = false;
                 }
             }
         }
         return filas;
+    }
+
+    private static boolean enGramos(String unidad) {
+        return llave(unidad).startsWith("gramo");
     }
 
     private static boolean seCambia(Fila f) {
@@ -127,6 +131,8 @@ public class ListaExcelService {
                 || !donde.containsKey("precio nuevo") && !donde.containsKey("minimo nuevo") && !donde.containsKey("maximo nuevo")) {
             throw new IllegalArgumentException("Ese archivo no es la lista de precios y mínimos. Bájala primero, llénala y súbela.");
         }
+        // Las listas bajadas antes traían los mínimos en gramos: se leen como lo que son.
+        boolean listaEnGramos = filas.stream().skip(inicio).anyMatch(f -> enGramos(dato(f, donde, "se cuenta en")));
         Map<String, Tienda> tiendas = new HashMap<>();
         Map<String, Borrador> borradores = new LinkedHashMap<>();
         List<Problema> problemas = new ArrayList<>();
@@ -144,7 +150,8 @@ public class ListaExcelService {
                 Fila actual = tienda.producto(nombre);
                 Borrador b = borradores.computeIfAbsent(tienda.sucursal.id() + "/" + actual.producto().id(),
                         k -> new Borrador(tienda.sucursal, actual));
-                b.leer(i + 1, precio, minimo, maximo, f, donde);
+                String unidad = dato(f, donde, "se cuenta en");
+                b.leer(i + 1, precio, minimo, maximo, f, donde, unidad.isEmpty() ? !listaEnGramos : !enGramos(unidad));
             } catch (IllegalArgumentException e) {
                 problemas.add(new Problema(i + 1, nombre.isEmpty() ? "Sin nombre" : nombre, e.getMessage()));
             }
@@ -240,8 +247,14 @@ public class ListaExcelService {
                 partes.add("máximo de " + Cantidades.formatear(u, l.antes().maximo()) + " a " + Cantidades.formatear(u, l.maximo()));
             }
             boolean raro = raro(l.antes().maximo(), l.maximo()) || raro(l.antes().minimo(), l.minimo());
-            cambios.add(new Cambio(donde, String.join(", ", partes), raro ? "es un cambio muy grande" : null));
+            boolean muchosKilos = u == Unidad.KG && (muchos(l.antes().minimo(), l.minimo()) || muchos(l.antes().maximo(), l.maximo()));
+            cambios.add(new Cambio(donde, String.join(", ", partes), muchosKilos ? "son muchos kilos: revisa que no fueran gramos"
+                    : raro ? "es un cambio muy grande" : null));
         }
+    }
+
+    private static boolean muchos(BigDecimal antes, BigDecimal nuevo) {
+        return nuevo.compareTo(antes) > 0 && nuevo.compareTo(Cantidades.MUCHOS_KILOS) >= 0;
     }
 
     /** Desde o hacia cero no es raro: así se empieza o se deja de pedir. */
@@ -297,7 +310,8 @@ public class ListaExcelService {
             this.actual = actual;
         }
 
-        void leer(int numero, String precio, String min, String max, List<String> f, Map<String, Integer> donde) {
+        void leer(int numero, String precio, String min, String max, List<String> f, Map<String, Integer> donde,
+                  boolean enKilos) {
             Unidad unidad = actual.producto().unidad();
             // Primero se lee todo el renglón: si algo está mal, no se queda a medias.
             Long centavos = null;
@@ -314,14 +328,14 @@ public class ListaExcelService {
                     throw new IllegalArgumentException("Está dos veces en el archivo con precios distintos.");
                 }
             }
-            BigDecimal nuevoMinimo = min.isEmpty() ? null : cantidad(unidad, min, "El mínimo");
-            BigDecimal nuevoMaximo = max.isEmpty() ? null : cantidad(unidad, max, "El máximo");
+            BigDecimal nuevoMinimo = min.isEmpty() ? null : cantidad(unidad, min, "El mínimo", enKilos);
+            BigDecimal nuevoMaximo = max.isEmpty() ? null : cantidad(unidad, max, "El máximo", enKilos);
             boolean mueve = nuevoMinimo != null && nuevoMinimo.compareTo(actual.minimo()) != 0
                     || nuevoMaximo != null && nuevoMaximo.compareTo(actual.maximo()) != 0;
             if (mueve) {
-                sinMovimiento(dato(f, donde, "minimo de ahora"), new BigDecimal(Cantidades.aCaptura(unidad, actual.minimo())),
+                sinMovimiento(dato(f, donde, "minimo de ahora"), escrito(unidad, actual.minimo(), enKilos),
                         "El mínimo", Cantidades.formatear(unidad, actual.minimo()));
-                sinMovimiento(dato(f, donde, "maximo de ahora"), new BigDecimal(Cantidades.aCaptura(unidad, actual.maximo())),
+                sinMovimiento(dato(f, donde, "maximo de ahora"), escrito(unidad, actual.maximo(), enKilos),
                         "El máximo", Cantidades.formatear(unidad, actual.maximo()));
                 if (minimo != null && nuevoMinimo != null && minimo.compareTo(nuevoMinimo) != 0
                         || maximo != null && nuevoMaximo != null && maximo.compareTo(nuevoMaximo) != 0) {
@@ -338,6 +352,10 @@ public class ListaExcelService {
             }
             minimo = nuevoMinimo == null ? minimo : nuevoMinimo;
             maximo = nuevoMaximo == null ? maximo : nuevoMaximo;
+        }
+
+        private static BigDecimal escrito(Unidad unidad, BigDecimal cantidad, boolean enKilos) {
+            return new BigDecimal(enKilos ? Cantidades.aCapturaKilos(unidad, cantidad) : Cantidades.aCaptura(unidad, cantidad));
         }
 
         private Precio precio(String presentacion) {
@@ -376,7 +394,7 @@ public class ListaExcelService {
 
     /** Si lo de «ahora» ya no es lo de ahora, alguien lo cambió después de bajar el archivo. */
     private static void sinMovimiento(String enElArchivo, BigDecimal hoy, String que, String hoyTexto) {
-        if (!enElArchivo.isEmpty() && numero(enElArchivo, que + " de ahora").compareTo(hoy) != 0) {
+        if (!enElArchivo.isEmpty() && numero(enElArchivo, que + " de ahora").setScale(3, RoundingMode.HALF_UP).compareTo(hoy) != 0) {
             throw new IllegalArgumentException(que + " cambió después de que bajaste el archivo: ahora es " + hoyTexto
                     + ". Baja la lista otra vez.");
         }
@@ -398,12 +416,16 @@ public class ListaExcelService {
     }
 
     /**
-     * Piezas o gramos completos: lo partido se devuelve para corregirlo, no se redondea sin avisar. Las fórmulas de Excel
+     * Piezas o gramos completos, o kilos: lo partido se devuelve para corregirlo, no se redondea sin avisar. Las fórmulas de Excel
      * dejan colas como 2.9999999999999996, que sí son 3.
+     *
+     * @param sonKilos lo que significa un número solo en lo que va por kilo; si dice «g» o «kg», manda lo escrito
      */
-    static BigDecimal cantidad(Unidad unidad, String texto, String que) {
+    static BigDecimal cantidad(Unidad unidad, String texto, String que, boolean sonKilos) {
         String limpio = texto.toLowerCase(Locale.ROOT).strip();
-        boolean enKilos = unidad == Unidad.KG && limpio.matches(".*(kg|kgs|kilo|kilos)");
+        boolean diceKilos = limpio.matches(".*(kg|kgs|kilo|kilos)");
+        boolean diceGramos = !diceKilos && limpio.matches(".*(gramos?|grs?|g)");
+        boolean enKilos = unidad == Unidad.KG && (diceKilos || sonKilos && !diceGramos);
         String solo = limpio.replaceAll(unidad == Unidad.KG ? "\\s*(kgs?|kilos?|gramos?|grs?|g)$" : "\\s*(piezas?|pzas?|pz)$", "");
         BigDecimal n = numero(solo, que);
         if (n.signum() < 0) {

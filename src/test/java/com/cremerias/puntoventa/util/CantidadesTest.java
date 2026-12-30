@@ -50,6 +50,26 @@ class CantidadesTest {
     }
 
     @Test
+    void losMinimosSeEscribenEnKilos() {
+        for (String[] x : new String[][]{{"13", "13"}, {"0.25", "0.25"}, {"1.5", "1.5"}, {"0.001", "0.001"}, {"0", "0"}, {"100", "100"}, {"5.", "5"}}) {
+            BigDecimal kilos = Cantidades.desdeCapturaKilos(Unidad.KG, x[0]).orElseThrow();
+            assertEquals(0, new BigDecimal(x[1]).compareTo(kilos), x[0]);
+            assertEquals(x[1], Cantidades.aCapturaKilos(Unidad.KG, kilos));
+        }
+        assertEquals("12", Cantidades.aCapturaKilos(Unidad.PZA, new BigDecimal("12.000")));
+        assertEquals(0, new BigDecimal("12").compareTo(Cantidades.desdeCapturaKilos(Unidad.PZA, "12").orElseThrow()));
+        for (String vacio : new String[]{"", ".", null}) {
+            assertTrue(Cantidades.desdeCapturaKilos(Unidad.KG, vacio).isEmpty());
+        }
+        assertTrue(Cantidades.parecenGramos(Unidad.KG, "13000"));
+        assertTrue(Cantidades.parecenGramos(Unidad.KG, "250"));
+        for (String claro : new String[]{"", "13", "99", "150.0"}) {
+            assertFalse(Cantidades.parecenGramos(Unidad.KG, claro), claro);
+        }
+        assertFalse(Cantidades.parecenGramos(Unidad.PZA, "500"));
+    }
+
+    @Test
     void loMuyChicoPareceKilos() {
         for (String duda : new String[]{"5", "20", "100"}) {
             assertTrue(Cantidades.parecenKilos(Unidad.KG, duda), duda);

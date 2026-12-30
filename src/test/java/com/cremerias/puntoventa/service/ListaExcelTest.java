@@ -18,6 +18,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -88,15 +89,15 @@ class ListaExcelTest extends EscenarioBase {
 
     @Test
     void cambiaSoloLoQueSeLleno() throws Exception {
-        assertEquals("gramos", renglon(queso).get(6));
-        assertEquals("1000", renglon(queso).get(7));
+        assertEquals("kilos", renglon(queso).get(6));
+        assertEquals("1", renglon(queso).get(7));
         Map<String, Long> antes = precios(leche);
         Map<String, Long> antesQueso = precios(queso);
         String presentacion = renglon(leche).get(2);
         long nuevo = antes.get(presentacion) + 123;
         renglon(leche).set(PRECIO, BigDecimal.valueOf(nuevo, 2).toPlainString());
-        renglon(queso).set(MINIMO, "1,500");
-        renglon(queso).set(MAXIMO, "6 kg");
+        renglon(queso).set(MINIMO, "1.5");
+        renglon(queso).set(MAXIMO, "6000 g");
 
         Revision r = revisar();
         assertTrue(r.problemas().isEmpty(), () -> r.problemas().toString());
@@ -124,7 +125,7 @@ class ListaExcelTest extends EscenarioBase {
         String presentacion = renglon(leche).get(2);
         long antes = precios(leche).get(presentacion);
         renglon(leche).set(PRECIO, BigDecimal.valueOf(antes + 500, 2).toPlainString());
-        renglon(queso).set(MAXIMO, "9000");
+        renglon(queso).set(MAXIMO, "9");
         Revision vista = revisar();
         assertEquals(2, vista.grupos().size());
 
@@ -149,7 +150,7 @@ class ListaExcelTest extends EscenarioBase {
     @Test
     void loMalEscritoSeDiceYLoDemasSigue() throws Exception {
         renglon(leche).set(PRECIO, "caro");
-        renglon(queso).set(MINIMO, "9000"); // arriba de su máximo de 4 kg
+        renglon(queso).set(MINIMO, "9"); // arriba de su máximo de 4 kg
         lista.add(new ArrayList<>(List.of("Tienda que no existe", "Queso Oaxaca", "", "", "", "10", "", "", "", "", "")));
         lista.add(new ArrayList<>(List.of(matriz.nombre(), "Producto inventado", "", "", "", "10", "", "", "", "", "")));
         Revision r = revisar();
@@ -168,10 +169,10 @@ class ListaExcelTest extends EscenarioBase {
             assertEquals("El mínimo va en piezas completas: «" + partida + "».", r.problemas().getFirst().motivo());
         }
         renglon(leche).set(MINIMO, "");
-        renglon(queso).set(MAXIMO, "2.5");
-        assertEquals("El máximo va en gramos completos: «2.5». Si son kilos, escribe «2.5 kg».", revisar().problemas().getFirst().motivo());
+        renglon(queso).set(MAXIMO, "2.5 g");
+        assertEquals("El máximo va en gramos completos: «2.5 g». Si son kilos, escribe «2.5 kg».", revisar().problemas().getFirst().motivo());
 
-        renglon(queso).set(MAXIMO, "2.5 kg");
+        renglon(queso).set(MAXIMO, "2.5");
         renglon(leche).set(MINIMO, "9.9999999999999998"); // así deja Excel algunas fórmulas
         Revision r = revisar();
         assertEquals(List.of(), r.problemas());
@@ -188,6 +189,31 @@ class ListaExcelTest extends EscenarioBase {
         assertEquals(2, r.cambios().size());
         r.cambios().forEach(c -> assertNotNull(c.raro(), c::toString));
         assertTrue(r.cambios().stream().anyMatch(c -> c.raro().contains("perderías")));
+    }
+
+    /** Una lista bajada antes del cambio dice «gramos»: 6000 son 6 kilos, también en un renglón que no lo dice. */
+    @Test
+    void laListaViejaEnGramosSeSigueLeyendo() throws Exception {
+        renglon(queso).set(6, "gramos");
+        renglon(queso).set(7, "1000");
+        renglon(queso).set(9, "4000");
+        renglon(queso).set(MAXIMO, "6000");
+        Revision r = revisar();
+        assertEquals(List.of(), r.problemas());
+        mismo("6", r.grupos().getFirst().limite().maximo());
+        assertNull(r.cambios().getFirst().raro());
+
+        List<String> segundo = new ArrayList<>(renglon(queso));
+        renglon(queso).set(MAXIMO, "");
+        segundo.set(6, "");
+        lista.add(segundo);
+        mismo("6", revisar().grupos().getFirst().limite().maximo());
+    }
+
+    @Test
+    void enKilosAvisaSiParecenGramos() throws Exception {
+        renglon(queso).set(MAXIMO, "6000");
+        assertTrue(revisar().cambios().getFirst().raro().contains("gramos"));
     }
 
     @Test

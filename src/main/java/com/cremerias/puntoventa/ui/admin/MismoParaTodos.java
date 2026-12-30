@@ -9,6 +9,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 
+import java.math.BigDecimal;
 import java.util.function.BiConsumer;
 
 /** Un solo mínimo y máximo para varios renglones: se escribe una vez y se pone en todos. */
@@ -20,11 +21,14 @@ final class MismoParaTodos extends HBox {
     private final TextField maximo = campo("Máximo para todos");
 
     /**
-     * @param unidad  en qué se escribe («pzas», «g» o «piezas o kilos»)
+     * @param unidad  en qué se escribe («pzas», «kg» o «piezas o kilos»)
+     * @param conPunto si acepta decimales: solo tienen sentido en kilos
      * @param alPoner recibe el mínimo y el máximo tal como se escribieron (vacío = 0)
      */
-    MismoParaTodos(String texto, String unidad, BiConsumer<String, String> alPoner) {
+    MismoParaTodos(String texto, String unidad, boolean conPunto, BiConsumer<String, String> alPoner) {
         super(8);
+        Campos.soloNumeros(minimo, conPunto ? 3 : 0);
+        Campos.soloNumeros(maximo, conPunto ? 3 : 0);
         setAlignment(Pos.CENTER_LEFT);
         Label etiqueta = new Label(texto);
         etiqueta.getStyleClass().add("etiqueta-filtro");
@@ -39,7 +43,7 @@ final class MismoParaTodos extends HBox {
                 minimo.requestFocus(); // vacíos borraban lo que ya estaba escrito en todos
                 return;
             }
-            boolean alReves = entero(maximo) < entero(minimo);
+            boolean alReves = new BigDecimal(texto(maximo)).compareTo(new BigDecimal(texto(minimo))) < 0;
             maximo.pseudoClassStateChanged(ERROR, alReves);
             if (alReves) {
                 maximo.requestFocus();
@@ -53,7 +57,6 @@ final class MismoParaTodos extends HBox {
 
     private static TextField campo(String descripcion) {
         TextField t = new TextField();
-        Campos.soloNumeros(t, 0);
         t.setPrefColumnCount(4);
         t.setAlignment(Pos.CENTER_RIGHT);
         t.setPromptText("0");
@@ -69,10 +72,6 @@ final class MismoParaTodos extends HBox {
     }
 
     private static String texto(TextField t) {
-        return t.getText() == null || t.getText().isBlank() ? "0" : t.getText().strip();
-    }
-
-    private static long entero(TextField t) {
-        return Long.parseLong(texto(t));
+        return t.getText() == null || t.getText().isBlank() || t.getText().equals(".") ? "0" : t.getText().strip();
     }
 }

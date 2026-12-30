@@ -15,13 +15,13 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Celda con un campo numérico y su unidad (piezas, o gramos con cuántos kilos son), ligada al texto de su
+ * Celda con un campo numérico y su unidad (piezas o kilos: son mínimos y máximos), ligada al texto de su
  * renglón. El campo se crea una vez por celda y se vuelve a ligar al desplazarse la tabla.
  */
 final class CeldaCantidad<T> extends TableCell<T, T> {
 
     private final TextField campo = new TextField();
-    private final UnidadCaptura etiquetaUnidad = new UnidadCaptura(campo, Unidad.PZA);
+    private final UnidadCaptura etiquetaUnidad = UnidadCaptura.enKilos(campo, Unidad.PZA);
     private final HBox caja = new HBox(6, campo, etiquetaUnidad);
     private final Function<T, StringProperty> propiedad;
     private final Function<T, Unidad> unidad;
@@ -49,10 +49,28 @@ final class CeldaCantidad<T> extends TableCell<T, T> {
         ChangeListener<String> cambio = (o, x, y) -> {
             if (actual != null) {
                 alEscribir.accept(actual);
-                alPintar.accept(this, actual);
+                pintarRenglon();
             }
         };
         campo.textProperty().addListener(cambio);
+    }
+
+    /** El máximo decide si el mínimo está bien, y al revés: al cambiar uno se pintan los dos. */
+    private void pintarRenglon() {
+        alPintar.accept(this, actual);
+        if (getTableRow() != null) {
+            for (javafx.scene.Node n : getTableRow().getChildrenUnmodifiable()) {
+                if (n instanceof CeldaCantidad<?> otra && otra != this) {
+                    otra.pintar();
+                }
+            }
+        }
+    }
+
+    private void pintar() {
+        if (actual != null) {
+            alPintar.accept(this, actual);
+        }
     }
 
     TextField campo() {

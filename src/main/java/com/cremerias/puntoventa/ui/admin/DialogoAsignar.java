@@ -60,6 +60,10 @@ final class DialogoAsignar {
         final StringProperty minimo = new SimpleStringProperty("");
         final StringProperty maximo = new SimpleStringProperty("");
 
+        /** Tal como vinieron de otra sucursal: ahí ya estaban bien, no se preguntan. */
+        String minimoCopiado;
+        String maximoCopiado;
+
         Renglon(LimitesService.PorAsignar p) {
             this.producto = p.producto();
             this.enAlmacen = p.enAlmacen();
@@ -78,7 +82,7 @@ final class DialogoAsignar {
         }
 
         private BigDecimal valor(StringProperty p) {
-            return Cantidades.desdeCaptura(unidad(), p.get()).orElse(BigDecimal.ZERO);
+            return Cantidades.desdeCapturaKilos(unidad(), p.get()).orElse(BigDecimal.ZERO);
         }
 
         boolean alReves() {
@@ -172,7 +176,7 @@ final class DialogoAsignar {
         d.ajustarAlto(tabla.tabla(), 264, 180, 330);
         VBox panel = Ui.panelTabla(barra, tabla);
 
-        mismo = new MismoParaTodos("A los marcados ponles:", "piezas o kilos", this::ponerATodos);
+        mismo = new MismoParaTodos("A los marcados ponles:", "piezas o kilos", true, this::ponerATodos);
         d.setContenido(cabecera, panel, mismo, resumen);
 
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
@@ -326,8 +330,10 @@ final class DialogoAsignar {
             for (Renglon r : renglones) {
                 LimitesService.Fila f = porProducto.get(r.producto.id());
                 if (f != null) {
-                    r.minimo.set(Cantidades.aCaptura(r.unidad(), f.minimo()));
-                    r.maximo.set(Cantidades.aCaptura(r.unidad(), f.maximo()));
+                    r.minimoCopiado = Cantidades.aCapturaKilos(r.unidad(), f.minimo());
+                    r.maximoCopiado = Cantidades.aCapturaKilos(r.unidad(), f.maximo());
+                    r.minimo.set(r.minimoCopiado);
+                    r.maximo.set(r.maximoCopiado);
                     r.marcado.set(true);
                     copiados++;
                 }
@@ -368,17 +374,25 @@ final class DialogoAsignar {
         actualizar();
     }
 
-    /** Lo escrito vale igual para piezas que para kilos: 5 son 5 piezas o 5 kilos (5000 g). */
+    /** Lo escrito vale igual para piezas que para kilos: 5 son 5 piezas o 5 kilos. */
     private void ponerATodos(String minimo, String maximo) {
         List<Renglon> marcados = marcados();
         if (marcados.isEmpty()) {
             d.mostrarError("Marca primero los productos; luego pones su mínimo y su máximo de una vez.");
             return;
         }
+        BigDecimal min = new BigDecimal(minimo);
+        BigDecimal max = new BigDecimal(maximo);
+        boolean partido = min.stripTrailingZeros().scale() > 0 || max.stripTrailingZeros().scale() > 0;
+        Renglon porPieza = !partido ? null : marcados.stream().filter(r -> r.unidad() != Unidad.KG).findFirst().orElse(null);
+        if (porPieza != null) {
+            d.mostrarError(porPieza.producto.nombre() + " va por piezas completas: pon números sin punto.");
+            return;
+        }
         d.limpiarError();
         for (Renglon r : marcados) {
-            r.minimo.set(Cantidades.aCaptura(r.unidad(), new BigDecimal(minimo)));
-            r.maximo.set(Cantidades.aCaptura(r.unidad(), new BigDecimal(maximo)));
+            r.minimo.set(Cantidades.aCapturaKilos(r.unidad(), min));
+            r.maximo.set(Cantidades.aCapturaKilos(r.unidad(), max));
         }
         tabla.redibujar();
         actualizar();
@@ -447,8 +461,9 @@ final class DialogoAsignar {
             return;
         }
         if (peso.pregunta(marcados.stream().flatMap(r -> java.util.stream.Stream.of(
-                new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Mínimo de " + r.producto.nombre(), r.producto, r.minimo),
-                new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Máximo de " + r.producto.nombre(), r.producto, r.maximo))).toList(), this::guardar)) {
+                r.minimo.get().equals(r.minimoCopiado) ? null : com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito.limite("Mínimo de " + r.producto.nombre(), r.producto, r.minimo),
+                r.maximo.get().equals(r.maximoCopiado) ? null : com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito.limite("Máximo de " + r.producto.nombre(), r.producto, r.maximo)))
+                .filter(java.util.Objects::nonNull).toList(), this::guardar)) {
             return;
         }
         List<LimitesService.Cambio> cambios = new ArrayList<>();

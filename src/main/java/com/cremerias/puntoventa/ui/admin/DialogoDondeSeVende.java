@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Texto;
+import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
@@ -63,7 +64,7 @@ final class DialogoDondeSeVende {
         }
 
         private static TextField campo(ProductoCatalogo p, BigDecimal valor, String descripcion) {
-            TextField t = new TextField(valor == null ? "" : Cantidades.aCaptura(p.unidad(), valor));
+            TextField t = new TextField(valor == null ? "" : Cantidades.aCapturaKilos(p.unidad(), valor));
             Campos.soloNumeros(t, 0);
             t.setPrefColumnCount(5);
             t.setMinWidth(84); // que un nombre de sucursal largo no corte el número
@@ -109,7 +110,7 @@ final class DialogoDondeSeVende {
                 : " · marca las sucursales que lo venden y desmarca la que ya no."),
                 "mdi2s-storefront-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(720);
-        String unidad = p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "g" : "pzas"; // la de los renglones
+        boolean porKilo = p.unidad() == com.cremerias.puntoventa.model.Unidad.KG;
         List<Fila> filas = datos.sucursales().stream().map(x -> new Fila(x, p)).toList();
         boolean unicaSinMarcar = filas.size() == 1 && !filas.getFirst().dato.loVende();
         if (unicaSinMarcar) {
@@ -143,8 +144,8 @@ final class DialogoDondeSeVende {
                 String ahora = tiene.getText();
                 f.casilla.selectedProperty().addListener((o, x, si) -> tiene.setText(si ? ahora : "Dejará de venderlo"));
             }
-            grid.addRow(r++, f.casilla, tiene, Formulario.conUnidad(f.minimo, p.unidad()),
-                    Formulario.conUnidad(f.maximo, p.unidad()));
+            grid.addRow(r++, f.casilla, tiene, Formulario.conUnidad(f.minimo, UnidadCaptura.enKilos(f.minimo, p.unidad())),
+                    Formulario.conUnidad(f.maximo, UnidadCaptura.enKilos(f.maximo, p.unidad())));
         }
 
         List<Node> contenido = new ArrayList<>();
@@ -167,7 +168,7 @@ final class DialogoDondeSeVende {
         }
         contenido.add(grid);
         if (filas.size() > 1) {
-            HBox mismo = new MismoParaTodos("A las marcadas ponles:", unidad, (minimo, maximo) -> {
+            HBox mismo = new MismoParaTodos("A las marcadas ponles:", porKilo ? "kg" : "pzas", porKilo, (minimo, maximo) -> {
                 List<Fila> marcadas = filas.stream().filter(f -> f.casilla.isSelected()).toList();
                 if (marcadas.isEmpty()) {
                     d.mostrarError("Marca primero las sucursales.");
@@ -208,11 +209,11 @@ final class DialogoDondeSeVende {
         for (Fila f : filas) {
             if (f.casilla.isSelected()) {
                 String s = f.dato.sucursal().nombre();
-                if (!f.minimo.getText().equals(Cantidades.aCaptura(p.unidad(), f.dato.minimo()))) {
-                    lista.add(new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Mínimo en " + s, p, f.minimo.textProperty()));
+                if (!f.minimo.getText().equals(Cantidades.aCapturaKilos(p.unidad(), f.dato.minimo()))) {
+                    lista.add(com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito.limite("Mínimo en " + s, p, f.minimo.textProperty()));
                 }
-                if (!f.maximo.getText().equals(Cantidades.aCaptura(p.unidad(), f.dato.maximo()))) {
-                    lista.add(new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Máximo en " + s, p, f.maximo.textProperty()));
+                if (!f.maximo.getText().equals(Cantidades.aCapturaKilos(p.unidad(), f.dato.maximo()))) {
+                    lista.add(com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito.limite("Máximo en " + s, p, f.maximo.textProperty()));
                 }
             }
         }
@@ -231,8 +232,8 @@ final class DialogoDondeSeVende {
                 }
                 continue;
             }
-            BigDecimal minimo = Cantidades.desdeCaptura(p.unidad(), f.minimo.getText()).orElse(BigDecimal.ZERO);
-            BigDecimal maximo = Cantidades.desdeCaptura(p.unidad(), f.maximo.getText()).orElse(BigDecimal.ZERO);
+            BigDecimal minimo = Cantidades.desdeCapturaKilos(p.unidad(), f.minimo.getText()).orElse(BigDecimal.ZERO);
+            BigDecimal maximo = Cantidades.desdeCapturaKilos(p.unidad(), f.maximo.getText()).orElse(BigDecimal.ZERO);
             if (maximo.compareTo(minimo) < 0) {
                 f.maximo.pseudoClassStateChanged(ERROR, true);
                 f.maximo.requestFocus();

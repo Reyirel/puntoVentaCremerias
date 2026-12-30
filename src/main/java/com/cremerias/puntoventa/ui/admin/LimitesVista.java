@@ -93,15 +93,15 @@ final class LimitesVista {
 
         Editable(LimitesService.Fila fila) {
             this.fila = fila;
-            minimoOriginal = Cantidades.aCaptura(fila.producto().unidad(), fila.minimo());
-            maximoOriginal = Cantidades.aCaptura(fila.producto().unidad(), fila.maximo());
+            minimoOriginal = Cantidades.aCapturaKilos(fila.producto().unidad(), fila.minimo());
+            maximoOriginal = Cantidades.aCapturaKilos(fila.producto().unidad(), fila.maximo());
             minimo.set(minimoOriginal);
             maximo.set(maximoOriginal);
             antes = new LimitesService.Antes(fila.minimo(), fila.maximo());
         }
 
         boolean modificado() {
-            return !minimoOriginal.equals(texto(minimo)) || !maximoOriginal.equals(texto(maximo));
+            return !igual(minimoOriginal, minimo) || !igual(maximoOriginal, maximo);
         }
 
         void descartar() {
@@ -114,12 +114,13 @@ final class LimitesVista {
         }
 
         BigDecimal valor(StringProperty p) {
-            return Cantidades.desdeCaptura(unidad(), p.get()).orElse(BigDecimal.ZERO);
+            return Cantidades.desdeCapturaKilos(unidad(), p.get()).orElse(BigDecimal.ZERO);
         }
 
-        /** Vacío cuenta como 0, igual que antes. */
-        private static String texto(StringProperty p) {
-            return p.get() == null || p.get().isBlank() ? "0" : p.get().strip();
+        /** Vacío cuenta como 0, y «13.0» es lo mismo que «13». */
+        private boolean igual(String original, StringProperty p) {
+            return original.equals(p.get())
+                    || Cantidades.desdeCapturaKilos(unidad(), original).orElse(BigDecimal.ZERO).compareTo(valor(p)) == 0;
         }
 
         Reposicion reposicion() {
@@ -244,7 +245,7 @@ final class LimitesVista {
         c.getProperties().put("ayuda", ayuda);
         TablaDatos.exportarColumna(c, e -> {
             String v = propiedad.apply(e).get();
-            return v == null || v.isBlank() ? "" : v + " " + (v.contains(".") ? "kg" : Cantidades.unidadCaptura(e.unidad()));
+            return v == null || v.isBlank() ? "" : v + (e.unidad() == Unidad.KG ? " kg" : " pzas");
         });
         c.setCellFactory(col -> new CeldaCantidad<>(propiedad, Editable::unidad,
                 e -> titulo + " de " + e.fila.producto().nombre(), e -> actualizarCambios(), (celda, e) -> {
@@ -430,8 +431,8 @@ final class LimitesVista {
                 for (Editable e : filas) {
                     LimitesService.Fila f = porProducto.get(e.fila.producto().id());
                     if (f != null) {
-                        e.minimo.set(Cantidades.aCaptura(e.unidad(), f.minimo()));
-                        e.maximo.set(Cantidades.aCaptura(e.unidad(), f.maximo()));
+                        e.minimo.set(Cantidades.aCapturaKilos(e.unidad(), f.minimo()));
+                        e.maximo.set(Cantidades.aCapturaKilos(e.unidad(), f.maximo()));
                         copiados++;
                     }
                 }
@@ -516,10 +517,10 @@ final class LimitesVista {
         List<com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito> escritos = new ArrayList<>();
         for (Editable e : filas) {
             if (porGuardar(e) && e.valor(e.minimo).compareTo(e.antes.minimo()) != 0) {
-                escritos.add(new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Mínimo de " + e.fila.producto().nombre(), e.fila.producto(), e.minimo));
+                escritos.add(com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito.limite("Mínimo de " + e.fila.producto().nombre(), e.fila.producto(), e.minimo));
             }
             if (porGuardar(e) && e.valor(e.maximo).compareTo(e.antes.maximo()) != 0) {
-                escritos.add(new com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito("Máximo de " + e.fila.producto().nombre(), e.fila.producto(), e.maximo));
+                escritos.add(com.cremerias.puntoventa.ui.componentes.KilosOGramos.Escrito.limite("Máximo de " + e.fila.producto().nombre(), e.fila.producto(), e.maximo));
             }
         }
         if (peso.pregunta(escritos, this::guardar)) {
@@ -578,8 +579,8 @@ final class LimitesVista {
             d.cerrar();
             for (Editable x : suyos) {
                 poner(x, porProducto.get(x.fila.producto().id()));
-                x.minimo.set(Cantidades.aCaptura(x.unidad(), x.antes.minimo()));
-                x.maximo.set(Cantidades.aCaptura(x.unidad(), x.antes.maximo()));
+                x.minimo.set(Cantidades.aCapturaKilos(x.unidad(), x.antes.minimo()));
+                x.maximo.set(Cantidades.aCapturaKilos(x.unidad(), x.antes.maximo()));
             }
             // Lo que no chocó sí se guarda; si no queda nada, se vuelve a cargar con lo de la otra persona.
             if (filas.stream().anyMatch(LimitesVista::porGuardar)) {

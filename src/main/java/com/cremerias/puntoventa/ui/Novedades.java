@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-29";
+    static final String EDICION = "2026-12-30";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -65,8 +65,8 @@ final class Novedades {
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
                 new Novedad("mdi2d-dots-horizontal", "Menú más corto",
                         "A la izquierda queda lo de todos los días. Gastos, indicadores, ganancias, sucursales, usuarios y lo demás están abajo, en «Más opciones»."),
-                new Novedad("mdi2h-history", "El Historial ya junta todo",
-                        "Ventas, mercancía, precios, gastos y quién entró. Toca un renglón para ver qué cambió, quién fue y en qué computadora."));
+                new Novedad("mdi2t-tune-vertical", "Mínimos y máximos en kilos",
+                        "Lo que se vende por kilo ya no se pone en gramos: para 13 kilos escribe 13, y para medio kilo 0.5. Lo que ya tenías guardado no cambia."));
     }
 
     static void mostrar(Dialogos dialogos, Rol rol) {

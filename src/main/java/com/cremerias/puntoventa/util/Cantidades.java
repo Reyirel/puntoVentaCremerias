@@ -17,6 +17,9 @@ public final class Cantidades {
 
     private static final DecimalFormatSymbols SIMBOLOS = DecimalFormatSymbols.getInstance(Locale.US);
 
+    /** Desde aquí un mínimo o un máximo de tienda se mira dos veces. */
+    public static final BigDecimal MUCHOS_KILOS = new BigDecimal("100");
+
     private Cantidades() {
     }
 
@@ -72,6 +75,27 @@ public final class Cantidades {
     public static boolean parecenKilos(Unidad unidadBase, String texto) {
         return unidadBase == Unidad.KG && texto != null && !enKilos(texto)
                 && desdeCaptura(unidadBase, texto).filter(c -> c.signum() > 0 && c.compareTo(new BigDecimal("0.1")) <= 0).isPresent();
+    }
+
+    /** Mínimos y máximos se piensan en kilos y así se escriben: 13 kilos es «13» y cuarto de kilo «0.25». */
+    public static String aCapturaKilos(Unidad unidadBase, BigDecimal cantidadBase) {
+        if (unidadBase != Unidad.KG) {
+            return aCaptura(unidadBase, cantidadBase);
+        }
+        BigDecimal kilos = cantidadBase.setScale(3, RoundingMode.HALF_UP);
+        return kilos.signum() == 0 ? "0" : kilos.stripTrailingZeros().toPlainString();
+    }
+
+    /** Lo contrario de {@link #aCapturaKilos}: lo que va por kilo viene en kilos, con punto o sin él. */
+    public static Optional<BigDecimal> desdeCapturaKilos(Unidad unidadBase, String texto) {
+        return unidadBase != Unidad.KG || texto == null || enKilos(texto) ? desdeCaptura(unidadBase, texto)
+                : desdeCaptura(unidadBase, texto).map(c -> c.movePointRight(3).setScale(3, RoundingMode.HALF_UP));
+    }
+
+    /** De 100 en adelante y sin punto donde se escriben kilos: puede ser quien está acostumbrado a los gramos. */
+    public static boolean parecenGramos(Unidad unidadBase, String texto) {
+        return unidadBase == Unidad.KG && texto != null && !enKilos(texto)
+                && desdeCapturaKilos(unidadBase, texto).filter(c -> c.compareTo(MUCHOS_KILOS) >= 0).isPresent();
     }
 
     /** Etiqueta de la unidad de captura: "g" o "pzas". */

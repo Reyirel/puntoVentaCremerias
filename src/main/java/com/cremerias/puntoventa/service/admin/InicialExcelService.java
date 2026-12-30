@@ -200,7 +200,7 @@ public class InicialExcelService {
                 caduca = nueva;
             }
             if (!cuanto.isEmpty()) {
-                BigDecimal nueva = ListaExcelService.cantidad(producto.unidad(), cuanto, "Cuánto hay");
+                BigDecimal nueva = ListaExcelService.cantidad(producto.unidad(), cuanto, "Cuánto hay", false);
                 if (cantidad != null && cantidad.compareTo(nueva) != 0) {
                     throw new IllegalArgumentException("Tiene dos cantidades distintas: escríbela solo en su primer renglón.");
                 }
