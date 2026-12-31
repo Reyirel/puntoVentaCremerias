@@ -52,6 +52,9 @@ import java.util.Optional;
  */
 final class DialogoCompra {
 
+    /** Ancho en que caben el buscador y sus tres botones en un renglón. */
+    private static final double CAPTURA_COMPLETA = 720;
+
     private static final PseudoClass ERROR = PseudoClass.getPseudoClass("error");
 
     /** Renglón de la compra en pantalla. */
@@ -431,6 +434,28 @@ final class DialogoCompra {
             }
         });
 
+        // Elegido con Enter en la lista: se agrega sin pedir otro Enter (la cantidad se escribía encima del nombre).
+        selector.addEventFilter(javafx.scene.input.KeyEvent.KEY_RELEASED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                Platform.runLater(() -> {
+                    if (selector.getValue() == null || selector.isShowing()) {
+                        return;
+                    }
+                    if (presentacionNueva.isVisible()) {
+                        presentacionNueva.requestFocus(); // viene en varias: otro Enter confirma cuál
+                    } else {
+                        accionAgregar.run();
+                    }
+                });
+            }
+        });
+        presentacionNueva.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER && !presentacionNueva.isShowing()) {
+                e.consume();
+                accionAgregar.run();
+            }
+        });
+
         TextField notas = new TextField();
         notas.setPromptText("Notas de la compra (opcional)");
         // Producto que todavía no existe: se da de alta aquí mismo y queda elegido.
@@ -558,7 +583,21 @@ final class DialogoCompra {
         HBox captura = new HBox(8, selector, presentacionNueva, agregar, productoNuevo, leerFactura);
         captura.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(selector, Priority.ALWAYS);
-        VBox bloqueCaptura = new VBox(6, captura, errorCaptura);
+        // Con la letra grande no cabe todo en un renglón: el buscador es lo que más se usa, los otros dos bajan.
+        HBox aparte = new HBox(8);
+        aparte.managedProperty().bind(aparte.visibleProperty());
+        aparte.setVisible(false);
+        captura.widthProperty().addListener((o, x, y) -> {
+            boolean bajan = y.doubleValue() < CAPTURA_COMPLETA;
+            if (bajan != aparte.isVisible()) {
+                Platform.runLater(() -> {
+                    (bajan ? captura : aparte).getChildren().removeAll(productoNuevo, leerFactura);
+                    (bajan ? aparte : captura).getChildren().addAll(productoNuevo, leerFactura);
+                    aparte.setVisible(bajan);
+                });
+            }
+        });
+        VBox bloqueCaptura = new VBox(6, captura, aparte, errorCaptura);
         bloqueCaptura.getStyleClass().add("surtido-captura");
         VBox izquierda = new VBox(12, cabecera, bloqueCaptura, porDecir, repetir, vacio, scroll, notas);
         HBox.setHgrow(izquierda, Priority.ALWAYS);

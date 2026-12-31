@@ -546,6 +546,14 @@ public class ComprasPagina extends Pagina {
                 errorCaptura.setVisible(true);
                 return;
             }
+            BigDecimal hay = a.admin().almacen().existencia(p.id(), a.admin().almacen().almacenId());
+            if (c.compareTo(hay) > 0) {
+                errorCaptura.setText(hay.signum() <= 0 ? "Ya no hay " + p.nombre() + " en el almacén."
+                        : "Solo hay " + Cantidades.formatear(p.unidad(), hay) + " de " + p.nombre() + " en el almacén.");
+                errorCaptura.setVisible(true);
+                cantidad.requestFocus();
+                return;
+            }
             errorCaptura.setVisible(false);
             lineas.removeIf(l -> l.producto().id().equals(p.id()));
             lineas.add(new CompraService.LineaDevolucion(p, null, c));

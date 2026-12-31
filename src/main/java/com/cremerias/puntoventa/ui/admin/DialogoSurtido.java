@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import com.cremerias.puntoventa.service.admin.LlegadaSurtidoService.Encargados;
 import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
@@ -64,6 +65,8 @@ import java.util.stream.Collectors;
  * vez que se le manda, el que da el margen sobre lo que cuesta. Siempre se puede cambiar.
  */
 final class DialogoSurtido {
+
+    private static final Encargados SIN_ENCARGADOS = new Encargados(null, null);
 
     private static final PseudoClass ERROR = PseudoClass.getPseudoClass("error");
 
@@ -137,7 +140,7 @@ final class DialogoSurtido {
         Long cobro;
         /** Por qué se le cobra distinto. */
         String cobroPorQue;
-        final Label existencia = new Label();
+        final Label existencia = etiquetaAjustada();
         final Label costo = new Label();
         final Label detalleCosto = new Label();
         final Button botonPrecios = new Button();
@@ -294,6 +297,15 @@ final class DialogoSurtido {
      * pasar de lo que hay en el almacén; las que no se pueden surtir hoy siguen pendientes.
      */
     static void deOrdenes(AdminContexto a, List<OrdenRepository.Orden> ordenes, Runnable alTerminar) {
+        deOrdenes(a, ordenes, alTerminar, SIN_ENCARGADOS, e -> { });
+    }
+
+    /**
+     * @param quienes quién lo prepara y quién lo lleva, si ya se sabe por la tienda anterior
+     * @param alFinal cuando ya se surtió y se cerraron el ticket y el QR: recibe quiénes fueron, para seguir con otra tienda
+     */
+    static void deOrdenes(AdminContexto a, List<OrdenRepository.Orden> ordenes, Runnable alTerminar,
+                          Encargados quienes, java.util.function.Consumer<Encargados> alFinal) {
         String sucursalId = ordenes.getFirst().sucursalId();
         Cargador.ejecutar(() -> {
             Map<String, ProductoCatalogo> activos = new HashMap<>();
@@ -344,7 +356,7 @@ final class DialogoSurtido {
                 }
                 return;
             }
-            mostrar(a, sucursal, lineas, porProducto, false, alTerminar);
+            mostrar(a, sucursal, lineas, porProducto, false, alTerminar, quienes, alFinal);
             if (!sinAlmacen.isEmpty()) {
                 a.avisos().advertencia("Sin existencia en el almacén: " + nombres(sinAlmacen) + ". "
                         + (sinAlmacen.size() == 1 ? "Su pedido sigue pendiente." : "Sus pedidos siguen pendientes."));
@@ -415,6 +427,13 @@ final class DialogoSurtido {
     private static void mostrar(AdminContexto a, Sucursal sucursalFija,
                                 List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> iniciales,
                                 Map<String, String> ordenes, boolean llenar, Runnable alTerminar) {
+        mostrar(a, sucursalFija, iniciales, ordenes, llenar, alTerminar, SIN_ENCARGADOS, e -> { });
+    }
+
+    private static void mostrar(AdminContexto a, Sucursal sucursalFija,
+                                List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> iniciales,
+                                Map<String, String> ordenes, boolean llenar, Runnable alTerminar,
+                                Encargados deAntes, java.util.function.Consumer<Encargados> alFinal) {
         List<Sucursal> destinos = a.admin().sucursales().activas();
         if (destinos.isEmpty()) {
             a.avisos().conAccion("Primero crea la sucursal a la que le vas a surtir.", "Nueva sucursal",
@@ -505,15 +524,17 @@ final class DialogoSurtido {
         List<Linea> lineas = new ArrayList<>();
         GridPane grid = new GridPane(12, 8);
         grid.getStyleClass().add("grid-surtido");
-        // Caben sin barra horizontal a 1366 px: el producto (con su ícono) se encoge hasta 150 y
+        // Caben sin barra horizontal a 1366 px: el producto (con su ícono) se encoge hasta 130 y
         // recorta el nombre; la cantidad deja lugar a su unidad («pzas», «g = 5 kg»).
-        for (double ancho : new double[]{190, 152, 160, 172, 96, 36}) {
+        for (double ancho : new double[]{190, 172, 146, 166, 96, 36}) {
             ColumnConstraints col = new ColumnConstraints();
             col.setPrefWidth(ancho);
             col.setMinWidth(Region.USE_PREF_SIZE);
             grid.getColumnConstraints().add(col);
         }
-        grid.getColumnConstraints().getFirst().setMinWidth(150);
+        grid.getColumnConstraints().getFirst().setMinWidth(130);
+        // Con la letra muy grande se encogen los precios (al pulsarlos se ven todos) y no el botón de quitar.
+        grid.getColumnConstraints().get(3).setMinWidth(110);
         grid.getColumnConstraints().getFirst().setHgrow(Priority.ALWAYS);
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
@@ -684,7 +705,7 @@ final class DialogoSurtido {
                     l.cantidad.pseudoClassStateChanged(ERROR, insuficiente
                             || (l.base().signum() <= 0 && !l.cantidad.getText().isBlank()
                             && !(verificando[0] && l.pedido != null)));
-                    l.existencia.setText("En almacén: " + Cantidades.formatear(l.producto.unidad(), l.costeo.disponible()));
+                    l.existencia.setText("Hay " + Cantidades.formatear(l.producto.unidad(), l.costeo.disponible()));
                     l.existencia.pseudoClassStateChanged(ERROR, insuficiente);
                     l.normal = c.internos().get(l);
                     l.interno = l.cobro == null || l.normal == null ? l.normal : Long.valueOf(Dinero.importe(l.cobro, cantidades.get(l)));
@@ -778,6 +799,7 @@ final class DialogoSurtido {
             l.cantidad.setPromptText("0");
             Campos.soloNumeros(l.cantidad, 0);
             l.cantidad.setPrefColumnCount(6);
+            l.cantidad.setMinWidth(82);
             l.cantidad.setAlignment(Pos.CENTER_RIGHT);
             l.cantidad.getStyleClass().add("campo-cantidad-surtido");
             l.cantidad.setAccessibleText("Cantidad de " + p.nombre());
@@ -788,7 +810,6 @@ final class DialogoSurtido {
                 (i >= 0 && i < lineas.size() - 1 ? lineas.get(i + 1).cantidad : escaner).requestFocus();
             });
             l.botonPrecios.getStyleClass().addAll("boton-precios");
-            l.botonPrecios.setGraphic(new FontIcon("mdi2t-tag-outline"));
             l.botonPrecios.setMaxWidth(320);
             l.origenPrecios.getStyleClass().add("celda-secundaria");
             l.origenPrecios.managedProperty().bind(l.origenPrecios.visibleProperty());
@@ -939,8 +960,7 @@ final class DialogoSurtido {
         TextField notas = new TextField();
         notas.setPromptText("Notas para el ticket (opcional)");
         // Si algo llega mal, así se sabe a quién preguntarle.
-        EncargadosSurtido encargados = new EncargadosSurtido(a.admin().llegadas().nombres(),
-                new com.cremerias.puntoventa.service.admin.LlegadaSurtidoService.Encargados(null, null));
+        EncargadosSurtido encargados = new EncargadosSurtido(a.admin().llegadas().nombres(), deAntes);
         HBox.setHgrow(encargados.preparo, Priority.ALWAYS);
         HBox.setHgrow(encargados.llevo, Priority.ALWAYS);
         CampoDinero envio = new CampoDinero().normal();
@@ -1340,7 +1360,7 @@ final class DialogoSurtido {
                 alTerminar.run();
                 // Al cerrar el ticket sale el QR del pedido para que el chofer lo escanee, si hay camiones.
                 boolean estrena = estrenando[0];
-                Runnable despues = estrena ? () -> SiguientePaso.trasPrimerSurtido(a, destino, alTerminar) : () -> { };
+                Runnable despues = estrena ? () -> SiguientePaso.trasPrimerSurtido(a, destino, alTerminar) : () -> alFinal.accept(quienes);
                 Runnable mostrarQr = !hayRutas[0] ? despues : () -> com.cremerias.puntoventa.ui.componentes.DialogoQrPedido.mostrar(a.dialogos(),
                         "Surtido " + detalle.resumen().folio() + " · " + detalle.resumen().sucursal(), datos, despues);
                 DialogoTicket.mostrar(a.dialogos(), a.avisos(), "Surtido " + detalle.resumen().folio(),
@@ -1356,6 +1376,13 @@ final class DialogoSurtido {
         d.setFocoInicial(sucursalFija == null ? sucursal : escaner);
         d.vigilarCambios(sucursal, pago, notas, encargados.preparo.getEditor(), encargados.llevo.getEditor(), envio);
         a.dialogos().mostrar(d);
+    }
+
+    private static Label etiquetaAjustada() {
+        Label l = new Label();
+        l.setWrapText(true);
+        l.setMinHeight(Region.USE_PREF_SIZE);
+        return l;
     }
 
     private static String porUnidad(ProductoCatalogo p) {

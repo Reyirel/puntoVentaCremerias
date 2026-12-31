@@ -249,7 +249,7 @@ public class ProductosSucursalPagina extends Pagina {
         columnasPrecios.add(tabla.formato("Precio principal", f -> precioPrincipal(f), (f, v) -> v < 0 ? "Sin precio"
                         : nombrePrincipal(f) + " · " + Dinero.formatear(v)).ancho(164)
                 .ayuda("Precio actual de la presentación principal (de lo más antiguo que le queda).").columna());
-        columnasPrecios.add(secundaria(tabla.textoLargo("Otros precios", ProductosSucursalPagina::otrosPrecios).ancho(150)
+        columnasPrecios.add(secundaria(tabla.textoLargo("Otros precios", ProductosSucursalPagina::otrosPrecios).ancho(150).minimo(130)
                 .columna()));
         columnasPrecios.add(secundaria(tabla.dinero("Costo", FilaDetallada::costoPromedioCentavos).ancho(110)
                 .ayuda("Valor del inventario entre la existencia.").columna()));
@@ -521,8 +521,7 @@ public class ProductosSucursalPagina extends Pagina {
 
     private static String detalleProducto(ProductoCatalogo p) {
         String codigos = Formatos.codigos(p, true);
-        return (p.activo() ? "" : "Deshabilitado · ") + (codigos.isBlank() ? "" : codigos + " · ")
-                + Formatos.seVende(p.unidad());
+        return (p.activo() ? "" : "Deshabilitado · ") + (codigos.isBlank() ? Formatos.seVende(p.unidad()) : codigos);
     }
 
     /** «vienen 25 kg», o nada si no viene nada. */

@@ -268,7 +268,7 @@ public class VentasPagina extends Pagina {
                         ? "Cancelada" + (v.motivoCancelacion() == null ? "" : ": " + v.motivoCancelacion())
                         : "Total " + Dinero.formatear(t.totalCentavos()) + (v.gananciaCentavos() == null ? ""
                                 : v.conPerdida() ? " · se perdieron " + Dinero.formatear(-v.gananciaCentavos())
-                                : " · ganancia " + Dinero.formatear(v.gananciaCentavos()))), TicketTexto.lineasVenta(t), null),
+                                : " · ganancia " + Dinero.formatear(v.gananciaCentavos()))), TicketTexto.lineasCopia(t), null),
                 e -> a.avisos().error("No se pudo abrir el ticket: " + AdminContexto.mensaje(e)));
     }
 }

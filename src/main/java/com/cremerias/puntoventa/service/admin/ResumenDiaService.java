@@ -78,6 +78,7 @@ public class ResumenDiaService {
                         lista.add(new Tienda(rs.getString(1), rs.getLong(2), rs.getInt(3), rs.getInt(4), rs.getInt(5),
                                 rs.getLong(6), rs.getInt(7), rs.getLong(8)));
                     }
+                    lista.sort(java.util.Comparator.comparing(Tienda::nombre, com.cremerias.puntoventa.util.Orden.NOMBRES));
                     return lista;
                 }
             }
@@ -136,6 +137,10 @@ public class ResumenDiaService {
                 + Dinero.formatear(camiones.ventas()) + " en " + EnPalabras.plural(camiones.tickets(), "venta", "ventas"));
     }
 
+    private static boolean sinMovimiento(Tienda t) {
+        return t.tickets() == 0 && t.canceladas() == 0 && t.cortes() == 0 && t.abiertas() == 0;
+    }
+
     /** El resumen como se manda por mensaje. {@code terminado}: si el día todavía corre no se compara. */
     public static String texto(LocalDate dia, List<Tienda> tiendas, boolean terminado) {
         long total = tiendas.stream().mapToLong(Tienda::ventas).sum();
@@ -147,9 +152,14 @@ public class ResumenDiaService {
             s.append(cambio == 0 ? " (igual que el " : " (" + Math.abs(cambio) + " % " + (cambio > 0 ? "más" : "menos") + " que el ")
                     .append(NOMBRE_DIA.format(dia)).append(" pasado)");
         }
+        // Con decenas de tiendas, un renglón por cada una que no vendió hacía el mensaje larguísimo: van juntas y arriba.
+        List<String> sinVentas = tiendas.stream().filter(ResumenDiaService::sinMovimiento).map(Tienda::nombre).toList();
+        if (!sinVentas.isEmpty()) {
+            s.append("\n\nSin ventas").append(sinVentas.size() > 3 ? " (" + sinVentas.size() + " tiendas)" : "").append(": ")
+                    .append(String.join(", ", sinVentas));
+        }
         for (Tienda t : tiendas) {
-            if (t.tickets() == 0 && t.canceladas() == 0 && t.cortes() == 0 && t.abiertas() == 0) {
-                s.append("\n\n").append(t.nombre()).append(": sin ventas");
+            if (sinMovimiento(t)) {
                 continue;
             }
             s.append("\n\n*").append(t.nombre()).append("*: ").append(Dinero.formatear(t.ventas())).append(" en ")

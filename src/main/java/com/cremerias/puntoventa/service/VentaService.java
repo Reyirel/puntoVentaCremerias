@@ -73,8 +73,8 @@ public class VentaService {
         public String mensaje() {
             return existencia.signum() <= 0
                     ? nombre + " ya no tiene existencia"
-                    : "De " + nombre + " solo hay " + cantidad(existencia) + " y se piden " + cantidad(pedida)
-                    + (alcanza == null ? "" : ": " + alcanza);
+                    : alcanza != null ? "De " + nombre + " solo " + alcanza // un número basta: el que sí se puede vender
+                    : "De " + nombre + " solo hay " + cantidad(existencia) + " y se piden " + cantidad(pedida);
         }
 
         private String cantidad(BigDecimal base) {

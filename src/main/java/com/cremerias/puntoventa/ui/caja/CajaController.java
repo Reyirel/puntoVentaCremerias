@@ -81,6 +81,8 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
@@ -110,8 +112,11 @@ public class CajaController {
     /** Se lanza desde la caja al registrar una venta (el panel del supervisor revisa los mínimos). */
     public static final EventType<Event> VENTA_REGISTRADA = new EventType<>(Event.ANY, "VENTA_REGISTRADA");
     private static final double BRILLO = 0.38;
+    /** Avisos que hablan de la venta en pantalla: se van con ella. */
+    private static final String DE_LA_VENTA = "de-la-venta";
     private static final PseudoClass RESALTADA = PseudoClass.getPseudoClass("resaltada");
     private static final PseudoClass COMPACTA = PseudoClass.getPseudoClass("compacta");
+    private static final PseudoClass ANGOSTA = PseudoClass.getPseudoClass("angosta");
     private static final PseudoClass BAJA = PseudoClass.getPseudoClass("baja");
     private static final PseudoClass MUY_BAJA = PseudoClass.getPseudoClass("muy-baja");
     /** Medidas de la columna de acciones (app.css): márgenes, separación y «Cobrar», normales y en «.caja:baja». */
@@ -122,6 +127,10 @@ public class CajaController {
     private static final double ALTO_ULTIMO = 84;
     /** Por debajo de este ancho la cuenta usa letra más chica para no recortar «Total a pagar». */
     private static final double ANCHO_CUENTA_COMPACTA = 760;
+    private static final double ALTO_RESULTADO = 66;
+    private static final double CAJA_ANGOSTA = 1040;
+    private static final double LATERAL_NORMAL = 400;
+    private static final double LATERAL_ANGOSTO = 372;
     /** "3*" o "3*7501000..." multiplica la cantidad del siguiente producto. */
     private static final javafx.css.PseudoClass VACIA = javafx.css.PseudoClass.getPseudoClass("vacia");
     private static final Pattern MULTIPLICADOR = Pattern.compile("^(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*\\*\\s*(.*)$");
@@ -153,6 +162,8 @@ public class CajaController {
     /** Devolución tipo «cambio» que se liga a la siguiente venta que se cobre. */
     private String cambioPendiente;
     private BigDecimal multiplicadorPendiente;
+    /** Número suelto que ya se buscó con Enter: el segundo Enter sí agrega. */
+    private String numeroVisto;
     private boolean restaurando;
     private Label textoRecuperar;
 
@@ -162,6 +173,7 @@ public class CajaController {
     @FXML private TableView<LineaVenta> tablaCarrito;
     @FXML private VBox panelResultados;
     @FXML private Label resultadosTitulo;
+    @FXML private Label resultadosAyuda;
     @FXML private ListView<Producto> listaResultados;
     @FXML private FlowPane barraAtajos;
     @FXML private HBox tarjetaTotal;
@@ -298,9 +310,20 @@ public class CajaController {
 
         TableColumn<LineaVenta, LineaVenta> producto = columna("Producto", 300);
         producto.setCellFactory(c -> new TableCell<>() {
+            private final PrecioDeLinea precioDebajo = new PrecioDeLinea(new HBox(6));
+
+            {
+                precioDebajo.caja.getStyleClass().add("precio-debajo");
+                precioDebajo.caja.visibleProperty().bind(precioAbajo);
+                precioDebajo.caja.managedProperty().bind(precioAbajo);
+                precioDebajo.valor.setWrapText(false);
+                precioDebajo.valor.setMinWidth(Region.USE_PREF_SIZE);
+            }
+
             @Override
             protected void updateItem(LineaVenta item, boolean vacio) {
                 super.updateItem(item, vacio);
+                precioDebajo.mostrar(vacio ? null : item);
                 if (vacio || item == null) {
                     setGraphic(null);
                     return;
@@ -316,7 +339,9 @@ public class CajaController {
                 Node dibujo = IconoCategoria.crear(p.categoria(), p.nombre(), 32);
                 dibujo.visibleProperty().bind(getTableColumn().widthProperty().greaterThan(NOMBRE_CON_DIBUJO));
                 dibujo.managedProperty().bind(dibujo.visibleProperty());
-                HBox fila = new HBox(10, dibujo, nombre);
+                VBox textos = new VBox(nombre, precioDebajo.caja);
+                textos.setAlignment(Pos.CENTER_LEFT);
+                HBox fila = new HBox(10, dibujo, textos);
                 fila.setAlignment(Pos.CENTER_LEFT);
                 setGraphic(fila);
             }
@@ -379,8 +404,17 @@ public class CajaController {
         tablaCarrito.widthProperty().addListener((o, a, b) -> {
             double disponible = b.doubleValue() - 24;
             double[] anchos = anchosDelCarrito(disponible);
+            // Sin lugar para el nombre, el precio de cada pieza baja debajo de él: «Huevo blanco…» no dice cuál es.
+            boolean abajo = precioVaAbajo(disponible);
+            precioAbajo.set(abajo);
+            precio.setVisible(!abajo);
+            if (abajo) {
+                anchos[1] = 0;
+            }
             for (int i = 0; i < fijas.size(); i++) {
-                fijas.get(i).setPrefWidth(anchos[i]);
+                if (anchos[i] > 0) {
+                    fijas.get(i).setPrefWidth(anchos[i]);
+                }
             }
             producto.setPrefWidth(Math.max(NOMBRE_MINIMO, disponible - java.util.Arrays.stream(anchos).sum()));
         });
@@ -408,8 +442,14 @@ public class CajaController {
     private static final double[] ANCHO_MINIMO = {42, 88, 134, 104, 44};
     private static final double NOMBRE_COMODO = 240;
     private static final double NOMBRE_MINIMO = 90;
+    private static final double NOMBRE_LEGIBLE = 180;
+    private final javafx.beans.property.BooleanProperty precioAbajo = new javafx.beans.property.SimpleBooleanProperty();
     /** Más angosto que esto, el dibujo le deja su lugar al nombre. */
     private static final double NOMBRE_CON_DIBUJO = 210;
+
+    static boolean precioVaAbajo(double disponible) {
+        return disponible - java.util.Arrays.stream(ANCHO_MINIMO).sum() < NOMBRE_LEGIBLE;
+    }
 
     static double[] anchosDelCarrito(double disponible) {
         double normal = java.util.Arrays.stream(ANCHO_NORMAL).sum();
@@ -437,31 +477,46 @@ public class CajaController {
      * actualiza solo al cambiar la cantidad (el carrito recalcula el nivel).
      */
     private static final class CeldaPrecio extends TableCell<LineaVenta, LineaVenta> {
-        private final Label valor = new Label();
-        private final Label nivel = Etiqueta.de("", Etiqueta.Tono.ACENTO);
-        private final VBox caja = new VBox(2, valor, nivel);
-        private final javafx.beans.InvalidationListener repintar = o -> pintar();
-        private LineaVenta actual;
-
-        CeldaPrecio() {
-            valor.getStyleClass().add("celda-precio");
-            valor.setWrapText(true); // en una pantalla angosta «/kg» baja al siguiente renglón
-            nivel.managedProperty().bind(nivel.visibleProperty());
-            caja.setAlignment(Pos.CENTER_LEFT);
-        }
+        private final PrecioDeLinea precio = new PrecioDeLinea(new VBox(2));
 
         @Override
         protected void updateItem(LineaVenta item, boolean vacio) {
             super.updateItem(item, vacio);
+            precio.mostrar(vacio ? null : item);
+            setGraphic(vacio || item == null ? null : precio.caja);
+        }
+    }
+
+    /** El precio de cada pieza de un renglón y por qué es ese (mayoreo, por caja…): en su columna o bajo el nombre. */
+    private static final class PrecioDeLinea {
+        private final Label valor = new Label();
+        private final Label nivel = Etiqueta.de("", Etiqueta.Tono.ACENTO);
+        private final javafx.scene.layout.Pane caja;
+        private final javafx.beans.InvalidationListener repintar = o -> pintar();
+        private LineaVenta actual;
+
+        PrecioDeLinea(javafx.scene.layout.Pane caja) {
+            this.caja = caja;
+            caja.getChildren().addAll(valor, nivel);
+            valor.getStyleClass().add("celda-precio");
+            valor.setWrapText(true); // en una pantalla angosta «/kg» baja al siguiente renglón
+            nivel.managedProperty().bind(nivel.visibleProperty());
+            if (caja instanceof VBox v) {
+                v.setAlignment(Pos.CENTER_LEFT);
+            } else if (caja instanceof HBox h) {
+                h.setAlignment(Pos.CENTER_LEFT);
+            }
+        }
+
+        void mostrar(LineaVenta item) {
             if (actual != null) {
                 actual.importeProperty().removeListener(repintar);
                 actual.nivelProperty().removeListener(repintar);
                 actual.precioCajaProperty().removeListener(repintar);
                 actual.variosPreciosProperty().removeListener(repintar);
             }
-            actual = vacio ? null : item;
+            actual = item;
             if (actual == null) {
-                setGraphic(null);
                 return;
             }
             actual.importeProperty().addListener(repintar);
@@ -469,7 +524,6 @@ public class CajaController {
             actual.precioCajaProperty().addListener(repintar);
             actual.variosPreciosProperty().addListener(repintar);
             pintar();
-            setGraphic(caja);
         }
 
         private void pintar() {
@@ -555,7 +609,7 @@ public class CajaController {
 
     private void configurarBusqueda() {
         panelResultados.setVisible(false);
-        listaResultados.setFixedCellSize(60);
+        listaResultados.setFixedCellSize(ALTO_RESULTADO);
         listaResultados.setCellFactory(l -> new CeldaResultado());
         listaResultados.setPlaceholder(new Label("Prueba con otra palabra o con su clave."));
         listaResultados.setOnMouseClicked(e -> {
@@ -578,15 +632,22 @@ public class CajaController {
             }
         });
 
+        // Sin lugar para los dos, se queda lo que se encontró; las teclas están también en «Atajos».
+        resultadosAyuda.visibleProperty().bind(panelResultados.widthProperty().greaterThan(620));
+        resultadosAyuda.managedProperty().bind(resultadosAyuda.visibleProperty());
         esperaBusqueda.setOnFinished(e -> actualizarResultados());
         campoBusqueda.textProperty().addListener((o, antes, ahora) -> {
             if (ahora != null && ahora.matches("\\d{1,4}([.,]\\d{1,3})?\\s*\\*")) {
                 Platform.runLater(() -> {
                     fijarMultiplicador(new BigDecimal(ahora.replace("*", "").replace(',', '.').strip()));
-                    campoBusqueda.clear();
+                    // En una computadora lenta ya se tecleó algo más: solo se quita el «3*», no el nombre.
+                    String todo = campoBusqueda.getText() == null ? "" : campoBusqueda.getText();
+                    campoBusqueda.setText(todo.startsWith(ahora) ? todo.substring(ahora.length()) : "");
+                    campoBusqueda.end();
                 });
                 return;
             }
+            numeroVisto = null;
             esperaBusqueda.playFromStart();
         });
         campoBusqueda.setOnAction(e -> procesarCaptura());
@@ -615,9 +676,12 @@ public class CajaController {
 
     /** Resultado de búsqueda: nombre, clave, precio y existencia. */
     private static final class CeldaResultado extends ListCell<Producto> {
+        private static final double LISTA_CON_DIBUJO = 560;
+
         @Override
         protected void updateItem(Producto p, boolean vacio) {
             super.updateItem(p, vacio);
+            setPrefWidth(0); // cabe en la lista: antes, en una pantalla angosta, el precio quedaba fuera, a la derecha
             if (vacio || p == null) {
                 setGraphic(null);
                 return;
@@ -625,10 +689,17 @@ public class CajaController {
             StackPane icono = IconoCategoria.crear(p.categoria(), p.nombre(), 40);
             Label nombre = new Label(p.nombre());
             nombre.getStyleClass().add("resultado-nombre");
+            nombre.setWrapText(true);
+            nombre.setMinWidth(0);
+            nombre.setMinHeight(Region.USE_PREF_SIZE); // completo aunque ocupe dos renglones
+            icono.visibleProperty().bind(getListView().widthProperty().greaterThan(LISTA_CON_DIBUJO));
+            icono.managedProperty().bind(icono.visibleProperty());
             Label detalle = new Label(descripcionCorta(p));
             detalle.getStyleClass().add("resultado-detalle");
             VBox textos = new VBox(2, nombre, detalle);
             textos.setAlignment(Pos.CENTER_LEFT);
+            textos.setMinWidth(0);
+            HBox.setHgrow(textos, Priority.ALWAYS);
 
             var oferta = Escalas.aplicar(p.precioCentavos(), BigDecimal.ONE, Escalas.promocion(p.escalas(), java.time.LocalDate.now()));
             Label precio = new Label(Dinero.formatear(oferta.importe()));
@@ -638,6 +709,7 @@ public class CajaController {
             unidad.getStyleClass().add("resultado-unidad");
             VBox precios = new VBox(0, precio, unidad);
             precios.setAlignment(Pos.CENTER_RIGHT);
+            precio.setMinWidth(Region.USE_PREF_SIZE);
             precios.setMinWidth(88); // lo que queda de cada uno sale en la misma columna
 
             Label existencia = new Label(p.sinExistencia() ? "Sin existencia"
@@ -645,7 +717,9 @@ public class CajaController {
             existencia.getStyleClass().addAll("chip-existencia",
                     p.sinExistencia() ? "agotado" : p.existenciaBaja() ? "baja" : "normal");
 
-            HBox fila = new HBox(12, icono, textos, new Spacer(), existencia, precios);
+            existencia.setMinWidth(Region.USE_PREF_SIZE);
+
+            HBox fila = new HBox(12, icono, textos, existencia, precios);
             fila.setAlignment(Pos.CENTER_LEFT);
             if (p.sinExistencia()) {
                 fila.getStyleClass().add("resultado-agotado");
@@ -673,6 +747,12 @@ public class CajaController {
         carrito.lineas().addListener((javafx.beans.InvalidationListener) o ->
                 tarjetaTotal.pseudoClassStateChanged(VACIA, carrito.lineas().isEmpty()));
         // Con el menú del supervisor en pantallas chicas la franja de la cuenta queda angosta.
+        // En una pantalla angosta los botones ceden lo que les sobra: la venta se ve completa, con todo y «Quitar».
+        raiz.widthProperty().addListener((o, antes, ancho) -> {
+            boolean angosta = ancho.doubleValue() < CAJA_ANGOSTA;
+            raiz.pseudoClassStateChanged(ANGOSTA, angosta);
+            lateral.setPrefWidth(angosta ? LATERAL_ANGOSTO : LATERAL_NORMAL);
+        });
         tarjetaTotal.widthProperty().addListener((o, antes, ancho) ->
                 tarjetaTotal.pseudoClassStateChanged(COMPACTA, ancho.doubleValue() < ANCHO_CUENTA_COMPACTA));
     }
@@ -729,6 +809,7 @@ public class CajaController {
             tecla.getStyleClass().add("kbd");
             tecla.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             HBox contenido = new HBox(8, new FontIcon(a.icono()), texto, new Spacer(), tecla);
+            contenido.getStyleClass().add("accion-fila");
             contenido.setAlignment(Pos.CENTER_LEFT);
             Button boton = new Button(null, contenido);
             boton.getStyleClass().add("boton-accion");
@@ -920,6 +1001,17 @@ public class CajaController {
             actualizarResultados();
         }
         Producto elegido = panelResultados.isVisible() ? listaResultados.getSelectionModel().getSelectedItem() : null;
+        if (esNumeroSuelto(texto) && !texto.equals(numeroVisto)
+                && listaResultados.getSelectionModel().getSelectedIndex() <= 0) {
+            // «250» era el peso o lo que pagó el cliente, y se vendía «Café de olla 250 g» sin que nadie lo pidiera.
+            List<Producto> conEseNumero = ctx.catalogo().buscar(texto, MAX_RESULTADOS);
+            if (!conEseNumero.isEmpty()) {
+                numeroVisto = texto;
+                mostrarResultados(texto, conEseNumero);
+                resultadosTitulo.setText("«" + texto + "» no es una clave. ¿Es uno de estos?");
+                return;
+            }
+        }
         if (elegido != null) {
             agregar(elegido, cantidad);
             return;
@@ -955,6 +1047,11 @@ public class CajaController {
         } else {
             mostrarResultados(texto, encontrados);
         }
+    }
+
+    /** Unas cuantas cifras que no son clave ni código: puede ser un peso o un importe tecleado donde no iba. */
+    static boolean esNumeroSuelto(String texto) {
+        return texto.matches("\\d{1,5}([.,]\\d{1,3})?");
     }
 
     /** «3*» y una etiqueta de la báscula son tres paquetes de ese peso. */
@@ -999,7 +1096,7 @@ public class CajaController {
         listaResultados.getItems().setAll(productos);
         resultadosTitulo.setText(productos.isEmpty() ? "Sin resultados para «" + texto + "»"
                 : productos.size() == 1 ? "1 producto encontrado" : productos.size() + " productos encontrados");
-        listaResultados.setPrefHeight(productos.isEmpty() ? 60 : Math.min(7, productos.size()) * 60 + 2);
+        listaResultados.setPrefHeight(productos.isEmpty() ? ALTO_RESULTADO : Math.min(7, productos.size()) * ALTO_RESULTADO + 2);
         if (!productos.isEmpty()) {
             listaResultados.getSelectionModel().selectFirst();
             listaResultados.scrollTo(0);
@@ -1298,6 +1395,7 @@ public class CajaController {
     private void vaciarCarrito() {
         ventaEnCurso++;
         carrito.vaciar();
+        avisos.quitar(DE_LA_VENTA);
     }
 
     private void quitar(LineaVenta linea) {
@@ -1650,7 +1748,7 @@ public class CajaController {
                         + " y ahora son " + Dinero.formatear(carrito.total()) + ".");
             }
             if (!cambios.isEmpty()) {
-                avisos.advertencia(String.join(" ", cambios));
+                avisos.advertenciaDe(DE_LA_VENTA, String.join(" ", cambios));
             } else {
                 avisos.exito(habiaOtra ? "Venta recuperada. La que tenías quedó en espera." : "Venta recuperada.");
             }
@@ -1691,11 +1789,15 @@ public class CajaController {
                         + String.join(", ", faltantes.subList(0, 3)) + "…";
             });
         }
-        int sinExistencia = VentaService.faltantes(renglonesCarrito(), this::existenciaActual).size();
-        if (sinExistencia > 0) {
-            cambios.add(sinExistencia == 1
-                    ? "1 producto ya no tiene existencia suficiente: ajústalo antes de cobrar."
-                    : sinExistencia + " productos ya no tienen existencia suficiente: ajústalos antes de cobrar.");
+        // Se dice cuál y cuánto hay: con veinte renglones, «1 producto» obligaba a revisarlos uno por uno.
+        List<VentaService.Faltante> noAlcanzan = VentaService.faltantes(renglonesCarrito(), this::existenciaActual);
+        if (noAlcanzan.size() == 1) {
+            cambios.add(noAlcanzan.getFirst().mensaje() + ". Ajústalo antes de cobrar.");
+        } else if (!noAlcanzan.isEmpty()) {
+            cambios.add("Ya no alcanza la existencia de " + noAlcanzan.stream().limit(3)
+                    .map(f -> "«" + f.nombre() + "»").collect(java.util.stream.Collectors.joining(", "))
+                    + (noAlcanzan.size() > 3 ? " y " + (noAlcanzan.size() - 3) + " más" : "")
+                    + ". Al cobrar puedes ajustarlos a lo que hay.");
         }
         return cambios;
     }
@@ -1742,7 +1844,7 @@ public class CajaController {
         List<DevolucionService.VentaDevolvible> tickets = new ArrayList<>();
         DialogoTexto.mostrar(dialogos, "Devolución",
                 "Escribe el folio del ticket que trae el cliente. Basta el número del final: de «…-000123», 123. "
-                        + "Si fue en este turno y no trae el ticket, búscalo en Ventas (F5).",
+                        + "Si fue en este turno y no trae el ticket, búscalo en Ventas (F5) por lo que llevó o por el total.",
                 "mdi2k-keyboard-return", "Folio del ticket", "Ej. 123", true, "Buscar", folio -> {
                     try {
                         tickets.clear();
@@ -1750,7 +1852,8 @@ public class CajaController {
                     } catch (RuntimeException e) {
                         return mensaje(e);
                     }
-                    return tickets.isEmpty() ? "No encontramos el ticket " + folio + " en esta sucursal." : null;
+                    return tickets.isEmpty() ? "No encontramos el ticket " + folio + " en esta sucursal. Si se acaba de cobrar "
+                            + "en otra caja, espera un minuto o haz la devolución en esa caja." : null;
                 }, folio -> {
                     if (tickets.size() == 1) {
                         abrirDevolucion(tickets.getFirst(), () -> { });
@@ -1811,7 +1914,7 @@ public class CajaController {
         Ticket ticket = ctx.ventas().ticket(venta.id());
         DialogoTicket.mostrar(dialogos, avisos, "Ticket " + ticket.folio(),
                 ticket.cancelada() ? "Venta cancelada" : "Total " + Dinero.formatear(ticket.totalCentavos()),
-                TicketTexto.lineasVenta(ticket), null);
+                TicketTexto.lineasCopia(ticket), null);
     }
 
     private void cancelarVentaRegistrada(VentaResumen venta, Runnable refrescar) {
@@ -1875,12 +1978,12 @@ public class CajaController {
             return;
         }
         long disponible = ctx.caja().resumen(turno).efectivoEsperado();
-        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), sesion.usuario().rol() == Rol.CAJERO, proveedoresActivos(), cuentaDeLaTienda(), (tipo, monto, concepto, cerrar) -> {
+        DialogoMovimientoCaja.mostrar(dialogos, disponible, deSucursal(), sesion.usuario().rol() == Rol.CAJERO, proveedoresActivos(), cuentaDeLaTienda(), (tipo, monto, concepto, cerrar, corregir) -> {
             if (tipo == TipoMovimiento.RETIRO) {
                 autorizar("retiro de " + Dinero.formatear(monto),
-                        autorizador -> registrarMovimiento(tipo, monto, concepto, autorizador, cerrar));
+                        autorizador -> registrarMovimiento(tipo, monto, concepto, autorizador, cerrar, corregir));
             } else {
-                registrarMovimiento(tipo, monto, concepto, null, cerrar);
+                registrarMovimiento(tipo, monto, concepto, null, cerrar, corregir);
             }
         });
     }
@@ -1906,17 +2009,19 @@ public class CajaController {
     }
 
     private void registrarMovimiento(TipoMovimiento tipo, long monto, String concepto, Usuario autorizador,
-                                     Runnable cerrar) {
+                                     Runnable cerrar, Runnable corregir) {
         String folio;
         try {
             folio = ctx.caja().registrarMovimiento(turno, tipo, monto, concepto, sesion.usuario(), autorizador);
         } catch (RuntimeException e) {
             avisos.error(mensaje(e));
+            corregir.run();
             return;
         }
         cerrar.run();
         actualizarInfoTurno();
         ctx.sincronizador().revisarAhora();
+        avisos.quitarErrores();
         avisos.exito(tipo == TipoMovimiento.RETIRO ? "Retiro de " + Dinero.formatear(monto) + " registrado."
                 : "Entrada de " + Dinero.formatear(monto) + " registrada.");
         if (tipo == TipoMovimiento.RETIRO && com.cremerias.puntoventa.model.PagoAlmacen.es(concepto)) {
@@ -1959,8 +2064,11 @@ public class CajaController {
             return;
         }
         if (!carrito.vacio()) {
-            avisos.conAccion("Hay una venta sin cobrar. Cóbrala antes del corte o déjala en espera.",
-                    "Dejar en espera y hacer el corte", () -> {
+            // En ventana y no en aviso: así se contesta con Enter, sin soltar el teclado.
+            DialogoConfirmacion.mostrar(dialogos, "Hay una venta sin cobrar",
+                    "Son " + Dinero.formatear(carrito.total()) + ". Si la dejas en espera no se pierde: la recuperas "
+                            + "con F4 y la cobras después.",
+                    "Dejar en espera y hacer el corte", false, () -> {
                         if (carrito.vacio() || guardarEnEspera()) {
                             corteCaja();
                         }
@@ -2104,11 +2212,20 @@ public class CajaController {
     private void autorizar(String operacion, java.util.function.Consumer<Usuario> accion) {
         if (sesion.usuario().rol() == Rol.CAJERO) {
             String tienda = turno == null ? sesion.usuario().sucursalId() : turno.sucursalId();
-            DialogoAutorizacion.mostrar(dialogos, ctx.auth(), operacion,
+            DialogoAutorizacion.mostrar(dialogos, ctx.auth(), operacion, unicoSupervisor(tienda),
                     quien -> com.cremerias.puntoventa.service.Permisos.exigirAutorizador(quien, tienda, "esto"), accion);
         } else {
             accion.accept(sesion.usuario());
         }
+    }
+
+    /** El usuario del supervisor de esa tienda si solo hay uno: ya no hay que escribirlo para autorizar. */
+    private String unicoSupervisor(String tienda) {
+        List<String> suyos = ctx.admin().usuarios().listar().stream()
+                .map(com.cremerias.puntoventa.service.admin.UsuarioService.Fila::usuario)
+                .filter(u -> u.activo() && u.rol() == Rol.SUPERVISOR && tienda != null && tienda.equals(u.sucursalId()))
+                .map(Usuario::usuario).toList();
+        return suyos.size() == 1 ? suyos.getFirst() : null;
     }
 
     /**

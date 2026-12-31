@@ -25,6 +25,7 @@ import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -125,6 +126,11 @@ final class PromocionesVista {
     private static String valor(Escala e) {
         return e.tipo() == Escala.Tipo.DESCUENTO_PCT ? e.descuentoPct().toPlainString() + " % menos"
                 : "A " + Dinero.formatear(e.precioCentavos());
+    }
+
+    private static String rango(long menor, long mayor) {
+        return menor == mayor ? "a " + Dinero.formatear(menor)
+                : "de " + Dinero.formatear(menor) + " a " + Dinero.formatear(mayor);
     }
 
     private String producto(String id) {
@@ -228,7 +234,48 @@ final class PromocionesVista {
         sucursal.setValue(TODAS);
         sucursal.setMaxWidth(Double.MAX_VALUE);
 
-        d.setContenido(campoProducto, tipo, campoPorcentaje, campoPresentacion, campoPrecio,
+        // De cuánto a cuánto queda, antes de ponerla.
+        Label queda = Ui.texto("", "campo-ayuda");
+        queda.managedProperty().bind(queda.visibleProperty());
+        long[][] hoyVale = new long[1][];
+        Runnable pintarQueda = () -> {
+            long[] v = hoyVale[0];
+            queda.setVisible(v != null);
+            if (v == null) {
+                return;
+            }
+            java.util.function.LongUnaryOperator con = null;
+            if (tipo.getValor() == Escala.Tipo.PRECIO_FIJO) {
+                long especial = precio.centavosOCero();
+                con = especial > 0 ? n -> Math.min(n, especial) : null;
+            } else {
+                try {
+                    double menos = Double.parseDouble(porcentaje.getText().replace(',', '.').strip());
+                    con = menos > 0 && menos < 100 ? n -> Math.round(n * (100 - menos) / 100) : null;
+                } catch (NumberFormatException e) {
+                    con = null; // todavía no escribe cuánto
+                }
+            }
+            queda.setText("Hoy " + rango(v[0], v[1])
+                    + (con == null ? "." : ", quedaría " + rango(con.applyAsLong(v[0]), con.applyAsLong(v[1])) + "."));
+        };
+        Runnable leerHoy = () -> {
+            ProductoCatalogo p = producto.getValue();
+            boolean fijo = tipo.getValor() == Escala.Tipo.PRECIO_FIJO;
+            hoyVale[0] = p == null ? null : a.admin().precios().precioHoy(p.id(),
+                    fijo && presentacion.getValue() != null ? presentacion.getValue().id() : null,
+                    sucursal.getValue() == null ? null : sucursal.getValue().id()).orElse(null);
+            pintarQueda.run();
+        };
+        producto.valueProperty().addListener((o, x, y) -> leerHoy.run());
+        presentacion.valueProperty().addListener((o, x, y) -> leerHoy.run());
+        sucursal.valueProperty().addListener((o, x, y) -> leerHoy.run());
+        tipo.valorProperty().addListener((o, x, y) -> leerHoy.run());
+        porcentaje.textProperty().addListener((o, x, y) -> pintarQueda.run());
+        precio.textProperty().addListener((o, x, y) -> pintarQueda.run());
+        queda.setVisible(false);
+
+        d.setContenido(campoProducto, tipo, campoPorcentaje, campoPresentacion, campoPrecio, queda,
                 Formulario.campo("¿Cuánto dura?", duracion), fechas, Formulario.campo("¿Dónde?", sucursal));
 
         Runnable guardar = () -> {

@@ -257,6 +257,11 @@ final class DialogoProducto {
         ToggleSwitch merma = new ToggleSwitch("Sujeto a merma: al venderlo se pierde algo (ej. jamón, queso rallado)");
         merma.setSelected(presentaciones.conMermaProperty().get());
         presentaciones.conMermaProperty().bind(merma.selectedProperty());
+        merma.selectedProperty().addListener((o, x, si) -> {
+            if (si) {
+                javafx.application.Platform.runLater(presentaciones::irAMerma);
+            }
+        });
         Label ayudaMerma = Ui.texto("Escribe arriba, en cada presentación, cuántos gramos se pierden (déjalo vacío si no pierde): "
                 + "al venderla se descuentan también del inventario y quedan registrados como merma.", "campo-ayuda");
         ayudaMerma.visibleProperty().bind(merma.selectedProperty());
@@ -283,9 +288,9 @@ final class DialogoProducto {
             seccionMerma.getChildren().remove(campoGramaje);
             campoGramaje.etiqueta().setText(porKilo ? "Peso de un kilo" : "¿Cuánto pesa una pieza?");
             campoGramaje.setMaxWidth(porKilo ? 300 : Double.MAX_VALUE);
-            if (porKilo) {
+            if (porKilo && gramaje.gramos().filter(g -> g.compareTo(UN_KILO) != 0).isPresent()) {
                 seccionMerma.getChildren().add(campoGramaje);
-            } else {
+            } else if (!porKilo) {
                 generales.add(campoGramaje, 1, 1);
             }
         };
@@ -341,6 +346,11 @@ final class DialogoProducto {
             if (!porKilo && gramaje.gramos().filter(g -> g.signum() > 0).isEmpty()) {
                 campoGramaje.setError("Escribe cuánto pesa una pieza.");
                 gramaje.campo().requestFocus();
+                return;
+            }
+            if (merma.isSelected() && !presentaciones.diceMerma()) {
+                d.mostrarError("Escribe cuántos gramos se pierden al venderlo, o apaga «Sujeto a merma».");
+                presentaciones.irAMerma();
                 return;
             }
             try {

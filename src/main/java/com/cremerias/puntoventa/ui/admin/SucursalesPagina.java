@@ -95,7 +95,7 @@ public class SucursalesPagina extends Pagina {
         tabla.setClave(Sucursal::id);
         tabla.dosLineas("Sucursal", Sucursal::nombre, s -> s.direccion() == null || s.direccion().isBlank()
                 ? "Sin dirección" : s.direccion()).flexible(300);
-        tabla.texto("Código", Sucursal::codigo).ancho(130).clase("columna-fuerte")
+        tabla.texto("Código", Sucursal::codigo).ancho(130).minimo(130).clase("columna-fuerte")
                 .ayuda("Aparece en los folios de venta de sus cajas.");
         tabla.texto("Teléfono", s -> s.telefono() == null || s.telefono().isBlank() ? "—" : s.telefono()).ancho(150);
         var columnaMarcha = tabla.etiqueta("Para vender", this::marcha, m -> m.texto, m -> m.tono).ancho(200)

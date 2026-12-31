@@ -222,10 +222,7 @@ public class Sincronizador implements AutoCloseable {
      * internet; solo responde a una caja del almacén central.
      */
     public java.util.List<EstadoCajas.Caja> estadoCajas() throws IOException, ErrorNube {
-        if (nube == null) {
-            throw new IllegalStateException("Esta computadora no está conectada a la nube.");
-        }
-        return EstadoCajas.consultar(nube);
+        return EstadoCajas.consultar(nube());
     }
 
     /**

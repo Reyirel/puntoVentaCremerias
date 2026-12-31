@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import com.cremerias.puntoventa.service.admin.LlegadaSurtidoService.Encargados;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.repository.OrdenRepository;
@@ -183,9 +184,7 @@ public class OrdenesPagina extends Pagina {
 
     /** Todo lo que pide una sucursal se manda en un solo viaje: un botón por sucursal (o un menú), arriba de la lista. */
     private void actualizarPorSucursal() {
-        Map<String, List<OrdenRepository.Orden>> grupos = new LinkedHashMap<>();
-        pendientes.datos().stream().sorted(java.util.Comparator.comparing(OrdenRepository.Orden::sucursal, Texto.ORDEN))
-                .forEach(o -> grupos.computeIfAbsent(o.sucursalId(), k -> new ArrayList<>()).add(o));
+        Map<String, List<OrdenRepository.Orden>> grupos = grupos();
         porSucursal.getChildren().clear();
         Label etiqueta = new Label("Surtir de una vez todo lo que pide:");
         etiqueta.getStyleClass().add("etiqueta-filtro");
@@ -197,7 +196,7 @@ public class OrdenesPagina extends Pagina {
                 MenuItem opcion = new MenuItem(suyas.getFirst().sucursal() + " · "
                         + Texto.plural(suyas.size(), "producto", "productos"));
                 opcion.setMnemonicParsing(false);
-                opcion.setOnAction(e -> surtir(suyas));
+                opcion.setOnAction(e -> surtirTodo(suyas));
                 elegir.getItems().add(opcion);
             }
             porSucursal.getChildren().add(elegir);
@@ -211,7 +210,7 @@ public class OrdenesPagina extends Pagina {
             b.setAccessibleText("Surtir todo lo que pide " + nombre);
             b.setTooltip(new Tooltip(conExistencia == suyas.size() ? "En el almacén hay de todo lo que pide"
                     : "En el almacén hay de " + conExistencia + " de los " + suyas.size() + " que pide"));
-            b.setOnAction(e -> surtir(suyas));
+            b.setOnAction(e -> surtirTodo(suyas));
             porSucursal.getChildren().add(b);
         }
         porSucursal.setVisible(porAprobar.isSelected() && grupos.values().stream().anyMatch(g -> g.size() > 1));
@@ -256,6 +255,36 @@ public class OrdenesPagina extends Pagina {
 
     private void surtir(List<OrdenRepository.Orden> ordenes) {
         DialogoSurtido.deOrdenes(a, ordenes, this::recargar);
+    }
+
+    /** Lo que pide cada sucursal, por nombre. */
+    private Map<String, List<OrdenRepository.Orden>> grupos() {
+        Map<String, List<OrdenRepository.Orden>> grupos = new LinkedHashMap<>();
+        pendientes.datos().stream().sorted(java.util.Comparator.comparing(OrdenRepository.Orden::sucursal, Texto.ORDEN))
+                .forEach(o -> grupos.computeIfAbsent(o.sucursalId(), k -> new ArrayList<>()).add(o));
+        return grupos;
+    }
+
+    private void surtirTodo(List<OrdenRepository.Orden> suyas) {
+        surtirTodo(suyas, new Encargados(null, null));
+    }
+
+    private void surtirTodo(List<OrdenRepository.Orden> suyas, Encargados quienes) {
+        DialogoSurtido.deOrdenes(a, suyas, this::recargar, quienes, fueron -> ofrecerSiguiente(suyas.getFirst(), fueron));
+    }
+
+    /** Al preparar la salida se surte tienda por tienda: la que sigue queda a un clic, sin volver a buscarla. */
+    private void ofrecerSiguiente(OrdenRepository.Orden surtida, Encargados quienes) {
+        List<List<OrdenRepository.Orden>> faltan = grupos().values().stream()
+                .filter(g -> !g.getFirst().sucursalId().equals(surtida.sucursalId()))
+                .filter(g -> g.stream().anyMatch(o -> enAlmacen(o).signum() > 0)).toList();
+        if (faltan.isEmpty()) {
+            return;
+        }
+        List<OrdenRepository.Orden> sigue = faltan.stream()
+                .filter(g -> Texto.ORDEN.compare(g.getFirst().sucursal(), surtida.sucursal()) > 0).findFirst().orElse(faltan.getFirst());
+        a.avisos().conAccion("Sigue " + sigue.getFirst().sucursal() + ": pide " + Texto.plural(sigue.size(), "producto", "productos")
+                + (faltan.size() == 1 ? ". Es la última." : ". Faltan " + faltan.size() + " sucursales."), "Surtir", () -> surtirTodo(sigue, quienes));
     }
 
     private void comprar(OrdenRepository.Orden o) {

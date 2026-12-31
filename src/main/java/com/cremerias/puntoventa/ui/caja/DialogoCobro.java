@@ -58,6 +58,8 @@ final class DialogoCobro {
     private final HBox resultado = new HBox();
     private final Button botonCobrar;
     private Forma forma = Forma.EFECTIVO;
+    /** Los clics que llegan apenas se abre venían de antes. */
+    private static final long NO_FUE_AQUI = 400_000_000L;
 
     /** Un producto escaneado con el cobro abierto: el código caía en «Referencia» y su Enter cobraba la venta. */
     private final LecturaSuelta lectura = new LecturaSuelta();
@@ -142,6 +144,14 @@ final class DialogoCobro {
                 "success", "large", "boton-cobrar-final");
         dialogo.setAlCancelar(regresar);
         dialogo.setAlConfirmar(() -> confirmar(alCobrar));
+        // El segundo clic de un doble clic en «Cobrar» caía sobre el «Cobrar» de esta ventana: se registraba en efectivo
+        // exacto sin que nadie lo eligiera. El teclado no espera.
+        long abierta = System.nanoTime();
+        dialogo.addEventFilter(javafx.scene.input.MouseEvent.ANY, e -> {
+            if (System.nanoTime() - abierta < NO_FUE_AQUI) {
+                e.consume();
+            }
+        });
         dialogo.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             Forma nueva = switch (e.getCode()) {
                 case F1 -> Forma.EFECTIVO;

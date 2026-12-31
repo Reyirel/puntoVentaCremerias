@@ -21,12 +21,18 @@ import java.util.function.Consumer;
 /** Un supervisor o administrador escribe su contraseña para autorizar una operación. */
 public final class DialogoAutorizacion {
 
+    /** Quien autorizó la última vez en esta caja: lo normal es que sea la misma persona. */
+    private static String ultimo;
+
     private DialogoAutorizacion() {
     }
 
-    /** @param revisar lanza un error que se lee ahí mismo si esa persona no puede (por ejemplo, es de otra tienda) */
-    public static void mostrar(Dialogos dialogos, AuthService auth, String operacion, Consumer<Usuario> revisar,
-                               Consumer<Usuario> alAutorizar) {
+    /**
+     * @param unico   el usuario del único supervisor de la tienda, o nulo si hay varios
+     * @param revisar lanza un error que se lee ahí mismo si esa persona no puede (por ejemplo, es de otra tienda)
+     */
+    public static void mostrar(Dialogos dialogos, AuthService auth, String operacion, String unico,
+                               Consumer<Usuario> revisar, Consumer<Usuario> alAutorizar) {
         Dialogo d = new Dialogo("Autorización requerida", "Un supervisor debe autorizar: " + operacion,
                 "mdi2a-account-key-outline", Dialogo.Tono.ADVERTENCIA);
 
@@ -72,6 +78,7 @@ public final class DialogoAutorizacion {
                 autorizar[0].setDisable(false);
                 switch (tarea.getValue()) {
                     case ResultadoAutorizacion.Autorizado ok -> {
+                        ultimo = ok.autorizador().usuario();
                         d.cerrar();
                         alAutorizar.accept(ok.autorizador());
                     }
@@ -104,7 +111,11 @@ public final class DialogoAutorizacion {
                 validar.run();
             }
         });
-        d.setFocoInicial(usuario);
+        String quien = ultimo != null ? ultimo : unico;
+        if (quien != null) {
+            usuario.setText(quien);
+        }
+        d.setFocoInicial(quien == null ? usuario : password);
         dialogos.mostrar(d);
     }
 }

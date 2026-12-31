@@ -252,12 +252,14 @@ final class DialogoDevolucion {
             });
             motivos.getChildren().add(chip);
         });
-        VBox resumen = Formulario.resumen("Reembolso al cliente", total,
-                etiqueta("Lo que regresa en buen estado vuelve al inventario; lo dañado o caducado no se vuelve a vender "
-                        + "y queda como pérdida al costo."));
+        // Lo que se le entrega al cliente se ve siempre, aunque la venta tenga muchos productos.
+        VBox resumen = Formulario.resumen("Reembolso al cliente", total);
+        d.setAntesDelPie(resumen);
 
         d.setContenido(scroll, todo, Formulario.campo("Tipo", new VBox(6, tipo, ayudaTipo)),
-                Formulario.campo("Cómo se reembolsa", metodo), campoMotivo, motivos, resumen);
+                Formulario.campo("Cómo se reembolsa", metodo), campoMotivo, motivos,
+                etiqueta("Lo que regresa en buen estado vuelve al inventario; lo dañado o caducado no se vuelve a vender "
+                        + "y queda como pérdida al costo."));
 
         Runnable registrar = () -> {
             List<DevolucionService.LineaDevolucion> lineas = new ArrayList<>();

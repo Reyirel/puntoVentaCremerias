@@ -204,6 +204,11 @@ final class PresentacionesProducto {
         f.merma.setAlignment(Pos.CENTER_RIGHT);
         f.merma.setAccessibleText("Merma al preparar, en gramos");
         Campos.soloNumeros(f.merma, 1);
+        f.merma.textProperty().addListener((o, x, y) -> {
+            if (f.merma.isFocused()) {
+                alCambiar.run();
+            }
+        });
         f.unidadMerma.getStyleClass().add("unidad-campo");
         f.unidadMerma.setMinWidth(Region.USE_PREF_SIZE);
         f.tipo.setPrefWidth(140);
@@ -271,6 +276,16 @@ final class PresentacionesProducto {
         if (!filas.isEmpty() && filas.stream().noneMatch(f -> f.principal.isSelected())) {
             filas.getFirst().principal.setSelected(true);
         }
+    }
+
+    /** Pone el cursor donde se escribe cuánto se pierde: está arriba y no se veía dónde llenarlo. */
+    void irAMerma() {
+        filas.getFirst().merma.requestFocus();
+    }
+
+    /** Alguna presentación ya dice cuánto se pierde. */
+    boolean diceMerma() {
+        return filas.stream().anyMatch(f -> merma(f).signum() > 0);
     }
 
     private void dibujar() {

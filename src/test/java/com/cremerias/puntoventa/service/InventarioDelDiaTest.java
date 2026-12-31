@@ -66,6 +66,26 @@ class InventarioDelDiaTest extends EscenarioBase {
         assertEquals(1, admin.ordenes().pendientes().size());
     }
 
+    /** Una caja sin internet vendió antes del conteo y subió después: esa mercancía no es faltante. */
+    @Test
+    void loQueOtraCajaVendioAntesDeContarYLlegoTardeNoEsFaltante() {
+        String leche = catalogoAdmin(LECHE).id();
+        ConteoService.Momento m = admin.conteos().momento();
+        mismo("0", admin.conteos().llegoTarde(leche, matriz.id(), m));
+        llega(leche, "z1", -2, m.cuando().minusSeconds(600), "VENTA");
+        llega(leche, "z2", -1, m.cuando().plusSeconds(60), "VENTA");
+        llega(leche, "z3", 5, m.cuando().minusSeconds(600), "SURTIDO_ENTRADA");
+        mismo("-2", admin.conteos().llegoTarde(leche, matriz.id(), m));
+        mismo("0", admin.conteos().llegoTarde(leche, matriz.id(),
+                new ConteoService.Momento(m.cuando(), admin.conteos().momento().ultimo())));
+    }
+
+    private void llega(String producto, String id, int cantidad, java.time.Instant cuando, String tipo) {
+        db.con(c -> c.createStatement().execute("INSERT INTO movimientos_inventario (id, producto_id, sucursal_id, tipo, "
+                + "cantidad, fecha) VALUES ('" + id + "', '" + producto + "', '" + matriz.id() + "', '" + tipo + "', "
+                + cantidad + ", '" + com.cremerias.puntoventa.util.Tiempo.formatear(cuando) + "')"));
+    }
+
     @Test
     void cadaDiaTocanDiezYLoContadoNoVuelveASalir() {
         vender(caja.abrir(cajero, 0), articulo(LECHE), "5");

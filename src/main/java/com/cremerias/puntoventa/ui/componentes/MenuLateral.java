@@ -39,6 +39,10 @@ public class MenuLateral extends VBox {
 
     private record Opcion(String clave, String texto, String grupo, String icono, ToggleButton boton, Label nombre,
                           Label detalle, Label contador, Tooltip ayuda, javafx.scene.shape.Circle punto, int[] pendientes) {
+        /** «Cortes de caja» no cabe bajo el dibujo: queda «Cortes». */
+        String corto() {
+            return texto.contains(" ") ? texto.substring(0, texto.indexOf(' ')) : texto;
+        }
     }
 
     /**
@@ -566,6 +570,11 @@ public class MenuLateral extends VBox {
             o.boton().setTooltip(o.ayuda());
             o.detalle().setVisible(!c && !o.detalle().getText().isBlank());
             altoSegunDetalle(o);
+            // Con pocas opciones hay lugar para el nombre bajo el dibujo: el menú se angosta justo con la letra más
+            // grande, y quien la necesita se quedaba adivinando qué es cada dibujo.
+            boolean nombreAbajo = c && getStyleClass().contains("pocas");
+            o.boton().setText(nombreAbajo ? o.corto() : null);
+            o.boton().setContentDisplay(nombreAbajo ? ContentDisplay.TOP : ContentDisplay.GRAPHIC_ONLY);
         }
         // Con solo íconos, el título queda como una raya que separa.
         titulos.forEach(l -> l.setContentDisplay(c ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.TEXT_ONLY));

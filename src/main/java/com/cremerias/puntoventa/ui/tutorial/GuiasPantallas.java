@@ -75,9 +75,9 @@ public final class GuiasPantallas {
                     p("mdi2p-pause-circle-outline", "Si el cliente se espera: F3 y F4",
                             "F3 guarda la venta en espera para atender a otro cliente. F4 la recupera para terminarla."),
                     p("mdi2k-keyboard-outline", "Los demás botones y sus teclas",
-                            "F5: tus ventas, para reimprimir un ticket o cancelar una ya cobrada (pide autorización). F6: "
-                                    + "meter o sacar efectivo, o pagarle a un proveedor. F7: devolución, con el número del ticket. F8: quita la venta "
-                                    + "que llevas sin cobrar."),
+                            "F5: busca una venta por lo que llevó o su total, para reimprimirla o cancelarla (pide autorización). F6: "
+                                    + "meter o sacar efectivo, o pagarle a un proveedor. F7: devolución, con el número del ticket. F8: quita la "
+                                    + "venta sin cobrar."),
                     p("mdi2c-calculator-variant-outline", "Al terminar: tu corte (F9)",
                             "Cuenta todo el efectivo del cajón y escríbelo. Si pasó algo, anótalo ahí mismo. Con eso se "
                                     + "cierra tu turno, y la sede principal revisa que cuadre.")));
@@ -568,7 +568,7 @@ public final class GuiasPantallas {
                                             + "cobra cuando la recibe."),
                             p("mdi2c-cash-clock", "«Ya lo recibí»",
                                     "Si la tienda pagó con dinero de su caja, aparece arriba. Cuando lo tengas en la mano, "
-                                            + "púlsalo y su saldo baja solo."),
+                                            + "púlsalo y escribe cuánto llegó: su saldo baja solo."),
                             p("mdi2c-cash-plus", "«Registrar abono»",
                                     "Si pagó de otra forma, como transferencia, elige la sucursal y escribe cuánto. Con «La mitad» o «Liquidar todo» se "
                                             + "llena solo."),
@@ -964,12 +964,12 @@ public final class GuiasPantallas {
                                     "La lista tiene los surtidos que te mandaron. Pulsa «Recibir» en el "
                                             + "que llegó. Hasta que lo confirmes no se puede vender."),
                             p("mdi2c-clipboard-check-outline", "Cuenta cada producto",
-                                    "Escribe cuánto llegó bien, o pulsa «Llegó completo» en ese producto si ya lo contaste y "
+                                    "Escribe cuánto llegó bien, o pulsa «Llegó completo» (o la tecla +) si ya lo contaste y "
                                             + "está todo. Si no llegó nada, pon 0."),
-                            p("mdi2b-barcode-scan", "«Verificar con escáner»",
-                                    "Escanea cada producto que bajas del camión (o los códigos que te "
-                                            + "enseña el teléfono del chofer). El sistema va contando y te dice si "
-                                            + "está completo."),
+                            p("mdi2b-barcode-scan", "Escanea o busca",
+                                    "Escanea lo que bajas del camión (o los códigos que te enseña el teléfono del "
+                                            + "chofer) y se va contando solo. También puedes escribir parte del nombre y Enter "
+                                            + "para ir directo a ese producto."),
                             p("mdi2a-alert-outline", "Si algo faltó o se dañó",
                                     "Escribe cuánto llegó bien y marca por qué: «No llegó» o «Llegó "
                                             + "dañado». El administrador recibe el aviso para aclararlo."),

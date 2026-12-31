@@ -277,7 +277,7 @@ public class PaquetesPagina extends Pagina {
             HBox.setHgrow(paquete, javafx.scene.layout.Priority.ALWAYS);
             HBox filaPaquete = new HBox(8, paquete, productoNuevo);
             filaPaquete.setAlignment(Pos.CENTER_LEFT);
-            d.setContenido(Formulario.campo("Paquete", filaPaquete).ayuda("Es un producto por pieza."), componentes);
+            d.setContenido(Formulario.campo("Paquete", filaPaquete).ayuda("Es un producto por pieza. Si es nuevo, su peso es lo que suma todo lo que lleva; puede ser aproximado."), componentes);
         } else {
             d.setContenido(componentes);
         }

@@ -43,9 +43,7 @@ import javafx.scene.layout.VBox;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** Reglas de comisión y comisiones ganadas por los empleados. */
 public class ComisionesPagina extends Pagina {
@@ -296,19 +294,13 @@ public class ComisionesPagina extends Pagina {
                     "Revisa el periodo o las comisiones activas."));
             ganadas.setDatos(lista);
             Pestanas.setContador(pestanaGanadas, lista.size(), false);
-            Map<String, Long> porEmpleado = new LinkedHashMap<>();
-            for (ComisionService.Ganada g : lista) {
-                porEmpleado.merge(g.usuario(), g.comisionCentavos(), Long::sum);
-            }
             totales.limpiar();
-            if (!porEmpleado.isEmpty()) {
+            if (!lista.isEmpty()) {
                 LocalDate hoy = LocalDate.now();
                 totales.agregar("Falta pagar").principal().setValor(sumar(lista, g -> g.porPagar(hoy)));
                 totales.agregar("Ya pagado").setValor(sumar(lista, ComisionService.Ganada::pagada));
-                porEmpleado.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(2)
-                        .forEach(e -> totales.agregar(e.getKey()).setValor(Dinero.formatear(e.getValue())));
             }
-            totales.setVisible(!porEmpleado.isEmpty());
+            totales.setVisible(!lista.isEmpty());
             filtrarGanadas.run();
         }, e -> ganadas.error("No se pudieron calcular las comisiones.", AdminContexto.mensaje(e), this::calcular));
     }
@@ -370,7 +362,7 @@ public class ComisionesPagina extends Pagina {
     private void verTicket(ComisionService.Aporte x) {
         Cargador.ejecutar(() -> a.ctx().ventas().ticket(x.ventaId()), t -> com.cremerias.puntoventa.ui.componentes.DialogoTicket
                 .mostrar(a.dialogos(), a.avisos(), "Ticket " + t.folio(), x.sucursal() + " · Total "
-                        + Dinero.formatear(t.totalCentavos()), com.cremerias.puntoventa.ui.componentes.TicketTexto.lineasVenta(t), null),
+                        + Dinero.formatear(t.totalCentavos()), com.cremerias.puntoventa.ui.componentes.TicketTexto.lineasCopia(t), null),
                 e -> a.avisos().error("No se pudo abrir el ticket: " + AdminContexto.mensaje(e)));
     }
 
@@ -399,8 +391,38 @@ public class ComisionesPagina extends Pagina {
     }
 
     private void guardar(Dialogo d, ComisionService.Regla antes, ComisionService.Regla regla) {
+        List<ComisionService.Regla> otras = a.admin().comisiones().tambienPagan(antes, regla);
+        if (otras.isEmpty()) {
+            guardar(d, antes, regla, otras);
+        } else {
+            preguntarSiSeJuntan(d, antes, regla, otras);
+        }
+    }
+
+    /** @param sinJuntar las otras por lo mismo: con esta, a cada persona se le paga solo la mejor */
+    private void guardar(Dialogo d, ComisionService.Regla antes, ComisionService.Regla regla, List<ComisionService.Regla> sinJuntar) {
         a.guardar(d, () -> (antes == null ? "Comisión creada: " : "Comisión actualizada: ") + regla.nombre(),
-                () -> a.admin().comisiones().guardar(regla, a.usuario()), this::alMostrar);
+                () -> a.admin().comisiones().guardar(regla, sinJuntar, a.usuario()), this::alMostrar);
+    }
+
+    /** Una meta para todos y otra para una persona, por lo mismo: se pagaban las dos sin que nadie lo hubiera decidido. */
+    private void preguntarSiSeJuntan(Dialogo d, ComisionService.Regla antes, ComisionService.Regla regla, List<ComisionService.Regla> otras) {
+        Dialogo p = new Dialogo("¿Se pagan todas?", null, "mdi2h-hand-coin-outline", Dialogo.Tono.ACENTO);
+        p.setPrefWidth(540);
+        p.setContenido(Ui.texto((otras.size() == 1 ? "Ya hay otra comisión por lo mismo: " : "Ya hay otras comisiones por lo mismo: ")
+                + String.join(", ", otras.stream().limit(4).map(o -> "«" + o.nombre() + "»").toList()) + (otras.size() > 4 ? "…" : "")
+                + ". A quien le toque más de una, ¿qué se le paga?", "dialogo-texto"));
+        p.agregarBoton("Regresar", null, p::cerrar, "flat");
+        p.agregarBoton("Todas", null, () -> {
+            p.cerrar();
+            guardar(d, antes, regla, List.of());
+        });
+        p.setFocoInicial(p.agregarBoton("Solo la que más le deje", "mdi2c-check", () -> {
+            p.cerrar();
+            guardar(d, antes, regla, otras);
+        }, "accent"));
+        p.setAlCancelar(p::cerrar);
+        a.dialogos().mostrar(p);
     }
 
     private void formulario(ComisionService.Regla r) {

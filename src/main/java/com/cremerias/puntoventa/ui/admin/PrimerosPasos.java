@@ -116,9 +116,12 @@ final class PrimerosPasos {
                 "Nueva compra", () -> DialogoCompra.abrir(a, alCambiar),
                 Pasos.boton("Lo que ya tenía", () -> DialogoInventarioInicial.mostrar(a, alCambiar))));
         p.add(new Paso(hay && e.sinSurtir().isEmpty(), "Surte a cada sucursal",
-                falta(e.sinSurtir(), "Mándale mercancía del almacén. Cuando quien supervisa la reciba en «Recepción», ya se "
-                        + "puede vender."),
+                falta(e.sinSurtir(), "Mándale mercancía del almacén."),
                 "Surtir", () -> surtir(primera(e.sinSurtir()))));
+        p.add(new Paso(hay && e.sinSurtir().isEmpty() && e.sinRecibir().isEmpty(), "Que la tienda lo reciba",
+                falta(e.sinRecibir(), "En la computadora de la tienda, quien supervisa entra con su usuario, abre «Recepción» y "
+                        + "confirma lo que llegó. Desde ahí ya se puede vender."),
+                "Ver surtidos", () -> a.irA().accept("surtidos")));
         return p;
     }
 

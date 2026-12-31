@@ -419,7 +419,7 @@ public class NominaPagina extends Pagina {
         List<Usuario> empleados = empleadosDeSucursal(s.id()).stream().filter(Usuario::activo).toList();
         List<LocalDate> semanas = NominaService.semanasDelMes(mes.getValue());
         Dialogo d = new Dialogo("Capturar la semana", Formatos.sucursal(s) + (despues == 0 ? ""
-                : " · después faltan " + Texto.plural(despues, "sucursal", "sucursales")), "mdi2t-table-edit", Dialogo.Tono.ACENTO);
+                : (despues == 1 ? " · después falta " : " · después faltan ") + Texto.plural(despues, "sucursal", "sucursales")), "mdi2t-table-edit", Dialogo.Tono.ACENTO);
         d.setPrefWidth(800);
         if (empleados.isEmpty() || semanas.isEmpty()) {
             d.setContenido(Ui.texto("Esta sucursal no tiene empleados activos: dalos de alta en Usuarios y horarios.", "campo-ayuda"));

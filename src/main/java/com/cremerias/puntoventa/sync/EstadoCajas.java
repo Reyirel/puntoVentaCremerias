@@ -64,6 +64,17 @@ public final class EstadoCajas {
         }
     }
 
+    /** Lo que una caja en línea tarda unos segundos en subir: no vale la pena hacer esperar por eso. */
+    private static final int SUBE_EN_SEGUNDOS = 20;
+
+    /** Las otras cajas de esa tienda que pueden tener ventas que aquí todavía no se ven. */
+    public static List<Caja> conVentasSinSubir(List<Caja> cajas, String sucursalId, String estaCaja) {
+        return cajas.stream().filter(c -> c.activa() && sucursalId.equals(c.sucursalId()) && !c.id().equals(estaCaja))
+                .filter(c -> c.conexion() == Conexion.EN_LINEA ? c.pendientes() > SUBE_EN_SEGUNDOS
+                        // Apagada, con su corte hecho y todo arriba, no tiene nada que falte.
+                        : c.pendientes() > 0 || c.turnoDe() != null).toList();
+    }
+
     private EstadoCajas() {
     }
 

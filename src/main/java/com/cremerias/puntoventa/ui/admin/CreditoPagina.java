@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.service.admin.CreditoService;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
@@ -53,6 +54,7 @@ public class CreditoPagina extends Pagina {
 
     private final Cargador carga = new Cargador();
     private final Cargador cargaMovimientos = new Cargador();
+    private BarraHerramientas barra;
     private TablaDatos<CreditoService.Saldo> saldos;
     private TablaDatos<Linea> movimientos;
     private TablaDatos<CreditoService.NotaPendiente> pendientes;
@@ -76,6 +78,11 @@ public class CreditoPagina extends Pagina {
     @Override
     public String titulo() {
         return "Lo que deben";
+    }
+
+    @Override
+    public TextField busqueda() {
+        return barra.campoBusqueda();
     }
 
     @Override
@@ -103,7 +110,11 @@ public class CreditoPagina extends Pagina {
                 .exportar(s -> Dinero.formatear(s.saldo()));
         saldos.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales.", null).compacto());
         saldos.seleccionadoProperty().addListener((o, x, s) -> mostrar(s));
-        VBox panelSaldos = Ui.panelTabla(null, saldos);
+        saldos.setSinResultados(EstadoVacio.sinResultados("No encontramos esa sucursal.", () -> barra.limpiar()).compacto());
+        barra = new BarraHerramientas();
+        barra.buscador("Buscar sucursal");
+        barra.setAlCambiar(this::filtrar);
+        VBox panelSaldos = Ui.panelTabla(barra, saldos);
         panelSaldos.setPrefWidth(340);
         panelSaldos.setMinWidth(340);
         panelSaldos.setMaxWidth(340);
@@ -235,7 +246,7 @@ public class CreditoPagina extends Pagina {
                     .setContexto(total > 0 ? "Suma de los saldos pendientes" : "Ninguna sucursal debe al almacén");
             metricaConAdeudo.setValor(conAdeudo)
                     .setContexto("De " + Texto.plural(lista.size(), "sucursal", "sucursales"));
-            if (saldos.seleccionado() == null && !lista.isEmpty()) {
+            if (saldos.seleccionado() == null && !saldos.visibles().isEmpty()) {
                 CreditoService.Saldo inicial = saldos.visibles().getFirst();
                 saldos.tabla().getSelectionModel().select(inicial);
             } else {
@@ -245,6 +256,15 @@ public class CreditoPagina extends Pagina {
     }
 
     /** Lo que las tiendas ya sacaron de su caja para pagar: la sede solo dice si le llegó. */
+    private void filtrar() {
+        String t = barra.busqueda();
+        saldos.setFiltro(s -> Texto.contiene(t, s.sucursal().nombre(), s.sucursal().codigo()));
+        // Al quedar una sola, su cuenta se abre sin tener que tocarla.
+        if (!t.isEmpty() && saldos.mostrados() == 1) {
+            saldos.tabla().getSelectionModel().select(saldos.visibles().getFirst());
+        }
+    }
+
     private void pintarPagos(List<CreditoService.PagoPorConfirmar> lista) {
         pagos = lista;
         porConfirmar.getChildren().clear();
@@ -259,7 +279,7 @@ public class CreditoPagina extends Pagina {
             Button anotado = Ui.boton("Ya estaba anotado", null, "flat");
             anotado.setOnAction(e -> yaEstabaAnotado(p));
             Button recibido = Ui.principal("Ya lo recibí", "mdi2c-check");
-            recibido.setOnAction(e -> confirmar(p, false, recibido));
+            recibido.setOnAction(e -> cuantoLlego(p));
             HBox fila = new HBox(12, new org.kordamp.ikonli.javafx.FontIcon("mdi2c-cash-clock"), texto, anotado, recibido);
             fila.setAlignment(Pos.CENTER_LEFT);
             fila.getStyleClass().add("panel-tabla");
@@ -274,11 +294,11 @@ public class CreditoPagina extends Pagina {
     }
 
     /** La tienda ya no debe y llegó otro pago: solo quien tiene el dinero sabe si es otro o el que ya se anotó. */
-    private void preguntarSiEsOtro(CreditoService.PagoPorConfirmar p) {
+    private void preguntarSiEsOtro(CreditoService.PagoPorConfirmar p, long llego, String porQue) {
         Dialogo d = new Dialogo("¿Es otro pago?", p.sucursal().nombre() + " ya no debe nada", "mdi2c-cash-clock",
                 Dialogo.Tono.ACENTO);
         d.setPrefWidth(500);
-        d.setContenido(Ui.texto("Si te llegaron otros " + Dinero.formatear(p.montoCentavos())
+        d.setContenido(Ui.texto("Si te llegaron otros " + Dinero.formatear(llego)
                         + ", pulsa «Es otro pago»: le quedan a favor para su próximo surtido.", "dialogo-texto"),
                 Ui.texto("Si es el mismo dinero que ya habías anotado, pulsa «Ya estaba anotado»: se quita de la lista y su "
                         + "cuenta no cambia.", "dialogo-texto"));
@@ -287,25 +307,69 @@ public class CreditoPagina extends Pagina {
             d.cerrar();
             yaEstabaAnotado(p);
         });
-        Button otro = new Button();
         d.agregarBoton("Es otro pago", "mdi2c-check", () -> {
             d.cerrar();
-            confirmar(p, true, otro);
+            confirmar(p, true, llego, porQue);
         }, "accent");
         d.setAlCancelar(d::cerrar);
         a.dialogos().mostrar(d);
     }
 
-    private void confirmar(CreditoService.PagoPorConfirmar p, boolean esOtro, Button boton) {
-        boton.setDisable(true);
+    /** Se cuenta antes de aceptarlo. Si llegó completo basta un Enter; si no, se dice cuánto y qué pasó. */
+    private void cuantoLlego(CreditoService.PagoPorConfirmar p) {
+        Dialogo d = new Dialogo("Dinero de " + p.sucursal().nombre(), "Lo sacó de su caja " + p.usuario(), "mdi2c-cash-check",
+                Dialogo.Tono.ACENTO);
+        d.setPrefWidth(500);
+        CampoDinero llego = new CampoDinero().normal();
+        llego.setCentavos(p.montoCentavos());
+        Formulario.Campo campoLlego = Formulario.campo("¿Cuánto te llegó?", llego)
+                .ayuda("De su caja salieron " + Dinero.formatear(p.montoCentavos()) + ". Cuéntalo antes de aceptar.");
+        com.cremerias.puntoventa.ui.componentes.CampoMotivo motivo = new com.cremerias.puntoventa.ui.componentes.CampoMotivo(
+                List.of("Contaron mal", "Se perdió en el camino", "Lo están revisando"));
+        Formulario.Campo campoMotivo = Formulario.campo("¿Qué pasó con lo que faltó?", motivo);
+        Runnable revisar = () -> {
+            long falta = p.montoCentavos() - llego.centavosOCero();
+            boolean falto = falta > 0 && llego.centavosOCero() > 0;
+            campoLlego.setError(falta < 0 ? "De su caja solo salieron " + Dinero.formatear(p.montoCentavos()) + "." : null);
+            campoMotivo.setVisible(falto);
+            campoMotivo.setManaged(falto);
+            campoMotivo.setError(null);
+            if (falto) {
+                campoMotivo.ayuda("Faltan " + Dinero.formatear(falta) + ": no se le abonan a la tienda.");
+            }
+        };
+        llego.textProperty().addListener((o, x, y) -> revisar.run());
+        revisar.run();
+        d.setContenido(campoLlego, campoMotivo);
+        Runnable aceptar = () -> {
+            long cuanto = llego.centavosOCero();
+            if (cuanto <= 0) {
+                campoLlego.setError("Escribe cuánto te llegó.");
+            } else if (cuanto < p.montoCentavos() && motivo.texto().isEmpty()) {
+                campoMotivo.setError("Escribe qué pasó.");
+                motivo.campo().requestFocus();
+            } else if (cuanto <= p.montoCentavos()) {
+                d.cerrar();
+                confirmar(p, false, cuanto, motivo.texto());
+            }
+        };
+        d.agregarBoton("Cancelar", null, d::cancelar, "flat");
+        d.agregarBoton("Lo recibí", "mdi2c-check", aceptar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(aceptar);
+        d.setFocoInicial(llego);
+        a.dialogos().mostrar(d);
+    }
+
+    private void confirmar(CreditoService.PagoPorConfirmar p, boolean esOtro, long llego, String porQue) {
         try {
-            CreditoService.Abono abono = a.admin().credito().confirmar(p, esOtro, a.usuario());
+            CreditoService.Abono abono = a.admin().credito().confirmar(p, esOtro, llego, porQue, a.usuario());
             a.avisos().exito(p.sucursal().nombre() + (abono.saldoNuevo() < 0
                     ? " ya no debe nada y le quedan " + Dinero.formatear(-abono.saldoNuevo())
                     + " a favor: se descuentan de su próximo surtido."
                     : " queda debiendo " + Dinero.formatear(abono.saldoNuevo()) + "."));
         } catch (CreditoService.YaNoDebe e) {
-            preguntarSiEsOtro(p);
+            preguntarSiEsOtro(p, llego, porQue);
         } catch (RuntimeException e) {
             a.avisos().error(AdminContexto.mensaje(e));
         }

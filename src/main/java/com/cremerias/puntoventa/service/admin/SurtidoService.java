@@ -782,7 +782,7 @@ public class SurtidoService {
                    t.total_venta_centavos, t.notas, t.sucursal_id, u.nombre_completo AS usuario,
                    COALESCE(t.total_interno_centavos, t.total_costo_centavos) AS total_interno,
                    (SELECT COUNT(DISTINCT d.producto_id) FROM surtido_detalle d WHERE d.surtido_id = t.id) AS productos,
-                   (SELECT o.folio FROM ordenes_reabastecimiento o WHERE o.surtido_id = t.id LIMIT 1) AS orden
+                   (SELECT GROUP_CONCAT(o.folio, ', ') FROM ordenes_reabastecimiento o WHERE o.surtido_id = t.id) AS orden
             FROM surtidos t
             JOIN sucursales s ON s.id = t.sucursal_id
             JOIN usuarios u ON u.id = t.usuario_id

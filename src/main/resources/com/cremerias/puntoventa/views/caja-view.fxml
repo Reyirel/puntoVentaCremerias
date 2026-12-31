@@ -55,7 +55,7 @@
                     <HBox styleClass="resultados-encabezado" alignment="CENTER_LEFT" spacing="8">
                         <Label fx:id="resultadosTitulo" styleClass="resultados-titulo"/>
                         <Spacer/>
-                        <Label text="↑ ↓ elegir   ·   Enter agregar   ·   Esc cerrar" styleClass="resultados-ayuda"/>
+                        <Label fx:id="resultadosAyuda" text="↑ ↓ elegir   ·   Enter agregar   ·   Esc cerrar" styleClass="resultados-ayuda"/>
                     </HBox>
                     <ListView fx:id="listaResultados" styleClass="lista-resultados"/>
                 </VBox>

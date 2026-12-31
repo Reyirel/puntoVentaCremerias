@@ -167,7 +167,7 @@ public class EstadoCajasPagina extends Pagina {
         tabla.dosLineas("Turno abierto", c -> c.turnoDe() == null ? "—" : c.turnoDe(),
                 c -> c.turnoDesde() == null ? null
                         : "Desde " + Formatos.FECHA_HORA_CORTA.format(c.turnoDesde().atZone(ZoneId.systemDefault())))
-                .ancho(160);
+                .ancho(210).minimo(160);
         tabla.marcar("atenuada", c -> !c.activa());
         tabla.setVacio(new EstadoVacio("mdi2m-monitor-dashboard", "Aún no hay cajas en la nube.",
                 "Cada computadora aparece aquí cuando se vincula con la nube."));
@@ -197,14 +197,14 @@ public class EstadoCajasPagina extends Pagina {
         versionMasNueva = java.util.stream.Stream.concat(lista.stream().map(Caja::version),
                         java.util.stream.Stream.of(VersionApp.actual()))
                 .filter(VersionApp::esValida).max(VersionApp::comparar).orElse(VersionApp.actual());
-        List<String> sucursales = lista.stream().map(Caja::sucursal).filter(Objects::nonNull).distinct().sorted().toList();
+        List<String> sucursales = lista.stream().map(Caja::sucursal).filter(Objects::nonNull).distinct().sorted(Texto.ORDEN).toList();
         String elegida = sucursal.getValue();
         sucursal.getItems().setAll(TODAS);
         sucursal.getItems().addAll(sucursales);
         sucursal.setValue(sucursales.contains(elegida) ? elegida : TODAS);
         tabla.setDatos(lista.stream().sorted(Comparator.comparing((Caja c) -> prioridad(c))
-                .thenComparing(c -> c.sucursal() == null ? "" : c.sucursal())
-                .thenComparing(c -> c.nombre() == null ? "" : c.nombre())).toList());
+                .thenComparing(c -> c.sucursal() == null ? "" : c.sucursal(), Texto.ORDEN)
+                .thenComparing(c -> c.nombre() == null ? "" : c.nombre(), Texto.ORDEN)).toList());
         actualizarResumen(lista);
         filtrar();
     }

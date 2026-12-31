@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import javafx.scene.control.TextField;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.service.admin.ReportesService;
 import com.cremerias.puntoventa.service.admin.ReportesService.Comparacion;
@@ -51,6 +52,11 @@ public class CompararPagina extends Pagina {
     }
 
     @Override
+    public TextField busqueda() {
+        return barra.campoBusqueda();
+    }
+
+    @Override
     protected Node construir() {
         VBox pagina = Ui.pagina("Comparar", "Si cada tienda vende más o menos que antes. El mes que va corriendo se "
                 + "compara hasta el mismo día y hora.");
@@ -70,6 +76,8 @@ public class CompararPagina extends Pagina {
                 .opcion(Contra.MES_PASADO, "Contra el mes pasado");
         contra.valorProperty().addListener((o, x, y) -> cargar());
         barra = new BarraHerramientas();
+        barra.buscador("Buscar sucursal");
+        barra.setAlCambiar(this::filtrar);
         barra.agregar(mes);
         barra.agregar(contra);
 
@@ -88,6 +96,7 @@ public class CompararPagina extends Pagina {
                 + " % como meta", this::ponerMeta).si(c -> contra.getValor() == Contra.ANIO_PASADO
                 && c.antesCompleto() > 0 && YearMonth.now().equals(mes.getValue())));
         tabla.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales.", "Dalas de alta en «Sucursales»."));
+        tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos esa sucursal.", () -> barra.limpiar()));
         VBox panel = Ui.panelTabla(barra, tabla);
         pagina.getChildren().addAll(resumen, panel);
         return Ui.ajustable(pagina, panel, 300);
@@ -123,6 +132,12 @@ public class CompararPagina extends Pagina {
                 e -> tabla.error("No se pudo comparar.", AdminContexto.mensaje(e), this::cargar));
     }
 
+    private void filtrar() {
+        String t = barra.busqueda();
+        tabla.setFiltro(c -> Texto.contiene(t, c.sucursal().nombre(), c.sucursal().codigo()));
+        barra.setResultados(tabla.cuantos("sucursal", "sucursales"));
+    }
+
     private boolean primera = true;
 
     private void pintar(List<Comparacion> lista, YearMonth m, Contra c) {
@@ -136,6 +151,7 @@ public class CompararPagina extends Pagina {
         // La que va peor, arriba; sin datos, al final.
         tabla.setDatos(lista.stream().sorted(java.util.Comparator.comparing(Comparacion::cambioPct,
                 java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))).toList());
+        filtrar();
         barra.exportar(tabla, "Comparar");
         long hoy = lista.stream().mapToLong(Comparacion::ahora).sum();
         long otro = lista.stream().mapToLong(Comparacion::antes).sum();

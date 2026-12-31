@@ -127,6 +127,40 @@ public class ConteoService {
         });
     }
 
+    /** El instante en que se contó algo y lo último que esta computadora sabía entonces. */
+    public record Momento(Instant cuando, long ultimo) {
+    }
+
+    public Momento momento() {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(MAX(rowid), 0) FROM movimientos_inventario");
+                 ResultSet rs = ps.executeQuery()) {
+                return new Momento(reloj.instant(), rs.next() ? rs.getLong(1) : 0);
+            }
+        });
+    }
+
+    /**
+     * Lo que se había vendido antes de contar pero llegó después, de una caja que estaba sin internet (negativo si
+     * salió). Quien contó ya no lo vio en el anaquel: sin esto, al llegar la venta se restaba dos veces.
+     */
+    public BigDecimal llegoTarde(String productoId, String lugarId, Momento m) {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT COALESCE(SUM(milesimas), 0) FROM movimientos_inventario
+                    WHERE producto_id = ? AND sucursal_id = ? AND rowid > ? AND fecha <= ?
+                      AND tipo IN ('VENTA', 'CANCELACION_VENTA', 'DEVOLUCION_CLIENTE')""")) {
+                ps.setString(1, productoId);
+                ps.setString(2, lugarId);
+                ps.setLong(3, m.ultimo());
+                ps.setString(4, Tiempo.formatear(m.cuando()));
+                try (ResultSet rs = ps.executeQuery()) {
+                    return BigDecimal.valueOf(rs.next() ? rs.getLong(1) : 0, 3);
+                }
+            }
+        });
+    }
+
     /** Anota que se contó un producto, cuadre o no: así no vuelve a tocar mañana. */
     public void anotar(Sucursal lugar, ProductoCatalogo producto, BigDecimal contado, BigDecimal diferencia, Usuario quien) {
         Permisos.exigirAdministrador(quien, "contar el inventario");

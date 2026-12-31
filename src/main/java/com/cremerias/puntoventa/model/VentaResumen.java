@@ -11,6 +11,8 @@ public record VentaResumen(
         BigDecimal articulos,
         long totalCentavos,
         String metodos,
-        boolean cancelada
+        boolean cancelada,
+        /** Los nombres de lo que llevó, en el orden del ticket y separados con comas. */
+        String productos
 ) {
 }

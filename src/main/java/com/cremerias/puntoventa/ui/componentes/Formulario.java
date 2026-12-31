@@ -62,6 +62,10 @@ public final class Formulario {
             }
         }
 
+        boolean esOpcional() {
+            return etiqueta.getGraphic() != null;
+        }
+
         public Campo ayuda(String texto) {
             ayuda.setText(texto == null ? "" : texto);
             ayuda.setVisible(texto != null && !texto.isBlank());

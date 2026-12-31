@@ -11,7 +11,8 @@ class SuenaIgualTest {
     void reconoceErroresDeDedoYComoSuena() {
         String[][] casos = {{"queso oxaca", "Queso Oaxaca"}, {"chiguagua", "Queso chihuahua"}, {"chiwawa", "Queso chihuahua"},
                 {"machego", "Queso manchego"}, {"keso panela", "Queso panela"}, {"salchisa", "Salchicha de pavo a granel"},
-                {"jamon serano", "Jamón serrano"}, {"requezon", "Requesón"}};
+                {"jamon serano", "Jamón serrano"}, {"requezon", "Requesón"},
+                {"lehce", "Leche entera 1 L"}, {"qeuso panela", "Queso panela"}};
         for (String[] c : casos) {
             assertTrue(SuenaIgual.responde(c[0], c[1]), c[0]);
         }

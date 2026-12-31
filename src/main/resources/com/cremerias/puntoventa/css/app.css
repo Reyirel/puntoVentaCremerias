@@ -679,8 +679,8 @@
 }
 
 .kbd.kbd-claro {
-    -fx-background-color: rgba(255, 255, 255, 0.18);
-    -fx-border-color: rgba(255, 255, 255, 0.35);
+    -fx-background-color: rgba(0, 0, 0, 0.18);
+    -fx-border-color: rgba(255, 255, 255, 0.45);
     -fx-text-fill: #FFFFFF;
 }
 
@@ -3046,6 +3046,8 @@
     -fx-text-fill: -texto-secundario;
 }
 
+.precio-debajo .celda-precio { -fx-font-size: 13.5px; }
+
 .celda-importe {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 17px;
@@ -3173,7 +3175,8 @@
     -fx-font-size: 13px;
 }
 
-.chip-existencia.normal { -fx-background-color: -exito-suave; -fx-text-fill: -exito; }
+/* Si hay de sobra no hace falta color: así se ve de lejos lo que se está acabando. */
+.chip-existencia.normal { -fx-background-color: transparent; -fx-text-fill: -texto-secundario; }
 .chip-existencia.baja { -fx-background-color: -aviso-suave; -fx-text-fill: -aviso; }
 .chip-existencia.agotado { -fx-background-color: -peligro-suave; -fx-text-fill: -peligro; }
 
@@ -3305,6 +3308,18 @@
 .caja:muy-baja .total-monto {
     -fx-font-size: 46px;
 }
+
+/* Angosta (menú con nombres y letra grande): ceden los márgenes, no la venta ni el texto de los botones. */
+.caja:angosta .caja-principal { -fx-padding: 20 8 20 14; }
+.caja:angosta .caja-lateral { -fx-padding: 20 14 20 6; }
+.caja:baja:angosta .caja-principal { -fx-padding: 12 8 12 14; }
+.caja:baja:angosta .caja-lateral { -fx-padding: 12 14 12 6; }
+.caja:muy-baja:angosta .caja-principal { -fx-padding: 8 8 8 14; }
+.caja:muy-baja:angosta .caja-lateral { -fx-padding: 8 14 8 6; }
+.caja:angosta .grid-acciones { -fx-hgap: 6; }
+.caja:angosta .boton-accion { -fx-padding: 6 6 6 6; }
+.accion-fila { -fx-spacing: 8; }
+.caja:angosta .accion-fila { -fx-spacing: 5; }
 
 .dialogo-antes-del-pie {
     -fx-padding: 0 24 12 24;
@@ -3791,8 +3806,8 @@ HBox:con-pendientes .accion-texto {
 }
 
 .chip-estado-venta.pagada {
-    -fx-background-color: -exito-suave;
-    -fx-text-fill: -exito;
+    -fx-background-color: transparent; /* lo normal, sin color: resalta la cancelada */
+    -fx-text-fill: -texto-secundario;
 }
 
 .chip-estado-venta.cancelada {
@@ -4418,7 +4433,6 @@ HBox:con-pendientes .accion-texto {
     -fx-font-family: "Inter SemiBold";
     -fx-font-size: 26px;
     -fx-text-fill: -texto;
-    -fx-min-width: 36;
 }
 
 .por-hacer-texto {
@@ -4776,7 +4790,20 @@ HBox:con-pendientes .accion-texto {
 .dialogo-cuerpo .button.small { -fx-min-height: 40; -fx-pref-height: 40; }
 .recepcion-llego { -fx-min-height: 40; -fx-pref-height: 40; }
 /* Menú angosto con pocas opciones (supervisor) */
-.nav-lateral.compacta.pocas .nav-opcion { -fx-min-height: 44; -fx-pref-height: 44; }
+.nav-lateral.compacta.pocas { -fx-min-width: 88; -fx-pref-width: 88; -fx-max-width: 88; }
+.nav-lateral.compacta.pocas .nav-marca { -fx-padding: 0 0 0 29; }
+.nav-lateral.compacta.pocas .nav-contenido { -fx-padding: 4 3 8 3; }
+.nav-lateral.compacta.pocas .nav-fila { -fx-alignment: center; -fx-padding: 0; }
+.nav-lateral.compacta.pocas .nav-opcion {
+    -fx-min-height: 50;
+    -fx-pref-height: 50;
+    -fx-alignment: center;
+    -fx-graphic-text-gap: 3;
+    -fx-text-fill: -nav-texto;
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12px;
+}
+.nav-lateral.compacta.pocas .nav-opcion:selected { -fx-text-fill: -nav-texto-activo; -fx-font-family: "Inter SemiBold"; }
 /* Que se vea dónde está el teclado */
 .boton-cobrar:focus-visible { -fx-background-color: -texto, -superficie, -exito-solido; -fx-background-insets: -5, -3, 0; -fx-background-radius: 17, 15, 12; }
 .menu-item:focused { -fx-background-color: -acento-suave; }

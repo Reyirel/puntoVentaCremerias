@@ -115,9 +115,11 @@ public class ResumenMetricas extends HBox {
             contexto.setVisible(false);
             icono.managedProperty().bind(icono.visibleProperty());
             icono.setVisible(false);
-            // Dos renglones y nada más: lo que importa es la lista de abajo. Si no cabe, se acorta la explicación,
-            // nunca el número (completa sale al pasar el mouse).
+            // Lo que importa es la lista de abajo: si la explicación no cabe usa dos renglones, no más, y
+            // nunca se acorta el número.
             contexto.setMinWidth(0);
+            contexto.setWrapText(true);
+            contexto.setMaxHeight(36);
             etiqueta.setMinWidth(0);
             HBox fila = new HBox(7, valor, icono, contexto);
             fila.setAlignment(Pos.BASELINE_LEFT);

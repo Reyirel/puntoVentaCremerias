@@ -527,7 +527,7 @@ public class AvisosPagina extends Pagina {
     private static Node tarjeta(Tarea t, boolean primera) {
         Label numero = new Label(t.numero() > 999 ? "999+" : String.valueOf(t.numero()));
         numero.getStyleClass().add("por-hacer-numero");
-        numero.setMinWidth(Region.USE_PREF_SIZE);
+        numero.setMinWidth(t.numero() < 100 ? 36 : Region.USE_PREF_SIZE); // «99…» en vez de «999+» no dice nada
         Label texto = new Label(t.texto());
         texto.getStyleClass().add("por-hacer-texto");
         texto.setWrapText(true);

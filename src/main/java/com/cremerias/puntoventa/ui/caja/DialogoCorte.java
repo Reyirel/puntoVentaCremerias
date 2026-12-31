@@ -209,7 +209,7 @@ public final class DialogoCorte {
             if (!ciego && dif != 0 && (notas.getText() == null || notas.getText().isBlank())) {
                 d.mostrarError((dif < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(dif))
                         + ". Escribe en las notas por qué no cuadra (por ejemplo: «pagué a un proveedor», "
-                        + "«di cambio de más»). El administrador lo verá en el corte.");
+                        + "«di cambio de más»). Queda anotado en el corte.");
                 notas.requestFocus();
                 return;
             }

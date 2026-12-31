@@ -214,8 +214,17 @@ class AsignarProductosTest extends EscenarioBase {
         assertTrue(casi.sinProductos().isEmpty());
         assertEquals(1, casi.sinSurtir().size());
 
-        admin.surtidos().registrar(norte, SurtidoService.FormaPago.EFECTIVO, List.of(new SurtidoService.Linea(leche,
-                new BigDecimal("5"), Map.of(leche.principal().id(), 2800L, otra(leche), 32000L))), null, administrador, null);
+        String envio = admin.surtidos().registrar(norte, SurtidoService.FormaPago.EFECTIVO, List.of(new SurtidoService.Linea(leche,
+                new BigDecimal("5"), Map.of(leche.principal().id(), 2800L, otra(leche), 32000L))), null, administrador, null)
+                .resumen().id();
+        // Mandado no es recibido: la tienda todavía no puede vender y el Inicio debe decir qué sigue.
+        PuestaEnMarchaService.Estado enCamino = admin.puestaEnMarcha().revisar();
+        assertFalse(enCamino.completo());
+        assertTrue(enCamino.sinSurtir().isEmpty());
+        assertEquals(List.of(norte.id()), enCamino.sinRecibir().stream().map(Sucursal::id).toList());
+        admin.recepciones().recibir(com.cremerias.puntoventa.util.Ids.nuevo(), envio, admin.recepciones().porRecibir(envio).lineas()
+                .stream().map(l -> new com.cremerias.puntoventa.service.admin.RecepcionSurtidoService.LineaRecibida(
+                        l.surtidoDetalleId(), l.enviada(), null, BigDecimal.ZERO)).toList(), null, administrador);
         assertTrue(admin.puestaEnMarcha().revisar().completo());
     }
 

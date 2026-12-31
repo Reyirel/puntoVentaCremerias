@@ -112,14 +112,19 @@ public class SucursalService {
     /** Las tiendas primero y los camiones después: revueltos por nombre, quince camiones tapaban las tiendas. */
     private static List<Sucursal> consultar(Connection c, String filtro) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT id, codigo, nombre, direccion, telefono, activo, es_almacen FROM sucursales
-                """ + filtro + " ORDER BY tipo = 'RUTA', nombre COLLATE NOCASE");
+                SELECT id, codigo, nombre, direccion, telefono, activo, es_almacen, tipo = 'RUTA' FROM sucursales
+                """ + filtro);
              ResultSet rs = ps.executeQuery()) {
             List<Sucursal> lista = new ArrayList<>();
+            List<Sucursal> camiones = new ArrayList<>();
             while (rs.next()) {
-                lista.add(new Sucursal(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getString(5), rs.getBoolean(6), rs.getBoolean(7)));
+                (rs.getBoolean(8) ? camiones : lista).add(new Sucursal(rs.getString(1), rs.getString(2), rs.getString(3),
+                        rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getBoolean(7)));
             }
+            var porNombre = java.util.Comparator.comparing(Sucursal::nombre, com.cremerias.puntoventa.util.Orden.NOMBRES);
+            lista.sort(porNombre);
+            camiones.sort(porNombre);
+            lista.addAll(camiones);
             return lista;
         }
     }

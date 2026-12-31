@@ -309,6 +309,30 @@ public class PreciosService {
         });
     }
 
+    /**
+     * A cuánto se vende hoy en las tiendas: el precio más bajo y el más alto de la presentación (la principal si no se
+     * dice cuál). Vacío si ninguna lo tiene.
+     */
+    public Optional<long[]> precioHoy(String productoId, String presentacionId, String sucursalId) {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT MIN(lp.precio_centavos), MAX(lp.precio_centavos)
+                    FROM lotes l JOIN v_existencias_lote x ON x.lote_id = l.id JOIN lote_precios lp ON lp.lote_id = l.id
+                    JOIN presentaciones pr ON pr.id = lp.presentacion_id JOIN sucursales s ON s.id = l.sucursal_id
+                    WHERE l.producto_id = ?1 AND x.existencia > 0 AND pr.activo = 1 AND s.es_almacen = 0
+                      AND ((?2 IS NULL AND pr.es_principal = 1) OR pr.id = ?2) AND (?3 IS NULL OR s.id = ?3)""")) {
+                ps.setString(1, productoId);
+                ps.setString(2, vacio(presentacionId));
+                ps.setString(3, vacio(sucursalId));
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    long menor = rs.getLong(1);
+                    return rs.wasNull() ? Optional.empty() : Optional.of(new long[]{menor, rs.getLong(2)});
+                }
+            }
+        });
+    }
+
     /** Guarda una escala de mayoreo. Devuelve el folio. */
     public String guardarEscala(DatosEscala d, Usuario quien) {
         Permisos.exigirAdministrador(quien, "cambiar precios de mayoreo");

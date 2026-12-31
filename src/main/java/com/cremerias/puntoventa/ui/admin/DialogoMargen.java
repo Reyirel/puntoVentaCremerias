@@ -69,8 +69,9 @@ final class DialogoMargen {
         boolean sobreElPrecio = actual != null && actual.tipo() == ReglaPrecio.Tipo.MARGEN_PRECIO;
         tipo.setVisible(sobreElPrecio);
         tipo.setManaged(sobreElPrecio);
-        d.setContenido(tipo, campo, resumen, Ui.texto("Vale para todos los productos y sucursales. Si alguno lleva otro "
-                + "porcentaje, ponlo en «Ganancias y promociones».", "campo-ayuda"));
+        d.setContenido(tipo, campo, resumen, Ui.texto("Es la ganancia al público, para todos los productos y sucursales. "
+                + "A tus tiendas se les cobra lo que costó. Si quieres ganarles algo, o un producto lleva otro porcentaje, "
+                + "ponlo en «Ganancias y promociones».", "campo-ayuda"));
         Runnable guardar = () -> {
             Optional<ReglaPrecio> nueva = regla(tipo.getValor(), porcentaje.getText());
             if (nueva.isEmpty()) {

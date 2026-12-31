@@ -56,11 +56,18 @@ public class AlertaService {
     private final Database database;
     private final String dispositivoId;
     private final SinVentaService sinVenta;
+    private final Clock reloj;
+    /** Lo último que se revisó: Inicio y el contador del menú lo piden casi juntos, y con decenas de tiendas tarda. */
+    private Revision ultima;
+
+    private record Revision(long cambios, java.time.Instant cuando, List<SinVentaService.SinVenta> lista) {
+    }
     private final BitacoraRepository bitacora = new BitacoraRepository();
 
     public AlertaService(Database database, Clock reloj, String dispositivoId) {
         this.database = database;
         this.dispositivoId = dispositivoId;
+        this.reloj = reloj;
         this.sinVenta = new SinVentaService(database, reloj);
     }
 
@@ -150,7 +157,19 @@ public class AlertaService {
      * Productos sin venta que le tocan al administrador en todas las sucursales: los que tienen
      * aviso propio para el administrador y los que no, con el plazo en días de su sucursal.
      */
-    public List<SinVentaService.SinVenta> productosSinVenta() {
-        return sinVenta.pendientes(Rol.ADMINISTRADOR, null);
+    public synchronized List<SinVentaService.SinVenta> productosSinVenta() {
+        // Todo lo que se cambia aquí se apunta para subir: si no hay nada nuevo apuntado, lo revisado sigue valiendo.
+        long cambios = database.con(c -> {
+            try (var st = c.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT seq FROM sqlite_sequence WHERE name = 'sync_outbox'")) {
+                return rs.next() ? rs.getLong(1) : 0L;
+            }
+        });
+        java.time.Instant ahora = reloj.instant();
+        if (ultima == null || ultima.cambios() != cambios || ahora.isBefore(ultima.cuando())
+                || java.time.Duration.between(ultima.cuando(), ahora).getSeconds() >= 30) {
+            ultima = new Revision(cambios, ahora, List.copyOf(sinVenta.pendientes(Rol.ADMINISTRADOR, null)));
+        }
+        return ultima.lista();
     }
 }

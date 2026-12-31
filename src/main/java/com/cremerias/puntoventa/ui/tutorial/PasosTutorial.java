@@ -106,7 +106,7 @@ public final class PasosTutorial {
                 Ilustraciones::corte, menu("cortes", null)));
         pasos.add(new Paso("Recibe lo que manda el almacén",
                 "Cuando el almacén surte tu sucursal, el envío aparece en Recepción. Pulsa «Recibir» y cuenta lo que "
-                        + "llegó; con «Verificar con escáner» el sistema lo va contando. Si algo no llegó o "
+                        + "llegó; si lo escaneas, el sistema lo va contando. Si algo no llegó o "
                         + "llegó dañado, márcalo y el administrador recibe el aviso.",
                 Ilustraciones::recepcionEscaner, menu("recepcion", null)));
         pasos.add(new Paso("Devoluciones",

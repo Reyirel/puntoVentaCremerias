@@ -99,7 +99,14 @@ class QuePedirYResumenTest extends EscenarioBase {
         LocalDate viernes = LocalDate.of(2026, 12, 25);
         String ayer = ResumenDiaService.texto(viernes, tiendas, true);
         assertTrue(ayer.contains("(20 % más que el viernes pasado)"), ayer);
-        assertTrue(ayer.contains("La caja cuadró") && ayer.contains("Norte: sin ventas"), ayer);
+        assertTrue(ayer.contains("La caja cuadró") && ayer.contains("Sin ventas: Norte"), ayer);
+        var muchas = new java.util.ArrayList<>(tiendas);
+        for (int i = 1; i <= 21; i++) {
+            muchas.add(new ResumenDiaService.Tienda("Tienda " + i, 0, 0, 0, 0, 0, 0, 0));
+        }
+        String largo = ResumenDiaService.texto(viernes, muchas, true);
+        assertTrue(largo.contains("Sin ventas (22 tiendas): Norte, Tienda 1,"), largo);
+        assertTrue(largo.lines().count() < 10, largo);
         assertFalse(ResumenDiaService.texto(viernes, tiendas, false).contains("pasado"));
     }
 

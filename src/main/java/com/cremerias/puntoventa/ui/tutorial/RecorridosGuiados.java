@@ -217,20 +217,23 @@ public final class RecorridosGuiados {
                     "Elige el surtido", Destino.hacer(boton("Recibir"),
                             "Pulsa «Recibir» en el surtido que llegó. Te enseño cómo se confirma.",
                             mira(clase("recepcion-llego"), "mdi2c-clipboard-check-outline", "Cuenta cada producto",
-                                    "Escribe cuánto llegó bien, o pulsa «Llegó completo» en ese producto si ya lo contaste y "
+                                    "Escribe cuánto llegó bien, o pulsa «Llegó completo» (o la tecla +) si ya lo contaste y "
                                             + "está todo. Si no llegó nada, pon 0."),
-                            mira(boton("Verificar con escáner"), "mdi2b-barcode-scan", "«Verificar con escáner»",
-                                    "Escanea cada producto que bajas del camión (o los códigos que te enseña el teléfono "
-                                            + "del chofer). El sistema va contando y te dice si está completo."),
+                            mira(clase("recepcion-buscar"), "mdi2b-barcode-scan", "Escanea o busca",
+                                    "Escanea lo que bajas del camión (o los códigos que te enseña el teléfono del chofer) y se "
+                                            + "va contando solo. También puedes escribir parte del nombre y Enter para ir a ese "
+                                            + "producto."),
                             mira(clase("recepcion-llego"), "mdi2a-alert-outline", "Si algo faltó o se dañó",
                                     "Escribe solo lo que llegó bien y marca por qué faltó: «No llegó» o "
                                             + "«Llegó dañado». El administrador recibe el aviso para aclararlo."),
+                            mira(boton("Llegó algo que no venía"), "mdi2p-package-variant-closed-plus", "Si bajaron algo de más",
+                                    "Si llegó algo que no está en la lista, pulsa aquí y anota qué y cuánto. Apártalo: la sede decide."),
                             mira(boton("Confirmar lo que llegó"), "mdi2c-check-circle-outline", "Confirma",
                                     "Cuando ya contaste todo, pulsa aquí. Con faltantes, este mismo botón dice «Confirmar "
                                             + "con diferencias»."),
                             cerrarPractica("Confirmar lo que llegó")),
                     "Cuenta cada producto", OMITIR,
-                    "«Verificar con escáner»", OMITIR,
+                    "Escanea o busca", OMITIR,
                     "Si algo faltó o se dañó", OMITIR,
                     "Si llegó de más o algo equivocado", OMITIR,
                     "Fotos", OMITIR,
@@ -366,8 +369,9 @@ public final class RecorridosGuiados {
             d.despues().forEach(paso -> pasos.add(paso.dentroDeVentana()));
         }
         pasos.add(new Paso(null, "mdi2c-check-circle-outline", "¡Listo!",
-                "Ya conoces " + guia.pantalla() + ". Para volver a ver este recorrido pulsa «¿Cómo se usa?» "
-                        + "arriba a la derecha. Y en «Guías», abajo, eliges qué quieres hacer y te enseña cómo.", Modo.VER, null));
+                "Ya conoces " + guia.pantalla() + ". Para volver a ver este recorrido "
+                        + (clave.endsWith("caja") ? "abre el menú de tu nombre, arriba a la derecha, y elige «Cómo se usa esta pantalla»"
+                        : "pulsa «¿Cómo se usa?» arriba a la derecha") + ". Y en «Guías», abajo, eliges qué quieres hacer y te enseña cómo.", Modo.VER, null));
         return pasos;
     }
 

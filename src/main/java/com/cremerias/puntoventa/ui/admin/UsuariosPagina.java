@@ -87,7 +87,7 @@ public class UsuariosPagina extends Pagina {
                 "Cada empleado tiene un puesto y una sucursal. Si tiene horario y no lo cumple, su acceso se bloquea.", nuevo);
 
         barra = new BarraHerramientas();
-        barra.buscador("Buscar nombre o usuario");
+        barra.buscador("Buscar nombre, usuario o sucursal");
         List<String> roles = new ArrayList<>(List.of(TODOS_ROLES));
         for (Rol r : Rol.values()) {
             roles.add(r.nombre());
@@ -202,7 +202,7 @@ public class UsuariosPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         String r = rol.getValue() == null ? TODOS_ROLES : rol.getValue();
-        tabla.setFiltro(f -> Texto.contiene(t, f.usuario().nombreCompleto(), f.usuario().usuario())
+        tabla.setFiltro(f -> Texto.contiene(t, f.usuario().nombreCompleto(), f.usuario().usuario(), f.sucursal())
                 && (TODOS_ROLES.equals(r) || f.usuario().rol().nombre().equals(r)));
         long bloqueados = tabla.datos().stream().filter(f -> estado(f) == Estado.BLOQUEADO).count();
         barra.exportar(tabla, "Usuarios");

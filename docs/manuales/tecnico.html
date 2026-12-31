@@ -49,6 +49,13 @@
 <li>Revisa en «Estado de las cajas» que todas digan la versión nueva y no tengan cambios sin subir. Con «Avisar de versión nueva», las que falten lo ven junto a su versión.</li></ol>
 <p class="nota">Nunca cambies un archivo de <code>src/main/resources/db/migration</code> que ya se haya instalado: agrega uno nuevo con el número siguiente.</p>
 
+<h3>Si la versión nueva sale mal: volver a la anterior</h3>
+<ol><li>Antes de actualizar, guarda el instalador que ya tienes en uso, y espera a que todas las cajas digan «En línea» y sin cambios por subir.</li>
+<li>Actualiza primero una sola caja y úsala un día. Si trabaja bien, sigue con las demás.</li>
+<li>El programa viejo no abre los datos que ya usó el nuevo: lo dice y se cierra, sin dañar nada. Por eso no basta con instalar el anterior.</li>
+<li>Para regresar una caja, llama a quien da soporte. Primero hay que subir lo vendido con la versión nueva; lo que no se haya subido no estará en la copia de antes de actualizar.</li></ol>
+<p class="nota">Lo más seguro casi siempre es corregir y sacar otra versión. Regresar es para cuando la caja no puede vender.</p>
+
 <h2>6. Dónde están los datos y los respaldos</h2>
 <table><tr><th>Carpeta o archivo</th><th>Qué es</th></tr>
 <tr><td><code>%USERPROFILE%\.cremerias-pos\cremerias.db</code></td><td>Base de datos de esa computadora</td></tr>

@@ -38,4 +38,14 @@ class UtilTest {
         assertEquals(new BigDecimal("1.250"), etiqueta.kilos());
         assertTrue(CodigoBarras.leerEtiquetaBascula("7501055300075").isEmpty());
     }
+
+    @Test
+    void lasListasOrdenanLosNumerosComoSeLeen() {
+        var lista = new java.util.ArrayList<>(java.util.Arrays.asList("Ruta 10", null, "ruta 2", "Ruta 1", "Zócalo", "Ácido",
+                "Aceite", "Leche 1.5 L", "Leche 900 ml", "7501055300075", "Ruta 02 B"));
+        lista.sort(Orden.NOMBRES);
+        assertEquals(java.util.Arrays.asList("7501055300075", "Aceite", "Ácido", "Leche 1.5 L", "Leche 900 ml", "Ruta 1",
+                "ruta 2", "Ruta 02 B", "Ruta 10", "Zócalo", null), lista);
+        assertEquals(0, Orden.NOMBRES.compare("RUTA 7", "ruta 7"));
+    }
 }

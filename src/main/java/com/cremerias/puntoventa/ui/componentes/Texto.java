@@ -3,7 +3,6 @@ package com.cremerias.puntoventa.ui.componentes;
 import com.cremerias.puntoventa.util.Busqueda;
 import com.cremerias.puntoventa.util.EnPalabras;
 
-import java.text.Collator;
 import java.util.Comparator;
 import java.util.Locale;
 
@@ -11,19 +10,9 @@ import java.util.Locale;
 public final class Texto {
 
     private static final Locale ES = Locale.forLanguageTag("es-MX");
-    private static final Collator COLLATOR = Collator.getInstance(ES);
 
-    static {
-        COLLATOR.setStrength(Collator.SECONDARY);
-    }
-
-    /** Orden alfabético en español: "Ácido" junto a "Aceite", sin distinguir mayúsculas. */
-    public static final Comparator<String> ORDEN = (a, b) -> {
-        if (a == null || b == null) {
-            return a == null ? (b == null ? 0 : 1) : -1;
-        }
-        return COLLATOR.compare(a, b);
-    };
+    /** Alfabético en español y con los números en su orden: «Ruta 2» antes que «Ruta 10». */
+    public static final Comparator<String> ORDEN = com.cremerias.puntoventa.util.Orden.NOMBRES;
 
     private Texto() {
     }

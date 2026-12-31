@@ -112,6 +112,15 @@ public class TablaDatos<T> {
     /** La columna sale en el Excel aunque esté oculta (en la pantalla su dato va junto con el de otra). */
     private static final String SIEMPRE_EN_EXCEL = "tabla-datos.siempre-en-excel";
     private static final String SIN_ENCOGER = "tabla-datos.sin-encoger";
+    /** Lo que ocupa la cifra o la fecha más larga que se ha visto en la columna: nunca queda más angosta. */
+    private static final String ANCHO_CIFRA = "tabla-datos.ancho-cifra";
+    /** Un texto así de ancho ya no es una cifra: ese sí puede acortarse. */
+    private static final double CIFRA_MAXIMA = 200;
+    /** Un nombre en menos espacio que esto se escribe en dos renglones en vez de cortarse. */
+    private static final double NOMBRE_ANGOSTO = 250;
+    private static final double RENGLON = 17;
+    /** Más letras que esto ya no es un nombre sino una nota: esa no hace crecer la fila. */
+    private static final int NOMBRE_LARGO = 40;
     private static final DateTimeFormatter FECHA_EXPORTAR = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final FilteredList<T> filtrados = new FilteredList<>(fuente, x -> true);
     private final SortedList<T> ordenados = new SortedList<>(filtrados);
@@ -125,6 +134,9 @@ public class TablaDatos<T> {
     private final Map<TableColumn<T, ?>, Double> flexibles = new LinkedHashMap<>();
     private boolean recreacionPendiente;
     private boolean ajustando;
+    private boolean ajustePendiente;
+    private final Diseno.Densidad densidad;
+    private final javafx.beans.property.BooleanProperty filasAltas = new javafx.beans.property.SimpleBooleanProperty();
     /** No cabe todo: los botones de la fila se quedan solo con su dibujo para no salirse de la pantalla. */
     private final javafx.beans.property.BooleanProperty compacta = new javafx.beans.property.SimpleBooleanProperty();
     private ScrollBar barraVertical;
@@ -135,6 +147,7 @@ public class TablaDatos<T> {
     private Node nodoError;
 
     public TablaDatos(Diseno.Densidad densidad) {
+        this.densidad = densidad;
         tabla.getStyleClass().add("tabla-datos");
         tabla.setFixedCellSize(densidad.alto());
         tabla.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
@@ -159,7 +172,12 @@ public class TablaDatos<T> {
         });
         fuente.addListener((javafx.collections.ListChangeListener<T>) c -> actualizarPlaceholder());
         filtrados.addListener((javafx.collections.ListChangeListener<T>) c -> actualizarPlaceholder());
-        tabla.widthProperty().addListener((o, a, b) -> ajustarFlexibles());
+        tabla.widthProperty().addListener((o, a, b) -> {
+            if (b.doubleValue() > a.doubleValue() + 40) {
+                filasNormales();
+            }
+            ajustarFlexibles();
+        });
         tabla.skinProperty().addListener((o, a, b) -> Platform.runLater(this::alCrearSkin));
         actualizarPlaceholder();
     }
@@ -509,7 +527,72 @@ public class TablaDatos<T> {
 
     /** Ancho pedido por la página (o por el usuario al arrastrar el borde), antes de encoger. */
     private static double anchoBase(TableColumn<?, ?> c) {
-        return c.getProperties().get(ANCHO_BASE) instanceof Double d ? d : c.getPrefWidth();
+        double base = c.getProperties().get(ANCHO_BASE) instanceof Double d ? d : c.getPrefWidth();
+        return Math.max(base, anchoCifra(c));
+    }
+
+    private static double anchoCifra(TableColumn<?, ?> c) {
+        return c.getProperties().get(ANCHO_CIFRA) instanceof Double d ? d : 0;
+    }
+
+    /**
+     * Un importe o una fecha a medias («$3,696,644…») engaña: si no cabe, la columna se ensancha y el
+     * espacio lo ceden los nombres. Se mide al acomodar la celda, cuando ya tiene su letra.
+     */
+    private void cuidarCifra(TableCell<T, ?> celda, javafx.scene.control.Labeled... textos) {
+        TableColumn<T, ?> c = celda.getTableColumn();
+        if (c == null || !c.isResizable()) {
+            return;
+        }
+        double ancho = 0;
+        for (javafx.scene.control.Labeled l : textos) {
+            if (l.isVisible() && l.getText() != null) {
+                ancho = Math.max(ancho, anchoTexto(l));
+            }
+        }
+        ancho = Math.ceil(ancho + celda.snappedLeftInset() + celda.snappedRightInset()) + 2;
+        if (ancho > c.getWidth() && ancho > anchoCifra(c) && ancho <= CIFRA_MAXIMA) {
+            c.getProperties().put(ANCHO_CIFRA, ancho);
+            ajustarLuego();
+        }
+    }
+
+    private static double anchoTexto(javafx.scene.control.Labeled l) {
+        javafx.scene.text.Text t = new javafx.scene.text.Text(l.getText());
+        t.setFont(l.getFont());
+        return t.getLayoutBounds().getWidth();
+    }
+
+    private void ajustarLuego() {
+        if (!ajustePendiente) {
+            ajustePendiente = true;
+            Platform.runLater(() -> {
+                ajustePendiente = false;
+                ajustarFlexibles();
+            });
+        }
+    }
+
+    /** Filas más altas mientras haya nombres que no caben en un renglón; al ensanchar la tabla se vuelve a medir. */
+    private void filasNormales() {
+        filasAltas.set(false);
+        tabla.setFixedCellSize(densidad.alto());
+    }
+
+    /** Crece solo lo que piden los renglones del nombre (dos o tres) más el de abajo: así caben más filas. */
+    private void pedirRenglones(double renglones, int debajo) {
+        if (renglones <= 1) {
+            return;
+        }
+        // Las palabras no se parten: cada renglón deja un poco sin usar.
+        double pide = Math.min(3, Math.ceil(Math.max(2, renglones * 1.15)));
+        double alto = Math.max(densidad.alto(), RENGLON * (pide + debajo) + 9);
+        if (!filasAltas.get() || alto > tabla.getFixedCellSize()) {
+            Platform.runLater(() -> {
+                filasAltas.set(true);
+                tabla.setFixedCellSize(Math.max(alto, tabla.getFixedCellSize()));
+            });
+        }
     }
 
     /** Lo más que se encoge una columna; las de ancho fijo (acciones) no se encogen. */
@@ -519,8 +602,9 @@ public class TablaDatos<T> {
         if (!c.isResizable() || Boolean.TRUE.equals(c.getProperties().get(SIN_ENCOGER))) {
             return base;
         }
+        double cifra = anchoCifra(c);
         double hasta = c.getStyleClass().contains("columna-numero") ? ENCOGIMIENTO_NUMERO : ENCOGIMIENTO_MAXIMO;
-        return Math.min(base, Math.max(c.getMinWidth(), base * hasta));
+        return Math.min(base, Math.max(cifra, Math.max(c.getMinWidth(), base * hasta)));
     }
 
     /**
@@ -816,6 +900,14 @@ public class TablaDatos<T> {
         c.setComparator(Comparator.nullsFirst(Comparator.naturalOrder()));
         c.setCellFactory(col -> new TableCell<>() {
             @Override
+            protected void layoutChildren() {
+                super.layoutChildren();
+                if (!isEmpty()) {
+                    cuidarCifra(this, this);
+                }
+            }
+
+            @Override
             protected void updateItem(V v, boolean vacio) {
                 super.updateItem(v, vacio);
                 setGraphic(null);
@@ -982,6 +1074,7 @@ public class TablaDatos<T> {
             this.categoria = categoria;
             conIcono.getStyleClass().add("celda-con-icono");
             conIcono.setMinWidth(0);
+            principal.wrapTextProperty().bind(filasAltas);
             HBox.setHgrow(caja, javafx.scene.layout.Priority.ALWAYS);
             this.texto = texto;
             this.secundaria = secundaria;
@@ -997,6 +1090,31 @@ public class TablaDatos<T> {
             tooltip.setMaxWidth(420);
             // Un nombre o una descripción que no cabe usa el segundo renglón de la fila antes de cortarse.
             setWrapText(true);
+        }
+
+        @Override
+        protected void layoutChildren() {
+            super.layoutChildren();
+            if (isEmpty() || getTableColumn() == null) {
+                return;
+            }
+            boolean cifra = getStyleClass().contains("columna-numero")
+                    || Boolean.TRUE.equals(getTableColumn().getProperties().get(SIN_ENCOGER));
+            if (cifra) {
+                cuidarCifra(this, secundaria == null ? new javafx.scene.control.Labeled[]{this}
+                        : new javafx.scene.control.Labeled[]{principal, segunda});
+            } else if (secundaria != null && getGraphic() != null) {
+                double renglones = caja.getWidth() <= 0 || caja.getWidth() >= NOMBRE_ANGOSTO ? 1
+                        : anchoTexto(principal) / caja.getWidth();
+                pedirRenglones(renglones, 1);
+                if (filasAltas.get()) { // el nombre usa todo el alto de la fila
+                    ((Region) getGraphic()).resizeRelocate(snappedLeftInset(), 0,
+                            getWidth() - snappedLeftInset() - snappedRightInset(), getHeight());
+                }
+            } else if (secundaria == null && !ayuda && getText() != null && getText().length() <= NOMBRE_LARGO) {
+                double ancho = getWidth() - snappedLeftInset() - snappedRightInset();
+                pedirRenglones(ancho <= 0 ? 1 : anchoTexto(this) / ancho, 0);
+            }
         }
 
         @Override
@@ -1045,6 +1163,14 @@ public class TablaDatos<T> {
 
         CeldaFormato(Function<V, String> formato) {
             this.formato = formato;
+        }
+
+        @Override
+        protected void layoutChildren() {
+            super.layoutChildren();
+            if (!isEmpty()) {
+                cuidarCifra(this, this);
+            }
         }
 
         @Override

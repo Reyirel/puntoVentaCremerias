@@ -240,7 +240,8 @@ public class CreditoService {
                 nota == null || nota.isBlank() ? null : nota.strip(), quien.id());
         bitacora.registrar(c, AccionBitacora.ABONO_CREDITO, quien, dispositivoId, "movimientos_credito", id,
                 sucursal.nombre() + ": abono de " + Dinero.formatear(monto) + ", saldo " + Dinero.saldo(saldo)
-                        + " → " + Dinero.saldo(saldo - monto), folio);
+                        + " → " + Dinero.saldo(saldo - monto)
+                        + (nota != null && nota.startsWith("De su caja salieron") ? ". " + nota : ""), folio);
         return new Abono(folio, sucursal, monto, saldo, saldo - monto, nota, Tiempo.leer(ahora), quien.nombreCompleto());
     }
 
@@ -335,7 +336,28 @@ public class CreditoService {
 
     /** @param aunqueNoDeba ya se revisó que es otro pago: se anota y todo le queda a favor a la tienda */
     public Abono confirmar(PagoPorConfirmar pago, boolean aunqueNoDeba, Usuario quien) {
+        return confirmar(pago, aunqueNoDeba, pago.montoCentavos(), null, quien);
+    }
+
+    /**
+     * @param recibido lo que de verdad llegó: solo eso baja la deuda
+     * @param porQue   qué pasó con lo que faltó; obligatorio si llegó menos de lo que salió de la caja
+     */
+    public Abono confirmar(PagoPorConfirmar pago, boolean aunqueNoDeba, long recibido, String porQue, Usuario quien) {
         Permisos.exigirAdministrador(quien, "confirmar los pagos de las tiendas");
+        if (recibido <= 0) {
+            throw new IllegalArgumentException("Escribe cuánto te llegó.");
+        }
+        if (recibido > pago.montoCentavos()) {
+            throw new IllegalArgumentException("De su caja salieron " + Dinero.formatear(pago.montoCentavos())
+                    + ": no pudo llegar más. Si te dieron otro dinero, anótalo aparte con «Registrar abono».");
+        }
+        boolean completo = recibido == pago.montoCentavos();
+        if (!completo && (porQue == null || porQue.isBlank())) {
+            throw new IllegalArgumentException("Escribe qué pasó con lo que faltó.");
+        }
+        String nota = completo ? "Efectivo de su caja" : "De su caja salieron " + Dinero.formatear(pago.montoCentavos())
+                + " y llegaron " + Dinero.formatear(recibido) + ": " + porQue.strip();
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
             exigirSinConfirmar(c, pago);
@@ -345,8 +367,7 @@ public class CreditoService {
                 throw new YaNoDebe(pago.sucursal().nombre() + " ya no debe nada. Si este pago ya lo habías "
                         + "abonado, pulsa «Ya estaba anotado».");
             }
-            return abonar(c, pago.sucursal(), pago.montoCentavos(), pago.movimientoId(),
-                    "Efectivo de su caja", quien);
+            return abonar(c, pago.sucursal(), recibido, pago.movimientoId(), nota, quien);
         });
     }
 

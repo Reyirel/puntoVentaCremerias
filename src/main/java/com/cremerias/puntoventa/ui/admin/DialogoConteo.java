@@ -4,7 +4,9 @@ import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.service.AjusteService;
+import com.cremerias.puntoventa.service.admin.ConteoService;
 import com.cremerias.puntoventa.service.admin.LecturaCodigo;
+import com.cremerias.puntoventa.sync.EstadoCajas;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
@@ -44,7 +46,16 @@ final class DialogoConteo {
     }
 
     /** Lo que había al imprimir la hoja de cada lugar. Se cuenta con ella y se anota después: en medio se sigue vendiendo. */
-    private record Hoja(java.time.LocalDateTime cuando, Map<String, BigDecimal> habia) {
+    private record Hoja(java.time.LocalDateTime cuando, long ultimo, Map<String, BigDecimal> habia) {
+
+        ConteoService.Momento momento() {
+            return new ConteoService.Momento(cuando.atZone(java.time.ZoneId.systemDefault()).toInstant(), ultimo);
+        }
+
+        /** Lo que había al imprimirla, ya sin lo que otra caja había vendido antes y todavía no subía. */
+        BigDecimal alImprimir(AdminContexto a, String lugarId, ProductoCatalogo p) {
+            return p.unidad().normalizar(habia.get(p.id()).add(a.admin().conteos().llegoTarde(p.id(), lugarId, momento())));
+        }
     }
 
     private static final Map<String, Hoja> HOJAS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -53,7 +64,7 @@ final class DialogoConteo {
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
     private static void recordar(AdminContexto a, String lugarId, Hoja hoja) {
-        var nodo = JSON.createObjectNode().put("cuando", hoja.cuando().toString());
+        var nodo = JSON.createObjectNode().put("cuando", hoja.cuando().toString()).put("ultimo", hoja.ultimo());
         var habia = nodo.putObject("habia");
         hoja.habia().forEach((producto, cuanto) -> habia.put(producto, cuanto.toPlainString()));
         a.ctx().database().con(c -> {
@@ -73,7 +84,9 @@ final class DialogoConteo {
             var nodo = JSON.readTree(guardada);
             Map<String, BigDecimal> habia = new java.util.concurrent.ConcurrentHashMap<>();
             nodo.path("habia").fields().forEachRemaining(x -> habia.put(x.getKey(), new BigDecimal(x.getValue().asText())));
-            return new Hoja(java.time.LocalDateTime.parse(nodo.path("cuando").asText()), habia);
+            return new Hoja(java.time.LocalDateTime.parse(nodo.path("cuando").asText()),
+                    // Las impresas antes de que se guardara este dato: no se sabe qué llegó tarde.
+                    nodo.path("ultimo").asLong(Long.MAX_VALUE), habia);
         } catch (com.fasterxml.jackson.core.JsonProcessingException | RuntimeException e) {
             return null;
         }
@@ -87,6 +100,8 @@ final class DialogoConteo {
         final ProductoCatalogo producto;
         /** Lo que había en el momento de contarlo: lo que se venda después no cambia lo que faltó o sobró. */
         BigDecimal sistema;
+        /** Cuándo se escribió lo contado; nulo si todavía no. */
+        ConteoService.Momento momento;
         final Label segunSistema = new Label();
         final TextField contado = new TextField();
         final Label diferencia = new Label();
@@ -133,13 +148,14 @@ final class DialogoConteo {
     }
 
     /** Se vendió o llegó algo entre imprimir la hoja y anotar lo contado: solo quien contó sabe qué fue primero. */
-    private static void preguntarCuando(AdminContexto a, Hoja hoja, List<Renglon> movidos, Runnable seguir) {
+    private static void preguntarCuando(AdminContexto a, Hoja hoja, String lugarId, List<Renglon> movidos,
+                                        Runnable seguir) {
         Dialogo d = new Dialogo("¿Cuándo los contaste?", null, "mdi2c-clock-outline", Dialogo.Tono.ADVERTENCIA);
         StringBuilder m = new StringBuilder("Desde que imprimiste la hoja, a las ")
                 .append(java.time.format.DateTimeFormatter.ofPattern("H:mm").format(hoja.cuando()))
                 .append(", se vendió o llegó algo de:\n");
         movidos.stream().limit(6).forEach(x -> m.append("\n• ").append(x.producto.nombre()).append(": había ")
-                .append(Cantidades.formatear(x.producto.unidad(), hoja.habia().get(x.producto.id()))).append(", ahora ")
+                .append(Cantidades.formatear(x.producto.unidad(), hoja.alImprimir(a, lugarId, x.producto))).append(", ahora ")
                 .append(Cantidades.formatear(x.producto.unidad(), x.sistema)));
         if (movidos.size() > 6) {
             m.append("\n• y ").append(movidos.size() - 6).append(" más");
@@ -153,11 +169,64 @@ final class DialogoConteo {
         });
         d.agregarBoton("Al imprimir la hoja", null, () -> {
             d.cerrar();
-            movidos.forEach(x -> x.habia(hoja.habia().get(x.producto.id())));
+            movidos.forEach(x -> {
+                x.habia(hoja.alImprimir(a, lugarId, x.producto));
+                x.momento = new ConteoService.Momento(hoja.momento().cuando(), a.admin().conteos().momento().ultimo());
+            });
             seguir.run();
         }, "accent");
         d.setAlCancelar(d::cerrar);
         d.setFocoInicial(regresar);
+        a.dialogos().mostrar(d);
+    }
+
+    /** Una caja sin internet pudo subir, después de contar, lo que ya había vendido antes: eso no es faltante. */
+    private static void ponerLoQueLlegoTarde(AdminContexto a, Sucursal lugar, Renglon x) {
+        if (x.momento == null) {
+            return;
+        }
+        BigDecimal tarde = a.admin().conteos().llegoTarde(x.producto.id(), lugar.id(), x.momento);
+        if (tarde.signum() != 0) {
+            x.habia(x.producto.unidad().normalizar(x.sistema.add(tarde)));
+        }
+        x.momento = new ConteoService.Momento(x.momento.cuando(), a.admin().conteos().momento().ultimo());
+    }
+
+    /** Si a una caja de ahí le faltan ventas por subir, lo contado saldría con faltantes que no son. */
+    static void revisarCajas(AdminContexto a, Sucursal lugar, Runnable seguir, Runnable esperar) {
+        Cargador.ejecutar(() -> EstadoCajas.conVentasSinSubir(a.ctx().sincronizador().estadoCajas(), lugar.id(),
+                a.ctx().caja().dispositivoId()).stream().map(EstadoCajas.Caja::nombre).toList(), cajas -> {
+            if (cajas.isEmpty()) {
+                seguir.run();
+            } else {
+                avisarVentasSinSubir(a, cajas.size() == 1 ? cajas.getFirst() + " puede tener ventas que aquí todavía no se ven."
+                        : String.join(", ", cajas) + " pueden tener ventas que aquí todavía no se ven.", seguir, esperar);
+            }
+        }, e -> {
+            if (e instanceof java.io.IOException) {
+                avisarVentasSinSubir(a, "Ahora no hay internet: puede haber ventas que aquí todavía no se ven.", seguir, esperar);
+            } else {
+                seguir.run(); // sin nube, esta computadora ya sabe todo lo que se vendió
+            }
+        });
+    }
+
+    private static void avisarVentasSinSubir(AdminContexto a, String que, Runnable seguir, Runnable esperar) {
+        Dialogo d = new Dialogo("Espera un poco para guardar", null, "mdi2w-wifi-off", Dialogo.Tono.ADVERTENCIA);
+        d.setPrefWidth(500);
+        d.setContenido(Ui.texto(que + "\n\nSi guardas ahora, esa mercancía sale como faltante y, cuando lleguen las ventas, "
+                + "se resta otra vez. Deja esta ventana abierta y guarda cuando haya internet: lo que ya escribiste no se pierde.",
+                "dialogo-texto"));
+        d.agregarBoton("Guardar de todos modos", null, () -> {
+            d.cerrar();
+            seguir.run();
+        }, "flat");
+        Runnable cerrar = () -> {
+            d.cerrar();
+            esperar.run();
+        };
+        d.setFocoInicial(d.agregarBoton("Mejor espero", "mdi2c-check", cerrar, "accent"));
+        d.setAlCancelar(cerrar);
         a.dialogos().mostrar(d);
     }
 
@@ -307,6 +376,7 @@ final class DialogoConteo {
                 if (lugar.getValue() != null) {
                     x.habia(x.producto.unidad().normalizar(
                             a.admin().almacen().existencia(x.producto.id(), lugar.getValue().id())));
+                    x.momento = a.admin().conteos().momento();
                 }
                 recalcular[0].run();
             });
@@ -422,6 +492,7 @@ final class DialogoConteo {
 
         Map<String, BigDecimal> confirmados = new java.util.HashMap<>();
         Runnable[] guardarOtraVez = new Runnable[1];
+        boolean[] cajasRevisadas = {false};
         Runnable aplicar = () -> {
             // Lo que se escribió sin dar Enter también cuenta: antes se perdía sin avisar.
             if (peso.isVisible() && peso.getText() != null && !peso.getText().isBlank()) {
@@ -444,12 +515,14 @@ final class DialogoConteo {
                 falta.contado.requestFocus();
                 return;
             }
+            contados.forEach(x -> ponerLoQueLlegoTarde(a, s, x));
+            recalcular[0].run();
             Hoja hoja = HOJAS.computeIfAbsent(s.id(), id -> hojaDe(a, id));
             if (hoja != null && hoja.cuando().isAfter(java.time.LocalDateTime.now().minusHours(20))) {
                 List<Renglon> movidos = contados.stream().filter(x -> hoja.habia().containsKey(x.producto.id())
-                        && hoja.habia().get(x.producto.id()).compareTo(x.sistema) != 0).toList();
+                        && hoja.alImprimir(a, s.id(), x.producto).compareTo(x.sistema) != 0).toList();
                 if (!movidos.isEmpty()) {
-                    preguntarCuando(a, hoja, movidos, () -> {
+                    preguntarCuando(a, hoja, s.id(), movidos, () -> {
                         recalcular[0].run();
                         guardarOtraVez[0].run();
                     });
@@ -470,8 +543,18 @@ final class DialogoConteo {
                 raro.contado.requestFocus();
                 return;
             }
+            if (!cajasRevisadas[0] && contados.stream().anyMatch(x -> x.diferencia().signum() != 0)) {
+                d.ocupado(true);
+                revisarCajas(a, s, () -> {
+                    d.ocupado(false);
+                    cajasRevisadas[0] = true;
+                    guardarOtraVez[0].run();
+                }, () -> d.ocupado(false));
+                return;
+            }
+            cajasRevisadas[0] = false; // si algo falla y se guarda otra vez, se vuelve a revisar
             String doc = documento.getText();
-            String nota = "Conteo físico con escáner";
+            String nota = "Conteo físico";
             d.enviar(() -> {
                 List<String> fallas = new ArrayList<>();
                 int hechos = 0;
@@ -531,7 +614,7 @@ final class DialogoConteo {
                 Map<String, BigDecimal> habia = new java.util.concurrent.ConcurrentHashMap<>();
                 renglones.values().forEach(x -> habia.put(x.producto.id(),
                         x.producto.unidad().normalizar(a.admin().almacen().existencia(x.producto.id(), donde))));
-                HOJAS.put(donde, new Hoja(java.time.LocalDateTime.now(), habia));
+                HOJAS.put(donde, new Hoja(java.time.LocalDateTime.now(), a.admin().conteos().momento().ultimo(), habia));
                 recordar(a, donde, HOJAS.get(donde));
             } else if (!problema.isEmpty()) {
                 d.mostrarError(problema);

@@ -245,7 +245,7 @@ public final class RecorridoGuiado {
 
     /** Empieza un recorrido encima de todo lo que hay en {@code raiz}; cierra el que hubiera. */
     public static void iniciar(StackPane raiz, List<Paso> pasos, Runnable alTerminar) {
-        iniciar(raiz, pasos, "Salir", "Terminar", alTerminar);
+        iniciar(raiz, pasos, "Cerrar guía", "Terminar", alTerminar);
     }
 
     /** Igual, diciendo cómo se llaman el botón para dejarlo y el del último paso. */

@@ -22,8 +22,11 @@ import org.kordamp.ikonli.javafx.FontIcon;
 final class DialogoMovimientoCaja {
 
     interface Resultado {
-        /** @param cerrar se llama cuando ya quedó anotado: si no se autoriza, lo escrito sigue ahí */
-        void aceptar(TipoMovimiento tipo, long monto, String concepto, Runnable cerrar);
+        /**
+         * @param cerrar   se llama cuando ya quedó anotado: si no se autoriza, lo escrito sigue ahí
+         * @param corregir se llama si no se pudo anotar: regresa al monto, ya marcado para escribir otro encima
+         */
+        void aceptar(TipoMovimiento tipo, long monto, String concepto, Runnable cerrar, Runnable corregir);
     }
 
     /** Cien mil pesos: más que eso es un código escaneado por error, y descuadraba el corte. */
@@ -77,6 +80,7 @@ final class DialogoMovimientoCaja {
                 concepto.setValue(esEntrada ? deEntrada.getFirst() : null);
                 concepto.getEditor().setText(esEntrada ? deEntrada.getFirst() : "");
             }
+            monto.requestFocus();
         });
         concepto.setPromptText("Elige o escribe para qué");
         concepto.getStyleClass().add("campo-grande");
@@ -155,7 +159,12 @@ final class DialogoMovimientoCaja {
                 }
                 texto = datos.concepto();
             }
-            alAceptar.aceptar(retiro.isSelected() ? TipoMovimiento.RETIRO : TipoMovimiento.ENTRADA, valor, texto.strip(), d::cerrar);
+            alAceptar.aceptar(retiro.isSelected() ? TipoMovimiento.RETIRO : TipoMovimiento.ENTRADA, valor, texto.strip(), d::cerrar,
+                    // Después, porque la ventana de la autorización apenas se está quitando.
+                    () -> javafx.application.Platform.runLater(() -> {
+                        monto.requestFocus();
+                        monto.selectAll();
+                    }));
         };
         d.agregarBoton("Cancelar", null, d::cerrar, "flat");
         d.agregarBoton("Registrar", "mdi2c-check", aceptar, "accent");

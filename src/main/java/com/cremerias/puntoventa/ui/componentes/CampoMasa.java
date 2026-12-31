@@ -26,6 +26,7 @@ public class CampoMasa extends HBox {
         valor.setPromptText("0");
         unidad.setValue(Masa.G);
         unidad.setPrefWidth(90);
+        unidad.setAccessibleText("Medida: gramos, kilos u otra");
         HBox.setHgrow(valor, Priority.ALWAYS);
         valor.setMaxWidth(Double.MAX_VALUE);
         getChildren().addAll(valor, unidad);

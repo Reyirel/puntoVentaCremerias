@@ -12,6 +12,7 @@ import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Toggle;
 import javafx.scene.control.Tooltip;
@@ -139,6 +140,15 @@ public class Dialogo extends VBox {
 
         getChildren().addAll(encabezado, desplazable, pie);
         addEventFilter(KeyEvent.KEY_PRESSED, this::teclas);
+        // Después de que el campo atendió la tecla: el que tiene su propio Enter lo consume y aquí ya no llega.
+        addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+            Node foco = getScene() == null ? null : getScene().getFocusOwner();
+            if (e.getCode() == KeyCode.ENTER && alConfirmar == null && !listaAbierta()
+                    && (foco instanceof TextField t && t.getOnAction() == null || foco instanceof ComboBoxBase<?>)) {
+                avanzar(foco);
+                e.consume();
+            }
+        });
         setAlCancelar(null);
     }
 
@@ -233,6 +243,10 @@ public class Dialogo extends VBox {
 
     /** Un campo al que se llega con el teclado (o por un error) se ve completo aunque la ventana no quepa. */
     private void mostrarCampo(Node foco) {
+        if (foco != null && desciende(foco, cuerpo)) {
+            // La lista de adentro también se mueve: el cursor pasaba a un renglón escondido y se escribía a ciegas
+            javafx.application.Platform.runLater(() -> aLaVista(foco, false));
+        }
         if (foco == null || System.currentTimeMillis() - errorMostrado < 400 || !desciende(foco, cuerpo)) {
             return;
         }
@@ -317,8 +331,101 @@ public class Dialogo extends VBox {
             } else if (foco instanceof javafx.scene.control.TextArea) {
                 return; // Enter es un salto de línea
             } else if (alConfirmar != null) {
-                alConfirmar.run();
+                Node falta = obligatorioVacio(foco);
+                if (falta == null) {
+                    alConfirmar.run();
+                } else {
+                    falta.requestFocus();
+                    aLaVista(falta);
+                }
                 e.consume();
+            }
+        }
+    }
+
+    /** Al capturar con el teclado, Enter pasa al siguiente campo; del último, al botón principal. */
+    private void avanzar(Node desde) {
+        List<Node> campos = new ArrayList<>();
+        juntarCampos(cuerpo, campos);
+        int i = campos.indexOf(desde);
+        if (i >= 0 && i < campos.size() - 1) {
+            campos.get(i + 1).requestFocus();
+            aLaVista(campos.get(i + 1));
+        } else if (principal != null) {
+            principal.requestFocus();
+        }
+    }
+
+    /**
+     * El siguiente campo obligatorio sin llenar. Con Enter en el primero de varios se intentaba guardar y salían en rojo los
+     * que todavía no tocaba escribir. En un campo vacío no se busca: Enter ahí confirma y la ventana dice qué falta.
+     */
+    private Node obligatorioVacio(Node desde) {
+        if (!(desde instanceof TextInputControl t) || t.getText() == null || t.getText().isBlank()) {
+            return null;
+        }
+        List<Node> campos = new ArrayList<>();
+        juntarCampos(cuerpo, campos);
+        int i = campos.indexOf(desde);
+        return i < 0 ? null : campos.stream().skip(i + 1L).filter(Dialogo::vacio).filter(this::obligatorio).findFirst().orElse(null);
+    }
+
+    private static boolean vacio(Node n) {
+        if (n instanceof TextInputControl t) {
+            return t.getText() == null || t.getText().isBlank();
+        }
+        return n instanceof ComboBoxBase<?> c && c.getValue() == null
+                && !(c instanceof javafx.scene.control.ComboBox<?> lista && lista.isEditable() && !vacio(lista.getEditor()));
+    }
+
+    private boolean obligatorio(Node campo) {
+        for (Node n = campo.getParent(); n != null && n != this; n = n.getParent()) {
+            if (n instanceof Formulario.Campo c) {
+                return !c.esOpcional();
+            }
+        }
+        return false;
+    }
+
+    private static void juntarCampos(Parent padre, List<Node> campos) {
+        for (Node n : padre.getChildrenUnmodifiable()) {
+            if (!n.isVisible() || n.isDisabled()) {
+                continue;
+            }
+            if (n instanceof TextInputControl t) {
+                if (t.isEditable() && t.isFocusTraversable()) {
+                    campos.add(t);
+                }
+            } else if (n instanceof ComboBoxBase<?>) {
+                campos.add(n);
+            } else if (n instanceof Parent p) {
+                juntarCampos(p, campos);
+            }
+        }
+    }
+
+    /** Un campo que quedó abajo de una lista larga se sube solo, como al usar Tab. */
+    private void aLaVista(Node campo) {
+        aLaVista(campo, true);
+    }
+
+    private void aLaVista(Node campo, boolean tambienLaVentana) {
+        for (Node n = campo.getParent(); n != null && n != this; n = n.getParent()) {
+            if (!(n instanceof ScrollPane scroll) || scroll.getContent() == null || !tambienLaVentana && scroll == desplazable) {
+                continue;
+            }
+            Node contenido = scroll.getContent();
+            double visible = scroll.getViewportBounds().getHeight();
+            double sobra = contenido.getLayoutBounds().getHeight() - visible;
+            if (sobra <= 0) {
+                continue;
+            }
+            javafx.geometry.Bounds b = contenido.sceneToLocal(campo.localToScene(campo.getLayoutBounds()));
+            double arriba = scroll.getVvalue() * sobra;
+            if (b.getMinY() - 20 < arriba) {
+                scroll.setVvalue(Math.max(0, (b.getMinY() - 20) / sobra));
+            } else if (b.getMaxY() + 20 > arriba + visible) {
+                scroll.setVvalue(Math.min(1, (b.getMaxY() + 20 - visible) / sobra));
             }
         }
     }
@@ -524,6 +631,9 @@ public class Dialogo extends VBox {
 
     public void marcarCambios() {
         cambios = true;
+        if (System.currentTimeMillis() - errorMostrado > ENTER_DEL_LECTOR_MS) {
+            limpiarError(); // ya se está corrigiendo
+        }
     }
 
     private void vigilar(Node n) {
@@ -537,7 +647,7 @@ public class Dialogo extends VBox {
         if (valor != null) {
             valor.addListener((o, a, b) -> {
                 if (getScene() != null) {
-                    cambios = true;
+                    marcarCambios();
                 }
             });
         } else if (n instanceof Parent p) {

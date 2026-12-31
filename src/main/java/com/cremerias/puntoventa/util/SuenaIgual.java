@@ -34,7 +34,18 @@ public final class SuenaIgual {
         }
         String a = sonido(escrita);
         String b = sonido(real);
-        return b.startsWith(a) || distancia(a, b) <= (a.length() >= 8 ? 2 : a.length() >= 4 ? 1 : 0);
+        return b.startsWith(a) || volteadas(escrita, real) || distancia(a, b) <= (a.length() >= 8 ? 2 : a.length() >= 4 ? 1 : 0);
+    }
+
+    /** «lehce»: dos letras seguidas cambiadas de lugar, lo más común al teclear rápido. */
+    private static boolean volteadas(String escrita, String real) {
+        for (int i = 0; i + 1 < escrita.length(); i++) {
+            String derecha = escrita.substring(0, i) + escrita.charAt(i + 1) + escrita.charAt(i) + escrita.substring(i + 2);
+            if (real.startsWith(derecha)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Las letras que en México suenan igual se vuelven una sola. */

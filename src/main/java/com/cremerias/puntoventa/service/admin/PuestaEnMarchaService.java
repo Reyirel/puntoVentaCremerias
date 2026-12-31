@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.service.admin;
 
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.repository.LoteRepository;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -25,13 +26,14 @@ public class PuestaEnMarchaService {
      *
      * @param empleados cuántos supervisores activos tiene: sin uno nadie recibe la mercancía ni autoriza en la caja
      * @param productos productos que se le asignaron o se le han surtido
-     * @param surtida   ya le llegó mercancía alguna vez
+     * @param surtida   ya se le mandó mercancía alguna vez
+     * @param recibida  ya tiene en la tienda algo de lo que se le mandó: antes de recibirlo no puede vender
      */
-    public record Avance(Sucursal sucursal, int empleados, int productos, boolean surtida) {
+    public record Avance(Sucursal sucursal, int empleados, int productos, boolean surtida, boolean recibida) {
 
         /** Ya tiene con quién vender y qué vender. */
         public boolean lista() {
-            return empleados > 0 && productos > 0 && surtida;
+            return empleados > 0 && productos > 0 && surtida && recibida;
         }
     }
 
@@ -52,6 +54,11 @@ public class PuestaEnMarchaService {
 
         public List<Sucursal> sinSurtir() {
             return donde(x -> !x.surtida());
+        }
+
+        /** Ya se les mandó, pero nadie lo ha recibido en la tienda. */
+        public List<Sucursal> sinRecibir() {
+            return donde(x -> x.surtida() && !x.recibida());
         }
 
         public boolean completo() {
@@ -94,16 +101,17 @@ public class PuestaEnMarchaService {
                                        WHERE x.sucursal_id = s.id AND x.producto_id = p.id)
                                OR EXISTS (SELECT 1 FROM lotes l
                                           WHERE l.sucursal_id = s.id AND l.producto_id = p.id))) AS productos,
-                       EXISTS (SELECT 1 FROM lotes l WHERE l.sucursal_id = s.id) AS surtida
+                       EXISTS (SELECT 1 FROM lotes l WHERE l.sucursal_id = s.id) AS surtida,
+                       EXISTS (SELECT 1 FROM lotes l WHERE l.sucursal_id = s.id AND NOT (%s)) AS recibida
                 FROM sucursales s
                 WHERE s.activo = 1 AND s.es_almacen = 0 AND s.eliminado_en IS NULL AND s.tipo <> 'RUTA'
-                ORDER BY s.nombre COLLATE NOCASE""");
+                ORDER BY s.nombre COLLATE NOCASE""".formatted(LoteRepository.EN_CAMINO));
              ResultSet rs = ps.executeQuery()) {
             List<Avance> lista = new ArrayList<>();
             while (rs.next()) {
                 lista.add(new Avance(new Sucursal(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getString(5), rs.getBoolean(6), rs.getBoolean(7)),
-                        rs.getInt(8), rs.getInt(9), rs.getBoolean(10)));
+                        rs.getInt(8), rs.getInt(9), rs.getBoolean(10), rs.getBoolean(11)));
             }
             return lista;
         }

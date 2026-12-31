@@ -103,7 +103,9 @@ public class VentaRepository {
     public List<VentaResumen> delTurno(Connection c, String turnoId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT v.id, v.folio, v.fecha, v.articulos, v.total_centavos, v.estado,
-                       (SELECT GROUP_CONCAT(metodo, ',') FROM venta_pagos p WHERE p.venta_id = v.id) AS metodos
+                       (SELECT GROUP_CONCAT(metodo, ',') FROM venta_pagos p WHERE p.venta_id = v.id) AS metodos,
+                       (SELECT GROUP_CONCAT(descripcion, ', ') FROM (SELECT d.descripcion FROM venta_detalle d
+                               WHERE d.venta_id = v.id ORDER BY d.renglon)) AS productos
                 FROM ventas v WHERE v.turno_id = ? ORDER BY v.fecha DESC""")) {
             ps.setString(1, turnoId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -112,7 +114,8 @@ public class VentaRepository {
                     lista.add(new VentaResumen(rs.getString("id"), rs.getString("folio"),
                             Tiempo.leer(rs.getString("fecha")), ProductoRepository.decimal(rs, "articulos"),
                             rs.getLong("total_centavos"), nombresMetodos(rs.getString("metodos")),
-                            "CANCELADA".equals(rs.getString("estado"))));
+                            "CANCELADA".equals(rs.getString("estado")),
+                            rs.getString("productos") == null ? "" : rs.getString("productos")));
                 }
                 return lista;
             }

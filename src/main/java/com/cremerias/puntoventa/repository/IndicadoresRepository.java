@@ -94,14 +94,19 @@ public class IndicadoresRepository {
      */
     public long costoVenta(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT COALESCE(ROUND(SUM(-s.cantidad * COALESCE(
+                SELECT COALESCE(SUM(-s.cantidad * COALESCE(
                            (SELECT l.costo_exacto FROM v_lotes l WHERE l.id = s.lote_id),
                            (SELECT x.costo_unitario_centavos FROM lotes x WHERE x.producto_id = s.producto_id
-                            AND x.sucursal_id = s.sucursal_id ORDER BY x.fecha_ingreso DESC LIMIT 1), 0))), 0)
+                            AND x.sucursal_id = s.sucursal_id ORDER BY x.fecha_ingreso DESC LIMIT 1), 0)), 0)
+                     - COALESCE((SELECT SUM(mi.cantidad * l.costo_exacto)
+                        FROM devoluciones_venta dv CROSS JOIN movimientos_inventario mi ON mi.referencia_id = dv.id
+                        JOIN v_lotes l ON l.id = mi.lote_id
+                        WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND dv.sucursal_id = ?1 AND mi.sucursal_id = dv.sucursal_id
+                          AND mi.fecha >= ?2 AND mi.fecha < ?3), 0)
                 FROM (SELECT mi.lote_id, mi.producto_id, mi.sucursal_id, SUM(mi.cantidad) AS cantidad
                       FROM v_ventas v CROSS JOIN movimientos_inventario mi ON mi.referencia_id = v.id
-                      WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA'
-                        AND v.fecha >= ? AND v.fecha < ?
+                      WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ?1 AND v.estado = 'COMPLETADA'
+                        AND v.fecha >= ?2 AND v.fecha < ?3
                       GROUP BY mi.lote_id, mi.producto_id, mi.sucursal_id) s""")) {
             ps.setString(1, sucursalId);
             ps.setString(2, Tiempo.formatear(desde));
@@ -109,13 +114,8 @@ public class IndicadoresRepository {
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 // Lo que un cliente devolvió en buen estado regresó al inventario: ya no es costo de lo vendido.
-                return rs.getLong(1) - suma(c, """
-                        SELECT COALESCE(ROUND(SUM(mi.cantidad * l.costo_exacto)), 0)
-                        FROM devoluciones_venta dv CROSS JOIN movimientos_inventario mi ON mi.referencia_id = dv.id
-                        JOIN v_lotes l ON l.id = mi.lote_id
-                        WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND dv.sucursal_id = ? AND mi.sucursal_id = dv.sucursal_id
-                          AND mi.fecha >= ? AND mi.fecha < ?""",
-                        sucursalId, Tiempo.formatear(desde), Tiempo.formatear(hastaExclusivo));
+                // Se redondea una sola vez: por separado, la ganancia no daba igual que en «Ventas» por un centavo.
+                return Math.round(rs.getDouble(1));
             }
         }
     }

@@ -1,6 +1,6 @@
 """Hace los manuales en PDF con los mismos textos de «¿Cómo se usa?» (GuiasPantallas.java).
 
-Uso:  python docs/manuales/generar.py                      los cuatro manuales
+Uso:  python docs/manuales/generar.py                      todos los manuales
       python docs/manuales/generar.py --sucursal "Centro"  cajero y supervisor con el nombre de esa sucursal
 Necesita Edge o Chrome para hacer el PDF. Las fotos están en docs/manuales/img (datos de ejemplo).
 """
@@ -46,6 +46,13 @@ td:first-child { width: 36%; font-weight: 600; }
 .indice a { padding: .5mm 0; }
 code, pre { font-family: Consolas, monospace; font-size: 9pt; background: #f6f1ed; border-radius: 3px; }
 code { padding: 0 1mm; } pre { padding: 3mm; white-space: pre-wrap; }
+.hoja .portada { display: none; }
+.hoja h2 { font-size: 16pt; }
+.hoja td { padding: 1.4mm 3mm; font-size: 9.5pt; line-height: 1.35; }
+.hoja .intro { font-size: 10.5pt; margin: 0 0 2mm; }
+.aparatos td:first-child { width: 17%; }
+.aparatos td:nth-child(2) { width: 38%; }
+.aparatos td:last-child { width: 9%; }
 .nota { background: #fdf1e7; padding: 3mm 4mm; border-radius: 6px; }
 """
 
@@ -105,6 +112,40 @@ HOJA = [('Sucursal', ''), ('Encargado y teléfono', ''), ('Teléfono de la sede 
         ('Quién abre y quién cierra', ''), ('Dinero para dar cambio al empezar', ''), ('Días en que llega el surtido', ''),
         ('Dónde se guarda el papel de la impresora', ''), ('A quién llamar si falla la computadora', '')]
 
+CHOFER = [
+    ('Empezar el día', 'Entra con tu PIN y revisa el camión: marca cada punto bien o mal; si algo falla, toma foto. Escribe el kilometraje '
+     'del tablero y con cuánto dinero sales para dar cambio; si no llevas, escribe 0.'),
+    ('Recibir tu carga', 'Escanea el QR de cada pedido y cuenta cada producto, o toca «Completo». Si falta algo, toca «Va menos» y avisa al '
+     'almacén. Hasta terminar no puedes salir.'),
+    ('Entregar a una tienda', 'En «Entregas» toca «Entregar». En su caja abren «Recibir surtido». Enseña el código a su lector y, cuando suene, '
+     'toca «Ya sonó · Siguiente». Un código vale por todas las piezas de ese producto; lo de granel se pesa.'),
+    ('No suena el código', 'Sube el brillo y acerca el teléfono. Si sigue igual, toca «¿No suena?».'),
+    ('No pudiste entregar', 'Toca «No se pudo entregar» y di por qué. El pedido sigue contigo hasta que lo entregues o lo regreses.'),
+    ('Vender', 'Toca el producto o escanéalo. Lo de granel: puedes escribir los kilos (0.350) o los gramos (350). Toca «Cobrar», escribe con '
+     'cuánto paga y la app te dice el cambio.'),
+    ('Te equivocaste en una venta', 'No se cancela desde el teléfono. Avisa al administrador con el folio.'),
+    ('Algo se echó a perder', 'Más → Registrar merma: elige el producto, la cantidad y el motivo.'),
+    ('No hay señal', 'Sigue vendiendo. Todo se guarda en el teléfono y se sube solo. No borres la app mientras diga que falta por subir.'),
+    ('Cerrar el día', 'Más → Cerrar el día: cuenta billetes y monedas, escribe el kilometraje y entrega. El almacenista pone su PIN. Si te '
+     'interrumpen, lo que ya contaste se queda guardado.'),
+    ('Se bloqueó la pantalla', 'Pon tu PIN: la venta que llevabas sigue ahí. Si lo olvidaste, el administrador te pone uno nuevo.'),
+]
+
+APARATOS = [
+    ('Lector', 'En la caja, sin tocar nada, escanea 5 productos distintos.', 'Cada uno suena y entra una vez. Ninguno sale repetido ni con otro nombre.'),
+    ('Lector', 'Abre «Cobrar» y escanea un producto por error.', 'No cobra ni escribe el código como dinero.'),
+    ('Impresora', 'Cobra una venta de prueba e imprime el ticket.', 'Se lee completo, con acentos, sin letras cortadas a los lados y corta el papel.'),
+    ('Impresora', 'Apágala, cobra otra venta y vuelve a prenderla.', 'La venta queda guardada. Con F5 se busca y se imprime otra vez: dice REIMPRESIÓN.'),
+    ('Cajón', 'Cobra en efectivo.', 'Si está conectado a la impresora, se abre al imprimir. Si no abre, revisa esa opción en la impresora de Windows.'),
+    ('Etiquetas', 'Imprime 3 etiquetas, pégalas y escanéalas.', 'Caben en el papel y el lector las lee a la primera.'),
+    ('Báscula', 'Pesa 350 g de queso y escribe 350 en la caja.', 'Cobra 0.350 kg, no 350 kilos.'),
+    ('Cámara del teléfono', 'En la app del chofer escanea un producto y el QR de un pedido.', 'Los lee en un par de segundos, también con poca luz.'),
+    ('Teléfono y lector', 'Enseña al lector de la tienda el código que sale en el teléfono del chofer.', 'Suena. Si no, sube el brillo. Hay lectores que no leen pantallas: prueba uno de cada modelo.'),
+    ('Sin internet', 'Quita el internet, cobra 3 ventas y vuelve a conectarlo.', 'Deja vender. Al volver dice «En línea» y las 3 ventas aparecen una sola vez en la app del administrador.'),
+    ('Apagón', 'Con una venta a medias, apaga la computadora desde el botón y préndela.', 'Abre bien. Las ventas cobradas siguen ahí y el turno sigue abierto.'),
+    ('Dos cajas', 'Cobra en las dos cajas de la tienda al mismo tiempo y haz un corte en cada una.', 'Cada corte trae solo lo suyo y la existencia baja lo de las dos.'),
+]
+
 ADMIN = [('Para empezar el día', [('avisos', 'm_avisos')]),
          ('Almacén', [('compras', 'm_compras'), ('almacen', 'm_almacen'), ('caducidades', None), ('paquetes', None),
                       ('surtidos', 'm_surtidos'), ('ordenes', None), ('credito', None), ('sobra', None), ('no-cuadro', None),
@@ -157,6 +198,11 @@ def main():
         ('recepcion', 'cortes', 'devoluciones', 'productos', 'indicadores')) + dudas + hoja, s))
     if s:
         return
+    pdf('Hoja del chofer.pdf', documento('Hoja del chofer', '', tabla('Hoja del chofer', ['Qué', 'Cómo se hace'], CHOFER,
+        intro='Para llevar en el camión. En la app, Más → «Cómo se usa» tiene lo mismo paso por paso.'), '', 'hoja'))
+    pdf('Hoja para probar los aparatos.pdf', documento('Hoja para probar los aparatos', '', tabla('Prueba los aparatos antes de abrir',
+        ['Aparato', 'Haz esto', 'Debe pasar', '¿Bien?'], [f + ('',) for f in APARATOS], 'aparatos',
+        'Una vez en cada tienda, con ventas de prueba que después se cancelan. Si algo no sale así, anótalo y no abras hasta resolverlo.'), '', 'hoja'))
     faltan = {k for k in g if not k.startswith('sup.') and k != 'caja'} - {k for _, l in ADMIN for k, _ in l}
     if faltan:
         raise SystemExit('Hay guías que no están en el manual del administrador: %s' % sorted(faltan))

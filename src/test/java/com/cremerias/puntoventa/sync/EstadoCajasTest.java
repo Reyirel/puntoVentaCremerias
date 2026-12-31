@@ -71,6 +71,22 @@ class EstadoCajasTest {
     }
 
     @Test
+    void antesDeGuardarUnConteoSeSabeQueCajasDeEsaTiendaPuedenTenerVentasSinSubir() throws Exception {
+        NubeFalsa nube = new NubeFalsa();
+        String ahorita = "2026-12-23T11:59:30+00:00";
+        String hace2Horas = "2026-12-23T10:00:00+00:00";
+        nube.filas.add(fila("Mia", hace2Horas, 90, 0, null).put("sucursal_id", "centro"));
+        nube.filas.add(fila("Al dia", ahorita, 6, 0, null).put("sucursal_id", "centro").put("turno_de", "Ana"));
+        nube.filas.add(fila("Atrasada", ahorita, 300, 0, null).put("sucursal_id", "centro"));
+        nube.filas.add(fila("Sin internet vendiendo", hace2Horas, 0, 0, null).put("sucursal_id", "centro").put("turno_de", "Luz"));
+        nube.filas.add(fila("Apagada con corte", hace2Horas, 0, 0, null).put("sucursal_id", "centro"));
+        nube.filas.add(fila("Otra tienda", hace2Horas, 50, 0, null).put("sucursal_id", "norte"));
+        nube.filas.add(fila("Baja", hace2Horas, 50, 0, null).put("sucursal_id", "centro").put("activo", false));
+        assertEquals(List.of("Atrasada", "Sin internet vendiendo"), EstadoCajas.conVentasSinSubir(
+                EstadoCajas.consultar(nube), "centro", "mia").stream().map(EstadoCajas.Caja::nombre).toList());
+    }
+
+    @Test
     void laConexionSeCalculaConLaHoraDelServidor() throws Exception {
         NubeFalsa nube = new NubeFalsa();
         nube.filas.add(fila("Caja 1", "2026-12-23T11:59:00+00:00", 0, 0, "1.0.0"));

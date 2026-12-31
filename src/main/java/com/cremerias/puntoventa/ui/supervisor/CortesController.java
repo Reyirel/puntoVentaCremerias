@@ -432,14 +432,22 @@ public class CortesController {
     private static VBox dato(String principal, String detalle, boolean destacado) {
         Label arriba = new Label(principal);
         arriba.getStyleClass().add(destacado ? "caja-abierta-efectivo" : "caja-abierta-dato");
+        enVariosRenglones(arriba);
         VBox caja = new VBox(2, arriba);
         caja.setAlignment(Pos.CENTER_LEFT);
         if (detalle != null) {
             Label abajo = new Label(detalle);
             abajo.getStyleClass().add("caja-abierta-detalle");
+            enVariosRenglones(abajo);
             caja.getChildren().add(abajo);
         }
         return caja;
+    }
+
+    /** Con la letra grande, la tienda, el nombre y lo del cambio bajan de renglón: a medias no se sabe de quién es. */
+    private static void enVariosRenglones(Label l) {
+        l.setWrapText(true);
+        l.setMinHeight(Region.USE_PREF_SIZE);
     }
 
     private static String desde(Instant instante) {

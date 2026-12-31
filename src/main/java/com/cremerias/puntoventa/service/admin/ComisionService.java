@@ -510,6 +510,49 @@ public class ComisionService {
         }
     }
 
+    /**
+     * Las otras comisiones por lo mismo que se le sumarían a alguien (una para todos y otra para una persona). Vacío si ya
+     * se dijo que no se juntan o si al editarla no cambió por qué ni a quién se le paga: eso ya se había decidido.
+     */
+    public List<Regla> tambienPagan(Regla antes, Regla r) {
+        if (!r.activo() || antes != null && antes.activo() && porLoMismo(antes, r)
+                && java.util.Objects.equals(antes.usuarioId(), r.usuarioId())
+                && java.util.Objects.equals(antes.sucursalId(), r.sucursalId())) {
+            return List.of();
+        }
+        return reglas().stream().filter(o -> o.activo() && !o.id().equals(r.id()) && porLoMismo(o, r)
+                && seCruzan(o.usuarioId(), r.usuarioId()) && seCruzan(o.sucursalId(), r.sucursalId())
+                && !(o.extras().soloLaMejor() && r.extras().soloLaMejor()) && !pideLoMismo(o, r)
+                && !seAcaba(o, r) && !seAcaba(r, o)
+                && (o.hasta() == null || !o.hasta().isBefore(hoy()))).toList();
+    }
+
+    /** Nulo es «todos»: le toca a cualquiera. */
+    private static boolean seCruzan(String uno, String otro) {
+        return uno == null || otro == null || uno.equals(otro);
+    }
+
+    private static boolean porLoMismo(Regla a, Regla b) {
+        return a.tipo() == b.tipo() && a.periodo() == b.periodo()
+                && java.util.Objects.equals(a.productoId(), b.productoId())
+                && java.util.Objects.equals(a.categoriaId(), b.categoriaId())
+                && java.util.Objects.equals(a.extras().presentacionId(), b.extras().presentacionId());
+    }
+
+    /** La guarda y deja dicho en ella y en las otras que no se juntan: a cada quien se le paga solo la mejor. */
+    public String guardar(Regla r, List<Regla> sinJuntar, Usuario quien) {
+        for (Regla otra : sinJuntar) {
+            if (!otra.extras().soloLaMejor()) {
+                guardar(otra.con(soloLaMejor(otra.extras())), quien);
+            }
+        }
+        return guardar(sinJuntar.isEmpty() ? r : r.con(soloLaMejor(r.extras())), quien);
+    }
+
+    private static Extras soloLaMejor(Extras e) {
+        return new Extras(e.presentacionId(), e.presentacion(), e.reparto(), e.topeCentavos(), true);
+    }
+
     /** Termina antes de que empiece la otra: nunca se pagan juntas. */
     private static boolean seAcaba(Regla una, Regla otra) {
         return una.hasta() != null && otra.desde() != null && una.hasta().isBefore(otra.desde());
@@ -597,13 +640,19 @@ public class ComisionService {
         LocalDate hasta = mes.atEndOfMonth();
         Map<String, String> nombres = new LinkedHashMap<>();
         Map<String, long[]> suma = new LinkedHashMap<>(); // vendió, ganancia, sueldo, comisión
-        for (Venta v : ventas(desde, hasta, true)) {
+        // Las ventas del mes se leen una sola vez para lo vendido y para las comisiones: son decenas de miles.
+        List<Regla> activas = reglas().stream().filter(Regla::activo).toList();
+        List<Venta> ventas = ventas(primerDia(activas, desde), hasta, true);
+        for (Venta v : ventas) {
+            if (v.dia().isBefore(desde)) {
+                continue; // de la semana que empezó el mes pasado: solo cuenta para la comisión
+            }
             nombres.putIfAbsent(v.usuarioId(), v.usuario());
             long[] s = suma.computeIfAbsent(v.usuarioId(), k -> new long[4]);
             s[0] += v.total();
             s[1] += v.ganancias().values().stream().mapToLong(Long::longValue).sum();
         }
-        for (Ganada g : calcular(desde, hasta)) {
+        for (Ganada g : calcular(activas, desde, hasta, ventas)) {
             nombres.putIfAbsent(g.usuarioId(), g.usuario());
             suma.computeIfAbsent(g.usuarioId(), k -> new long[4])[3] += g.comisionCentavos();
         }
@@ -637,7 +686,13 @@ public class ComisionService {
     }
 
     private List<Ganada> calcular(List<Regla> reglas, LocalDate desde, LocalDate hasta) {
-        List<Ganada> deHoy = conVentas(reglas, desde, hasta);
+        return calcular(reglas, desde, hasta, ventas(primerDia(reglas, desde), hasta,
+                reglas.stream().anyMatch(r -> r.tipo() == Tipo.POR_GANANCIA)));
+    }
+
+    /** @param ventas las de {@link #primerDia} hasta «hasta» */
+    private List<Ganada> calcular(List<Regla> reglas, LocalDate desde, LocalDate hasta, List<Venta> ventas) {
+        List<Ganada> deHoy = conVentas(reglas, desde, hasta, ventas);
         LocalDate antes = deHoy.stream().map(Ganada::inicio).min(LocalDate::compareTo).filter(d -> d.isBefore(desde)).orElse(desde);
         LocalDate despues = deHoy.stream().map(Ganada::fin).max(LocalDate::compareTo).filter(h -> h.isAfter(hasta)).orElse(hasta);
         List<Bono> bonos = database.con(c -> pagos.bonos(c, antes, despues));
@@ -1010,11 +1065,14 @@ public class ComisionService {
         return Tiempo.leer(Tiempo.ahora()).atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
+    /** Desde qué día hacen falta ventas: una semana o un mes partidos se cuentan completos. */
+    private static LocalDate primerDia(List<Regla> reglas, LocalDate desde) {
+        return reglas.stream().map(r -> inicio(r.periodo(), desde)).min(LocalDate::compareTo).orElse(desde);
+    }
+
     /** Lo que sale con las ventas y las reglas de hoy, sin ver qué se pagó. */
-    private List<Ganada> conVentas(List<Regla> reglas, LocalDate desde, LocalDate hasta) {
+    private List<Ganada> conVentas(List<Regla> reglas, LocalDate desde, LocalDate hasta, List<Venta> ventas) {
         LocalDate hoy = hoy();
-        LocalDate inicio = reglas.stream().map(r -> inicio(r.periodo(), desde)).min(LocalDate::compareTo).orElse(desde);
-        List<Venta> ventas = ventas(inicio, hasta, reglas.stream().anyMatch(r -> r.tipo() == Tipo.POR_GANANCIA));
         List<Ganada> ganadas = new ArrayList<>();
         for (Regla regla : reglas) {
             // empleado (o tienda, si es en equipo) → periodo → ventas. Una semana o un mes partidos se cuentan completos, donde terminan.

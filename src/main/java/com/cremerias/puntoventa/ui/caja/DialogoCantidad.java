@@ -61,8 +61,8 @@ final class DialogoCantidad {
         ToggleGroup modo = new ToggleGroup();
         ToggleButton porPeso = new ToggleButton("En kilos", new FontIcon("mdi2w-weight-kilogram"));
         ToggleButton porImporte = new ToggleButton("En pesos", new FontIcon("mdi2c-currency-usd"));
-        porPeso.getStyleClass().add("left-pill");
-        porImporte.getStyleClass().add("right-pill");
+        porPeso.getStyleClass().addAll("left-pill", "tipo-movimiento"); // el naranja fuerte es solo de «Agregar»
+        porImporte.getStyleClass().addAll("right-pill", "tipo-movimiento");
         porPeso.setToggleGroup(modo);
         porImporte.setToggleGroup(modo);
         porPeso.setSelected(true);
@@ -227,16 +227,16 @@ final class DialogoCantidad {
         return venta.total();
     }
 
-    /** Cuánto peso se da por ese dinero, al precio que de verdad se cobra. */
+    /** Cuánto peso se da por ese dinero, al precio que de verdad se cobra. Nunca de más: con su billete de $50 tiene que alcanzar. */
     static BigDecimal pesoPorImporte(Producto producto, long centavos) {
         BigDecimal peso = BigDecimal.valueOf(centavos)
-                .divide(BigDecimal.valueOf(producto.precioCentavos()), 3, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(producto.precioCentavos()), 3, RoundingMode.DOWN);
         for (int i = 0; i < 3 && peso.signum() > 0; i++) {
             long cobro = seCobra(producto, peso);
             if (cobro <= 0 || cobro == centavos) {
                 break;
             }
-            peso = peso.multiply(BigDecimal.valueOf(centavos)).divide(BigDecimal.valueOf(cobro), 3, RoundingMode.HALF_UP);
+            peso = peso.multiply(BigDecimal.valueOf(centavos)).divide(BigDecimal.valueOf(cobro), 3, RoundingMode.DOWN);
         }
         return peso;
     }

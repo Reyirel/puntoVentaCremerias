@@ -77,6 +77,11 @@ public class Avisos {
     public void setSobreDialogo(boolean sobreDialogo) {
         if (this.sobreDialogo != sobreDialogo) {
             this.sobreDialogo = sobreDialogo;
+            // Lo que solo informaba de antes espera a que se cierre la ventana: abajo tapaba sus botones.
+            contenedor.getChildren().stream().filter(n -> n.getStyleClass().contains("info")).forEach(n -> {
+                n.setVisible(!sobreDialogo);
+                n.setManaged(!sobreDialogo);
+            });
             colocar();
         }
     }
@@ -98,13 +103,24 @@ public class Avisos {
 
     /** Aviso que reemplaza al anterior con la misma clave (p. ej. al cambiar varias veces el tamaño). */
     public void infoUnico(String clave, String mensaje) {
-        contenedor.getChildren().removeIf(n -> clave.equals(n.getProperties().get(CLAVE)));
+        quitar(clave);
         mostrar(mensaje, "mdi2i-information-outline", "info", null, null, DURACION);
         contenedor.getChildren().getLast().getProperties().put(CLAVE, clave);
     }
 
     public void advertencia(String mensaje) {
         mostrar(mensaje, "mdi2a-alert-outline", "advertencia", null, null, DURACION_CON_ACCION);
+    }
+
+    /** Advertencia que se quita con {@link #quitar} cuando aquello de lo que habla ya no está en pantalla. */
+    public void advertenciaDe(String clave, String mensaje) {
+        quitar(clave);
+        advertencia(mensaje);
+        contenedor.getChildren().getLast().getProperties().put(CLAVE, clave);
+    }
+
+    public void quitar(String clave) {
+        contenedor.getChildren().removeIf(n -> clave.equals(n.getProperties().get(CLAVE)));
     }
 
     public void error(String mensaje) {

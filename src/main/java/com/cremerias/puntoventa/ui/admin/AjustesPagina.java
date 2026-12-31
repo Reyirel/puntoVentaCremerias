@@ -718,18 +718,11 @@ public class AjustesPagina extends Pagina {
         d.setContenido(campo);
         var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         Runnable[] otraVez = new Runnable[1];
-        Runnable guardar = () -> {
-            Optional<BigDecimal> hay = Cantidades.desdeCaptura(producto.unidad(), cantidad.getText());
-            if (hay.isEmpty()) {
-                campo.setError("Escribe cuánto hay; si no queda nada, 0.");
-                return;
-            }
-            if (peso.pregunta(producto, cantidad.textProperty(), otraVez[0])) {
-                return;
-            }
+        Runnable registrar = () -> {
+            BigDecimal hay = Cantidades.desdeCaptura(producto.unidad(), cantidad.getText()).orElseThrow();
             a.guardar(d, "Listo: " + n.producto() + " quedó como lo contaste", () -> {
                 BigDecimal registrada = a.admin().almacen().existencia(producto.id(), lugar.id());
-                BigDecimal diferencia = hay.get().subtract(registrada);
+                BigDecimal diferencia = hay.subtract(registrada);
                 String folio = null;
                 // Lo que falta sale de lotes que sí tienen: si el total alcanza, primero se acomodan.
                 if (registrada.signum() >= 0) {
@@ -742,6 +735,21 @@ public class AjustesPagina extends Pagina {
                 }
                 return folio;
             }, this::cargar);
+        };
+        Runnable guardar = () -> {
+            Optional<BigDecimal> hay = Cantidades.desdeCaptura(producto.unidad(), cantidad.getText());
+            if (hay.isEmpty()) {
+                campo.setError("Escribe cuánto hay; si no queda nada, 0.");
+                return;
+            }
+            if (peso.pregunta(producto, cantidad.textProperty(), otraVez[0])) {
+                return;
+            }
+            d.ocupado(true);
+            DialogoConteo.revisarCajas(a, lugar, () -> {
+                d.ocupado(false);
+                registrar.run();
+            }, () -> d.ocupado(false));
         };
         otraVez[0] = guardar;
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");

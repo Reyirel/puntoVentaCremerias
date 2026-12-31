@@ -112,10 +112,13 @@ public class RecepcionVista {
 
     /** Pocos productos se dicen todos; de un surtido grande, cuántos son y los primeros (completo sale al recibirlo). */
     private static String resumen(RecepcionSurtidoService.PorRecibir p) {
-        int total = p.lineas().size();
+        // Un producto que salió de dos entradas del almacén es uno solo.
+        List<String> cuales = juntas(p.lineas()).stream().map(RecepcionSurtidoService.LineaEnviada::productoId).distinct().toList();
+        int total = cuales.size();
         int seDicen = total <= 3 ? total : 2;
-        String primeros = String.join(" · ", p.lineas().stream().limit(seDicen)
-                .map(l -> l.producto() + " " + Cantidades.formatear(l.unidad(), l.enviada())).toList());
+        String primeros = String.join(" · ", cuales.stream().limit(seDicen)
+                .map(id -> p.lineas().stream().filter(l -> l.productoId().equals(id)).findFirst().orElseThrow())
+                .map(l -> l.producto() + " " + Cantidades.formatear(l.unidad(), enviadoDe(p, l))).toList());
         return total == seDicen ? primeros : total + " productos: " + primeros + " y " + (total - seDicen) + " más";
     }
 
@@ -153,22 +156,52 @@ public class RecepcionVista {
 
     /**
      * Un producto puede venir en dos renglones porque salió de dos entradas del almacén. Quien lo pesó todo junto escribe
-     * el total en uno: si pasa de ese renglón pero no de todo lo enviado, y los otros siguen sin contar, se reparte solo.
+     * el total en uno: si pasa de ese renglón y los otros siguen sin contar, se reparte solo. Lo que pase de todo lo enviado
+     * queda en el último: dejarlo en uno y marcar completos los demás contaba mercancía que no llegó.
      *
      * @param enviadas lo enviado en cada renglón de ese producto
      * @return cuánto queda en cada uno, o vacío si no hay nada que repartir
      */
     static List<BigDecimal> repartirTotal(List<BigDecimal> enviadas, BigDecimal deEste, BigDecimal escrito) {
-        BigDecimal total = enviadas.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (enviadas.size() < 2 || escrito.compareTo(deEste) <= 0 || escrito.compareTo(total) > 0) {
+        if (enviadas.size() < 2 || escrito.compareTo(deEste) <= 0) {
             return List.of();
         }
         return repartir(enviadas, java.util.Collections.nCopies(enviadas.size(), BigDecimal.ZERO), escrito);
     }
 
-    private void recibir(RecepcionSurtidoService.PorRecibir p) {
+    private static final java.util.regex.Pattern CON_CUANTOS =
+            java.util.regex.Pattern.compile("(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*\\*\\s*(\\D.*)");
+
+    /** Los renglones que responden a lo escrito; primero los que faltan de contar (en ellos se busca casi siempre). */
+    static List<Integer> porNombre(List<String> productos, List<String> ids, List<Boolean> sinContar, String escrito) {
+        String busca = com.cremerias.puntoventa.ui.componentes.Texto.normalizar(escrito);
+        if (busca.chars().noneMatch(Character::isLetter)) {
+            return List.of(); // un código que no se conoce no es un nombre
+        }
+        List<Integer> todos = java.util.stream.IntStream.range(0, productos.size())
+                .filter(i -> com.cremerias.puntoventa.ui.componentes.Texto.contiene(busca, productos.get(i))).boxed().toList();
+        if (todos.isEmpty()) { // mal escrito, como en la caja: «oxaca», «lehce»
+            todos = java.util.stream.IntStream.range(0, productos.size())
+                    .filter(i -> com.cremerias.puntoventa.util.SuenaIgual.responde(escrito, productos.get(i))).boxed().toList();
+        }
+        List<Integer> faltan = todos.stream().filter(sinContar::get).toList();
+        List<Integer> son = faltan.isEmpty() ? todos : faltan;
+        // El mismo producto en dos entradas del almacén no es una duda: se va a la primera.
+        return son.stream().map(ids::get).distinct().count() == 1 ? List.of(son.getFirst()) : son;
+    }
+
+    /** Las partes de un mismo producto, juntas: salteadas en la lista hacían contarlo dos veces. */
+    static List<RecepcionSurtidoService.LineaEnviada> juntas(List<RecepcionSurtidoService.LineaEnviada> lineas) {
+        java.util.Map<String, List<RecepcionSurtidoService.LineaEnviada>> porProducto = new java.util.LinkedHashMap<>();
+        lineas.forEach(l -> porProducto.computeIfAbsent(l.productoId(), x -> new ArrayList<>()).add(l));
+        return porProducto.values().stream().flatMap(List::stream).toList();
+    }
+
+    private void recibir(RecepcionSurtidoService.PorRecibir recibido) {
+        RecepcionSurtidoService.PorRecibir p = new RecepcionSurtidoService.PorRecibir(recibido.surtidoId(), recibido.folio(),
+                recibido.fecha(), recibido.sucursalId(), recibido.sucursal(), recibido.formaPago(), juntas(recibido.lineas()));
         String trajo = ctx.admin().llegadas().encargados(p.surtidoId()).llevo();
-        Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Cuenta cada producto y anota cuánto llegó bien. Si está completo, pulsa «Llegó completo»."
+        Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Cuenta cada producto y anota cuánto llegó bien. Si está completo, pulsa «Llegó completo» o la tecla +."
                 + (trajo == null ? "" : " Lo trae " + trajo + "."), "mdi2t-truck-check-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(960);
         String recepcionId = Ids.nuevo();
@@ -189,6 +222,7 @@ public class RecepcionVista {
             t.getStyleClass().add("grid-surtido-encabezado");
             grid.add(t, i, 0);
         }
+        TextField escaner = new TextField();
         List<TextField> campos = new ArrayList<>();
         List<Label> diferencias = new ArrayList<>();
         // Lo que no llegó en buen estado: si no llegó o llegó dañado (la central lo ve al aclarar).
@@ -197,6 +231,9 @@ public class RecepcionVista {
         // «Llegó completo» de cada renglón: está mientras el producto sigue sin contar.
         List<Button> completos = new ArrayList<>();
         boolean[] faltoContar = new boolean[1];
+        // Se llegó a la cantidad buscando el producto: con Enter se regresa a buscar el siguiente que bajan del camión.
+        boolean[] vieneDeBuscar = new boolean[1];
+        boolean[] masPulsada = new boolean[1];
         Label resumen = new Label();
         // Lo que no venía en el surtido: producto → cuánto llegó. No entra a la existencia; decide la sede.
         java.util.Map<com.cremerias.puntoventa.model.ProductoCatalogo, BigDecimal> noVenia = new java.util.LinkedHashMap<>();
@@ -273,6 +310,20 @@ public class RecepcionVista {
                 campos.get(suyos.get(k)).setText(escribir(l.unidad(), quedan.get(k)));
             }
         };
+        java.util.function.IntConsumer siguiente = i -> {
+            // Antes de buscar la que falta: al repartir el total, su otra parte ya quedó contada
+            juntarPesado.accept(i);
+            int total = campos.size();
+            Optional<TextField> falta = java.util.stream.IntStream.range(1, total).mapToObj(k -> campos.get((i + k) % total))
+                    .filter(RecepcionVista::estaVacio).findFirst();
+            boolean aBuscar = vieneDeBuscar[0];
+            vieneDeBuscar[0] = false;
+            if (aBuscar && falta.isPresent()) {
+                escaner.requestFocus();
+            } else {
+                falta.ifPresentOrElse(TextField::requestFocus, botonConfirmar[0]::requestFocus);
+            }
+        };
         int fila = 1;
         for (RecepcionSurtidoService.LineaEnviada l : p.lineas()) {
             Label nombre = new Label(l.producto());
@@ -287,6 +338,7 @@ public class RecepcionVista {
             llego.setAccessibleText("Cantidad que llegó de " + l.producto());
             Label unidadLlego = new Label(l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kg" : "pzas");
             unidadLlego.getStyleClass().add("unidad-campo");
+            int renglon = campos.size();
             HBox celda = new HBox(6, llego, unidadLlego);
             celda.setAlignment(Pos.CENTER_LEFT);
             Label diferencia = Etiqueta.de("Completo", Etiqueta.Tono.EXITO);
@@ -297,10 +349,17 @@ public class RecepcionVista {
                 if (tomarLectura[0].getAsBoolean()) {
                     return;
                 }
-                llego.setText(escribir(l.unidad(), l.enviada()));
+                // Sus otras partes son el mismo montón: contarlo una vez basta, si ninguna se ha escrito. Con otra
+                // caducidad es otro montón: ese se cuenta aparte.
+                List<Integer> suyos = java.util.stream.IntStream.range(0, p.lineas().size())
+                        .filter(k -> p.lineas().get(k).productoId().equals(l.productoId())
+                                && p.lineas().get(k).producto().equals(l.producto())).boxed().toList();
+                boolean todoJunto = suyos.stream().allMatch(k -> estaVacio(campos.get(k)));
+                for (int k : todoJunto ? suyos : List.of(renglon)) {
+                    campos.get(k).setText(escribir(l.unidad(), p.lineas().get(k).enviada()));
+                }
                 // Al siguiente sin contar; el cursor queda en la cantidad, no en el botón, para no darlos por buenos de corrido.
-                campos.stream().filter(RecepcionVista::estaVacio).findFirst()
-                        .ifPresentOrElse(TextField::requestFocus, botonConfirmar[0]::requestFocus);
+                siguiente.accept(renglon);
             });
             completos.add(completo);
             javafx.scene.layout.StackPane estado = new javafx.scene.layout.StackPane(diferencia, completo);
@@ -312,7 +371,6 @@ public class RecepcionVista {
             motivo.setAccessibleText("Por qué no llegó completo " + l.producto());
             motivo.setVisible(false);
             motivo.valueProperty().addListener((o, a, b) -> recalcular.run());
-            int renglon = campos.size();
             campos.add(llego);
             llego.focusedProperty().addListener((o, a, b) -> {
                 if (!b) {
@@ -331,7 +389,10 @@ public class RecepcionVista {
             danada.getStyleClass().add("recepcion-danada");
             danada.setAlignment(Pos.CENTER_RIGHT);
             danada.setAccessibleText("Cuánto llegó dañado de " + l.producto());
-            danada.textProperty().addListener((o, a, b) -> danada.pseudoClassStateChanged(ERROR, false));
+            danada.textProperty().addListener((o, a, b) -> {
+                danada.pseudoClassStateChanged(ERROR, false);
+                d.limpiarError();
+            });
             Label unidadDanada = new Label(l.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kg dañados" : "dañadas");
             unidadDanada.getStyleClass().add("unidad-campo");
             HBox filaDanada = new HBox(6, danada, unidadDanada);
@@ -356,67 +417,32 @@ public class RecepcionVista {
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        d.ajustarLista(scroll, grid, 275, 180, 520);
+        d.ajustarLista(scroll, grid, 300, 180, 520);
         scroll.getStyleClass().add("scroll-surtido");
         // Verificar con el lector: cada escaneo suma a su producto. Lo ya contado se queda.
         List<com.cremerias.puntoventa.model.ProductoCatalogo> catalogo = ctx.admin().productos().listar();
-        TextField escaner = new TextField();
-        escaner.setPromptText("Escanea cada pieza que llegó y Enter  (12*código suma doce)");
-        escaner.setAccessibleText("Escáner de la recepción");
+        escaner.setPromptText("Escanea o escribe el nombre de lo que vas bajando y Enter  (12*código suma doce)");
+        escaner.setAccessibleText("Escanear o buscar lo que llegó");
+        escaner.getStyleClass().add("recepcion-buscar");
         HBox.setHgrow(escaner, Priority.ALWAYS);
         Runnable[] dibujarNoVenia = new Runnable[1];
         java.util.function.BooleanSupplier[] agregarNoVenia = new java.util.function.BooleanSupplier[1];
         Label lectura = new Label();
         lectura.getStyleClass().add("campo-ayuda");
         lectura.setWrapText(true);
+        lectura.managedProperty().bind(lectura.textProperty().isNotEmpty());
         HBox filaEscaner = new HBox(8, new org.kordamp.ikonli.javafx.FontIcon("mdi2b-barcode-scan"), escaner);
         filaEscaner.setAlignment(Pos.CENTER_LEFT);
         VBox bloqueEscaner = new VBox(6, filaEscaner, lectura);
         bloqueEscaner.getStyleClass().add("surtido-captura");
-        bloqueEscaner.setVisible(false);
-        bloqueEscaner.setManaged(false);
-        Button verificar = new Button("Verificar con escáner", new org.kordamp.ikonli.javafx.FontIcon("mdi2b-barcode-scan"));
-        verificar.getStyleClass().add("small");
-        Runnable abrirEscaner = () -> {
-            verificar.setVisible(false);
-            verificar.setManaged(false);
-            bloqueEscaner.setVisible(true);
-            bloqueEscaner.setManaged(true);
-            escaner.requestFocus();
-        };
-        java.util.function.Consumer<String> sumarLeido = texto -> {
-            var leida = com.cremerias.puntoventa.service.admin.LecturaCodigo.interpretar(texto, catalogo).orElse(null);
-            if (leida == null) {
-                lectura.setText("✗ No hay un producto con el código o clave «" + texto.strip() + "».");
-                return;
-            }
-            if (leida.pidePeso()) {
-                lectura.setText(leida.producto().nombre() + " es a granel: escribe abajo el peso que llegó.");
-                for (int i = 0; i < p.lineas().size(); i++) {
-                    if (p.lineas().get(i).productoId().equals(leida.producto().id()) && estaVacio(campos.get(i))) {
-                        campos.get(i).requestFocus();
-                        break;
-                    }
-                }
-                return;
-            }
-            // Un producto puede venir en varias entradas: lo leído llena la primera y lo que sobre pasa a la siguiente.
-            List<Integer> suyos = new ArrayList<>();
-            for (int i = 0; i < p.lineas().size(); i++) {
-                if (p.lineas().get(i).productoId().equals(leida.producto().id())) {
-                    suyos.add(i);
-                }
-            }
-            if (suyos.isEmpty()) {
-                noVenia.merge(leida.producto(), leida.cantidadBase(), BigDecimal::add);
-                dibujarNoVenia[0].run();
-                lectura.setText("! " + leida.producto().nombre() + " no venía en este surtido: quedó anotado abajo. Apártalo.");
-                return;
-            }
+        // Un producto puede venir en varias entradas: lo leído llena la primera y lo que sobre pasa a la siguiente.
+        java.util.function.BiConsumer<String, BigDecimal> sumarA = (productoId, cuanto) -> {
+            List<Integer> suyos = java.util.stream.IntStream.range(0, p.lineas().size())
+                    .filter(i -> p.lineas().get(i).productoId().equals(productoId)).boxed().toList();
             List<BigDecimal> enviadas = suyos.stream().map(i -> p.lineas().get(i).enviada()).toList();
             List<BigDecimal> llevan = suyos.stream().map(i -> leer(p.lineas().get(i).unidad(), campos.get(i).getText())
                     .orElse(BigDecimal.ZERO)).toList();
-            List<BigDecimal> quedan = repartir(enviadas, llevan, leida.cantidadBase());
+            List<BigDecimal> quedan = repartir(enviadas, llevan, cuanto);
             RecepcionSurtidoService.LineaEnviada l = p.lineas().get(suyos.getFirst());
             for (int k = 0; k < suyos.size(); k++) {
                 if (quedan.get(k).compareTo(llevan.get(k)) != 0 || estaVacio(campos.get(suyos.get(k)))) {
@@ -426,6 +452,60 @@ public class RecepcionVista {
             lectura.setText("✓ " + l.producto() + " · van "
                     + Cantidades.formatear(l.unidad(), quedan.stream().reduce(BigDecimal.ZERO, BigDecimal::add)) + " de "
                     + Cantidades.formatear(l.unidad(), enviadas.stream().reduce(BigDecimal.ZERO, BigDecimal::add)));
+        };
+        java.util.function.Consumer<String> sumarLeido = texto -> {
+            var leida = com.cremerias.puntoventa.service.admin.LecturaCodigo.interpretar(texto, catalogo).orElse(null);
+            if (leida == null) {
+                // «12*crema»: también con el nombre
+                java.util.regex.Matcher conCuantos = CON_CUANTOS.matcher(texto.strip());
+                boolean trae = conCuantos.matches();
+                String nombre = trae ? conCuantos.group(2) : texto;
+                List<Integer> son = porNombre(p.lineas().stream().map(RecepcionSurtidoService.LineaEnviada::producto).toList(),
+                        p.lineas().stream().map(RecepcionSurtidoService.LineaEnviada::productoId).toList(),
+                        campos.stream().map(RecepcionVista::estaVacio).toList(), nombre);
+                if (son.isEmpty()) {
+                    lectura.setText(texto.chars().noneMatch(Character::isLetter)
+                            ? "✗ No hay un producto con el código o clave «" + texto.strip() + "»."
+                            : "✗ «" + texto.strip() + "» no viene en este surtido. Si sí llegó, anótalo abajo en «Llegó algo que no venía».");
+                } else if (son.size() > 1) {
+                    lectura.setText("Hay " + son.size() + ": " + String.join(" · ", son.stream().limit(5)
+                            .map(i -> p.lineas().get(i).producto()).toList()) + (son.size() > 5 ? "…" : ".") + " Escribe un poco más.");
+                    escaner.setText(texto.strip());
+                    escaner.end();
+                } else if (trae) {
+                    sumarA.accept(p.lineas().get(son.getFirst()).productoId(),
+                            new BigDecimal(conCuantos.group(1).replace(',', '.')));
+                } else {
+                    var l = p.lineas().get(son.getFirst());
+                    BigDecimal enTotal = enviadoDe(p, l);
+                    lectura.setText(l.producto() + ": mandaron " + Cantidades.formatear(l.unidad(), l.enviada())
+                            + (enTotal.compareTo(l.enviada()) == 0 ? "" : " en esta parte, "
+                            + Cantidades.formatear(l.unidad(), enTotal) + " en total")
+                            + ". Escribe cuánto llegó y Enter, o pulsa + si está completo.");
+                    vieneDeBuscar[0] = true;
+                    campos.get(son.getFirst()).requestFocus();
+                    campos.get(son.getFirst()).selectAll();
+                }
+                return;
+            }
+            if (leida.pidePeso()) {
+                lectura.setText(leida.producto().nombre() + " es a granel: escribe abajo el peso que llegó.");
+                for (int i = 0; i < p.lineas().size(); i++) {
+                    if (p.lineas().get(i).productoId().equals(leida.producto().id()) && estaVacio(campos.get(i))) {
+                        vieneDeBuscar[0] = true;
+                        campos.get(i).requestFocus();
+                        break;
+                    }
+                }
+                return;
+            }
+            if (p.lineas().stream().noneMatch(l -> l.productoId().equals(leida.producto().id()))) {
+                noVenia.merge(leida.producto(), leida.cantidadBase(), BigDecimal::add);
+                dibujarNoVenia[0].run();
+                lectura.setText("! " + leida.producto().nombre() + " no venía en este surtido: quedó anotado abajo. Apártalo.");
+                return;
+            }
+            sumarA.accept(leida.producto().id(), leida.cantidadBase());
         };
         escaner.setOnAction(e -> {
             String texto = escaner.getText();
@@ -441,12 +521,26 @@ public class RecepcionVista {
         d.addEventFilter(javafx.scene.input.KeyEvent.KEY_TYPED, e -> {
             Node foco = d.getScene() == null ? null : d.getScene().getFocusOwner();
             int i = campos.indexOf(foco);
+            // En el teclado de números, «+» es «Llegó completo». Dejarla apretada no da por buenos los demás.
+            if ("+".equals(e.getCharacter()) && i >= 0) {
+                e.consume();
+                if (!masPulsada[0]) {
+                    masPulsada[0] = true;
+                    if (estaVacio(campos.get(i))) {
+                        completos.get(i).fire();
+                    } else {
+                        siguiente.accept(i); // ya estaba contado
+                    }
+                }
+                return;
+            }
             if ((i >= 0 || foco instanceof javafx.scene.control.ButtonBase)
                     && suelta.tecla(e.getCharacter(), System.currentTimeMillis())) {
                 dondeCayo[0] = i < 0 ? null : campos.get(i);
                 loQueTenia[0] = i < 0 ? null : campos.get(i).getText();
             }
         });
+        d.addEventFilter(javafx.scene.input.KeyEvent.KEY_RELEASED, e -> masPulsada[0] = false);
         tomarLectura[0] = () -> {
             String codigo = suelta.tomar(System.currentTimeMillis());
             if (codigo == null) {
@@ -455,16 +549,10 @@ public class RecepcionVista {
             if (dondeCayo[0] != null) {
                 dondeCayo[0].setText(loQueTenia[0]);
             }
-            abrirEscaner.run();
+            escaner.requestFocus();
             sumarLeido.accept(codigo);
             return true;
         };
-        verificar.setOnAction(e -> {
-            if (!tomarLectura[0].getAsBoolean()) {
-                abrirEscaner.run();
-                lectura.setText("Escanea cada pieza que llegó. Lo que ya contaste se queda.");
-            }
-        });
         VBox bloqueNoVenia = bloqueNoVenia(d, p, catalogo, noVenia, campos, dibujarNoVenia, recalcular, agregarNoVenia);
         TextField notas = new TextField();
         notas.setPromptText("Ej. La caja de crema venía golpeada");
@@ -476,7 +564,7 @@ public class RecepcionVista {
         campoFotos.setMinWidth(Region.USE_PREF_SIZE);
         campoNotas.setMinWidth(180);
         HBox.setHgrow(campoNotas, Priority.ALWAYS);
-        d.setContenido(verificar, bloqueEscaner, scroll, bloqueNoVenia, resumen, new HBox(20, campoFotos, campoNotas));
+        d.setContenido(bloqueEscaner, scroll, bloqueNoVenia, resumen, new HBox(20, campoFotos, campoNotas));
         recalcular.run();
 
         Runnable confirmar = () -> {
@@ -537,9 +625,10 @@ public class RecepcionVista {
                 for (int i = 0; i < lineas.size(); i++) {
                     menos += lineas.get(i).recibida().compareTo(p.lineas().get(i).enviada()) < 0 ? 1 : 0;
                 }
-                avisos.exito(menos == 0 ? "Surtido " + p.folio() + " recibido. Ya se puede vender."
+                avisos.exito((menos == 0 ? "Surtido " + p.folio() + " recibido. Ya se puede vender."
                         : "Recibido. La sede ya sabe que " + (menos == 1 ? "1 producto no llegó completo."
-                        : menos + " productos no llegaron completos."));
+                        : menos + " productos no llegaron completos."))
+                        + (deMas.isEmpty() ? "" : " Aparta lo que llegó de más: la sede decide."));
                 ctx.catalogo().recargar();
                 ctx.sincronizador().revisarAhora();
                 actualizar();
@@ -576,10 +665,10 @@ public class RecepcionVista {
             if (tomarLectura[0].getAsBoolean()) {
                 return;
             }
-            // Enter en una cantidad pasa a la siguiente; registrar siempre es con el botón, nunca a media captura.
+            // Enter en una cantidad pasa a la que falta; registrar siempre es con el botón, nunca a media captura.
             int i = d.getScene() == null ? -1 : campos.indexOf(d.getScene().getFocusOwner());
-            if (i >= 0 && i < campos.size() - 1) {
-                campos.get(i + 1).requestFocus();
+            if (i >= 0) {
+                siguiente.accept(i);
             } else {
                 botonConfirmar[0].requestFocus();
             }
@@ -608,6 +697,16 @@ public class RecepcionVista {
         unidad.getStyleClass().add("unidad-campo");
         producto.valueProperty().addListener((o, x, y) -> unidad.setText(y == null ? ""
                 : y.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "kg" : "pzas"));
+        unidad.setMinWidth(Region.USE_PREF_SIZE);
+        // Elegido el producto, lo que sigue es cuánto: se quedaba en el nombre y ahí se escribía la cantidad
+        Runnable aCantidad = () -> javafx.application.Platform.runLater(() -> {
+            Node foco = producto.getScene() == null ? null : producto.getScene().getFocusOwner();
+            if (producto.getValue() != null && !producto.isShowing() && (foco == producto || foco == producto.getEditor())) {
+                cantidad.requestFocus();
+            }
+        });
+        producto.valueProperty().addListener((o, x, y) -> aCantidad.run());
+        producto.showingProperty().addListener((o, x, abierta) -> aCantidad.run());
         Button agregar = Ui.boton("Agregar", "mdi2p-plus");
         agregar.setMinWidth(Region.USE_PREF_SIZE);
         Label error = new Label();

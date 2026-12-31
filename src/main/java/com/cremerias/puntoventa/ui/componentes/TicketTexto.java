@@ -33,14 +33,19 @@ public final class TicketTexto {
     }
 
     public static String venta(Ticket t) {
-        return construirVenta(t).texto();
+        return construirVenta(t, false).texto();
     }
 
     public static List<Linea> lineasVenta(Ticket t) {
-        return construirVenta(t).lineas();
+        return construirVenta(t, false).lineas();
     }
 
-    private static Renglones construirVenta(Ticket t) {
+    /** Otra copia de un ticket que ya se entregó: lo dice, para que no pase por una segunda compra. */
+    public static List<Linea> lineasCopia(Ticket t) {
+        return construirVenta(t, true).lineas();
+    }
+
+    private static Renglones construirVenta(Ticket t, boolean copia) {
         Renglones out = new Renglones();
         out.centrar(NEGOCIO, Enfasis.GRANDE);
         out.centrar(t.sucursal(), Enfasis.DESTACADO);
@@ -51,6 +56,10 @@ public final class TicketTexto {
         if (t.cancelada()) {
             out.separador();
             out.centrar("*** VENTA CANCELADA ***", Enfasis.DESTACADO);
+        }
+        if (copia) {
+            out.separador();
+            out.centrar("REIMPRESIÓN", Enfasis.DESTACADO);
         }
         out.separador();
         for (Ticket.Renglon r : t.renglones()) {
@@ -197,7 +206,7 @@ public final class TicketTexto {
             out.dato("Lo lleva: ", d.encargados().llevo());
         }
         if (r.ordenFolio() != null) {
-            out.agregar("Orden:    " + r.ordenFolio());
+            out.dato("Pedido:   ", r.ordenFolio());
         }
         out.separador();
         for (var l : d.lineas()) {

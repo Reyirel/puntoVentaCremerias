@@ -1,5 +1,7 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import javafx.scene.control.TextField;
+import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.service.admin.ReportesService.Reparto;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
@@ -38,6 +40,11 @@ public class QuienGanaPagina extends Pagina {
     }
 
     @Override
+    public TextField busqueda() {
+        return barra.campoBusqueda();
+    }
+
+    @Override
     protected Node construir() {
         VBox pagina = Ui.pagina("Quién gana", "Cuánto de la ganancia es del almacén y cuánto de cada tienda y ruta, antes de gastos "
                 + "y sueldos. Lo que se perdió ya está descontado.");
@@ -54,6 +61,8 @@ public class QuienGanaPagina extends Pagina {
         mes.setAccessibleText("Mes");
         mes.valueProperty().addListener((o, x, y) -> cargar());
         barra = new BarraHerramientas();
+        barra.buscador("Buscar sucursal");
+        barra.setAlCambiar(this::filtrar);
         barra.agregar(mes);
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
@@ -66,6 +75,7 @@ public class QuienGanaPagina extends Pagina {
                 .ayuda("Lo que le cobró a la tienda menos lo que le costó, de lo que ya se vendió.");
         tabla.dinero("Total", Reparto::ganancia).ancho(140).clase("columna-fuerte");
         tabla.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales.", "Dalas de alta en «Sucursales»."));
+        tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos esa sucursal.", () -> barra.limpiar()));
         VBox panel = Ui.panelTabla(barra, tabla);
         pagina.getChildren().addAll(resumen, panel);
         return Ui.ajustable(pagina, panel, 300);
@@ -86,8 +96,15 @@ public class QuienGanaPagina extends Pagina {
                 e -> tabla.error("No se pudo calcular.", AdminContexto.mensaje(e), this::cargar));
     }
 
+    private void filtrar() {
+        String t = barra.busqueda();
+        tabla.setFiltro(r -> Texto.contiene(t, r.sucursal().nombre(), r.sucursal().codigo()));
+        barra.setResultados(tabla.cuantos("sucursal", "sucursales"));
+    }
+
     private void pintar(List<Reparto> lista) {
         tabla.setDatos(lista.stream().sorted(java.util.Comparator.comparingLong(Reparto::ganancia).reversed()).toList());
+        filtrar();
         barra.exportar(tabla, "Quién gana");
         long recibido = lista.stream().mapToLong(Reparto::recibido).sum();
         juntos.setValor(Dinero.formatear(lista.stream().mapToLong(Reparto::ganancia).sum()))

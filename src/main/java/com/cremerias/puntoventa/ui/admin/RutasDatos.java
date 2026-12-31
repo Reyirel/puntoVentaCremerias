@@ -325,7 +325,7 @@ final class RutasDatos {
                     texto(f, "vehiculo_id"), numero == null ? null : numero + (placas == null ? "" : " · " + placas),
                     telefonos.stream().filter(t -> id != null && id.equals(t.sucursalId())).toList()));
         }
-        lista.sort(Comparator.comparing(r -> r.nombre() == null ? "" : r.nombre(), String.CASE_INSENSITIVE_ORDER));
+        lista.sort(Comparator.comparing(r -> r.nombre() == null ? "" : r.nombre(), com.cremerias.puntoventa.util.Orden.NOMBRES));
         return lista;
     }
 
@@ -342,6 +342,7 @@ final class RutasDatos {
                     si(f, "activo"), ultimo == null ? null : instante(ultimo, "fecha"),
                     ultimo == null ? null : texto(ultimo, "resultado")));
         }
+        lista.sort(Comparator.comparing(Vehiculo::numero, com.cremerias.puntoventa.util.Orden.NOMBRES));
         return lista;
     }
 
@@ -359,10 +360,13 @@ final class RutasDatos {
         return new Chequeo(puntos, bloquea);
     }
 
+    /** Si hay más que estos, se dice «200 o más»: al resolver los primeros salen los demás. */
+    static final int MAX_ENVIOS = 200;
+
     static List<Envio> enviosConError(Nube nube) throws IOException, ErrorNube {
         List<Envio> lista = new ArrayList<>();
         for (JsonNode f : nube.consultar("ruta_envios?select=id,tipo,creado_en,recibido_en,error,intentos,"
-                + "sucursal:sucursales(nombre)&estado=eq.ERROR&order=recibido_en.desc&limit=200")) {
+                + "sucursal:sucursales(nombre)&estado=eq.ERROR&order=recibido_en.desc&limit=" + MAX_ENVIOS)) {
             lista.add(new Envio(texto(f, "id"), texto(f, "tipo"), instante(f, "creado_en"), instante(f, "recibido_en"),
                     texto(f, "error"), entero(f, "intentos"), texto(f, "sucursal", "nombre")));
         }
@@ -430,7 +434,7 @@ final class RutasDatos {
             lista.add(new Personal(texto(f, "usuario_id"), texto(f, "rol_ruta"), texto(f, "sucursal_id"),
                     si(f, "activo"), texto(f, "usuario", "nombre_completo"), texto(f, "usuario", "usuario")));
         }
-        lista.sort(Comparator.comparing(p -> p.nombre() == null ? "" : p.nombre(), String.CASE_INSENSITIVE_ORDER));
+        lista.sort(Comparator.comparing(p -> p.nombre() == null ? "" : p.nombre(), com.cremerias.puntoventa.util.Orden.NOMBRES));
         return lista;
     }
 

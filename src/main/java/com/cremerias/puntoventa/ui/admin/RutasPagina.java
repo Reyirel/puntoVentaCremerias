@@ -30,6 +30,7 @@ import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.util.Dinero;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -127,7 +128,7 @@ public class RutasPagina extends Pagina {
         VBox.setVgrow(contenido, Priority.ALWAYS);
         primeros = new PrimerosPasosRutas(a, v -> vista.setValor(v), this::cargar);
         pagina.getChildren().addAll(primeros.nodo(), vista, contenido);
-        mostrarVista(Vista.JORNADAS);
+        poner(Vista.JORNADAS); // se consulta en alMostrar: aquí también, se pedía todo dos veces
         Node raiz = Ui.ajustable(pagina, contenido, 420);
         // Lo de arriba (buscador, resumen, avisos) nunca se aprieta: si no cabe, la página se desplaza.
         contenido.setMinHeight(Region.USE_COMPUTED_SIZE);
@@ -136,6 +137,11 @@ public class RutasPagina extends Pagina {
     }
 
     private void mostrarVista(Vista v) {
+        poner(v);
+        cargarVista(v);
+    }
+
+    private void poner(Vista v) {
         Node nodo = switch (v) {
             case JORNADAS -> jornadas.nodo();
             case PEDIDOS -> pedidos.nodo();
@@ -153,7 +159,6 @@ public class RutasPagina extends Pagina {
             }
         }
         contenido.getChildren().setAll(nodo);
-        cargarVista(v);
     }
 
     @Override
@@ -291,12 +296,19 @@ public class RutasPagina extends Pagina {
         ComboBox<Ruta> ruta;
         ResumenMetricas resumen;
         boolean buscandoFolio;
+        /** Se está rehaciendo la lista de rutas: no es que la persona eligiera otra. */
+        boolean poniendoRutas;
         ResumenMetricas.Metrica enRuta;
         ResumenMetricas.Metrica vendido;
         ResumenMetricas.Metrica chequeos;
         ResumenMetricas.Metrica aCargo;
         TablaDatos<Envio> envios;
         VBox panelEnvios;
+        Label tituloEnvios;
+        Button verEnvios;
+        Button reintentarTodos;
+        /** Si son muchos empiezan cerrados: la lista de jornadas es lo principal y no debe quedar fuera de la vista. */
+        boolean enviosAcomodados;
         VBox nodo;
 
         Node nodo() {
@@ -319,9 +331,19 @@ public class RutasPagina extends Pagina {
                     e -> fechaHora(e.creado()) + " · " + Texto.plural(e.intentos(), "intento", "intentos")).ancho(210);
             envios.acciones(Accion.boton("mdi2r-refresh", "Reintentar", this::reintentar));
             VBox.setVgrow(envios.tabla(), Priority.NEVER);
+            envios.tabla().managedProperty().bind(envios.tabla().visibleProperty());
+            verEnvios = Ui.boton("Ver cuáles", null, "flat");
+            verEnvios.setOnAction(e -> mostrarEnvios(!envios.tabla().isVisible()));
+            verEnvios.managedProperty().bind(verEnvios.visibleProperty());
+            reintentarTodos = Ui.secundario("Reintentar todos", "mdi2r-refresh");
+            reintentarTodos.setOnAction(e -> reintentarTodos());
+            reintentarTodos.managedProperty().bind(reintentarTodos.visibleProperty());
+            HBox queHacer = new HBox(8, verEnvios, reintentarTodos);
+            queHacer.setAlignment(Pos.CENTER_RIGHT);
             panelEnvios = Ui.panel("Envíos de los camiones con error",
                     "Lo que subió un teléfono y la nube no pudo registrar. Está guardado: corrige lo que dice y pulsa Reintentar.",
-                    null, envios.tabla());
+                    queHacer, envios.tabla());
+            tituloEnvios = (Label) panelEnvios.lookup(".panel-titulo");
             panelEnvios.getStyleClass().add("panel-aviso");
             panelEnvios.setVisible(false);
             panelEnvios.setManaged(false);
@@ -343,26 +365,30 @@ public class RutasPagina extends Pagina {
                     TODAS_LAS_RUTAS, Ruta::nombre);
             ruta.setValue(TODAS_LAS_RUTAS);
             periodo.valueProperty().addListener((o, x, y) -> cargar());
-            ruta.valueProperty().addListener((o, x, y) -> cargar());
+            ruta.valueProperty().addListener((o, x, y) -> {
+                if (!poniendoRutas) {
+                    cargar();
+                }
+            });
             barra.setAlCambiar(this::filtrar);
 
             tabla = new TablaDatos<>(Diseno.Densidad.AMPLIA);
             tabla.setClave(Jornada::id);
-            tabla.dosLineas("Ruta", Jornada::ruta, j -> j.vehiculo() == null ? "Sin camión" : j.vehiculo()).flexible(160);
+            tabla.dosLineas("Ruta", Jornada::ruta, j -> j.vehiculo() == null ? "Sin camión" : j.vehiculo()).flexible(130);
             tabla.dosLineas("Chofer", j -> j.chofer() == null ? "—" : j.chofer(), j -> "Salió " + fechaHora(j.salida()))
-                    .flexible(150);
+                    .flexible(205);
             tabla.etiqueta("Estado", j -> j.enRuta() ? "En ruta" : "Cerrada", v -> v,
                     v -> "En ruta".equals(v) ? Etiqueta.Tono.AVISO : Etiqueta.Tono.NEUTRO).ancho(110);
             tabla.dinero("Vendido", Jornada::vendido).ancho(110);
-            tabla.numero("Ventas", Jornada::ventas, n -> String.valueOf(n)).ancho(80);
+            tabla.numero("Ventas", Jornada::ventas, n -> String.valueOf(n)).ancho(80).minimo(70);
             tabla.etiqueta("Chequeo", Jornada::chequeo, v -> v, v -> v.startsWith("Bien") ? Etiqueta.Tono.EXITO
                     : v.startsWith("Falla") ? Etiqueta.Tono.PELIGRO
                     : v.startsWith("Sin") ? Etiqueta.Tono.NEUTRO : Etiqueta.Tono.AVISO).ancho(150);
             tabla.formato("A cargo", j -> j.aCargo() == null ? -1L : j.aCargo(),
-                    (j, v) -> j.aCargo() == null ? "—" : j.aCargo() == 0 ? "Entregó todo" : Dinero.formatear(j.aCargo()))
-                    .ancho(120).ayuda("Al cerrar, el efectivo que el chofer debía entregar y no entregó.");
+                    (j, v) -> j.aCargo() == null ? "—" : j.aCargo() == 0 ? "Nada" : Dinero.formatear(j.aCargo()))
+                    .ancho(110).minimo(90).ayuda("Al cerrar, el efectivo que el chofer debía entregar y no entregó.");
             tabla.formato("Ubicación", j -> j.ultimaUbicacion() == null ? Instant.EPOCH : j.ultimaUbicacion(),
-                    (j, v) -> j.ultimaUbicacion() == null ? "Sin señal" : hace(j.ultimaUbicacion())).ancho(110);
+                    (j, v) -> j.ultimaUbicacion() == null ? "Sin señal" : hace(j.ultimaUbicacion())).ancho(110).minimo(106);
             tabla.acciones(
                     Accion.<Jornada>boton("mdi2m-map-marker-outline", "Ver en el mapa", j -> abrirMapa(j))
                             .si(j -> j.lat() != null && j.lng() != null),
@@ -377,6 +403,10 @@ public class RutasPagina extends Pagina {
             VBox.setVgrow(panel, Priority.ALWAYS);
             nodo = new VBox(Diseno.ESPACIO_M, resumen, panelEnvios, panel);
             return nodo;
+        }
+
+        private static List<String> nombres(List<Ruta> rutas) {
+            return rutas.stream().map(x -> x.sucursalId() + "|" + x.nombre()).toList();
         }
 
         private void buscarFolio(String folio) {
@@ -415,10 +445,21 @@ public class RutasPagina extends Pagina {
                         List<Ruta> opciones = new ArrayList<>();
                         opciones.add(TODAS_LAS_RUTAS);
                         opciones.addAll(rs);
-                        if (!ruta.getItems().equals(opciones)) {
-                            ruta.getItems().setAll(opciones);
-                            ruta.setValue(rs.stream().filter(x -> elegida != null && x.sucursalId() != null
-                                    && x.sucursalId().equals(elegida.sucursalId())).findFirst().orElse(TODAS_LAS_RUTAS));
+                        // Solo si cambiaron las rutas: sus teléfonos avisan a cada rato, y rehacer la lista por eso volvía a
+                        // consultar todo; con muchos camiones no paraba nunca.
+                        if (!nombres(ruta.getItems()).equals(nombres(opciones))) {
+                            poniendoRutas = true;
+                            try {
+                                ruta.getItems().setAll(opciones);
+                                ruta.setValue(rs.stream().filter(x -> elegida != null && x.sucursalId() != null
+                                        && x.sucursalId().equals(elegida.sucursalId())).findFirst().orElse(TODAS_LAS_RUTAS));
+                            } finally {
+                                poniendoRutas = false;
+                            }
+                            // La que estaba elegida ya no existe: lo que se ve era solo de esa.
+                            if (elegida != null && elegida.sucursalId() != null && ruta.getValue() == TODAS_LAS_RUTAS) {
+                                cargar();
+                            }
                         }
                         tabla.setDatos(lista);
                         // Sin rutas todavía, puros ceros no dicen nada: arriba está lo que sigue para empezar.
@@ -441,6 +482,16 @@ public class RutasPagina extends Pagina {
                 envios.tabla().setPrefHeight(alto);
                 envios.tabla().setMaxHeight(alto);
                 boolean hay = !lista.isEmpty();
+                boolean muchos = lista.size() > 3;
+                tituloEnvios.setText(lista.size() >= RutasDatos.MAX_ENVIOS
+                        ? "Hay " + RutasDatos.MAX_ENVIOS + " o más envíos de los camiones con error"
+                        : Texto.plural(lista.size(), "envío de los camiones con error", "envíos de los camiones con error"));
+                verEnvios.setVisible(muchos);
+                reintentarTodos.setVisible(lista.size() > 1);
+                if (!muchos || !enviosAcomodados) {
+                    mostrarEnvios(!muchos);
+                }
+                enviosAcomodados = muchos;
                 panelEnvios.setVisible(hay);
                 panelEnvios.setManaged(hay);
             }, e -> {
@@ -485,6 +536,50 @@ public class RutasPagina extends Pagina {
             tabla.setFiltro(j -> Texto.contiene(t, j.ruta(), j.vehiculo(), j.chofer()));
             barra.exportar(tabla, "Jornadas de ruta");
             barra.setResultados(tabla.cuantos("jornada", "jornadas"));
+        }
+
+        private void mostrarEnvios(boolean si) {
+            envios.tabla().setVisible(si);
+            verEnvios.setText(si ? "Ocultar" : "Ver cuáles");
+        }
+
+        /** Después de corregir la causa (un producto que faltaba, un chofer dado de baja) casi siempre se arreglan juntos. */
+        private void reintentarTodos() {
+            List<Envio> lista = List.copyOf(envios.datos());
+            ConexionNube.guardar(a, null, s -> {
+                Platform.runLater(() -> reintentando(true));
+                try {
+                    int listos = 0;
+                    // Primero los más viejos: una cancelación no pasa si su venta todavía no está.
+                    for (Envio x : lista.reversed()) {
+                        if ("PROCESADO".equals(RutasDatos.reprocesar(s, x.id())[0])) {
+                            listos++;
+                        }
+                    }
+                    return listos;
+                } finally {
+                    // También si se fue el internet a la mitad: los que sí pasaron ya no deben salir en la lista.
+                    Platform.runLater(() -> {
+                        reintentando(false);
+                        cargar();
+                    });
+                }
+            }, listos -> {
+                int faltan = lista.size() - listos;
+                if (faltan == 0) {
+                    a.avisos().exito(Texto.plural(listos, "envío quedó registrado.", "envíos quedaron registrados."));
+                } else {
+                    a.avisos().advertencia((listos == 0 ? "Ninguno se pudo registrar todavía. " : Texto.plural(listos,
+                            "quedó registrado", "quedaron registrados") + " y " + Texto.plural(faltan, "sigue", "siguen")
+                            + " con error. ") + "Mira qué dice cada uno y corrígelo.");
+                    mostrarEnvios(true); // son los que hay que leer
+                }
+            });
+        }
+
+        private void reintentando(boolean si) {
+            reintentarTodos.setDisable(si);
+            reintentarTodos.setText(si ? "Reintentando…" : "Reintentar todos");
         }
 
         private void reintentar(Envio envio) {

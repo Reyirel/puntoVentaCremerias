@@ -106,7 +106,6 @@ public final class QueHace {
             Map.entry("Hacer su corte", "Cierra el turno de esa persona contando su dinero"),
             Map.entry("Voy a regresar", "Sales y tu caja se queda abierta como está"),
             Map.entry("Empiezo sin cambio", "Abre la caja con $0 en el cajón"),
-            Map.entry("Verificar con escáner", "Compara lo que escaneas con lo que mandó el almacén"),
             Map.entry("Llegó algo que no venía", "Anota un producto que llegó y no está en la lista"),
             Map.entry("Atajos", "Muestra las teclas que hacen lo mismo que los botones"),
             Map.entry("Guías", "Dices qué quieres hacer y te enseña paso a paso"));

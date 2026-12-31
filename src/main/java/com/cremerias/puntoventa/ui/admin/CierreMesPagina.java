@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import javafx.scene.control.TextField;
 import com.cremerias.puntoventa.service.admin.ReportesService.Cierre;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
@@ -41,6 +42,11 @@ public class CierreMesPagina extends Pagina {
     }
 
     @Override
+    public TextField busqueda() {
+        return barra.campoBusqueda();
+    }
+
+    @Override
     protected Node construir() {
         VBox pagina = Ui.pagina("Fin de mes", "Cómo terminará el mes si se sigue vendiendo como en las últimas 4 semanas. "
                 + "Es un cálculo: toca una sucursal para ver de dónde sale.");
@@ -50,6 +56,8 @@ public class CierreMesPagina extends Pagina {
         queda = resumen.agregar("Te quedará").principal();
 
         barra = new BarraHerramientas();
+        barra.buscador("Buscar sucursal");
+        barra.setAlCambiar(this::filtrar);
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(c -> c.sucursal().id());
         tabla.dosLineas("Sucursal", c -> c.sucursal().nombre(), CierreMesPagina::confianza).flexible(200);
@@ -61,6 +69,7 @@ public class CierreMesPagina extends Pagina {
         tabla.etiqueta("Le quedará", Cierre::queda, Dinero::formatear,
                 v -> v < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.EXITO).ancho(140);
         tabla.setVacio(new EstadoVacio("mdi2s-storefront-outline", "No hay sucursales.", "Dalas de alta en «Sucursales»."));
+        tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos esa sucursal.", () -> barra.limpiar()));
         tabla.setAlActivar(c -> {
             mostrar(c);
             maestro.abrir();
@@ -107,9 +116,16 @@ public class CierreMesPagina extends Pagina {
                 e -> tabla.error("No se pudo calcular el fin de mes.", AdminContexto.mensaje(e), this::alMostrar));
     }
 
+    private void filtrar() {
+        String t = barra.busqueda();
+        tabla.setFiltro(c -> Texto.contiene(t, c.sucursal().nombre(), c.sucursal().codigo()));
+        barra.setResultados(tabla.cuantos("sucursal", "sucursales"));
+    }
+
     private void pintar(List<Cierre> lista) {
         // Primero las que no alcanzan.
         tabla.setDatos(lista.stream().sorted(java.util.Comparator.comparingLong(Cierre::queda)).toList());
+        filtrar();
         barra.exportar(tabla, "Fin de mes");
         long total = lista.stream().mapToLong(Cierre::queda).sum();
         long faltaGastos = lista.stream().mapToLong(Cierre::gastosPorPagar).sum();
