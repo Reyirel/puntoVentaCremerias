@@ -116,7 +116,7 @@ public class CreditoPagina extends Pagina {
         barra.setAlCambiar(this::filtrar);
         VBox panelSaldos = Ui.panelTabla(barra, saldos);
         panelSaldos.setPrefWidth(340);
-        panelSaldos.setMinWidth(340);
+        panelSaldos.setMinWidth(290); // en pantallas angostas cede la lista, no los movimientos
         panelSaldos.setMaxWidth(340);
 
         // Detalle de la sucursal elegida
@@ -151,7 +151,7 @@ public class CreditoPagina extends Pagina {
         movimientos = new TablaDatos<>(Diseno.Densidad.NORMAL);
         movimientos.tabla().setAccessibleText("Movimientos de la sucursal");
         movimientos.setClave(l -> l.movimiento().id());
-        movimientos.fecha("Fecha", l -> l.movimiento().fecha(), Formatos.FECHA,
+        movimientos.fecha("Fecha", l -> l.movimiento().fecha(), Formatos.FECHA_CORTA,
                 l -> Formatos.HORA.format(l.movimiento().fecha().atZone(java.time.ZoneId.systemDefault()))).ancho(108).minimo(106);
         movimientos.dosLineas("Movimiento", l -> l.movimiento().concepto().nombre()
                 + (l.quitado() ? " (se quitó)" : ""), l -> l.movimiento().folio()).flexible(150).minimo(148);
@@ -162,7 +162,7 @@ public class CreditoPagina extends Pagina {
                         : -l.movimiento().montoCentavos()))
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");
         movimientos.dinero("Saldo", Linea::saldoDespues).ancho(112).minimo(110).ayuda("Saldo que quedó después del movimiento.");
-        movimientos.nodo("Nota", this::notaConQuitar).flexible(160)
+        movimientos.nodo("Nota", this::notaConQuitar).flexible(160).minimo(70)
                 .exportar(l -> l.movimiento().nota() == null ? "" : l.movimiento().nota());
         movimientos.texto("Registró", l -> l.movimiento().usuario()).ancho(150).oculta().siempreEnExcel();
         movimientos.setVacio(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos de crédito.",
@@ -171,7 +171,7 @@ public class CreditoPagina extends Pagina {
 
         pendientes = new TablaDatos<>(Diseno.Densidad.NORMAL);
         pendientes.setClave(CreditoService.NotaPendiente::cargoId);
-        pendientes.fecha("Fecha", CreditoService.NotaPendiente::fecha, Formatos.FECHA).ancho(100);
+        pendientes.fecha("Fecha", CreditoService.NotaPendiente::fecha, Formatos.FECHA_CORTA).ancho(100);
         pendientes.texto("Surtido", CreditoService.NotaPendiente::folio).flexible(150);
         pendientes.dinero("Importe", CreditoService.NotaPendiente::importeCentavos).ancho(108);
         pendientes.dinero("Pagado", CreditoService.NotaPendiente::abonadoCentavos).ancho(108)
@@ -437,7 +437,7 @@ public class CreditoPagina extends Pagina {
         Label nota = new Label(conNota ? escrita : "");
         nota.getStyleClass().add("celda-principal");
         Label quien = Ui.texto("Por " + l.movimiento().usuario(), "celda-secundaria");
-        quien.setWrapText(false);
+        quien.setWrapText(false); // angosta partía el nombre a media palabra; completo sale al pasar el cursor
         for (Label x : List.of(nota, quien)) {
             x.setMinWidth(0);
             x.setTooltip(new javafx.scene.control.Tooltip(x.getText()));

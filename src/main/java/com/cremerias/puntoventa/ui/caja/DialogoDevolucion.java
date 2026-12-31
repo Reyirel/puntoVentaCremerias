@@ -30,8 +30,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +45,6 @@ import java.util.function.Consumer;
  */
 final class DialogoDevolucion {
 
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     /** Renglón del ticket con lo que se captura para devolver. */
     private static final class Renglon {
@@ -113,7 +110,7 @@ final class DialogoDevolucion {
                         java.util.function.BiConsumer<Dialogo, Runnable> unaSolaVez,
                         Consumer<DevolucionService.Resultado> alTerminar) {
         Dialogo d = new Dialogo("Devolución del ticket " + venta.folio(),
-                FECHA.format(venta.fecha().atZone(ZoneId.systemDefault())) + " · Total " + Dinero.formatear(venta.totalCentavos())
+                com.cremerias.puntoventa.util.FechaEscrita.conHora(venta.fecha()) + " · Total " + Dinero.formatear(venta.totalCentavos())
                         + (venta.devueltoCentavos() > 0 ? " · Ya se devolvió " + Dinero.formatear(venta.devueltoCentavos()) : ""),
                 "mdi2k-keyboard-return", Dialogo.Tono.ADVERTENCIA);
         d.setPrefWidth(860);

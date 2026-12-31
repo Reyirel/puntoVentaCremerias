@@ -112,4 +112,19 @@ class HechoDosVecesTest extends EscenarioBase {
         assertEquals(1, avisos.size());
         assertTrue(avisos.getFirst().contains("SUR-9"), avisos.getFirst());
     }
+
+    @Test
+    void loQueLlevaMasDeUnDiaSinPoderEntrarSeAvisaUnaSolaVez() {
+        unSurtidoRecibidoEnDosComputadorasSeAvisa();
+        String hace2 = Tiempo.formatear(java.time.Instant.now().minus(java.time.Duration.ofDays(2)));
+        sql("UPDATE bajada_en_espera SET desde = '" + hace2 + "'",
+                "INSERT INTO bajada_en_espera VALUES ('recepcion_surtido_detalle', 'x', '{\"recepcion_id\":\"r2\"}', 'FK', '" + hace2 + "')",
+                "INSERT INTO bajada_en_espera VALUES ('ventas', 'v1', '{}', 'FK', '" + hace2 + "')",
+                "INSERT INTO bajada_en_espera VALUES ('ventas', 'v2', '{}', 'FK', '" + hace2 + "')",
+                "INSERT INTO bajada_en_espera VALUES ('gastos', 'g1', '{}', 'FK', '" + Tiempo.ahora() + "')");
+        var atorados = com.cremerias.puntoventa.sync.PorEntrar.deMasDeUnDia(db, java.time.Instant.now());
+        assertEquals(1, atorados.size(), "lo de hoy es normal y el surtido doble ya tiene su aviso: " + atorados);
+        assertEquals("ventas", atorados.getFirst().tabla());
+        assertEquals(2, atorados.getFirst().cuantos());
+    }
 }

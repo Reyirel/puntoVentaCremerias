@@ -67,7 +67,6 @@ import java.util.function.Predicate;
  */
 public class TablaDatos<T> {
 
-    private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String ANCHO_BASE = "tabla.anchoBase";
     /** Las columnas se encogen hasta este porcentaje de su ancho antes de desplazar la tabla de lado. */
     private static final double ENCOGIMIENTO_MAXIMO = 0.65;
@@ -934,8 +933,9 @@ public class TablaDatos<T> {
     public Columna<Instant> fecha(String titulo, Function<T, Instant> valor, DateTimeFormatter formato) {
         TableColumn<T, Instant> c = new TableColumn<>(titulo);
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(valor.apply(f.getValue())));
-        DateTimeFormatter fmt = formato == null ? FECHA_HORA : formato;
-        c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : fmt.format(v.atZone(ZoneId.systemDefault()))));
+        // Sin formato, como en todo el sistema: «26 dic, 06:32», y el año si es de otro.
+        c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : formato == null
+                ? com.cremerias.puntoventa.util.FechaEscrita.conHora(v) : formato.format(v.atZone(ZoneId.systemDefault()))));
         c.setComparator(Comparator.nullsFirst(Comparator.naturalOrder()));
         c.getProperties().put(SIN_ENCOGER, true); // «25/12/2026…» no dice la hora
         return new Columna<>(c).ancho(140).exportar(f -> {
@@ -948,8 +948,7 @@ public class TablaDatos<T> {
     public Columna<Instant> fecha(String titulo, Function<T, Instant> valor, DateTimeFormatter formato,
                                   Function<T, String> secundaria) {
         Columna<Instant> columna = fecha(titulo, valor, formato);
-        DateTimeFormatter fmt = formato == null ? FECHA_HORA : formato;
-        columna.columna().setCellFactory(col -> new CeldaTexto<>(v -> fmt.format(v.atZone(ZoneId.systemDefault())),
+        columna.columna().setCellFactory(col -> new CeldaTexto<>(v -> formato.format(v.atZone(ZoneId.systemDefault())),
                 secundaria, false));
         return columna;
     }

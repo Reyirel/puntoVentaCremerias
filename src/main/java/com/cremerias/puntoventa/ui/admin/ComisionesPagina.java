@@ -109,7 +109,7 @@ public class ComisionesPagina extends Pagina {
                 .exportar(ComisionService.Regla::descripcion);
         reglas.texto("Periodo", r -> r.periodo().nombre()).ancho(110).oculta().siempreEnExcel();
         reglas.dosLineas("Aplica a", r -> r.usuario() == null ? "Todos los empleados" : r.usuario(),
-                r -> r.sucursal() == null ? "Todas" : r.sucursal()).ancho(196);
+                r -> r.sucursal() == null ? "Todas" : r.sucursal()).ancho(196).minimo(170);
         reglas.texto("Fechas", r -> r.fechas().isEmpty() ? "Siempre" : r.fechas()).ancho(110).oculta().siempreEnExcel();
         reglas.etiqueta("Estado", ComisionesPagina::estado, v -> List.of("Activa", "Aún no empieza", "Terminó", "Inactiva").get(v),
                 v -> v == 0 ? Etiqueta.Tono.EXITO : v == 1 ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(116);
@@ -334,7 +334,7 @@ public class ComisionesPagina extends Pagina {
         TablaDatos<ComisionService.Aporte> tabla = new TablaDatos<>(Diseno.Densidad.COMPACTA);
         tabla.setClave(ComisionService.Aporte::ventaId);
         tabla.dosLineas("Ticket", ComisionService.Aporte::folio, ComisionService.Aporte::sucursal).flexible(210);
-        tabla.fecha("Fecha", ComisionService.Aporte::fecha, Formatos.FECHA_HORA).ancho(150);
+        tabla.fecha("Fecha", ComisionService.Aporte::fecha, null).ancho(150);
         tabla.dinero("Total del ticket", ComisionService.Aporte::total).ancho(150).minimo(146);
         tabla.texto("Sumó", ComisionService.Aporte::cuanto).ancho(110).clase("columna-fuerte");
         tabla.acciones(Accion.<ComisionService.Aporte>boton("mdi2e-eye-outline", "Ver el ticket", this::verTicket));

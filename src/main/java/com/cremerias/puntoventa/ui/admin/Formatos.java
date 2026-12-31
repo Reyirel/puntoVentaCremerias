@@ -21,7 +21,6 @@ final class Formatos {
 
     static final Locale ES = Locale.forLanguageTag("es-MX");
     static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     static final DateTimeFormatter FECHA_CORTA = DateTimeFormatter.ofPattern("d MMM yyyy", ES);
     static final DateTimeFormatter FECHA_HORA_CORTA = DateTimeFormatter.ofPattern("d MMM, HH:mm", ES);
     static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
@@ -30,7 +29,7 @@ final class Formatos {
     }
 
     static String fechaHora(Instant instante) {
-        return instante == null ? "—" : FECHA_HORA.format(instante.atZone(ZoneId.systemDefault()));
+        return com.cremerias.puntoventa.util.FechaEscrita.conHora(instante);
     }
 
     static String fechaCorta(Instant instante) {

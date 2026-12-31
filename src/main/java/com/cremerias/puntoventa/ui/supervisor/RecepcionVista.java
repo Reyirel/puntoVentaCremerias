@@ -40,7 +40,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -67,7 +66,6 @@ public class RecepcionVista {
         }
     }
 
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final PseudoClass ERROR = PseudoClass.getPseudoClass("error");
 
     private final AppContext ctx;
@@ -91,7 +89,7 @@ public class RecepcionVista {
         VBox pagina = Ui.pagina("Recepción de surtidos", sucursalId == null ? "Tu usuario no tiene una sucursal asignada."
                 : "Confirma lo que llegó del almacén. Si algo faltó, llegó dañado o vino de más, anótalo: el administrador lo aclara.");
         tabla.setClave(RecepcionSurtidoService.PorRecibir::surtidoId);
-        tabla.fecha("Enviado", RecepcionSurtidoService.PorRecibir::fecha, FECHA).ancho(150);
+        tabla.fecha("Enviado", RecepcionSurtidoService.PorRecibir::fecha, null).ancho(150);
         tabla.dosLineas("Surtido", RecepcionSurtidoService.PorRecibir::folio,
                 p -> "CREDITO".equals(p.formaPago()) ? "A crédito" : "De contado").ancho(220);
         tabla.textoLargo("Productos", RecepcionVista::resumen).flexible(280);

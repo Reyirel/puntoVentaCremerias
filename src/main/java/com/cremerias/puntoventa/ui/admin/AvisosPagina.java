@@ -1,6 +1,7 @@
 package com.cremerias.puntoventa.ui.admin;
 
 import atlantafx.base.controls.ToggleSwitch;
+import com.cremerias.puntoventa.sync.PorEntrar;
 import com.cremerias.puntoventa.model.AvisoSinVenta;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.repository.OrdenRepository;
@@ -64,7 +65,8 @@ public class AvisosPagina extends Pagina {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
-    private record Hoy(int cortes, long faltante, int cajas, int envios, int sinCerrar, int choferes, List<String> dobles) {
+    private record Hoy(int cortes, long faltante, int cajas, int envios, int sinCerrar, int choferes, List<String> dobles,
+                       List<PorEntrar.Atorado> atorados) {
     }
 
     private final Cargador carga = new Cargador();
@@ -80,7 +82,7 @@ public class AvisosPagina extends Pagina {
     private VBox panelSinVenta;
     private TablaDatos<SinVentaService.SinVenta> tablaSinVenta;
     private Pendientes ultimos;
-    private Hoy hoy = new Hoy(0, 0, 0, 0, 0, 0, List.of());
+    private Hoy hoy = new Hoy(0, 0, 0, 0, 0, 0, List.of(), List.of());
 
     public AvisosPagina(AdminContexto a) {
         super(a);
@@ -104,7 +106,7 @@ public class AvisosPagina extends Pagina {
         tablaSinVenta.cantidad("Existencia", SinVentaService.SinVenta::existencia, SinVentaService.SinVenta::unidad).ancho(120);
         tablaSinVenta.formato("Sin venderse", SinVentaService.SinVenta::sinVender,
                 (s, v) -> AvisoSinVenta.formatear(v)).ancho(140).clase("columna-fuerte");
-        tablaSinVenta.fecha("Última venta", SinVentaService.SinVenta::ultimaVenta, Formatos.FECHA_HORA).ancho(150);
+        tablaSinVenta.fecha("Última venta", SinVentaService.SinVenta::ultimaVenta, null).ancho(150);
         tablaSinVenta.tabla().setPrefHeight(48 + 6 * 44);
         tablaSinVenta.acciones(TablaDatos.Accion.boton("mdi2t-tag-outline", "Cambiar precio", this::cambiarPrecio));
         Button plazo = Ui.boton("Cambiar cuándo avisar", "mdi2c-cog-outline", "flat", "small");
@@ -229,7 +231,7 @@ public class AvisosPagina extends Pagina {
             hoy = h;
             pintarPorHacer();
         }, e -> {
-            hoy = new Hoy(0, 0, 0, 0, 0, 0, List.of());
+            hoy = new Hoy(0, 0, 0, 0, 0, 0, List.of(), List.of());
             pintarPorHacer();
         });
         carga.cargar(() -> {
@@ -373,6 +375,11 @@ public class AvisosPagina extends Pagina {
             t.add(new Tarea(Grupo.URGENTE, hoy.cajas(), palabra(hoy.cajas(), "caja sin conexión o con errores",
                     "cajas sin conexión o con errores"), "Ver cajas", () -> a.irA().accept("cajas")));
         }
+        if (!hoy.atorados().isEmpty()) {
+            int cuantos = hoy.atorados().stream().mapToInt(PorEntrar.Atorado::cuantos).sum();
+            t.add(new Tarea(Grupo.URGENTE, cuantos, palabra(cuantos, "cambio de otra computadora no ha podido entrar aquí",
+                    "cambios de otras computadoras no han podido entrar aquí"), "Ver cuáles", () -> verAtorados(hoy.atorados())));
+        }
         if (!p.sinRespaldo().isEmpty()) {
             t.add(new Tarea(Grupo.URGENTE, p.sinRespaldo().size(), palabra(p.sinRespaldo().size(),
                     "caja lleva días sin guardar su respaldo", "cajas llevan días sin guardar su respaldo"), "Ver qué hacer",
@@ -478,6 +485,25 @@ public class AvisosPagina extends Pagina {
     private void verDobles(List<String> lista) {
         verYContar("Se hizo dos veces", "Dos cajas trabajaron sin internet y no supieron una de la otra", lista,
                 "Pregunta en la tienda qué pasó y cuenta esos productos. El aviso se quita solo a los 15 días.");
+    }
+
+    private void verAtorados(List<PorEntrar.Atorado> lista) {
+        Dialogo d = new Dialogo("No ha podido entrar aquí", "Llegó de otra computadora hace más de un día. Mientras no "
+                + "entre, en esta los números pueden no estar completos", "mdi2c-cloud-alert", Dialogo.Tono.ADVERTENCIA);
+        d.setPrefWidth(560);
+        VBox renglones = new VBox(10);
+        lista.forEach(x -> renglones.getChildren().add(Ui.texto(com.cremerias.puntoventa.ui.componentes.DialogoCambiosSinSubir
+                .que(x.tabla(), x.cuantos()) + ", desde el " + Formatos.fechaHora(x.desde()), "dialogo-texto")));
+        Label nota = new Label("No se perdió: está guardado en la nube y se intenta solo cada vez. Revisa que esta "
+                + "computadora tenga la última versión del sistema. Si mañana sigue, manda una foto de esta ventana a "
+                + "quien te ayuda con el sistema.");
+        nota.getStyleClass().add("texto-secundario");
+        nota.setWrapText(true);
+        d.setContenido(renglones, nota);
+        Button listo = d.agregarBoton("Entendido", null, d::cerrar, "accent");
+        d.setAlCancelar(d::cerrar);
+        d.setAlConfirmar(listo::fire);
+        a.dialogos().mostrar(d);
     }
 
     private void verYContar(String titulo, String subtitulo, List<String> lista, String queHacer) {
@@ -638,7 +664,13 @@ public class AvisosPagina extends Pagina {
         } catch (RuntimeException e) {
             // Sin ese dato no se muestra.
         }
-        return new Hoy(cortes, faltante, cajas, envios, sinCerrar, choferes, dobles);
+        List<PorEntrar.Atorado> atorados = List.of();
+        try {
+            atorados = PorEntrar.deMasDeUnDia(a.ctx().database(), java.time.Instant.now());
+        } catch (RuntimeException e) {
+            // Sin ese dato no se muestra.
+        }
+        return new Hoy(cortes, faltante, cajas, envios, sinCerrar, choferes, dobles, atorados);
     }
 
     private Node todoAlDia() {

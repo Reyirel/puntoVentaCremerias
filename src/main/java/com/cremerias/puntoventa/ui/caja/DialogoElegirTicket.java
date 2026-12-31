@@ -17,15 +17,12 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Consumer;
 
 /** Cada caja lleva su propia numeración: si dos tickets terminan igual, aquí se elige el del cliente. */
 final class DialogoElegirTicket {
 
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private DialogoElegirTicket() {
     }
@@ -51,7 +48,7 @@ final class DialogoElegirTicket {
                 icono.getStyleClass().add("espera-icono");
                 Label folio = new Label(t.folio());
                 folio.getStyleClass().add("texto-negrita");
-                Label detalle = new Label(FECHA.format(t.fecha().atZone(ZoneId.systemDefault())) + " · "
+                Label detalle = new Label(com.cremerias.puntoventa.util.FechaEscrita.conHora(t.fecha()) + " · "
                         + (t.cancelada() ? "Cancelada" : Texto.plural(t.renglones().size(), "producto", "productos")));
                 detalle.getStyleClass().add("texto-secundario");
                 Label total = new Label(Dinero.formatear(t.totalCentavos()));

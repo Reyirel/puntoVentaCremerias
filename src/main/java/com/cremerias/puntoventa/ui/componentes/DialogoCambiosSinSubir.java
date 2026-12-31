@@ -157,7 +157,7 @@ public final class DialogoCambiosSinSubir {
     }
 
     /** «3 ventas», «1 producto»… para quien atiende. */
-    static String que(String tabla, int cuantos) {
+    public static String que(String tabla, int cuantos) {
         String[] n = NOMBRES.getOrDefault(tabla, new String[] {"cambio (" + tabla + ")", "cambios (" + tabla + ")"});
         return cuantos + " " + (cuantos == 1 ? n[0] : n[1]);
     }

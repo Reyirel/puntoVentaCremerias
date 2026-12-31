@@ -111,6 +111,8 @@ public final class GuiasPantallas {
                               "Si una caja sigue abierta desde otro día, sale en «Atiende primero». Toca «Ver cuáles» y pulsa «Hacer corte» en esa caja."),
                             p("mdi2c-content-save-alert-outline", "Cajas sin respaldo",
                               "Cada caja guarda una copia al día. Si lleva 3 días sin poder, sale aquí. Toca «Ver qué hacer»: dice cuál es y por qué."),
+                            p("mdi2c-cloud-alert", "Cambios que no han podido entrar",
+                              "Algo de otra computadora lleva más de un día sin entrar aquí. No se perdió. Toca «Ver cuáles»: dice qué es y qué hacer."),
                             p("mdi2b-barcode-scan", "Productos sin código o sin categoría",
                                     "Se completan ahí mismo, uno tras otro: escaneas el código (o eliges la "
                                             + "categoría), Enter, y aparece el siguiente. «Saltar este» lo deja para "
