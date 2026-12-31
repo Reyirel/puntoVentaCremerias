@@ -5,6 +5,7 @@ import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.service.admin.TrasladoService;
+import com.cremerias.puntoventa.ui.componentes.UnaSolaComputadora;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
@@ -217,7 +218,7 @@ final class DialogoTraslado {
             // También atiende lo que esa tienda había pedido: el almacén se lo puede estar mandando en este momento.
             List<String> pedidos = a.admin().ordenes().pendientesDe(hacia.id(),
                     enviadas.stream().map(l -> l.producto().id()).toList());
-            UnaSolaComputadora.revisar(a, d, pedidos.stream().map(com.cremerias.puntoventa.sync.Apartados::pedido).toList(),
+            UnaSolaComputadora.revisar(a.ctx().sincronizador(), a.dialogos(), d, pedidos.stream().map(com.cremerias.puntoventa.sync.Apartados::pedido).toList(),
                     () -> a.admin().ordenes().sinSubir(pedidos), "Mandar", "a la tienda le llega dos veces lo que pidió",
                     () -> a.guardar(d, "Va en camino a " + hacia.nombre() + ": falta que lo confirmen al recibir",
                             () -> a.admin().traslados().enviar(id, de, hacia, enviadas, conDeuda, a.usuario()), alGuardar));

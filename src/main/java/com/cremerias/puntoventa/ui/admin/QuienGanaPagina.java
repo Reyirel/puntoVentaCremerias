@@ -99,7 +99,8 @@ public class QuienGanaPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         tabla.setFiltro(r -> Texto.contiene(t, r.sucursal().nombre(), r.sucursal().codigo()));
-        barra.setResultados(tabla.cuantos("sucursal", "sucursales"));
+        barra.setResultados(tabla.cuantos("sucursal", "sucursales"), "Ganancia "
+                + Dinero.formatear(tabla.visibles().stream().mapToLong(Reparto::ganancia).sum()));
     }
 
     private void pintar(List<Reparto> lista) {

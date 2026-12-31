@@ -14,6 +14,9 @@ public interface NubeAdmin extends Nube {
     /** Sube (o reemplaza) un archivo en Storage. */
     void subir(String bucket, String ruta, byte[] datos, String tipo) throws IOException, ErrorNube;
 
+    /** Cambia un registro que ya existe; falla si la nube no lo cambió. */
+    void cambiar(String tabla, String id, com.fasterxml.jackson.databind.node.ObjectNode datos) throws IOException, ErrorNube;
+
     /** URL firmada (1 h) de un archivo privado. */
     String urlFirmada(String bucket, String ruta) throws IOException, ErrorNube;
 }

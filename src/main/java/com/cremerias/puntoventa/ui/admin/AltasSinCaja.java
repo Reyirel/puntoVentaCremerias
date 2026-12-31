@@ -113,7 +113,7 @@ final class AltasSinCaja {
         Dialogo d = new Dialogo("Listo, ya puede entrar", "Dale estos datos a " + nombre + ". Con ellos entra al teléfono del camión.",
                 "mdi2c-check-circle-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(480);
-        d.setContenido(Formulario.fila(PanelDetalle.dato("Usuario", usuario), PanelDetalle.dato("PIN", pin)),
+        d.setContenido(PanelDetalle.dato("Usuario", usuario), PanelDetalle.dato("PIN", pin),
                 Ui.texto("El PIN no se vuelve a mostrar, pero lo puedes cambiar en «Choferes».", "campo-ayuda"));
         var listo = d.agregarBoton("Entendido", null, d::cerrar, "accent");
         d.setAlCancelar(d::cerrar);

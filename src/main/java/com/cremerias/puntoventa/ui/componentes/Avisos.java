@@ -43,6 +43,7 @@ public class Avisos {
         StackPane.setAlignment(contenedor, Pos.BOTTOM_RIGHT);
         setMargenInferior(24);
         contenedor.getProperties().put(Avisos.class, this);
+        contenedor.getChildren().addListener((javafx.beans.Observable o) -> mostrarLosQueTocan());
     }
 
     /** Los avisos de la ventana donde está {@code nodo} (para componentes que no los reciben). */
@@ -71,18 +72,29 @@ public class Avisos {
     }
 
     /**
-     * Con un diálogo abierto los avisos pasan abajo a la izquierda: a la derecha taparían sus botones («Surtir»,
-     * «Cobrar»…) y arriba, la X y los totales.
+     * Con un diálogo abierto los avisos pasan a la izquierda, por encima del pie: a la derecha taparían sus botones («Surtir»,
+     * «Cobrar»…), hasta abajo «Cancelar», y arriba la X y los totales.
      */
     public void setSobreDialogo(boolean sobreDialogo) {
         if (this.sobreDialogo != sobreDialogo) {
             this.sobreDialogo = sobreDialogo;
             // Lo que solo informaba de antes espera a que se cierre la ventana: abajo tapaba sus botones.
-            contenedor.getChildren().stream().filter(n -> n.getStyleClass().contains("info")).forEach(n -> {
-                n.setVisible(!sobreDialogo);
-                n.setManaged(!sobreDialogo);
-            });
+            contenedor.getChildren().stream().filter(n -> n.getStyleClass().contains("info"))
+                    .forEach(n -> n.getProperties().put(ESPERA, sobreDialogo));
+            mostrarLosQueTocan();
             colocar();
+        }
+    }
+
+    /** Con una ventana abierta se ve solo el último: dos encimados tapaban los botones de las ventanas chicas. */
+    private void mostrarLosQueTocan() {
+        boolean yaHayUno = false;
+        for (int i = contenedor.getChildren().size() - 1; i >= 0; i--) {
+            javafx.scene.Node n = contenedor.getChildren().get(i);
+            boolean seVe = !sobreDialogo || !yaHayUno && !Boolean.TRUE.equals(n.getProperties().get(ESPERA));
+            yaHayUno |= seVe;
+            n.setVisible(seVe);
+            n.setManaged(seVe);
         }
     }
 
@@ -90,7 +102,7 @@ public class Avisos {
         Pos pos = sobreDialogo ? Pos.BOTTOM_LEFT : Pos.BOTTOM_RIGHT;
         contenedor.setAlignment(pos);
         StackPane.setAlignment(contenedor, pos);
-        StackPane.setMargin(contenedor, sobreDialogo ? new Insets(0, 0, 24, 24) : new Insets(0, 24, margenInferior, 0));
+        StackPane.setMargin(contenedor, sobreDialogo ? new Insets(0, 0, 96, 24) : new Insets(0, 24, margenInferior, 0));
     }
 
     public void exito(String mensaje) {
@@ -142,6 +154,7 @@ public class Avisos {
     }
 
     private static final String CLAVE = "aviso.clave";
+    private static final String ESPERA = "aviso.espera";
     private static final String DESHACER = "Deshacer";
 
     /** Ctrl+Z: lo mismo que «Deshacer» en el aviso más reciente que lo ofrece. Falso si no hay ninguno. */

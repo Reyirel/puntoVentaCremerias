@@ -252,7 +252,11 @@ public final class HojaExcel {
             Pattern.compile("(-?)(\\$?)(\\d{1,3}(?:,\\d{3})+|\\d+)(\\.\\d+)? ?(kg|g|pzas?|%|días?|/ (?:kg|pza))");
     private static final Pattern DIA_ESCRITO = Pattern.compile("(\\d{2})/(\\d{2})/(\\d{4})");
 
-    /** «−$22.00» con el signo largo de la pantalla y «31/12/2026» también son un importe y una fecha. */
+    private static final Pattern GRAMOS = Pattern.compile("([−-]?)([\\d,]+(?:\\.\\d+)?) ?g");
+
+    /**
+     * Los gramos van en kilos: en la pantalla «500 g» y «2 kg» se leen bien, pero en Excel 500 quedaba arriba de 2 al
+     * ordenar y no se podían sumar. «−$22.00» con el signo largo de la pantalla y «31/12/2026» también son un importe y una fecha. */
     private static String paraReporte(String valor) {
         if (valor == null) {
             return null;
@@ -260,6 +264,12 @@ public final class HojaExcel {
         java.util.regex.Matcher dia = DIA_ESCRITO.matcher(valor);
         if (dia.matches()) {
             return dia.group(3) + "-" + dia.group(2) + "-" + dia.group(1);
+        }
+        java.util.regex.Matcher gramos = GRAMOS.matcher(valor);
+        if (gramos.matches()) {
+            java.math.BigDecimal kilos = new java.math.BigDecimal(gramos.group(2).replace(",", "")).movePointLeft(3);
+            return (gramos.group(1).isEmpty() ? "" : "-")
+                    + (kilos.signum() == 0 ? "0" : kilos.stripTrailingZeros().toPlainString()) + " kg";
         }
         return valor.matches("−\\$?[\\d,.]+.*") ? "-" + valor.substring(1) : valor;
     }

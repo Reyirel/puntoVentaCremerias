@@ -2,7 +2,7 @@
 
 Decisiones que el sistema **no toma solo**. Todo lo de abajo ya se puede configurar o ya tiene un comportamiento seguro por omisión; falta que el negocio confirme el valor o la regla. Nada de esto se inventó en el código: donde hacía falta un valor se dejó configurable y vacío (0 %, sin escala, por definir).
 
-Contexto técnico: [CAMBIOS_IMPLEMENTADOS_2026.md](CAMBIOS_IMPLEMENTADOS_2026.md).
+Contexto técnico: [historia/CAMBIOS_IMPLEMENTADOS_2026.md](historia/CAMBIOS_IMPLEMENTADOS_2026.md).
 
 ## 1. Los porcentajes de la reunión: 23 %, 12 %, 10 % y 2 %
 
@@ -33,14 +33,11 @@ Ejemplo de cómo **podría** quedar (no es una recomendación; está para que se
 - **Por decidir**: ¿la utilidad de cada cremería se debe medir contra lo que le cobra la bodega (precio interno) en vez de contra el costo de la empresa? Si sí, hace falta un indicador adicional «utilidad de la sucursal a precio interno», separado del consolidado.
 - **Por decidir**: ¿qué sucursales son de la **Ruta de la Sierra**? (se marca en *Sucursales → Canal de precios*) y si su precio interno es distinto al de las cremerías.
 
-## 3. Mayoreo y súper mayoreo
+## 3. Mayoreo y promociones
 
-La referencia de la reunión (menudeo 1–5, mayoreo 6–11, súper mayoreo 12+) **no está fija**: se configura por producto (y opcionalmente por presentación y sucursal).
+Se configuran por producto (y opcionalmente por presentación y sucursal). Con las dos a la vez se cobra el precio más bajo.
 
-- ¿A qué productos aplica? ¿Con descuento % o con precio fijo por pieza?
-- ¿El mayoreo cuenta **por producto** (todas sus presentaciones juntas, como hace hoy el sistema) o por presentación?
-- ¿El mayoreo aplica igual en todas las sucursales?
-- ¿Puede combinarse con otra promoción? Hoy no existen otras promociones; si se agregan, hay que decidir cuál gana.
+- **Por decidir**: ¿los **camiones** también deben dar mayoreo, promociones y precio de caja completa? Hoy el teléfono del chofer cobra siempre el precio normal.
 
 ## 4. Devoluciones y reembolsos
 
@@ -100,11 +97,3 @@ Por decidir:
 ## 11. Unidades
 
 - No existen **litros ni mililitros**; los líquidos se venden por pieza («Leche 1 L»). ¿Se necesita vender líquidos a granel?
-
-## 12. Puesta en producción
-
-Nada se ha aplicado a la base real ni a Supabase y no hay commits de esta rama. Se necesita autorización para:
-
-1. Revisar y hacer commit de la rama `funcional-2026`.
-2. Probar la migración de Supabase en un proyecto de prueba.
-3. Elegir una ventana (fuera de horario), hacer respaldos y aplicar primero Supabase y después la versión nueva en cada caja (pasos en el documento de cambios, sección 6).

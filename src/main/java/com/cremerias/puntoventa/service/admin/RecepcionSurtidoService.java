@@ -816,6 +816,32 @@ public class RecepcionSurtidoService {
         return database.con(RecepcionSurtidoService::canceladosQueLlegaron);
     }
 
+    /**
+     * Surtidos que se recibieron en dos computadoras sin internet: aquí quedó una recepción y la otra espera sin caber.
+     * Lo que faltó se descontó dos veces. Solo de los últimos 15 días.
+     */
+    public java.util.List<String> recibidosDosVeces() {
+        String desde = Tiempo.formatear(java.time.Instant.now().minus(15, java.time.temporal.ChronoUnit.DAYS));
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT DISTINCT s.folio, t.nombre FROM bajada_en_espera b
+                    JOIN surtidos s ON s.id = json_extract(b.fila, '$.surtido_id')
+                    JOIN sucursales t ON t.id = s.sucursal_id
+                    JOIN recepciones_surtido r ON r.surtido_id = s.id AND r.id <> b.registro_id
+                    WHERE b.tabla = 'recepciones_surtido' AND b.desde >= ? ORDER BY s.folio""")) {
+                ps.setString(1, desde);
+                try (ResultSet rs = ps.executeQuery()) {
+                    java.util.List<String> lista = new java.util.ArrayList<>();
+                    while (rs.next()) {
+                        lista.add("Surtido " + rs.getString(1) + " de " + rs.getString(2)
+                                + ": se recibió en dos computadoras. Si algo faltó, se descontó dos veces");
+                    }
+                    return lista;
+                }
+            }
+        });
+    }
+
     static java.util.Set<String> canceladosQueLlegaron(Connection c) throws SQLException {
         java.util.Set<String> ids = new java.util.HashSet<>();
         try (PreparedStatement ps = c.prepareStatement("""

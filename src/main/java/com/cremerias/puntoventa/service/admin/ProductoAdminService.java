@@ -503,6 +503,8 @@ public class ProductoAdminService {
         });
     }
 
+    private static final int MAXIMO_NOMBRE = 120;
+
     private static void validarTemporada(Temporada t) {
         if (t == null || t.desde() == null || t.fin() == null) {
             throw new IllegalArgumentException("Elige cuándo empieza y termina la temporada.");
@@ -540,6 +542,16 @@ public class ProductoAdminService {
     static void validar(Datos d) {
         if (d.nombre() == null || d.nombre().isBlank()) {
             throw new IllegalArgumentException("Escribe el nombre del producto.");
+        }
+        if (d.nombre().strip().length() > MAXIMO_NOMBRE) {
+            throw new IllegalArgumentException("El nombre es muy largo: escríbelo en " + MAXIMO_NOMBRE + " letras o menos.");
+        }
+        for (Presentacion p : d.presentaciones()) {
+            // La etiqueta no puede dibujar las barras de otras letras y el lector nunca lo encontraría.
+            if (p.codigoBarras() != null && !p.codigoBarras().matches("[\\x20-\\x7E]*")) {
+                throw new IllegalArgumentException("El código de barras «" + p.codigoBarras()
+                        + "» lleva letras que no se pueden imprimir. Escríbelo sin ñ ni acentos.");
+            }
         }
         if (d.gramajeGramos() == null || d.gramajeGramos().signum() <= 0) {
             throw new IllegalArgumentException(d.unidad() == Unidad.KG

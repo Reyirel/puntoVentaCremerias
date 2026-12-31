@@ -151,7 +151,8 @@ final class DialogoConteo {
     private static void preguntarCuando(AdminContexto a, Hoja hoja, String lugarId, List<Renglon> movidos,
                                         Runnable seguir) {
         Dialogo d = new Dialogo("¿Cuándo los contaste?", null, "mdi2c-clock-outline", Dialogo.Tono.ADVERTENCIA);
-        StringBuilder m = new StringBuilder("Desde que imprimiste la hoja, a las ")
+        StringBuilder m = new StringBuilder("Desde que imprimiste la hoja, ")
+                .append(hoja.cuando().toLocalDate().equals(java.time.LocalDate.now()) ? "a las " : "ayer a las ")
                 .append(java.time.format.DateTimeFormatter.ofPattern("H:mm").format(hoja.cuando()))
                 .append(", se vendió o llegó algo de:\n");
         movidos.stream().limit(6).forEach(x -> m.append("\n• ").append(x.producto.nombre()).append(": había ")
@@ -607,7 +608,7 @@ final class DialogoConteo {
                         x.producto.unidad() == Unidad.KG ? "Gramos" : "Piezas", "____________"));
             }
             String problema = com.cremerias.puntoventa.ui.componentes.ListaImpresa.imprimir("Qué contar hoy",
-                    lugar.getValue().nombre() + " · " + Formatos.fechaHoy() + " · Contó: ______________________", filas,
+                    lugar.getValue().nombre() + " · Contó: ______________________", filas,
                     d.getScene().getWindow());
             if (problema == null) {
                 String donde = lugar.getValue().id();

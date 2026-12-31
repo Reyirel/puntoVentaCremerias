@@ -108,6 +108,15 @@ public class SurtidoService {
     public record Resumen(String id, String folio, Instant fecha, String sucursal, FormaPago formaPago,
                           long costoCentavos, long ventaCentavos, int productos, String usuario, String ordenFolio,
                           String sucursalId, long internoCentavos) {
+
+        /** De qué pedido salió, para mostrarlo: con uno, su folio; con varios, cuántos. Nulo si no salió de un pedido. */
+        public String pedidos() {
+            if (ordenFolio == null || ordenFolio.isBlank()) {
+                return null;
+            }
+            int cuantos = ordenFolio.split(",").length;
+            return cuantos == 1 ? ordenFolio : cuantos + " pedidos";
+        }
     }
 
     public record DetalleLinea(String producto, Unidad unidad, BigDecimal cantidad, long costoCentavos,
@@ -139,11 +148,6 @@ public class SurtidoService {
         this.dispositivoId = dispositivoId;
         this.almacen = almacen;
         this.precios = precios;
-    }
-
-    /** Canal de precios con el que se surte a la sucursal (cremerías o ruta de la Sierra). */
-    public ReglaPrecio.Canal canal(String sucursalId) {
-        return database.con(c -> canal(c, sucursalId));
     }
 
     static ReglaPrecio.Canal canal(Connection c, String sucursalId) throws SQLException {
@@ -793,10 +797,5 @@ public class SurtidoService {
                 rs.getString("sucursal"), FormaPago.valueOf(rs.getString("forma_pago")),
                 rs.getLong("total_costo_centavos"), rs.getLong("total_venta_centavos"), rs.getInt("productos"),
                 rs.getString("usuario"), rs.getString("orden"), rs.getString("sucursal_id"), rs.getLong("total_interno"));
-    }
-
-    /** Texto para mostrar una cantidad capturada con su unidad (g o pzas). */
-    public static String cantidad(ProductoCatalogo producto, BigDecimal cantidad) {
-        return Cantidades.formatear(producto.unidad(), cantidad);
     }
 }

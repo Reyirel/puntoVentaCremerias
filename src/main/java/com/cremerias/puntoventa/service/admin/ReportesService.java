@@ -206,7 +206,7 @@ public class ReportesService {
             // El costo se guarda por producto en cada venta: a cada renglón le toca según su cantidad.
             try (PreparedStatement ps = c.prepareStatement("""
                     WITH lineas AS (
-                        SELECT d.venta_id, d.producto_id, d.nivel_precio,
+                        SELECT d.venta_id, d.producto_id,
                                COALESCE(d.cantidad_base, d.cantidad) AS base,
                                COALESCE(d.cantidad_base, d.cantidad) - COALESCE((SELECT SUM(y.cantidad_base)
                                    FROM devolucion_venta_detalle y WHERE y.venta_detalle_id = d.id), 0) AS queda,
@@ -222,6 +222,7 @@ public class ReportesService {
                         FROM ventas v JOIN venta_detalle d ON d.venta_id = v.id
                         WHERE v.estado = 'COMPLETADA' AND v.fecha >= ?1 AND v.fecha < ?2
                           AND (?3 IS NULL OR v.sucursal_id = ?3)
+                          AND d.nivel_precio IN ('MAYOREO', 'SUPER_MAYOREO')
                           -- Las promociones no son mayoreo aunque se guarden igual.
                           AND NOT EXISTS (SELECT 1 FROM escalas_precio e WHERE e.id = d.escala_id
                                           AND e.cantidad_minima <= 0.001)
@@ -229,10 +230,12 @@ public class ReportesService {
                         SELECT m.referencia_id AS venta_id, m.producto_id,
                                SUM(-m.cantidad * COALESCE(l.costo_exacto, 0)) / SUM(-m.cantidad) AS costo,
                                MIN(COALESCE(l.costo_unitario_centavos, 0) > 0) AS completo
-                        FROM movimientos_inventario m JOIN ventas v ON v.id = m.referencia_id
+                        -- Solo de lo que fue mayoreo: el costo de todas las ventas del mes tardaba segundos.
+                        FROM (SELECT DISTINCT venta_id, producto_id FROM lineas) x
+                        CROSS JOIN movimientos_inventario m
+                            ON m.referencia_id = x.venta_id AND m.producto_id = x.producto_id
                         LEFT JOIN v_lotes l ON l.id = m.lote_id
-                        WHERE m.tipo = 'VENTA' AND v.fecha >= ?1 AND v.fecha < ?2
-                          AND (?3 IS NULL OR v.sucursal_id = ?3)
+                        WHERE m.tipo = 'VENTA'
                         GROUP BY m.referencia_id, m.producto_id
                     )
                     SELECT p.id, p.nombre, p.unidad, COUNT(DISTINCT x.venta_id), SUM(x.queda), SUM(x.importe),
@@ -240,7 +243,7 @@ public class ReportesService {
                            MIN(COALESCE(k.completo, 0))
                     FROM lineas x JOIN productos p ON p.id = x.producto_id
                     LEFT JOIN costos k ON k.venta_id = x.venta_id AND k.producto_id = x.producto_id
-                    WHERE x.nivel_precio IN ('MAYOREO', 'SUPER_MAYOREO') AND x.queda > 0
+                    WHERE x.queda > 0
                     GROUP BY p.id ORDER BY SUM(x.importe) DESC""")) {
                 ps.setString(1, desde);
                 ps.setString(2, hasta);

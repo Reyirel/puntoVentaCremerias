@@ -66,8 +66,13 @@ final class DialogoVentaExitosa {
                 terminar.run();
             } // un Enter de más al cobrar: que alcance a leerse el cambio
         };
-        d.agregarBoton("Imprimir ticket", "mdi2p-printer-outline", alImprimir, "");
+        Button[] nuevaVenta = new Button[1];
+        d.agregarBoton("Imprimir ticket", "mdi2p-printer-outline", () -> {
+            alImprimir.run();
+            nuevaVenta[0].requestFocus(); // el cursor se quedaba aquí y el Enter de seguir sacaba otro ticket
+        }, "");
         Button nueva = d.agregarBoton("Nueva venta", "mdi2c-cart-outline", siguiente, "accent", "large");
+        nuevaVenta[0] = nueva;
         d.setAlCancelar(terminar);
         d.setAlConfirmar(siguiente);
         d.setFocoInicial(nueva);

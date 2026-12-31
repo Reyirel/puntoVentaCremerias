@@ -103,16 +103,16 @@ public class ComisionesPagina extends Pagina {
         barraReglas.setAlCambiar(this::filtrar);
         reglas = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         reglas.setClave(ComisionService.Regla::id);
-        reglas.dosLineas("Comisión", ComisionService.Regla::nombre, r -> r.tipo().nombre()).flexible(230);
+        reglas.dosLineas("Comisión", ComisionService.Regla::nombre, r -> r.tipo().nombre()).flexible(250);
         reglas.dosLineas("Condición", ComisionService.Regla::descripcion,
-                        r -> r.periodo().nombre() + (r.fechas().isEmpty() ? "" : " · " + r.fechas())).flexible(280)
+                        r -> r.periodo().nombre() + (r.fechas().isEmpty() ? "" : " · " + r.fechas())).flexible(330)
                 .exportar(ComisionService.Regla::descripcion);
         reglas.texto("Periodo", r -> r.periodo().nombre()).ancho(110).oculta().siempreEnExcel();
         reglas.dosLineas("Aplica a", r -> r.usuario() == null ? "Todos los empleados" : r.usuario(),
-                r -> r.sucursal() == null ? "Todas las sucursales" : r.sucursal()).ancho(204);
+                r -> r.sucursal() == null ? "Todas" : r.sucursal()).ancho(196);
         reglas.texto("Fechas", r -> r.fechas().isEmpty() ? "Siempre" : r.fechas()).ancho(110).oculta().siempreEnExcel();
         reglas.etiqueta("Estado", ComisionesPagina::estado, v -> List.of("Activa", "Aún no empieza", "Terminó", "Inactiva").get(v),
-                v -> v == 0 ? Etiqueta.Tono.EXITO : v == 1 ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(130);
+                v -> v == 0 ? Etiqueta.Tono.EXITO : v == 1 ? Etiqueta.Tono.INFO : Etiqueta.Tono.NEUTRO).ancho(116);
         reglas.acciones(
                 Accion.<ComisionService.Regla>boton("mdi2p-pencil-outline", "Editar", this::formulario),
                 Accion.<ComisionService.Regla>boton("mdi2t-trash-can-outline", "Eliminar", this::eliminar).peligrosa());

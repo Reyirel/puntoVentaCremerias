@@ -93,6 +93,7 @@ final class DialogoSubirProductos {
         d.mostrarError(null);
         Cargador.ejecutar(() -> a.admin().subirProductos().revisar(LectorExcel.leer(archivo)), this::pintar, e -> {
             resultado.getChildren().clear();
+            crear.setText("Crear productos");
             crear.setDisable(true);
             d.mostrarError(e instanceof IllegalArgumentException ? e.getMessage()
                     : "No se pudo abrir ese archivo. Si lo tienes abierto en Excel, ciérralo e intenta otra vez.");
@@ -104,11 +105,12 @@ final class DialogoSubirProductos {
         int n = r.nuevos().size();
         List<Node> nodos = new ArrayList<>();
         nodos.add(Formulario.nota(n > 0 ? "mdi2c-check-circle-outline" : "mdi2i-information-outline",
-                (n > 0 ? "Se van a crear " + Texto.plural(n, "producto", "productos") + "." : "No hay productos nuevos en ese archivo.")
+                (n > 0 ? (n == 1 ? "Se va a crear " : "Se van a crear ") + Texto.plural(n, "producto", "productos") + "." : "No hay productos nuevos en ese archivo.")
                         + (r.yaEstaban().isEmpty() ? "" : " " + Texto.plural(r.yaEstaban().size(), "ya existe", "ya existen")
                         + " y no se " + (r.yaEstaban().size() == 1 ? "toca." : "tocan.")), n > 0 ? "exito" : "info"));
         if (!r.problemas().isEmpty()) {
-            nodos.add(problemas(r.problemas(), "por corregir. Los demás sí se crean; corrige estos y sube otra vez el archivo."));
+            nodos.add(problemas(r.problemas(), "por corregir. " + (n > 0
+                    ? "Los demás sí se crean; corrige estos y sube otra vez el archivo." : "Corrígelos y sube otra vez el archivo.")));
         }
         if (n > 0) {
             enTodas = new CheckBox("Se venden en todas las sucursales");

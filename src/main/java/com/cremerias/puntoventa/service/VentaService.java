@@ -577,7 +577,8 @@ public class VentaService {
 
     /**
      * Lo ganado en esas fechas, con cada devolución restada el día en que se hizo: así la ganancia de un día ya pasado
-     * no cambia después y va con lo vendido. No cuenta las ventas con algún producto sin costo.
+     * no cambia después y va con lo vendido. Se redondea por sucursal, como en «Indicadores»: juntando todas y
+     * redondeando una sola vez, el total no daba igual por un centavo. No cuenta las ventas con algún producto sin costo.
      */
     public long gananciaEn(String sucursalId, LocalDate desde, LocalDate hasta, Usuario quien) {
         Permisos.exigirAdministrador(quien, "ver la ganancia");
@@ -585,10 +586,10 @@ public class VentaService {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     WITH vendidas AS (
-                        SELECT id, total_centavos FROM ventas
+                        SELECT id, sucursal_id, total_centavos FROM ventas
                         WHERE estado = 'COMPLETADA' AND fecha >= ?1 AND fecha < ?2 AND (?3 IS NULL OR sucursal_id = ?3)
                     ), devueltas AS (
-                        SELECT d.id, d.venta_id, d.reembolso_centavos FROM devoluciones_venta d
+                        SELECT d.id, d.venta_id, d.sucursal_id, d.reembolso_centavos FROM devoluciones_venta d
                         JOIN ventas v ON v.id = d.venta_id AND v.estado = 'COMPLETADA'
                         WHERE d.fecha >= ?1 AND d.fecha < ?2 AND (?3 IS NULL OR d.sucursal_id = ?3)
                     ), costos AS (
@@ -598,12 +599,17 @@ public class VentaService {
                         JOIN v_lotes l ON l.id = m.lote_id
                         GROUP BY t.id HAVING MIN(l.costo_unitario_centavos) > 0
                     )
-                    SELECT ROUND(COALESCE((SELECT SUM(v.total_centavos - k.costo) FROM vendidas v JOIN costos k ON k.id = v.id), 0)
-                         - COALESCE((SELECT SUM(d.reembolso_centavos - COALESCE((
-                                         SELECT SUM(m.cantidad * l.costo_exacto)
-                                         FROM movimientos_inventario m JOIN v_lotes l ON l.id = m.lote_id
-                                         WHERE m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'), 0))
-                                     FROM devueltas d JOIN costos k ON k.id = d.venta_id), 0))""")) {
+                    SELECT COALESCE(SUM(ganado), 0) FROM (
+                        SELECT ROUND(SUM(centavos)) AS ganado FROM (
+                            SELECT v.sucursal_id, v.total_centavos - k.costo AS centavos
+                            FROM vendidas v JOIN costos k ON k.id = v.id
+                            UNION ALL
+                            SELECT d.sucursal_id, COALESCE((
+                                       SELECT SUM(m.cantidad * l.costo_exacto)
+                                       FROM movimientos_inventario m JOIN v_lotes l ON l.id = m.lote_id
+                                       WHERE m.referencia_id = d.id AND m.tipo = 'DEVOLUCION_CLIENTE'), 0) - d.reembolso_centavos
+                            FROM devueltas d JOIN costos k ON k.id = d.venta_id)
+                        GROUP BY sucursal_id)""")) {
                 ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
                 ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
                 ps.setString(3, sucursalId);

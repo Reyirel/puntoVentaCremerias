@@ -19,22 +19,6 @@ public record AdminContexto(Navegador navegador, AppContext ctx, Administracion 
                             Dialogos dialogos, Avisos avisos, Runnable refrescarContadores, Consumer<String> irA) {
 
     /**
-     * Ejecuta una acción que devuelve un folio y avisa el resultado.
-     * @return true si se hizo
-     */
-    public boolean ejecutar(String exito, Supplier<String> accion) {
-        try {
-            String folio = accion.get();
-            avisos.exito(conFolio(exito, folio));
-            refrescarContadores.run();
-            return true;
-        } catch (RuntimeException e) {
-            avisos.error(mensaje(e));
-            return false;
-        }
-    }
-
-    /**
      * Guarda lo capturado en un diálogo sin bloquear la pantalla: el diálogo queda ocupado (sin
      * doble envío); si falla, el error aparece en el mismo diálogo con los datos intactos.
      */

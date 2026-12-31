@@ -417,12 +417,14 @@ public class Dialogo extends VBox {
             Node contenido = scroll.getContent();
             double visible = scroll.getViewportBounds().getHeight();
             double sobra = contenido.getLayoutBounds().getHeight() - visible;
-            if (sobra <= 0) {
+            if (sobra <= 0 || visible <= 0) {
                 continue;
             }
             javafx.geometry.Bounds b = contenido.sceneToLocal(campo.localToScene(campo.getLayoutBounds()));
             double arriba = scroll.getVvalue() * sobra;
-            if (b.getMinY() - 20 < arriba) {
+            if (b.getMaxY() + 20 <= visible) {
+                scroll.setVvalue(0); // cabe desde el principio: así se ven también los títulos de la lista
+            } else if (b.getMinY() - 20 < arriba) {
                 scroll.setVvalue(Math.max(0, (b.getMinY() - 20) / sobra));
             } else if (b.getMaxY() + 20 > arriba + visible) {
                 scroll.setVvalue(Math.min(1, (b.getMaxY() + 20 - visible) / sobra));
@@ -533,7 +535,16 @@ public class Dialogo extends VBox {
     }
 
     void enfocar() {
-        (focoInicial != null ? focoInicial : this).requestFocus();
+        Node foco = focoInicial != null ? focoInicial : this;
+        foco.requestFocus();
+        // Al abrir, la lista todavía no tiene su alto y quedaba recorrida, con el primer renglón a la mitad.
+        javafx.animation.PauseTransition acomodada = new javafx.animation.PauseTransition(javafx.util.Duration.millis(120));
+        acomodada.setOnFinished(e -> {
+            if (foco.isFocused()) {
+                aLaVista(foco, false);
+            }
+        });
+        acomodada.play();
     }
 
     // ------------------------------------------------------------------ error, ocupado y envío

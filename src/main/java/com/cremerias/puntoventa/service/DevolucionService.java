@@ -546,8 +546,60 @@ public class DevolucionService {
         return centavos.setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
     }
 
+    /** Cuántas devoluciones de esa venta conoce esta caja. */
+    public int cuantas(String ventaId) {
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM devoluciones_venta WHERE venta_id = ?")) {
+                ps.setString(1, ventaId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? rs.getInt(1) : 0;
+                }
+            }
+        });
+    }
+
+    /** La venta todavía no sube a la nube: ninguna otra computadora la conoce. */
+    public boolean soloAqui(String ventaId) {
+        return database.con(c -> new com.cremerias.puntoventa.repository.SyncOutboxRepository()
+                .registrosSinSubir(c, "ventas").contains(ventaId));
+    }
+
+    /**
+     * Ventas que se regresaron de más porque dos computadoras lo hicieron sin saber una de la otra (sin internet):
+     * se devolvió más de lo vendido, o se canceló y además se devolvió. Solo de los últimos 15 días.
+     */
+    public List<String> regresadasDosVeces() {
+        String desde = Tiempo.formatear(Instant.now().minus(15, java.time.temporal.ChronoUnit.DAYS));
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT v.folio, s.nombre, v.estado, v.total_centavos, t.devuelto
+                    FROM (SELECT venta_id, SUM(reembolso_centavos) AS devuelto FROM devoluciones_venta
+                          WHERE venta_id IN (SELECT venta_id FROM devoluciones_venta WHERE fecha >= ?)
+                          GROUP BY venta_id) t
+                    JOIN ventas v ON v.id = t.venta_id
+                    JOIN sucursales s ON s.id = v.sucursal_id
+                    WHERE v.estado = 'CANCELADA'
+                       OR EXISTS (SELECT 1 FROM venta_detalle vd JOIN devolucion_venta_detalle dd ON dd.venta_detalle_id = vd.id
+                                  WHERE vd.venta_id = v.id GROUP BY vd.id HAVING SUM(dd.cantidad) > vd.cantidad + 0.0005)
+                    ORDER BY v.fecha DESC""")) {
+                ps.setString(1, desde);
+                try (ResultSet rs = ps.executeQuery()) {
+                    List<String> lista = new ArrayList<>();
+                    while (rs.next()) {
+                        boolean cancelada = "CANCELADA".equals(rs.getString(3));
+                        long deMas = cancelada ? rs.getLong(5) : Math.max(0, rs.getLong(5) - rs.getLong(4));
+                        lista.add("Ticket " + rs.getString(1) + " de " + rs.getString(2) + (cancelada
+                                ? ": se canceló en una caja y se devolvió en otra" : ": se devolvió más de lo que se vendió")
+                                + (deMas > 0 ? ". Se entregaron " + Dinero.formatear(deMas) + " de más" : ""));
+                    }
+                    return lista;
+                }
+            }
+        });
+    }
+
     /** Liga un cambio con la venta de la mercancía que se llevó el cliente. */
-    public void ligarCambio(String devolucionId, String ventaNuevaId, Usuario usuario) {
+    public void ligarCambio(String devolucionId, String ventaNuevaId) {
         database.enTransaccion(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     UPDATE devoluciones_venta SET venta_cambio_id = ?

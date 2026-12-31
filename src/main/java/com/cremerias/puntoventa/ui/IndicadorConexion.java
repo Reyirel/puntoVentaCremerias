@@ -125,12 +125,18 @@ public class IndicadorConexion extends HBox {
 
         getChildren().addAll(estado, porConectar, reloj, pendientes, problemas);
 
-        sincronizador.estadoProperty().addListener((obs, antes, ahora) -> {
-            actualizar(ahora);
-            avisarSiVolvio(ahora);
-        });
+        sincronizador.estadoProperty().addListener(new javafx.beans.value.WeakChangeListener<>(alCambiarEstado));
         actualizar(sincronizador.estadoProperty().get());
     }
+
+    /**
+     * El sincronizador vive mientras la app esté abierta y este indicador se crea en cada pantalla: escuchado
+     * así, cada sesión anterior se puede soltar de la memoria.
+     */
+    private final javafx.beans.value.ChangeListener<EstadoNube> alCambiarEstado = (obs, antes, ahora) -> {
+        actualizar(ahora);
+        avisarSiVolvio(ahora);
+    };
 
     private final javafx.beans.property.StringProperty explicacion = new javafx.beans.property.SimpleStringProperty("");
 

@@ -20,7 +20,7 @@ final class SiguientePaso {
     }
 
     static void trasSucursal(AdminContexto a, Sucursal s) {
-        a.avisos().conAccion("Siguiente paso: da de alta a quien supervisa " + s.nombre() + ": recibe la mercancía y autoriza en la caja.", "Nuevo usuario",
+        a.avisos().conAccion("Listo. Siguiente paso: da de alta a quien supervisa " + s.nombre() + ": recibe la mercancía y autoriza en la caja.", "Nuevo usuario",
                 () -> a.irA().accept("usuarios#nuevo:" + s.id()));
     }
 
@@ -34,11 +34,11 @@ final class SiguientePaso {
             if (!estado.sinPersonal().isEmpty()) {
                 trasSucursal(a, estado.sinPersonal().getFirst());
             } else if (!estado.productos()) {
-                a.avisos().conAccion("Siguiente paso: da de alta los productos que vendes.", "Nuevo producto",
+                a.avisos().conAccion("Listo. Siguiente paso: da de alta los productos que vendes.", "Nuevo producto",
                         () -> a.irA().accept("productos#nuevo"));
             } else if (estado.compra() && !estado.sinSurtir().isEmpty()) {
                 Sucursal s = estado.sinSurtir().getFirst();
-                a.avisos().conAccion("Siguiente paso: mándale su mercancía a " + s.nombre() + ".", "Surtir ahora",
+                a.avisos().conAccion("Listo. Siguiente paso: mándale su mercancía a " + s.nombre() + ".", "Surtir ahora",
                         () -> DialogoSurtido.paraSucursal(a, s, () -> { }));
             } else {
                 rutina.run();
@@ -48,7 +48,7 @@ final class SiguientePaso {
 
     /** Después de crear uno solo se pregunta directo ({@link DialogoDondeSeVende#recienCreado}). */
     static void trasVariosProductos(AdminContexto a, int cuantos, Runnable alTerminar) {
-        a.avisos().conAccion("Siguiente paso: di en qué sucursales se " + (cuantos == 1 ? "vende el producto que agregaste."
+        a.avisos().conAccion("Listo. Siguiente paso: di en qué sucursales se " + (cuantos == 1 ? "vende el producto que agregaste."
                 : "venden los " + cuantos + " productos que agregaste."), "Agregar productos a una tienda",
                 () -> DialogoAsignar.mostrar(a, null, alTerminar));
     }
@@ -56,10 +56,10 @@ final class SiguientePaso {
     /** @param hayEnAlmacen ya hay algo de lo asignado en el almacén, así que se puede surtir de una vez */
     static void trasAsignar(AdminContexto a, Sucursal s, boolean hayEnAlmacen, Runnable alTerminar) {
         if (hayEnAlmacen) {
-            a.avisos().conAccion("Siguiente paso: súrtele a " + s.nombre() + " lo que ya tienes en el almacén.",
+            a.avisos().conAccion("Listo. Siguiente paso: súrtele a " + s.nombre() + " lo que ya tienes en el almacén.",
                     "Surtir ahora", () -> DialogoSurtido.paraSucursal(a, s, alTerminar));
         } else {
-            a.avisos().conAccion("Siguiente paso: registra la compra de estos productos. Así entran al almacén y ya "
+            a.avisos().conAccion("Listo. Siguiente paso: registra la compra de estos productos. Así entran al almacén y ya "
                     + "los puedes surtir.", "Nueva compra", () -> DialogoCompra.abrir(a, alTerminar));
         }
     }
@@ -70,16 +70,16 @@ final class SiguientePaso {
             return; // solo se cambió un mínimo o un máximo: no sigue nada
         }
         if (enAlmacen.signum() <= 0) {
-            a.avisos().conAccion("Siguiente paso: registra la compra de " + p.nombre() + ". Así entra al almacén con su "
+            a.avisos().conAccion("Listo. Siguiente paso: registra la compra de " + p.nombre() + ". Así entra al almacén con su "
                     + "costo y ya lo puedes surtir.", "Nueva compra", () -> DialogoCompra.abrir(a, p, alTerminar));
         } else if (ordenes > 0) {
-            a.avisos().conAccion("Siguiente paso: surte " + (ordenes == 1 ? "el pedido que se hizo."
+            a.avisos().conAccion("Listo. Siguiente paso: surte " + (ordenes == 1 ? "el pedido que se hizo."
                     : "los " + ordenes + " pedidos que se hicieron."), "Ver pedidos",
                     () -> a.irA().accept("ordenes"));
         } else if (nuevas.size() == 1) {
             trasAsignar(a, nuevas.getFirst(), true, alTerminar);
         } else {
-            a.avisos().conAccion("Siguiente paso: súrtelo a cada sucursal.", "Ir a Surtir",
+            a.avisos().conAccion("Listo. Siguiente paso: súrtelo a cada sucursal.", "Ir a Surtir",
                     () -> a.irA().accept("surtidos"));
         }
     }
@@ -117,12 +117,12 @@ final class SiguientePaso {
                     .filter(p -> sinSucursal.contains(p.id())).toList(), a.admin().puestaEnMarcha().revisar());
         }, c -> {
             if (!c.estado().precios()) {
-                a.avisos().conAccion("Siguiente paso: pon cuánto le ganas. Es una sola vez y de ahí sale el precio de venta.",
+                a.avisos().conAccion("Listo. Siguiente paso: pon cuánto le ganas. Es una sola vez y de ahí sale el precio de venta.",
                         "Poner ganancia", () -> DialogoMargen.mostrar(a, () -> trasCompra(a, comprado)));
                 return;
             }
             if (c.ordenes() > 0) {
-                a.avisos().conAccion("Siguiente paso: " + Texto.plural(c.ordenes(), "pedido esperaba",
+                a.avisos().conAccion("Listo. Siguiente paso: " + Texto.plural(c.ordenes(), "pedido esperaba",
                         "pedidos esperaban") + " esta mercancía. Ya se " + (c.ordenes() == 1 ? "puede" : "pueden")
                         + " surtir.", "Ver pedidos", () -> a.irA().accept("ordenes"));
                 return;
@@ -131,20 +131,20 @@ final class SiguientePaso {
             Sucursal primera = c.estado().sinSurtir().isEmpty() ? null : c.estado().sinSurtir().getFirst();
             if (c.sinSucursal().size() == 1) {
                 ProductoCatalogo p = c.sinSucursal().getFirst();
-                a.avisos().conAccion("Siguiente paso: di en qué sucursales se vende " + p.nombre() + ".",
+                a.avisos().conAccion("Listo. Siguiente paso: di en qué sucursales se vende " + p.nombre() + ".",
                         "Elegir sucursales", () -> DialogoDondeSeVende.mostrar(a, p, verSurtidos));
             } else if (!c.sinSucursal().isEmpty()) {
-                a.avisos().conAccion("Siguiente paso: di en qué sucursales se venden los " + c.sinSucursal().size()
+                a.avisos().conAccion("Listo. Siguiente paso: di en qué sucursales se venden los " + c.sinSucursal().size()
                         + " productos nuevos.", "Agregar productos a una tienda", () -> DialogoAsignar.mostrar(a, primera, verSurtidos));
             } else if (primera != null && c.estado().sinProductos().stream().anyMatch(s -> s.id().equals(primera.id()))) {
-                a.avisos().conAccion("Siguiente paso: di qué productos va a vender " + primera.nombre() + ".",
+                a.avisos().conAccion("Listo. Siguiente paso: di qué productos va a vender " + primera.nombre() + ".",
                         "Agregar productos a una tienda", () -> DialogoAsignar.mostrar(a, primera, verSurtidos));
             } else if (primera != null) {
-                a.avisos().conAccion("Siguiente paso: súrtele a " + primera.nombre() + ", que todavía no tiene mercancía.",
+                a.avisos().conAccion("Listo. Siguiente paso: súrtele a " + primera.nombre() + ", que todavía no tiene mercancía.",
                         "Surtir ahora", () -> DialogoSurtido.paraSucursal(a, primera, verSurtidos));
             } else {
                 // Rutina: lo comprado casi siempre se reparte; se ofrece ya puesto, sin buscarlo otra vez.
-                a.avisos().conAccion("¿Ya lo vas a repartir? El surtido se abre con lo que compraste.",
+                a.avisos().conAccion("Listo, ya quedó la compra. ¿Ya lo vas a repartir? El surtido se abre con lo que compraste.",
                         "Surtir lo comprado", () -> DialogoSurtido.loComprado(a, comprado, verSurtidos));
             }
         }, e -> {

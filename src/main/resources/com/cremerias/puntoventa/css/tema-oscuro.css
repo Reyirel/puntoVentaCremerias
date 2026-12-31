@@ -32,7 +32,6 @@
     -nav-alerta: #F2A65A;
     -nav-foco: #F2A65A;
     -nav-neutro-fondo: #3A424D;
-    -nav-neutro-texto: #E5E8EC;
     -nav-sombra: transparent;
     -grafito: #101317;
     /* Más clara que el fondo oscuro para que la barra de cambios se distinga. */
@@ -58,7 +57,6 @@
     -peligro-borde: #6E3330;
     -info: #7FB2EE;
     -info-suave: #152437;
-    -info-borde: #2D4D73;
     -neutro: #B4BCC6;
     -neutro-suave: #262B33;
 
@@ -71,7 +69,6 @@
     -cat-5-fondo: #172A40; -cat-5-icono: #9CC4F2;
     -cat-6-fondo: #262B33; -cat-6-icono: #C5CCD4;
     -cat-7-fondo: #29213F; -cat-7-icono: #C4B2F7;
-    -neutro-borde: #3A424C;
 
     -foco: #F0A262;
     -foco-anillo: rgba(240, 162, 98, 0.30);
@@ -80,9 +77,6 @@
     -velo: rgba(0, 0, 0, 0.55);
 
     -grafica-1: #E8873A;
-    -grafica-2: #6F9BCB;
-    -grafica-3: #93B36A;
-    -grafica-4: #B497D0;
     -grafica-rejilla: #2A3038;
 
     -color-dark: #101317;
@@ -145,5 +139,4 @@
     -color-danger-subtle: -peligro-suave;
 
     -marca: -acento;
-    -fondo-app: -fondo;
 }

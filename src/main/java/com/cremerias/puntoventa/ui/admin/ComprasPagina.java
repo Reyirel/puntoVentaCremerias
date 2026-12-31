@@ -326,7 +326,9 @@ public class ComprasPagina extends Pagina {
         cargaDetalle.cargar(() -> a.admin().compras().detalle(c.id()), d -> {
             List<Node> filas = new ArrayList<>();
             for (CompraService.DetalleLinea l : d.lineas()) {
-                String unidad = l.presentacion() == null ? (l.unidad() == Unidad.KG ? "kg" : "pzas") : l.presentacion();
+                String unidad = l.presentacion() == null ? (l.unidad() == Unidad.KG ? "kg" : "pzas")
+                        : l.cantidadPagada().compareTo(java.math.BigDecimal.ONE) == 0 ? l.presentacion()
+                        : enPlural(l.presentacion());
                 String cantidades = l.cantidadPagada().stripTrailingZeros().toPlainString() + " " + unidad
                         + (l.cantidadBonificada().signum() > 0 ? " + " + l.cantidadBonificada().stripTrailingZeros()
                         .toPlainString() + " de regalo" : "") + " · " + Dinero.formatear(l.costoUnitarioCentavos()) + " c/u";
@@ -479,6 +481,13 @@ public class ComprasPagina extends Pagina {
     }
 
     /** Regresa mercancía al proveedor; {@code compra} la liga a una compra (sale de sus lotes). */
+    /** «Pieza» → «Piezas», «Caja de leche» → «Cajas de leche». */
+    static String enPlural(String presentacion) {
+        String[] partes = presentacion.strip().split(" ", 2);
+        return partes[0].isEmpty() ? presentacion : com.cremerias.puntoventa.model.Producto.enPlural(partes[0])
+                + (partes.length > 1 ? " " + partes[1] : "");
+    }
+
     private void devolver(CompraService.Resumen compra) {
         List<CompraService.Proveedor> lista = proveedores.datos().stream().filter(CompraService.Proveedor::activo).toList();
         Dialogo d = new Dialogo("Devolver a proveedor", compra == null ? "Al registrarla sale del almacén, a lo que costó: primero lo que ya caducó y luego lo más antiguo."

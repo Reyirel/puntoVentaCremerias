@@ -76,10 +76,6 @@ public class ComisionService {
             this.nombre = nombre;
         }
 
-        public String nombre() {
-            return nombre;
-        }
-
         @Override
         public String toString() {
             return nombre;

@@ -97,11 +97,11 @@ public class SucursalesPagina extends Pagina {
                 ? "Sin dirección" : s.direccion()).flexible(300);
         tabla.texto("Código", Sucursal::codigo).ancho(130).minimo(130).clase("columna-fuerte")
                 .ayuda("Aparece en los folios de venta de sus cajas.");
-        tabla.texto("Teléfono", s -> s.telefono() == null || s.telefono().isBlank() ? "—" : s.telefono()).ancho(150);
+        tabla.texto("Teléfono", s -> s.telefono() == null || s.telefono().isBlank() ? "—" : s.telefono()).ancho(130).minimo(128);
         var columnaMarcha = tabla.etiqueta("Para vender", this::marcha, m -> m.texto, m -> m.tono).ancho(200)
                 .ayuda("Lo primero que le falta: su personal, sus productos o su mercancía. Abre la sucursal para hacerlo.");
         var columnaEstado = tabla.etiqueta("Estado", s -> s.activo() ? 0 : 1, v -> v == 0 ? "Activa" : "Deshabilitada",
-                v -> v == 0 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(150);
+                v -> v == 0 ? Etiqueta.Tono.EXITO : Etiqueta.Tono.NEUTRO).ancho(130);
         var columnaAcciones = tabla.acciones(
                 Accion.<Sucursal>boton("mdi2p-pencil-outline", "Editar", this::formulario),
                 Accion.<Sucursal>menu("mdi2p-percent-outline", s -> "Cómo se le cobra…", this::canal)

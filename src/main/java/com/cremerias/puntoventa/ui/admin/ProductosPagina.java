@@ -142,16 +142,16 @@ public class ProductosPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         tabla.setClave(ProductoCatalogo::id);
-        tabla.producto("Producto", ProductoCatalogo::nombre, ProductosPagina::marcaCategoria, ProductoCatalogo::categoria).flexible(200);
+        tabla.producto("Producto", ProductoCatalogo::nombre, ProductosPagina::marcaCategoria, ProductoCatalogo::categoria).flexible(230);
         tabla.dosLineas("Código", p -> codigos(p).isEmpty() ? "—" : codigos(p).getFirst(),
                 p -> codigos(p).size() < 2 ? null : "Clave " + codigos(p).get(1))
                 .ancho(140).minimo(140).ayuda("El código de barras; debajo, la clave corta si tiene.");
-        tabla.dosLineas("Se vende", p -> Formatos.seVende(p.unidad()), ProductosPagina::gramaje).ancho(118);
-        tabla.dosLineas("Presentaciones", p -> nombrePresentaciones(p, true), p -> nombrePresentaciones(p, false)).ancho(160)
+        tabla.dosLineas("Se vende", p -> Formatos.seVende(p.unidad()), ProductosPagina::gramaje).ancho(100);
+        tabla.dosLineas("Presentaciones", p -> nombrePresentaciones(p, true), p -> nombrePresentaciones(p, false)).ancho(148)
                 .exportar(p -> String.join(" / ", p.presentaciones().stream().filter(Presentacion::activo)
                         .map(pr -> pr.codigoBarras() == null || pr.codigoBarras().isBlank() ? pr.nombre()
                                 : pr.nombre() + " (" + pr.codigoBarras() + ")").toList()));
-        var columnaEstado = tabla.nodo("Estado", this::estado).ancho(196)
+        var columnaEstado = tabla.nodo("Estado", this::estado).ancho(140)
                 .exportar(p -> (p.activo() ? "Activo" : "Deshabilitado") + (p.disponibilidad() == Disponibilidad.REGULAR ? ""
                         : p.disponibilidad() == Disponibilidad.TEMPORADA ? " · Temporada" : " · Edición especial")
                         + (sinSucursal.contains(p.id()) ? " · Sin sucursal" : ""));
@@ -334,6 +334,9 @@ public class ProductosPagina extends Pagina {
     private static String gramaje(ProductoCatalogo p) {
         if (p.gramajeGramos() == null) {
             return "Sin peso";
+        }
+        if (p.unidad() == Unidad.KG && p.gramajeGramos().compareTo(new java.math.BigDecimal("1000")) == 0) {
+            return null; // «1 kg por kg» no decía nada
         }
         String porUnidad = p.unidad() == Unidad.KG ? " por kg" : "";
         return Masa.formatear(p.gramajeGramos()) + porUnidad;

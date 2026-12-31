@@ -135,7 +135,8 @@ public class CompararPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         tabla.setFiltro(c -> Texto.contiene(t, c.sucursal().nombre(), c.sucursal().codigo()));
-        barra.setResultados(tabla.cuantos("sucursal", "sucursales"));
+        barra.setResultados(tabla.cuantos("sucursal", "sucursales"), "Vendido "
+                + Dinero.formatear(tabla.visibles().stream().mapToLong(Comparacion::ahora).sum()));
     }
 
     private boolean primera = true;

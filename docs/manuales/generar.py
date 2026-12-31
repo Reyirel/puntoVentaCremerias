@@ -117,12 +117,12 @@ CHOFER = [
      'del tablero y con cuánto dinero sales para dar cambio; si no llevas, escribe 0.'),
     ('Recibir tu carga', 'Escanea el QR de cada pedido y cuenta cada producto, o toca «Completo». Si falta algo, toca «Va menos» y avisa al '
      'almacén. Hasta terminar no puedes salir.'),
-    ('Entregar a una tienda', 'En «Entregas» toca «Entregar». En su caja abren «Recibir surtido». Enseña el código a su lector y, cuando suene, '
+    ('Entregar a una tienda', 'En «Entregas» toca «Entregar». En su caja abren «Recepción» y tocan «Recibir». Enseña el código a su lector y, cuando suene, '
      'toca «Ya sonó · Siguiente». Un código vale por todas las piezas de ese producto; lo de granel se pesa.'),
     ('No suena el código', 'Sube el brillo y acerca el teléfono. Si sigue igual, toca «¿No suena?».'),
     ('No pudiste entregar', 'Toca «No se pudo entregar» y di por qué. El pedido sigue contigo hasta que lo entregues o lo regreses.'),
     ('Vender', 'Toca el producto o escanéalo. Lo de granel: puedes escribir los kilos (0.350) o los gramos (350). Toca «Cobrar», escribe con '
-     'cuánto paga y la app te dice el cambio.'),
+     'cuánto paga y la app te dice el cambio. En transferencia, confirma que llegó antes de guardar. Si dice que ya caducó, no lo vendas: regístralo como merma.'),
     ('Te equivocaste en una venta', 'No se cancela desde el teléfono. Avisa al administrador con el folio.'),
     ('Algo se echó a perder', 'Más → Registrar merma: elige el producto, la cantidad y el motivo.'),
     ('No hay señal', 'Sigue vendiendo. Todo se guarda en el teléfono y se sube solo. No borres la app mientras diga que falta por subir.'),

@@ -1,13 +1,13 @@
 # Supabase — base en la nube del punto de venta
 
-Base **provisional para pruebas** del sistema en línea (web, móvil y la sincronización de las cajas de escritorio).
+Base en la nube del sistema: app del administrador, app de los choferes y sincronización de las cajas de escritorio.
 
 | | |
 |---|---|
 | Proyecto | `puntoVentaCremerias` (ref `lradrurqdllgbvhsgfbb`), región us-east-1, Micro |
 | URL de la API | `https://lradrurqdllgbvhsgfbb.supabase.co` |
 | Panel | https://supabase.com/dashboard/project/lradrurqdllgbvhsgfbb |
-| Contraseña de Postgres | En el Llavero de macOS: «Supabase puntoVentaCremerias (BD)» |
+| Contraseña de Postgres | No está en el repositorio. La tiene quien administra el proyecto; si se pierde, se cambia en *Project Settings → Database* |
 
 ## Claves
 
@@ -16,33 +16,7 @@ Base **provisional para pruebas** del sistema en línea (web, móvil y la sincro
 
 ## Cómo está organizado
 
-Las migraciones están en [`migrations/`](migrations/) y se aplican en orden:
-
-| Migración | Qué hace |
-|---|---|
-| `…050000_configuracion_base` | Tablas nuevas sin exposición automática, RLS automático, esquema `privado`, triggers de fechas |
-| `…050100_tablas` | Las 30 tablas del punto de venta |
-| `…050200_seguridad` | Permisos por tabla y políticas RLS |
-| `…050300_vistas_y_funciones` | Vistas de existencias y crédito, funciones `mi_perfil`, `registrar_caja`, `vincular_usuario`, Realtime |
-| `…050400_indices_y_perfil` | Índices para consultas frecuentes |
-| `…060000_sincronizacion_cajas` | Las cajas sincronizan todo; función `subir_cambios` |
-| `…060100_bajar_cambios` | Función `bajar_cambios` (lo que cambió desde la última vez, por tabla) |
-| `…20261223090000_venta_en_ruta` | Venta en ruta: tipo de sucursal (TIENDA/RUTA), vehículos, chequeo, jornadas, ventas de ruta y bandeja `ruta_envios`. Lo que manda la app del camión: [RUTA.md](RUTA.md) |
-| `…20261226090000_cambiar_precio_en_tienda` | Deja cambiar el precio de lo que ya está en la tienda (`lote_precios.cambiado_en`); gana el cambio más nuevo. Va antes que la versión de la caja que lo use |
-| `…20261226170000_comisiones_por_ganancia` | Tabla `comisiones_ganancia`: porcentaje de la ganancia, de todo o de una categoría. Solo agrega; las cajas funcionan antes y después de aplicarla |
-| `…20261226190000_llegada_de_surtidos` | Tablas `surtido_encargados`, `sobrantes_surtido` y `fotos_surtido`, y la función `ver_fotos_surtido`. Solo agrega; las fotos suben, pero las cajas no las bajan: se piden al abrirlas |
-| `…20261226210000_caducidad_sat_y_paquetes` | Tablas `caducidades_lote`, `claves_sat`, `componentes_paquete` y `paquetes_armados`. Solo agrega; las cajas funcionan antes y después de aplicarla |
-| `…20261226230000_combustible_por_camion` | Tabla `cargas_combustible`: gasolina de cada camión. Solo agrega; las cajas funcionan antes y después de aplicarla |
-| `…20261227120000_no_pisar_lo_nuevo` | Un cambio viejo no pisa a uno más nuevo |
-| `…20261227160000_cerrar_acceso_de_cajas` | Qué puede consultar cada cuenta |
-| `…20261227200000_reglas_de_escritura` | Quién escribe la operación, fechas del futuro y bajas que no reviven |
-| `…20261228090000_pagos_al_personal` | Tabla `pagos_personal`: semanas de sueldo y bonos ya pagados. Solo agrega |
-| `…20261229090000_carga_del_chofer` | Tablas `ruta_cargas` y `ruta_entregas_fallidas`: el chofer cuenta su carga antes de salir |
-| `…20261230090000_caducidad_obligatoria_y_suspender` | Tablas `productos_con_caducidad` (no entran sin fecha) y `suspensiones_sucursal` (lo que una tienda dejó de vender). Solo agrega; las cajas funcionan antes y después de aplicarla. |
-| `…20270102090000_carga_para_vender` | El chofer cuenta lo que lleva para vender y con eso queda recibido (ver `RUTA.md`) |
-| `…20270103090000_quien_gana` | Función `quien_gana(desde, hasta)`: la ganancia por sucursal y cuánto es del almacén, para la app móvil. Misma cuenta que `IndicadoresRepository`. Solo agrega |
-| `…20270106090000_ganancia_de_lo_convertido` | `quien_gana` también cuenta la ganancia del almacén en lo que la tienda convirtió, como la caja |
-| `…20270107090000_ventas_por_dia` | Función `ventas_por_dia(desde, hasta, zona)`: venta neta y tickets por sucursal y día, para las metas de la app |
+Las migraciones están en [`migrations/`](migrations/) y se aplican en orden. Cada archivo empieza diciendo qué hace y por qué; la lista de la carpeta es la que vale. Las bases son `20261007050000` a `20261007060100` (tablas, permisos, vistas y sincronización de las cajas); la venta en ruta empieza en `20261223090000` (ver [RUTA.md](RUTA.md)).
 
 Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLite, `src/main/resources/db/migration`), para que la sincronización sea directa. Convenciones:
 
@@ -55,7 +29,7 @@ Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLi
 - **`actualizado_en`**: si el cliente lo manda (cambio hecho sin conexión) se respeta; si no, lo pone el servidor.
 - Valores fijos como `text` con `check` (por ejemplo `rol in ('ADMINISTRADOR','SUPERVISOR','CAJERO')`).
 
-### Tablas
+### Tablas principales
 
 | Área | Tablas |
 |---|---|
@@ -66,7 +40,7 @@ Es el **mismo modelo y los mismos nombres** que la base local de las cajas (SQLi
 | Almacén | `limites_sucursal` (mín/máx), `ordenes_reabastecimiento`, `surtidos`, `surtido_detalle`, `movimientos_credito`, `mermas` |
 | Administración | `reglas_comision`, `metas_sucursal`, `alertas_sucursal`, `configuracion_general`, `bitacora` |
 
-Vistas: `v_existencias` (por producto y sucursal), `v_existencias_lote`, `v_saldo_credito` (cargos − abonos por sucursal). Respetan el RLS de quien consulta.
+Vistas: `v_existencias` (por producto y sucursal), `v_existencias_lote`, `v_caducado` (lo caducado que sigue en cada lugar), `v_saldo_credito` (cargos − abonos por sucursal). Respetan el RLS de quien consulta.
 
 ## Quién ve y cambia qué
 
@@ -77,7 +51,8 @@ Cada petición lleva la sesión de una **persona** (`usuarios.auth_user_id`) o d
 | Sin sesión (`anon`) | Nada | Nada |
 | Cuenta no ligada a un usuario o caja activa | Nada | Nada |
 | Administrador, y cajas del almacén central | Todo | Todo (sin borrar) |
-| Supervisor / cajero | Catálogo, sucursales y lo de **su** sucursal | Operación de su sucursal: turnos, ventas, movimientos, mermas, órdenes, bloqueos, bitácora |
+| Supervisor / cajero | Catálogo, sucursales y lo de **su** sucursal | Nada directo: trabajan en su caja, y es la caja la que sube lo suyo |
+| Cuenta de una ruta (teléfono) | Catálogo y lo de **su** ruta, incluida la caducidad de lo que lleva | Solo con las funciones `ruta_*` |
 | Caja de escritorio (cualquiera) | Todo | Todo (sin borrar) |
 
 Las cajas sincronizan todo porque en cualquier caja puede entrar el administrador (surtidos, catálogo, usuarios…) o gente de otra sucursal, y la base local de cada caja ya guarda todas las sucursales. Las personas en web/móvil sí quedan limitadas a su sucursal.
@@ -119,7 +94,7 @@ El registro libre está **desactivado**: las cuentas solo las crea el administra
 
 Función Edge [`cuentas-app`](functions/cuentas-app/index.ts): desde la caja de escritorio (Usuarios › menú ⋮ › *App del camión y web*), un administrador crea la cuenta del teléfono de una ruta o la del panel web de cualquier persona, y da de alta el personal de ruta con su PIN. Revisa la contraseña del administrador contra `usuarios_credenciales` (5 intentos en 15 minutos). Se despliega con `supabase functions deploy cuentas-app --use-api --no-verify-jwt`.
 
-Función Edge [`vincular-caja`](functions/vincular-caja/index.ts): conecta una computadora nueva con el usuario y la contraseña de cualquier usuario activo que no sea de una ruta (ver [Cajas de escritorio](#cajas-de-escritorio)). Nunca la deja en una sucursal de ruta: las rutas no llevan cajas de escritorio.
+Función Edge [`vincular-caja`](functions/vincular-caja/index.ts): conecta una computadora nueva con el usuario y la contraseña de un **administrador** activo (ver [Cajas de escritorio](#cajas-de-escritorio)). Nunca la deja en una sucursal de ruta: las rutas no llevan cajas de escritorio.
 
 Venta en ruta (`ruta_*`): ver [RUTA.md](RUTA.md). Las sucursales de ruta sí bajan a las cajas (el almacén las surte), pero sus jornadas, ventas y chequeos viven en tablas que las cajas no piden.
 
@@ -189,6 +164,8 @@ La app de escritorio sigue trabajando siempre sobre su base local (SQLite) y se 
    - Si esa computadora ya tenía datos propios (se usó sin la nube), primero se guarda una copia en `~/.cremerias-pos/reserva/cremerias_antes_de_conectar_<fecha>.db` y luego se cambian por los de la nube. La caja conserva su id.
    - Después de eso cualquier usuario (cajero, supervisor) entra normal, también sin internet.
 
+**Quitar una caja** (se vendió, se perdió o la robaron): en la caja del almacén, *Estado de las cajas › menú ⋮ › Quitar esta computadora*. Deja `dispositivo.activo` en falso y su cuenta ya no ve ni cambia nada. Para volver a usarla, un administrador entra en ella.
+
 Cada intento queda en `bitacora_accesos` (lo apunta `apuntar_intento`, de uno en uno por usuario); tras 5 contraseñas incorrectas de un usuario en 15 minutos, la función lo rechaza hasta que pase ese tiempo. Si una caja pierde su `supabase.properties`, se vuelve a conectar igual, con un administrador: su misma cuenta recibe una contraseña nueva.
 
 La función se despliega sin verificar JWT (la caja todavía no tiene sesión): `supabase functions deploy vincular-caja --use-api --no-verify-jwt`.
@@ -207,8 +184,3 @@ Para probar la sincronización contra la nube sobre una **copia** de la base: `.
 Toda tabla nueva en `public` nace con RLS activado y **sin permisos**: hay que darle `grant` y políticas en la misma migración, o no se podrá usar desde la API.
 
 `config.toml` está alineado con la configuración del proyecto. Antes de `supabase config push`, revisar `supabase config diff` para no cambiar nada sin querer.
-
-## Pendiente
-
-- Función para registrar una venta completa en una sola transacción (venta, detalle, pagos e inventario por PEPS) para web/móvil.
-- Cargar los datos de prueba de la base local, si se quieren para probar.

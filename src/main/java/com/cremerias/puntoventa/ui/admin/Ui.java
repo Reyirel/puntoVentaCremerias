@@ -112,11 +112,6 @@ public final class Ui {
         return Formulario.campo(etiqueta, control);
     }
 
-    /** Campos que se reparten el ancho. */
-    public static HBox fila(Node... campos) {
-        return Formulario.fila(campos);
-    }
-
     public static Label texto(String contenido, String clase) {
         Label l = new Label(contenido);
         l.getStyleClass().add(clase);

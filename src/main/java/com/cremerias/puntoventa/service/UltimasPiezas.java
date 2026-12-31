@@ -85,6 +85,11 @@ public class UltimasPiezas {
         });
     }
 
+    /** La tienda usa más de una caja: lo que se hace aquí también se podría estar haciendo en la otra. */
+    public boolean hayOtrasCajas(String sucursalId) {
+        return database.con(c -> otrasCajas(c, sucursalId)) > 0;
+    }
+
     private int otrasCajas(Connection c, String sucursalId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT COUNT(DISTINCT t.dispositivo_id) FROM turnos_caja t

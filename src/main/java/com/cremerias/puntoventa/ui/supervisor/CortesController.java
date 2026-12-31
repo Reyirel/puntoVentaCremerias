@@ -32,7 +32,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -85,7 +84,6 @@ public class CortesController {
     private String nombreSucursal;
     private Runnable alCambiar = () -> { };
 
-    @FXML private ScrollPane scroll;
     @FXML private VBox pagina;
     private EncabezadoPagina encabezado;
     private ComboBox<Sucursal> filtroSucursal;
@@ -183,7 +181,7 @@ public class CortesController {
                 c -> esAdministrador ? nombresSucursal.getOrDefault(c.turno().sucursalId(), "") : null).ancho(186);
         // Quién hizo el corte va junto al horario solo si fue otra persona (casi siempre es el mismo).
         tablaCortes.dosLineas("Cajero y horario", c -> c.turno().usuarioNombre(), c -> horario(c)
-                + (c.cerradoPor() == null || c.cerradoPor().equals(c.turno().usuarioNombre()) ? "" : " · cortó " + c.cerradoPor()))
+                + (c.cerradoPor() == null || c.cerradoPor().equals(c.turno().usuarioNombre()) ? "" : " · cortó " + c.cerradoPor().strip().split("\\s+")[0]))
                 .flexible(200);
         tablaCortes.formato("Horario", c -> c.turno().abiertoEn(), (c, v) -> horario(c)).ancho(132).oculta();
         tablaCortes.numero("Tickets", CorteRealizado::numeroVentas, String::valueOf).ancho(80).oculta();
@@ -198,7 +196,11 @@ public class CortesController {
                     d -> d == 0 ? "Exacto" : (d < 0 ? "Faltan " : "Sobran ") + Dinero.formatear(Math.abs(d)),
                     d -> d == 0 ? Etiqueta.Tono.EXITO : d < 0 ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(136);
         }
-        tablaCortes.textoLargo("Notas", c -> c.notas() == null ? "" : c.notas()).flexible(130);
+        // La sucursal no ve cuánto se esperaba: esto solo lo lee la sede.
+        tablaCortes.textoLargo("Notas", c -> (esAdministrador && c.llegoDespues() != 0
+                ? "Después del corte llegaron movimientos por " + Dinero.formatear(c.llegoDespues())
+                        + " que esa caja no había mandado: revisa la diferencia. " : "")
+                + (c.notas() == null ? "" : c.notas())).flexible(130);
         tablaCortes.texto("Hizo el corte", CorteRealizado::cerradoPor).ancho(170).oculta();
         tablaCortes.acciones(TablaDatos.Accion.<CorteRealizado>boton("mdi2r-receipt-text-outline", "Ver ticket del corte",
                 this::verTicket));
@@ -352,7 +354,7 @@ public class CortesController {
                 .setContexto(d.abiertas().isEmpty() ? "Todas con su corte"
                         : "Llevan " + Dinero.formatear(vendidoAbiertas) + " vendido");
         metricaEfectivo.setValor(Dinero.formatear(efectivoPorRecoger)).setContexto("Lo que debe haber en los cajones");
-        metricaCortes.setValor(d.cortesHoy().size() + " · " + Dinero.formatear(vendidoCortes))
+        metricaCortes.setValor(d.cortesHoy().isEmpty() ? "0" : d.cortesHoy().size() + " · " + Dinero.formatear(vendidoCortes))
                 .setContexto(diferencias == 0 ? (d.cortesHoy().isEmpty() ? "Aún no hay cortes hoy" : "Sin diferencias")
                         : (diferencias < 0 ? "Faltantes " : "Sobrantes ") + Dinero.formatear(Math.abs(diferencias)));
     }
@@ -563,8 +565,7 @@ public class CortesController {
             return;
         }
         Cargador.ejecutar(() -> ctx.caja().resumen(corte.turno()), r -> {
-            List<TicketTexto.Linea> texto = TicketTexto.lineasCorte(r, corte.efectivoContado(), nombreDe(corte.turno()),
-                    corte.cerradoEn(), corte.notas(), corte.cerradoPor(), !esAdministrador);
+            List<TicketTexto.Linea> texto = TicketTexto.lineasCorte(corte, r, nombreDe(corte.turno()), !esAdministrador);
             DialogoTicket.mostrar(dialogos, avisos, "Corte de " + corte.turno().dispositivoNombre(),
                     corte.turno().usuarioNombre() + " · " + Texto.plural(corte.numeroVentas(), "venta", "ventas"), texto, null);
         }, e -> avisos.error("No se pudo preparar el ticket: " + Errores.mensaje(e)));

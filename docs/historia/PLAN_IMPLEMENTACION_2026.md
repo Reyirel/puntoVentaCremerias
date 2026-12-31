@@ -9,7 +9,7 @@ Plan para cerrar los huecos de [AUDITORIA_FUNCIONAL_2026.md](AUDITORIA_FUNCIONAL
 3. **Solo alta en los movimientos**: devoluciones, ajustes, recepciones y cancelaciones son documentos nuevos con sus movimientos, nunca ediciones de ventas, surtidos o lotes ya registrados. Así la sincronización sigue siendo por suma de movimientos y sin conflictos.
 4. **Permisos en el servicio**, no solo en la pantalla (`service/Permisos`).
 5. **Idempotencia por operación**: los documentos nuevos reciben su id desde la pantalla; repetir la misma operación (doble clic, reintento) devuelve el documento ya registrado en vez de duplicarlo.
-6. **Porcentajes y reglas comerciales no confirmadas son configurables**, nunca constantes (ver [PENDIENTES_NEGOCIO_2026.md](PENDIENTES_NEGOCIO_2026.md)).
+6. **Porcentajes y reglas comerciales no confirmadas son configurables**, nunca constantes (ver [PENDIENTES_NEGOCIO_2026.md](../PENDIENTES_NEGOCIO_2026.md)).
 
 ## Orden y dependencias
 

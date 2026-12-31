@@ -81,10 +81,6 @@ public record Escala(String id, String folio, String productoId, String presenta
             this.nombre = nombre;
         }
 
-        public String nombre() {
-            return nombre;
-        }
-
         @Override
         public String toString() {
             return nombre;

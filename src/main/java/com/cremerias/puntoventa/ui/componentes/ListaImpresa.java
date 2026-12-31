@@ -147,7 +147,7 @@ public final class ListaImpresa {
             List<String> llenas = filas.stream().skip(1).map(f -> f.get(c)).filter(v -> !vacia(v)).toList();
             // Alguna puede decir «Sin mínimo»: la columna sigue siendo de números.
             numeros[i] = !llenas.isEmpty() && llenas.stream()
-                    .filter(v -> v.matches("[−+-]?\\$?[\\d,.]+( ?(%|kg|g|pzas?|días?))?")).count() * 10 >= llenas.size() * 6L;
+                    .filter(v -> v.matches("[−+-]?\\$?[\\d,.]+( ?(%|kg|g|pzas?|días?|/ (kg|pza)|más|menos))?")).count() * 10 >= llenas.size() * 6L;
         }
         return numeros;
     }

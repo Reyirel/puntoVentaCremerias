@@ -9,7 +9,6 @@ import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.DialogoTicket;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
-import com.cremerias.puntoventa.ui.componentes.Errores;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TicketTexto;
@@ -111,6 +110,7 @@ final class DialogoDevolucion {
      */
     static void mostrar(Dialogos dialogos, Avisos avisos, DevolucionService servicio, DevolucionService.VentaDevolvible venta,
                         Turno turno, Usuario usuario, String sucursal, BiConsumer<String, Consumer<Usuario>> autorizar,
+                        java.util.function.BiConsumer<Dialogo, Runnable> unaSolaVez,
                         Consumer<DevolucionService.Resultado> alTerminar) {
         Dialogo d = new Dialogo("Devolución del ticket " + venta.folio(),
                 FECHA.format(venta.fecha().atZone(ZoneId.systemDefault())) + " · Total " + Dinero.formatear(venta.totalCentavos())
@@ -293,7 +293,7 @@ final class DialogoDevolucion {
                 d.mostrarError(problema);
                 return;
             }
-            autorizar.accept("devolución del ticket " + venta.folio(), autorizador -> d.enviar(
+            autorizar.accept("devolución del ticket " + venta.folio(), autorizador -> unaSolaVez.accept(d, () -> d.enviar(
                     () -> servicio.registrar(devolucionId, venta.ventaId(), lineas, t, m, textoMotivo, turno, usuario, autorizador),
                     resultado -> {
                         d.cerrar();
@@ -304,7 +304,7 @@ final class DialogoDevolucion {
                         DialogoTicket.mostrar(dialogos, avisos, "Comprobante " + resultado.folio(),
                                 "Reembolso " + Dinero.formatear(resultado.reembolsoCentavos()),
                                 TicketTexto.lineasDevolucion(resultado, sucursal), null);
-                    }));
+                    })));
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.separarBotones();
@@ -340,10 +340,5 @@ final class DialogoDevolucion {
         l.getStyleClass().add("campo-ayuda");
         l.setWrapText(true);
         return l;
-    }
-
-    /** Mensaje para el usuario de un error del servicio. */
-    static String mensaje(Throwable e) {
-        return Errores.mensaje(e);
     }
 }

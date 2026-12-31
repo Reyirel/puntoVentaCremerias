@@ -70,7 +70,8 @@ public class Migraciones {
             "V36__vigencias_de_comision.sql",
             "V37__condiciones_de_comision.sql",
             "V38__candados_y_enteros.sql",
-            "V39__indices_con_muchas_tiendas.sql"
+            "V39__indices_con_muchas_tiendas.sql",
+            "V40__indice_de_surtidos.sql"
     );
 
     /**

@@ -70,5 +70,7 @@ class RepartirRecepcionTest {
                 .RecepcionSurtidoService.LineaEnviada("d", id, id, com.cremerias.puntoventa.model.Unidad.PZA, BigDecimal.ONE, null,
                 BigDecimal.ZERO)).toList();
         assertEquals(List.of("o", "o", "p", "p", "l"), RecepcionVista.juntas(lineas).stream().map(x -> x.productoId()).toList());
+        assertEquals(List.of("l", "o", "o", "p", "p"), RecepcionVista.porNombre(lineas).stream().map(x -> x.productoId()).toList(),
+                "por nombre, como en el ticket");
     }
 }

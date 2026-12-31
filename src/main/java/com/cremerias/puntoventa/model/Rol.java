@@ -2,18 +2,16 @@ package com.cremerias.puntoventa.model;
 
 public enum Rol {
 
-    ADMINISTRADOR("Administrador", "mdi2s-shield-crown-outline", "Control total del negocio"),
-    SUPERVISOR("Supervisor", "mdi2a-account-tie-outline", "Supervisión de caja y sucursal"),
-    CAJERO("Cajero", "mdi2c-cash-register", "Ventas y cobro en caja");
+    ADMINISTRADOR("Administrador", "mdi2s-shield-crown-outline"),
+    SUPERVISOR("Supervisor", "mdi2a-account-tie-outline"),
+    CAJERO("Cajero", "mdi2c-cash-register");
 
     private final String nombre;
     private final String icono;
-    private final String descripcion;
 
-    Rol(String nombre, String icono, String descripcion) {
+    Rol(String nombre, String icono) {
         this.nombre = nombre;
         this.icono = icono;
-        this.descripcion = descripcion;
     }
 
     public String nombre() {
@@ -23,9 +21,5 @@ public enum Rol {
     /** Literal de icono de Ikonli (Material Design 2). */
     public String icono() {
         return icono;
-    }
-
-    public String descripcion() {
-        return descripcion;
     }
 }

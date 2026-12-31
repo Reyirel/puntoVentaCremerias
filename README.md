@@ -52,7 +52,7 @@ docs/              manuales (PDF), auditoría, plan y bitácora de cambios del p
 ## Documentación
 
 - [`docs/manuales/`](docs/manuales/): manuales del cajero, del supervisor (con hoja de datos por sucursal), del administrador y técnico. Se hacen con `python docs/manuales/generar.py`, a partir de los mismos textos de «¿Cómo se usa?».
-- [`docs/Guia_Administrador_Cremeria.pdf`](docs/Guia_Administrador_Cremeria.pdf): guía anterior del administrador; la reemplaza el manual nuevo.
+- [`docs/historia/`](docs/historia): documentos de cómo se fue haciendo el sistema y la guía anterior del administrador. Ya no se actualizan.
 - [`docs/QR-PEDIDO-CAJA.md`](docs/QR-PEDIDO-CAJA.md): formato del QR del pedido que lee la app del chofer.
 - [`supabase/README.md`](supabase/README.md) y [`supabase/RUTA.md`](supabase/RUTA.md): backend en la nube y lo que necesita la app del camión.
 

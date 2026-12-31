@@ -7,6 +7,7 @@ import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.repository.OrdenRepository;
 import com.cremerias.puntoventa.service.admin.LecturaCodigo;
+import com.cremerias.puntoventa.ui.componentes.UnaSolaComputadora;
 import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
 import com.cremerias.puntoventa.ui.componentes.CampoDinero;
@@ -155,6 +156,9 @@ final class DialogoSurtido {
         /** Al verificar la carga: lo que pedía el surtido (nulo si el producto no venía en el pedido). */
         BigDecimal pedido;
         final Label verificacion = new Label();
+        /** Su renglón ya dibujado; se rehace solo si cambia de verificar a no verificar. */
+        javafx.scene.Node[] celdas;
+        boolean celdasVerificando;
 
         Linea(ProductoCatalogo producto) {
             this.producto = producto;
@@ -356,6 +360,8 @@ final class DialogoSurtido {
                 }
                 return;
             }
+            // Por nombre: así se palomea el ticket contra la caja, y no en el orden en que llegaron los pedidos.
+            lineas.sort(Map.Entry.comparingByKey(java.util.Comparator.comparing(ProductoCatalogo::nombre, Texto.ORDEN)));
             mostrar(a, sucursal, lineas, porProducto, false, alTerminar, quienes, alFinal);
             if (!sinAlmacen.isEmpty()) {
                 a.avisos().advertencia("Sin existencia en el almacén: " + nombres(sinAlmacen) + ". "
@@ -395,6 +401,8 @@ final class DialogoSurtido {
                 }
             }
         }
+        enMinimo.sort(java.util.Comparator.comparing(x -> x.producto().nombre(), Texto.ORDEN));
+        porEscribir.sort(java.util.Comparator.comparing(x -> x.producto().nombre(), Texto.ORDEN));
         return new Faltantes(enMinimo, sinMaximo, porEscribir.size() > MAXIMO_POR_ESCRIBIR ? List.of() : porEscribir);
     }
 
@@ -580,6 +588,9 @@ final class DialogoSurtido {
         Cargador calculos = new Cargador();
         Runnable[] recalcular = new Runnable[1];
         Runnable[] redibujar = new Runnable[1];
+        @SuppressWarnings("unchecked")
+        java.util.function.Consumer<Linea>[] quitarLinea = new java.util.function.Consumer[1];
+        com.cremerias.puntoventa.ui.componentes.PorTandas tandas = new com.cremerias.puntoventa.ui.componentes.PorTandas();
         boolean[] enBloque = {false};
 
         Runnable pintarPrecios = () -> {
@@ -734,6 +745,58 @@ final class DialogoSurtido {
             }, e -> totalCosto.setText("—"));
         };
 
+        java.util.function.Consumer<Linea> dibujar = l -> {
+            if (l.celdas == null || l.celdasVerificando != verificando[0]) {
+                Button quitar = Ui.boton(null, "mdi2t-trash-can-outline", "flat", "boton-icono", "danger");
+                quitar.setAccessibleText("Quitar " + l.producto.nombre());
+                quitar.setTooltip(new Tooltip("Quitar del surtido"));
+                quitar.setOnAction(e -> quitarLinea[0].accept(l));
+                Label nombre = Ui.texto(l.producto.nombre(), "celda-principal");
+                VBox producto = new VBox(1, nombre, l.existencia);
+                l.existencia.getStyleClass().setAll("celda-secundaria", "existencia-almacen");
+                HBox filaCantidad = new HBox(6, l.cantidad, new UnidadCaptura(l.cantidad, l.producto.unidad()));
+                filaCantidad.setAlignment(Pos.CENTER_LEFT);
+                VBox cantidad = verificando[0] ? new VBox(2, filaCantidad, l.verificacion) : new VBox(filaCantidad);
+                VBox costo = new VBox(1, l.costo, l.detalleCosto);
+                l.costo.getStyleClass().setAll("celda-principal");
+                l.detalleCosto.getStyleClass().setAll("celda-secundaria");
+                l.detalleCosto.setWrapText(true);
+                l.venta.getStyleClass().setAll("celda-principal");
+                l.celdas = new javafx.scene.Node[]{com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(
+                        l.producto.categoria(), l.producto.nombre(), producto), cantidad, costo,
+                        new VBox(2, l.botonPrecios, l.origenPrecios, l.usarGanancia), l.venta, quitar};
+                l.celdasVerificando = verificando[0];
+            }
+            grid.addRow(lineas.indexOf(l) + 1, l.celdas);
+        };
+        Runnable alCambiarLista = () -> {
+            verificar.setVisible(!lineas.isEmpty() && !verificando[0]);
+            verificar.setManaged(verificar.isVisible());
+            dejarDeVerificar.setVisible(verificando[0]);
+            dejarDeVerificar.setManaged(verificando[0]);
+            vacio.setVisible(lineas.isEmpty());
+            vacio.setManaged(lineas.isEmpty());
+            scroll.setVisible(!lineas.isEmpty());
+            scroll.setManaged(!lineas.isEmpty());
+            recalcular[0].run();
+        };
+        // Quitar uno solo mueve los de abajo: así la lista no regresa al principio.
+        quitarLinea[0] = l -> {
+            tandas.terminar();
+            int fila = lineas.indexOf(l);
+            if (fila < 0) {
+                return;
+            }
+            lineas.remove(fila);
+            grid.getChildren().removeAll(l.celdas);
+            for (Linea otra : lineas.subList(fila, lineas.size())) {
+                for (javafx.scene.Node celda : otra.celdas) {
+                    GridPane.setRowIndex(celda, GridPane.getRowIndex(celda) - 1);
+                }
+            }
+            d.marcarCambios();
+            alCambiarLista.run();
+        };
         redibujar[0] = () -> {
             if (enBloque[0]) {
                 return; // se están agregando varios: se dibuja una sola vez al final
@@ -746,39 +809,8 @@ final class DialogoSurtido {
                 t.getStyleClass().add("grid-surtido-encabezado");
                 grid.add(t, i, 0);
             }
-            int r = 1;
-            for (Linea l : lineas) {
-                Button quitar = Ui.boton(null, "mdi2t-trash-can-outline", "flat", "boton-icono", "danger");
-                quitar.setAccessibleText("Quitar " + l.producto.nombre());
-                quitar.setTooltip(new Tooltip("Quitar del surtido"));
-                quitar.setOnAction(e -> {
-                    lineas.remove(l);
-                    d.marcarCambios();
-                    redibujar[0].run();
-                });
-                Label nombre = Ui.texto(l.producto.nombre(), "celda-principal");
-                VBox producto = new VBox(1, nombre, l.existencia);
-                l.existencia.getStyleClass().setAll("celda-secundaria", "existencia-almacen");
-                HBox filaCantidad = new HBox(6, l.cantidad, new UnidadCaptura(l.cantidad, l.producto.unidad()));
-                filaCantidad.setAlignment(Pos.CENTER_LEFT);
-                VBox cantidad = verificando[0] ? new VBox(2, filaCantidad, l.verificacion) : new VBox(filaCantidad);
-                VBox costo = new VBox(1, l.costo, l.detalleCosto);
-                l.costo.getStyleClass().setAll("celda-principal");
-                l.detalleCosto.getStyleClass().setAll("celda-secundaria");
-                l.detalleCosto.setWrapText(true);
-                l.venta.getStyleClass().setAll("celda-principal");
-                grid.addRow(r++, com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(l.producto.categoria(), l.producto.nombre(), producto), cantidad, costo,
-                        new VBox(2, l.botonPrecios, l.origenPrecios, l.usarGanancia), l.venta, quitar);
-            }
-            verificar.setVisible(!lineas.isEmpty() && !verificando[0]);
-            verificar.setManaged(verificar.isVisible());
-            dejarDeVerificar.setVisible(verificando[0]);
-            dejarDeVerificar.setManaged(verificando[0]);
-            vacio.setVisible(lineas.isEmpty());
-            vacio.setManaged(lineas.isEmpty());
-            scroll.setVisible(!lineas.isEmpty());
-            scroll.setManaged(!lineas.isEmpty());
-            recalcular[0].run();
+            tandas.dibujar(lineas, dibujar);
+            alCambiarLista.run();
         };
 
         java.util.function.BiConsumer<ProductoCatalogo, BigDecimal> agregarLinea = (p, cantidad) -> {
@@ -788,7 +820,6 @@ final class DialogoSurtido {
                 // piezas sueltas): se suma a la línea en vez de bloquear o crear una repetida.
                 BigDecimal total = existente.base().add(cantidad);
                 existente.cantidad.setText(Cantidades.aCaptura(p.unidad(), total));
-                redibujar[0].run();
                 if (!escaneando[0]) {
                     a.avisos().info(p.nombre() + ": ahora son " + Cantidades.formatear(p.unidad(), total) + " en el surtido.");
                 }
@@ -833,7 +864,11 @@ final class DialogoSurtido {
                 l.ponerPrecios(a.admin().surtidos().preciosSugeridos(sucursal.getValue().id(), p.id()));
             }
             lineas.add(l);
-            redibujar[0].run();
+            if (!enBloque[0]) {
+                tandas.terminar();
+                dibujar.accept(l);
+                alCambiarLista.run();
+            }
         };
 
         var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
@@ -1220,6 +1255,7 @@ final class DialogoSurtido {
                 }
                 // Lo que no se cargó nada no se envía (su orden queda pendiente).
                 lineas.removeIf(l -> l.pedido != null && l.base().signum() <= 0);
+                redibujar[0].run();
                 if (lineas.isEmpty()) {
                     d.mostrarError("No se cargó ningún producto: escanea lo que sube al camión.");
                     revisadoConDiferencias[0] = false;
@@ -1340,7 +1376,7 @@ final class DialogoSurtido {
             // Sin camiones nadie escanea el QR: se ahorra esa ventana (sigue en el menú ⋯ del surtido).
             boolean[] hayRutas = {true};
             // El mismo pedido en dos computadoras de la sede sacaba la mercancía dos veces.
-            UnaSolaComputadora.revisar(a, d, ordenIds.stream().map(com.cremerias.puntoventa.sync.Apartados::pedido).toList(),
+            UnaSolaComputadora.revisar(a.ctx().sincronizador(), a.dialogos(), d, ordenIds.stream().map(com.cremerias.puntoventa.sync.Apartados::pedido).toList(),
                     () -> a.admin().ordenes().sinSubir(ordenIds), "Surtir", "la mercancía sale dos veces del almacén",
                     () -> d.enviar(() -> {
                 hayRutas[0] = !a.admin().sucursales().rutas().isEmpty();

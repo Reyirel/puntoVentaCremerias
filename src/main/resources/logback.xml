@@ -8,9 +8,12 @@
     </appender>
 
     <appender name="ARCHIVO" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOGS}/puntoventa.%d{yyyy-MM-dd}.log</fileNamePattern>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOGS}/puntoventa.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <!-- Si algo falla y se repite todo el día, el registro no llena el disco. -->
+            <maxFileSize>20MB</maxFileSize>
             <maxHistory>60</maxHistory>
+            <totalSizeCap>200MB</totalSizeCap>
             <!-- La caja se apaga cada noche: si no se limpia al abrir, no se limpia nunca. -->
             <cleanHistoryOnStart>true</cleanHistoryOnStart>
         </rollingPolicy>

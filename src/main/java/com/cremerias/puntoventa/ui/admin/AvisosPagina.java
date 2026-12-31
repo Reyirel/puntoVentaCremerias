@@ -64,10 +64,7 @@ public class AvisosPagina extends Pagina {
     }
 
     /** Lo del día que se revisa en la nube y en los cortes (igual que «Para revisar hoy» del panel web). */
-    private record Hoy(int cortes, long faltante, int cajas, int envios, int sinCerrar, int choferes) {
-        boolean vacio() {
-            return cortes <= 0 && cajas <= 0 && envios <= 0 && choferes <= 0;
-        }
+    private record Hoy(int cortes, long faltante, int cajas, int envios, int sinCerrar, int choferes, List<String> dobles) {
     }
 
     private final Cargador carga = new Cargador();
@@ -83,7 +80,7 @@ public class AvisosPagina extends Pagina {
     private VBox panelSinVenta;
     private TablaDatos<SinVentaService.SinVenta> tablaSinVenta;
     private Pendientes ultimos;
-    private Hoy hoy = new Hoy(0, 0, 0, 0, 0, 0);
+    private Hoy hoy = new Hoy(0, 0, 0, 0, 0, 0, List.of());
 
     public AvisosPagina(AdminContexto a) {
         super(a);
@@ -232,7 +229,7 @@ public class AvisosPagina extends Pagina {
             hoy = h;
             pintarPorHacer();
         }, e -> {
-            hoy = new Hoy(0, 0, 0, 0, 0, 0);
+            hoy = new Hoy(0, 0, 0, 0, 0, 0, List.of());
             pintarPorHacer();
         });
         carga.cargar(() -> {
@@ -326,6 +323,10 @@ public class AvisosPagina extends Pagina {
             t.add(new Tarea(Grupo.URGENTE, hoy.cortes(), palabra(hoy.cortes(), "corte no cuadró hoy", "cortes no cuadraron hoy")
                     + (hoy.faltante() < 0 ? " (faltan " + com.cremerias.puntoventa.util.Dinero.formatear(-hoy.faltante()) + ")" : ""),
                     "Ver por qué", () -> a.irA().accept("cortes#hoy")));
+        }
+        if (!hoy.dobles().isEmpty()) {
+            t.add(new Tarea(Grupo.URGENTE, hoy.dobles().size(), palabra(hoy.dobles().size(), "cosa se hizo dos veces en cajas distintas",
+                    "cosas se hicieron dos veces en cajas distintas"), "Ver cuáles", () -> verDobles(hoy.dobles())));
         }
         if (hoy.sinCerrar() > 0) {
             t.add(new Tarea(Grupo.URGENTE, hoy.sinCerrar(), palabra(hoy.sinCerrar(), "caja sigue abierta desde otro día: falta su corte",
@@ -469,17 +470,27 @@ public class AvisosPagina extends Pagina {
     }
 
     private void verInicialDistinto(List<com.cremerias.puntoventa.service.admin.InventarioInicialService.PorRevisar> lista) {
-        Dialogo d = new Dialogo("Se capturó en dos computadoras", "«Lo que ya tenía» quedó con una sola de las dos cantidades",
-                "mdi2c-counter", Dialogo.Tono.ADVERTENCIA);
+        verYContar("Se capturó en dos computadoras", "«Lo que ya tenía» quedó con una sola de las dos cantidades",
+                lista.stream().map(x -> x.detalle()).toList(),
+                "El aviso se quita solo cuando cuentes ese lugar o ajustes el producto.");
+    }
+
+    private void verDobles(List<String> lista) {
+        verYContar("Se hizo dos veces", "Dos cajas trabajaron sin internet y no supieron una de la otra", lista,
+                "Pregunta en la tienda qué pasó y cuenta esos productos. El aviso se quita solo a los 15 días.");
+    }
+
+    private void verYContar(String titulo, String subtitulo, List<String> lista, String queHacer) {
+        Dialogo d = new Dialogo(titulo, subtitulo, "mdi2c-counter", Dialogo.Tono.ADVERTENCIA);
         d.setPrefWidth(560);
         VBox renglones = new VBox(14);
-        for (var x : lista) {
-            Label detalle = new Label(x.detalle() + ".");
+        for (String x : lista) {
+            Label detalle = new Label(x + ".");
             detalle.getStyleClass().add("dialogo-texto");
             detalle.setWrapText(true);
             renglones.getChildren().add(detalle);
         }
-        Label nota = new Label("El aviso se quita solo cuando cuentes ese lugar o ajustes el producto.");
+        Label nota = new Label(queHacer);
         nota.getStyleClass().add("texto-secundario");
         nota.setWrapText(true);
         javafx.scene.control.ScrollPane deslizar = new javafx.scene.control.ScrollPane(renglones);
@@ -620,7 +631,14 @@ public class AvisosPagina extends Pagina {
         } catch (Exception e) {
             // Igual: sin nube no se sabe.
         }
-        return new Hoy(cortes, faltante, cajas, envios, sinCerrar, choferes);
+        List<String> dobles = new ArrayList<>();
+        try {
+            dobles.addAll(a.ctx().devoluciones().regresadasDosVeces());
+            dobles.addAll(a.admin().recepciones().recibidosDosVeces());
+        } catch (RuntimeException e) {
+            // Sin ese dato no se muestra.
+        }
+        return new Hoy(cortes, faltante, cajas, envios, sinCerrar, choferes, dobles);
     }
 
     private Node todoAlDia() {

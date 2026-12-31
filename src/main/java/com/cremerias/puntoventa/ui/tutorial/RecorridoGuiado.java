@@ -134,6 +134,9 @@ public final class RecorridoGuiado {
     /** Ventanas abiertas al empezar el paso (sin el truco de {@link #ventanasAlEmpezar}). */
     private int ventanasAlEntrar;
 
+    private static java.util.function.Predicate<String> alLeerCodigo;
+    private final com.cremerias.puntoventa.ui.componentes.LecturaSuelta leido = new com.cremerias.puntoventa.ui.componentes.LecturaSuelta();
+
     private RecorridoGuiado(StackPane raiz, List<Paso> pasos, String textoSalir, String textoFinal,
                             Runnable alTerminar) {
         this.raiz = raiz;
@@ -195,6 +198,7 @@ public final class RecorridoGuiado {
         botones.setAlignment(Pos.CENTER_RIGHT);
         siguiente.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
         puntos.setAlignment(Pos.CENTER);
+        puntos.setPadding(new javafx.geometry.Insets(6, 0, 2, 0));
         puntos.managedProperty().bind(puntos.visibleProperty());
         puntos.setVisible(pasos.size() > 1);
         for (int i = 0; i < pasos.size(); i++) {
@@ -212,6 +216,10 @@ public final class RecorridoGuiado {
         // La pantalla de atrás puede quitarle el cursor (la caja lo regresa siempre a la búsqueda): mientras se lee un
         // paso, lo que se teclee afuera no llega a la venta.
         guardia = e -> {
+            if (codigoDelLector(e, salir)) {
+                e.consume();
+                return;
+            }
             if (!leyendo() || dialogo().apply(raiz) != null || dentroDeLaBurbuja(e.getTarget())) {
                 return;
             }
@@ -297,6 +305,31 @@ public final class RecorridoGuiado {
             }
         }
         return false;
+    }
+
+    /** Quien atiende y escanea ya quiere vender: la guía se cierra y el código va a la venta, en vez de pasar de paso. */
+    private boolean codigoDelLector(KeyEvent e, Button salir) {
+        long ahora = System.currentTimeMillis();
+        if (e.getEventType() == KeyEvent.KEY_TYPED) {
+            leido.tecla(e.getCharacter(), ahora);
+            return false;
+        }
+        if (e.getEventType() != KeyEvent.KEY_PRESSED || e.getCode() != KeyCode.ENTER || !leyendo()
+                || alLeerCodigo == null || dialogo().apply(raiz) != null) {
+            return false;
+        }
+        java.util.function.Predicate<String> aDonde = alLeerCodigo;
+        String codigo = leido.tomar(ahora);
+        if (codigo == null || !aDonde.test(codigo)) {
+            return false;
+        }
+        salir.fire();
+        return true;
+    }
+
+    /** @param aDonde recibe lo que se escanee con una guía abierta; responde si lo tomó */
+    public static void setAlLeerCodigo(java.util.function.Predicate<String> aDonde) {
+        alLeerCodigo = aDonde;
     }
 
     /** Flechas para ir y venir, Enter para seguir y Esc para salir, sin soltar el teclado. */

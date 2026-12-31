@@ -1640,7 +1640,8 @@
     -fx-background-color: transparent;
     -fx-padding: 2 0 2 0;
 }
-.table-cell .etiqueta.de-estado.neutro { -fx-text-fill: -texto-secundario; }
+.table-cell .etiqueta.de-estado.neutro,
+.table-cell .etiqueta.de-estado.exito { -fx-text-fill: -texto-secundario; } /* la palomita verde basta */
 
 .etiqueta.tachado {
     -fx-strikethrough: true;
@@ -4507,13 +4508,27 @@ HBox:con-pendientes .accion-texto {
     -fx-pref-height: 32px;
     -fx-padding: 0 10 0 8;
     -fx-graphic-text-gap: 6;
-    -fx-text-fill: -acento-texto;
+    -fx-text-fill: -texto;
     -fx-font-weight: 600;
 }
 .acciones-fila .button.boton-fila-nombre .ikonli-font-icon {
     -fx-icon-size: 16px;
-    -fx-icon-color: -acento-texto;
+    -fx-icon-color: -texto-secundario;
 }
+/* Repetido en cada renglón, el naranja competía con el botón principal: sale solo en el renglón que se señala. */
+.table-row-cell:hover .acciones-fila .button.boton-fila-nombre,
+.table-row-cell:selected .acciones-fila .button.boton-fila-nombre,
+.acciones-fila .button.boton-fila-nombre:focused { -fx-text-fill: -acento-texto; }
+.table-row-cell:hover .acciones-fila .button.boton-fila-nombre .ikonli-font-icon,
+.table-row-cell:selected .acciones-fila .button.boton-fila-nombre .ikonli-font-icon,
+.acciones-fila .button.boton-fila-nombre:focused .ikonli-font-icon { -fx-icon-color: -acento-texto; }
+/* Igual con lo que borra: el rojo sale al señalar el renglón. */
+.table-cell .button.danger.boton-icono .ikonli-font-icon,
+.table-cell .button.danger.button-icon .ikonli-font-icon { -fx-icon-color: -texto-secundario; }
+.table-row-cell:hover .table-cell .button.danger.boton-icono .ikonli-font-icon,
+.table-row-cell:hover .table-cell .button.danger.button-icon .ikonli-font-icon,
+.table-cell .button.danger.boton-icono:focused .ikonli-font-icon,
+.table-cell .button.danger.button-icon:focused .ikonli-font-icon { -fx-icon-color: -peligro; }
 
 /* «Ocultar resumen»: el botón queda al final de los números; oculto, la franja se vuelve una línea. */
 .resumen-metricas .boton-resumen {
@@ -4801,7 +4816,7 @@ HBox:con-pendientes .accion-texto {
     -fx-graphic-text-gap: 3;
     -fx-text-fill: -nav-texto;
     -fx-font-family: "Inter Medium";
-    -fx-font-size: 12px;
+    -fx-font-size: 11px;
 }
 .nav-lateral.compacta.pocas .nav-opcion:selected { -fx-text-fill: -nav-texto-activo; -fx-font-family: "Inter SemiBold"; }
 /* Que se vea dónde está el teclado */

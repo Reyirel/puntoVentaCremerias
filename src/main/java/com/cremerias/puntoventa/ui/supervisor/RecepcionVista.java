@@ -136,11 +136,6 @@ public class RecepcionVista {
                 e -> tabla.error("No se pudieron cargar los surtidos.", Errores.mensaje(e), this::actualizar));
     }
 
-    /** Cuántos surtidos esperan confirmación (para el contador del menú). */
-    public int pendientes() {
-        return sucursalId == null ? 0 : ctx.admin().recepciones().pendientes(sucursalId, supervisor).size();
-    }
-
     /** Suma lo escaneado llenando cada entrada hasta lo enviado; si llegó de más, se ve en la última. */
     static List<BigDecimal> repartir(List<BigDecimal> enviadas, List<BigDecimal> llevan, BigDecimal leido) {
         List<BigDecimal> quedan = new ArrayList<>(llevan);
@@ -197,9 +192,18 @@ public class RecepcionVista {
         return porProducto.values().stream().flatMap(List::stream).toList();
     }
 
+    /** Por nombre, como viene en el ticket del surtido, sin separar las partes de un producto. */
+    static List<RecepcionSurtidoService.LineaEnviada> porNombre(List<RecepcionSurtidoService.LineaEnviada> lineas) {
+        java.util.Map<String, String> nombres = new java.util.HashMap<>();
+        lineas.forEach(l -> nombres.putIfAbsent(l.productoId(), l.producto()));
+        return juntas(lineas).stream().sorted(java.util.Comparator.comparing(
+                (RecepcionSurtidoService.LineaEnviada l) -> nombres.get(l.productoId()), com.cremerias.puntoventa.ui.componentes.Texto.ORDEN)
+                .thenComparing(RecepcionSurtidoService.LineaEnviada::productoId)).toList();
+    }
+
     private void recibir(RecepcionSurtidoService.PorRecibir recibido) {
         RecepcionSurtidoService.PorRecibir p = new RecepcionSurtidoService.PorRecibir(recibido.surtidoId(), recibido.folio(),
-                recibido.fecha(), recibido.sucursalId(), recibido.sucursal(), recibido.formaPago(), juntas(recibido.lineas()));
+                recibido.fecha(), recibido.sucursalId(), recibido.sucursal(), recibido.formaPago(), porNombre(recibido.lineas()));
         String trajo = ctx.admin().llegadas().encargados(p.surtidoId()).llevo();
         Dialogo d = new Dialogo("Recibir surtido " + p.folio(), "Cuenta cada producto y anota cuánto llegó bien. Si está completo, pulsa «Llegó completo» o la tecla +."
                 + (trajo == null ? "" : " Lo trae " + trajo + "."), "mdi2t-truck-check-outline", Dialogo.Tono.ACENTO);
@@ -324,7 +328,7 @@ public class RecepcionVista {
                 falta.ifPresentOrElse(TextField::requestFocus, botonConfirmar[0]::requestFocus);
             }
         };
-        int fila = 1;
+        List<Node[]> renglones = new ArrayList<>();
         for (RecepcionSurtidoService.LineaEnviada l : p.lineas()) {
             Label nombre = new Label(l.producto());
             nombre.getStyleClass().add("celda-principal");
@@ -412,8 +416,10 @@ public class RecepcionVista {
                 llego.setTooltip(new javafx.scene.control.Tooltip((l.unidad() == com.cremerias.puntoventa.model.Unidad.KG
                         ? "Si lo pesaste todo junto" : "Si lo contaste todo junto") + ", escribe el total: se reparte solo"));
             }
-            grid.addRow(fila++, queEs, enviada, celda, estado, new VBox(6, motivo, filaDanada));
+            renglones.add(new Node[]{queEs, enviada, celda, estado, new VBox(6, motivo, filaDanada)});
         }
+        int[] fila = {1};
+        new com.cremerias.puntoventa.ui.componentes.PorTandas().dibujar(renglones, r -> grid.addRow(fila[0]++, r));
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -558,13 +564,36 @@ public class RecepcionVista {
         notas.setPromptText("Ej. La caja de crema venía golpeada");
         resumen.setWrapText(true);
         resumen.getStyleClass().add("campo-ayuda");
-        // Juntas en un renglón: lo que se ahorra de alto es para la lista, que puede traer muchos productos.
         Region campoFotos = Formulario.opcional("Fotos", com.cremerias.puntoventa.ui.componentes.FotosSurtido.agregar(d, fotos));
         Region campoNotas = Formulario.opcional("Notas", notas);
         campoFotos.setMinWidth(Region.USE_PREF_SIZE);
         campoNotas.setMinWidth(180);
         HBox.setHgrow(campoNotas, Priority.ALWAYS);
-        d.setContenido(bloqueEscaner, scroll, bloqueNoVenia, resumen, new HBox(20, campoFotos, campoNotas));
+        // Casi nunca se usan: cerradas dejan ese alto a la lista, que puede traer muchos productos.
+        HBox fotosYNotas = new HBox(20, campoFotos, campoNotas);
+        fotosYNotas.setVisible(false);
+        fotosYNotas.setManaged(false);
+        Button abrirNotas = new Button("Agregar fotos o notas", new org.kordamp.ikonli.javafx.FontIcon("mdi2c-camera-plus-outline"));
+        abrirNotas.getStyleClass().add("small");
+        abrirNotas.setMinWidth(Region.USE_PREF_SIZE);
+        abrirNotas.setTooltip(new javafx.scene.control.Tooltip("Hace que la sede vea cómo llegó la mercancía"));
+        abrirNotas.setOnAction(e -> {
+            fotosYNotas.setVisible(true);
+            fotosYNotas.setManaged(true);
+            abrirNotas.setVisible(false);
+            abrirNotas.setManaged(false);
+            notas.requestFocus();
+        });
+        resumen.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(resumen, Priority.ALWAYS);
+        // Los dos botones y el resumen en un renglón: el alto es para la lista.
+        Node llegoOtro = bloqueNoVenia.getChildren().removeFirst();
+        bloqueNoVenia.managedProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(() -> bloqueNoVenia.getChildren().stream()
+                .anyMatch(Node::isVisible), bloqueNoVenia.getChildren().stream().map(Node::visibleProperty)
+                .toArray(javafx.beans.Observable[]::new)));
+        HBox pieLista = new HBox(12, resumen, llegoOtro, abrirNotas);
+        pieLista.setAlignment(Pos.CENTER_LEFT);
+        d.setContenido(bloqueEscaner, scroll, pieLista, bloqueNoVenia, fotosYNotas);
         recalcular.run();
 
         Runnable confirmar = () -> {
@@ -686,12 +715,14 @@ public class RecepcionVista {
                                Runnable recalcular, java.util.function.BooleanSupplier[] agregarPendiente) {
         javafx.scene.control.ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(catalogo);
         producto.setId("no-venia-producto");
+        producto.setMinWidth(160);
         producto.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(producto, Priority.ALWAYS);
         TextField cantidad = new TextField();
         cantidad.setId("no-venia-cantidad");
         cantidad.setPromptText("¿Cuánto llegó?");
         cantidad.setPrefColumnCount(9);
+        cantidad.setMinWidth(Region.USE_PREF_SIZE); // con la letra grande cede el nombre, no donde se escribe
         Campos.soloNumeros(cantidad, 3);
         Label unidad = new Label();
         unidad.getStyleClass().add("unidad-campo");
@@ -719,6 +750,7 @@ public class RecepcionVista {
         captura.managedProperty().bind(captura.visibleProperty());
         captura.setVisible(false);
         Button abrir = Ui.boton("Llegó algo que no venía", "mdi2p-package-variant-closed-plus", "small");
+        abrir.setMinWidth(Region.USE_PREF_SIZE);
         abrir.managedProperty().bind(abrir.visibleProperty());
         abrir.setOnAction(e -> {
             abrir.setVisible(false);

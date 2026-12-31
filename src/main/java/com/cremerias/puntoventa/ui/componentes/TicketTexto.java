@@ -104,18 +104,20 @@ public final class TicketTexto {
                 + (r.precioCaja() ? " precio de caja" : "");
     }
 
-    public static String corte(ResumenTurno r, long contado, String sucursal, Instant cierre, String notas,
-                               String realizadoPor) {
-        return construirCorte(r, contado, sucursal, cierre, notas, realizadoPor, false).texto();
+    /** El de un corte ya guardado: lo esperado y la diferencia son los de ese momento, aunque después llegaran más ventas. */
+    public static List<Linea> lineasCorte(com.cremerias.puntoventa.model.CorteRealizado corte, ResumenTurno r, String sucursal,
+                                          boolean ciego) {
+        return construirCorte(r, corte.efectivoContado(), sucursal, corte.cerradoEn(), corte.notas(), corte.cerradoPor(), ciego,
+                r.efectivoEsperado() - corte.efectivoEsperado()).lineas();
     }
 
     /** @param ciego el de una sucursal: lo contado, sin decir cuánto se vendió ni si falta o sobra */
     public static List<Linea> lineasCorte(ResumenTurno r, long contado, String sucursal, Instant cierre, String notas,
                                           String realizadoPor, boolean ciego) {
-        return construirCorte(r, contado, sucursal, cierre, notas, realizadoPor, ciego).lineas();
+        return construirCorte(r, contado, sucursal, cierre, notas, realizadoPor, ciego, 0).lineas();
     }
 
-    private static void importesDelCorte(Renglones out, ResumenTurno r, long contado) {
+    private static void importesDelCorte(Renglones out, ResumenTurno r, long contado, long despues) {
         if (r.turno().fondoInicialCentavos() > 0) {
             out.ambos("Fondo inicial", Dinero.formatear(r.turno().fondoInicialCentavos()));
         }
@@ -125,9 +127,12 @@ public final class TicketTexto {
         if (r.reembolsosEfectivo() > 0) {
             out.ambos("- Devoluciones en efectivo", Dinero.formatear(r.reembolsosEfectivo()));
         }
-        out.ambos("= Efectivo esperado", Dinero.formatear(r.efectivoEsperado()), Enfasis.DESTACADO);
+        if (despues != 0) {
+            out.ambos("Llegó después del corte", Dinero.formatear(-despues));
+        }
+        out.ambos("= Efectivo esperado", Dinero.formatear(r.efectivoEsperado() - despues), Enfasis.DESTACADO);
         out.ambos("Efectivo contado", Dinero.formatear(contado));
-        long diferencia = contado - r.efectivoEsperado();
+        long diferencia = contado - (r.efectivoEsperado() - despues);
         out.ambos(diferencia < 0 ? "FALTANTE" : diferencia > 0 ? "SOBRANTE" : "Diferencia",
                 Dinero.formatear(diferencia), Enfasis.DESTACADO);
         out.separador();
@@ -143,7 +148,7 @@ public final class TicketTexto {
     }
 
     private static Renglones construirCorte(ResumenTurno r, long contado, String sucursal, Instant cierre,
-                                            String notas, String realizadoPor, boolean ciego) {
+                                            String notas, String realizadoPor, boolean ciego, long despues) {
         Renglones out = new Renglones();
         out.centrar(NEGOCIO, Enfasis.GRANDE);
         out.centrar(sucursal, Enfasis.DESTACADO);
@@ -163,7 +168,7 @@ public final class TicketTexto {
             out.ambos("Canceladas", String.valueOf(r.numeroCanceladas()));
             out.ambos("Devoluciones", String.valueOf(r.numeroDevoluciones()));
         } else {
-            importesDelCorte(out, r, contado);
+            importesDelCorte(out, r, contado, despues);
         }
         if (notas != null && !notas.isBlank()) {
             out.separador();
@@ -205,8 +210,8 @@ public final class TicketTexto {
         if (d.encargados().llevo() != null) {
             out.dato("Lo lleva: ", d.encargados().llevo());
         }
-        if (r.ordenFolio() != null) {
-            out.dato("Pedido:   ", r.ordenFolio());
+        if (r.pedidos() != null) {
+            out.dato("Pedido:   ", r.pedidos());
         }
         out.separador();
         for (var l : d.lineas()) {

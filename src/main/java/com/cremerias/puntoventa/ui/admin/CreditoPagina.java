@@ -162,7 +162,7 @@ public class CreditoPagina extends Pagina {
                         : -l.movimiento().montoCentavos()))
                 .ayuda("Los cargos suben el saldo (+) y los abonos lo bajan (−).");
         movimientos.dinero("Saldo", Linea::saldoDespues).ancho(112).minimo(110).ayuda("Saldo que quedó después del movimiento.");
-        movimientos.nodo("Nota", this::notaConQuitar).flexible(230)
+        movimientos.nodo("Nota", this::notaConQuitar).flexible(160)
                 .exportar(l -> l.movimiento().nota() == null ? "" : l.movimiento().nota());
         movimientos.texto("Registró", l -> l.movimiento().usuario()).ancho(150).oculta().siempreEnExcel();
         movimientos.setVacio(new EstadoVacio("mdi2c-credit-card-clock-outline", "Sin movimientos de crédito.",
@@ -433,7 +433,8 @@ public class CreditoPagina extends Pagina {
 
     private Node notaConQuitar(Linea l) {
         String escrita = l.movimiento().nota();
-        Label nota = new Label(escrita == null || escrita.isBlank() ? "—" : escrita);
+        boolean conNota = escrita != null && !escrita.isBlank();
+        Label nota = new Label(conNota ? escrita : "");
         nota.getStyleClass().add("celda-principal");
         Label quien = Ui.texto("Por " + l.movimiento().usuario(), "celda-secundaria");
         quien.setWrapText(false);
@@ -441,7 +442,7 @@ public class CreditoPagina extends Pagina {
             x.setMinWidth(0);
             x.setTooltip(new javafx.scene.control.Tooltip(x.getText()));
         }
-        VBox textos = new VBox(1, nota, quien);
+        VBox textos = conNota ? new VBox(1, nota, quien) : new VBox(quien);
         textos.setAlignment(Pos.CENTER_LEFT);
         textos.setMinWidth(0);
         HBox.setHgrow(textos, Priority.ALWAYS);

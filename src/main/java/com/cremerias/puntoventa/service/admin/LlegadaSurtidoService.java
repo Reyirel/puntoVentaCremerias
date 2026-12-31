@@ -61,10 +61,6 @@ public class LlegadaSurtidoService {
             preparo = limpio(preparo);
             llevo = limpio(llevo);
         }
-
-        public boolean vacio() {
-            return preparo == null && llevo == null;
-        }
     }
 
     public record Sobrante(String id, String surtidoId, String surtidoFolio, String sucursalId, String sucursal,

@@ -52,10 +52,11 @@ class Bajada {
     /**
      * Una transacción del servidor puede terminar después de otra que empezó más tarde (y quedar
      * con una hora anterior). En Supabase una petición de la API no dura más de 8 s, así que si lo
-     * último que se bajó es reciente se repasan los últimos 15 s.
+     * último que se bajó es reciente se repasan los últimos 15 s. «Reciente» aguanta que el reloj de la
+     * computadora ande unos minutos adelantado: con 2 minutos justos, así se perdía un cambio para siempre.
      */
     private static final Duration MARGEN = Duration.ofSeconds(15);
-    private static final Duration RECIENTE = Duration.ofMinutes(2);
+    private static final Duration RECIENTE = Duration.ofMinutes(10);
     static final String PREFIJO_CURSOR = "nube.bajada.";
 
     private static final Pattern FECHA_HORA =
@@ -106,7 +107,7 @@ class Bajada {
         while (true) {
             ObjectNode todas = json.createObjectNode();
             for (String tabla : orden) {
-                todas.set(tabla, desde(guardados.get(tabla)));
+                todas.set(tabla, desde(guardados.get(tabla), nube.desfaseReloj()));
             }
             try {
                 respuesta = pedir(nube, todas);
@@ -132,7 +133,7 @@ class Bajada {
                 // Esta tabla trae más: se termina y las siguientes se piden una por una, en orden.
                 total += bajarCompleta(nube, tabla, ultimoCursor(tabla, filas));
                 for (String siguiente : orden.subList(i + 1, orden.size())) {
-                    total += bajarCompleta(nube, siguiente, desde(guardados.get(siguiente)));
+                    total += bajarCompleta(nube, siguiente, desde(guardados.get(siguiente), nube.desfaseReloj()));
                 }
                 break;
             }
@@ -208,11 +209,6 @@ class Bajada {
     record Resultado(int guardadas, String error) {
     }
 
-    /** Guarda las filas en la base local. Visible para pruebas. */
-    Resultado guardar(Connection c, String tabla, JsonNode filas) throws SQLException {
-        return guardar(c, tabla, filas, new HashMap<>());
-    }
-
     /** @param nuevos recibe lo que sí se guardó, para no guardarlo otra vez en el repaso */
     private Resultado guardar(Connection c, String tabla, JsonNode filas, Map<String, String> nuevos) throws SQLException {
         boolean credenciales = TablasNube.CREDENCIALES.equals(tabla);
@@ -227,7 +223,7 @@ class Bajada {
         List<String> repetidos = new ArrayList<>();
         List<String> volverASubir = new ArrayList<>();
         List<com.cremerias.puntoventa.service.admin.InventarioInicialService.Distinto> distintos = new ArrayList<>();
-        for (JsonNode fila : filas) {
+        for (JsonNode fila : enOrden(tabla, filas)) {
             String id = fila.path(llave).asText();
             String cambio = fila.path("sincronizado_en").asText();
             boolean esLaMisma = !cambio.isEmpty() && cambio.equals(yaGuardados.getOrDefault(tabla, Map.of()).get(id));
@@ -255,6 +251,9 @@ class Bajada {
                     c.rollback(punto);
                     if (!esRestriccion(e)) {
                         error = e.getMessage();
+                        if ("turnos_caja".equals(tabla)) {
+                            ultima = null; // no van en su orden: la página completa se pide otra vez
+                        }
                         break;
                     }
                     // Una fila que no cabe nunca detiene a las demás: si es lo mismo capturado dos veces se une; si no,
@@ -274,6 +273,9 @@ class Bajada {
             }
             ultima = fila;
         }
+        if (error == null && !filas.isEmpty()) {
+            ultima = filas.get(filas.size() - 1);
+        }
         outbox.borrarPosteriores(c, ultimoEncolado);
         for (String repetido : repetidos) {
             outbox.encolarRepetido(c, tabla, repetido, Tiempo.ahora());
@@ -290,6 +292,20 @@ class Bajada {
                     ultima.path("sincronizado_en").asText() + "|" + ultima.path(llave).asText());
         }
         return new Resultado(guardadas, error);
+    }
+
+    /**
+     * Los turnos ya cerrados van primero: si una caja hizo su corte y volvió a abrir, su turno nuevo no cabe mientras
+     * aquí siga abierto el anterior.
+     */
+    private static Iterable<JsonNode> enOrden(String tabla, JsonNode filas) {
+        if (!"turnos_caja".equals(tabla)) {
+            return filas;
+        }
+        List<JsonNode> lista = new ArrayList<>();
+        filas.forEach(lista::add);
+        lista.sort(java.util.Comparator.comparing(f -> !"CERRADO".equals(f.path("estado").asText())));
+        return lista;
     }
 
     /**
@@ -498,13 +514,13 @@ class Bajada {
     }
 
     /** Desde lo último que se bajó (o desde el principio). */
-    private ObjectNode desde(Cursor cursor) {
+    private ObjectNode desde(Cursor cursor, Duration desfase) {
         ObjectNode nodo = json.createObjectNode();
         if (cursor == null) {
             return nodo;
         }
         OffsetDateTime ultima = OffsetDateTime.parse(cursor.desde());
-        if (ultima.toInstant().isAfter(Instant.now().minus(RECIENTE))) {
+        if (ultima.toInstant().isAfter(Instant.now().minus(desfase).minus(RECIENTE))) {
             nodo.put("desde", ultima.minus(MARGEN).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
             nodo.put("llave", "");
         } else {

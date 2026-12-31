@@ -38,7 +38,6 @@
     -nav-alerta: #9C4708;
     -nav-foco: #B45309;
     -nav-neutro-fondo: #EEF0F3;
-    -nav-neutro-texto: #475263;
     -nav-sombra: rgba(90, 60, 30, 0.10);
     /* Grafito de la marca: panel del inicio de sesión y avatar. */
     -grafito: #20252B;
@@ -67,7 +66,6 @@
     -peligro-borde: #F5C3BD;
     -info: #1D5A9E;
     -info-suave: #EAF2FB;
-    -info-borde: #BFD5EF;
     -neutro: #475263;
     -neutro-suave: #EEF0F3;
 
@@ -80,7 +78,6 @@
     -cat-5-fondo: #E4F0FB; -cat-5-icono: #1D4F91;   /* bebidas, limpieza: azul */
     -cat-6-fondo: #EEF0F3; -cat-6-icono: #4A5260;   /* papelería, empaques: gris */
     -cat-7-fondo: #EFEAFD; -cat-7-icono: #5B3BB5;   /* tecnología: morado */
-    -neutro-borde: #D8DDE3;
 
     /* --- Interacción y profundidad --- */
     -foco: #B45309;
@@ -91,9 +88,6 @@
 
     /* --- Gráficas --- */
     -grafica-1: #B45309;
-    -grafica-2: #3F6E9E;
-    -grafica-3: #5F7A3A;
-    -grafica-4: #8A6BA8;
     -grafica-rejilla: #ECEFF2;
 
     /* --- AtlantaFX con la paleta propia --- */
@@ -158,5 +152,4 @@
 
     /* Compatibilidad con estilos anteriores de la caja */
     -marca: -acento;
-    -fondo-app: -fondo;
 }

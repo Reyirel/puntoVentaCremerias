@@ -45,6 +45,7 @@ public class BarraHerramientas extends VBox {
     private final FlowPane adicionales = new FlowPane();
     private final FlowPane activos = new FlowPane();
     private final Label resultados = new Label();
+    private String total = "";
     private static final java.time.format.DateTimeFormatter DIA = java.time.format.DateTimeFormatter.ofPattern("d/MM/yyyy");
     /** Controles sueltos (fechas, sucursal…) que dicen de qué es la tabla. */
     private final List<Node> contexto = new ArrayList<>();
@@ -264,7 +265,7 @@ public class BarraHerramientas extends VBox {
         filtros.stream().filter(f -> f.activo().getAsBoolean())
                 .forEach(f -> partes.add(f.nombre().isBlank() ? f.valor().get() : f.nombre() + ": " + f.valor().get()));
         if (!resultados.getText().isBlank()) {
-            partes.add(resultados.getText());
+            partes.add(resultados.getText() + (total.isEmpty() ? "" : " · " + total));
         }
         return String.join("  ·  ", partes);
     }
@@ -440,6 +441,12 @@ public class BarraHerramientas extends VBox {
     }
 
     public void setResultados(String texto) {
+        setResultados(texto, "");
+    }
+
+    /** @param total cuánto suma la lista: solo sale en el PDF y el Excel, porque en la pantalla ya está arriba */
+    public void setResultados(String texto, String total) {
+        this.total = total;
         resultados.setText(texto);
     }
 

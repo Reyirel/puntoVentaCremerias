@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Escenarios completos de punta a punta, con varios módulos a la vez (ver
- * docs/PRUEBAS_IMPLEMENTACION_2026.md). El escenario D (sin conexión, reintento sin duplicar) está en
+ * docs/historia/PRUEBAS_IMPLEMENTACION_2026.md). El escenario D (sin conexión, reintento sin duplicar) está en
  * {@code sync.SincronizacionModulosTest}.
  */
 class EscenariosIntegralesTest extends EscenarioBase {

@@ -553,7 +553,9 @@ public final class GuiasPantallas {
                             p("mdi2a-arrow-up-circle-outline", "Al poner una versión nueva",
                                     "Instálala en todas las computadoras el mismo día, para que todas se entiendan."),
                             p("mdi2u-update", "Sin actualizar",
-                                    "Tiene una versión vieja del sistema. Conviene instalarle la nueva.")))),
+                                    "Tiene una versión vieja del sistema. Conviene instalarle la nueva."),
+                            p("mdi2m-monitor-off", "Se perdió o ya no se usa",
+                                    "En los tres puntos de su renglón, «Quitar esta computadora»: ya no podrá ver ni mandar nada.")))),
 
             Map.entry("credito", new Guia("Lo que deben",
                     "Cuando surtes a una tienda, la tienda le queda debiendo al almacén. Aquí ves "

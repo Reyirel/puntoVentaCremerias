@@ -93,19 +93,21 @@ public class OrdenesPagina extends Pagina {
 
         pendientes = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         pendientes.setClave(OrdenRepository.Orden::id);
-        pendientes.fecha("Llegó", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA_CORTA).ancho(120);
-        pendientes.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).flexible(180);
-        pendientes.dosLineas("Producto", OrdenRepository.Orden::producto, OrdenRepository.Orden::folio).flexible(170);
+        pendientes.fecha("Llegó", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA_CORTA).ancho(112);
+        pendientes.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).flexible(205);
+        // El folio no ayuda a decidir; se puede buscar y sale en el Excel.
+        pendientes.dosLineas("Producto", OrdenRepository.Orden::producto, o -> null).flexible(205)
+                .exportar(o -> o.producto() + " · " + o.folio());
         pendientes.cantidad("Le quedaba", OrdenRepository.Orden::existencia, o -> Unidad.valueOf(o.unidad()),
                         o -> "Mín. " + cantidad(o, o.minimo())).ancho(112).minimo(104)
                 .ayuda("Lo que tenía la sucursal cuando pidió, y el mínimo al que llegó.");
         pendientes.cantidad("Se pide", OrdenRepository.Orden::cantidadSugerida, o -> Unidad.valueOf(o.unidad()),
                         o -> "Máx. " + cantidad(o, o.maximo())).ancho(118).clase("columna-fuerte").minimo(116)
                 .ayuda("Lo que falta para llegar al máximo.");
-        pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(144).minimo(136)
+        pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(128).minimo(124)
                 .ayuda("Lo que hay para mandarle. Si no alcanza para todas las que lo piden, dice cuánto le toca a "
                         + "cada una según lo que pidió.");
-        pendientes.nodo("", this::botonesDecision).ancho(170).minimo(170);
+        pendientes.nodo("", this::botonesDecision).ancho(158).minimo(158);
         pendientes.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay pedidos pendientes.",
                 "Llegan solos cuando un producto baja a su mínimo en una sucursal.").tono("exito")
                 .accion("Ver mínimos y máximos", "mdi2t-tune-vertical", () -> a.irA().accept("productos-sucursal#limites")));

@@ -82,7 +82,15 @@ public class TurnoRepository {
                        (SELECT COALESCE(SUM(v.total_centavos), 0) FROM ventas v
                          WHERE v.turno_id = t.id AND v.estado = 'COMPLETADA')
                        - (SELECT COALESCE(SUM(d.reembolso_centavos), 0) FROM devoluciones_venta d
-                          WHERE d.turno_id = t.id) AS total_vendido
+                          WHERE d.turno_id = t.id) AS total_vendido,
+                       t.fondo_inicial_centavos
+                       + (SELECT COALESCE(SUM(p.monto_centavos), 0) FROM ventas v JOIN venta_pagos p ON p.venta_id = v.id
+                           WHERE v.turno_id = t.id AND v.estado = 'COMPLETADA' AND p.metodo = 'EFECTIVO')
+                       + (SELECT COALESCE(SUM(CASE m.tipo WHEN 'ENTRADA' THEN m.monto_centavos ELSE -m.monto_centavos END), 0)
+                            FROM movimientos_caja m WHERE m.turno_id = t.id)
+                       - (SELECT COALESCE(SUM(d.reembolso_centavos), 0) FROM devoluciones_venta d
+                           WHERE d.turno_id = t.id AND d.metodo_reembolso = 'EFECTIVO')
+                       - t.efectivo_esperado_centavos AS llego_despues
                 FROM turnos_caja t
                 LEFT JOIN usuarios cp ON cp.id = t.cerrado_por""")
                 + " WHERE (? IS NULL OR t.sucursal_id = ?) AND t.estado = 'CERRADO' AND t.cerrado_en >= ? AND t.cerrado_en < ?"
@@ -97,7 +105,7 @@ public class TurnoRepository {
                     lista.add(new CorteRealizado(mapear(rs), Tiempo.leer(rs.getString("cerrado_en")),
                             rs.getInt("num_ventas"), rs.getLong("total_vendido"),
                             rs.getLong("efectivo_esperado_centavos"), rs.getLong("efectivo_contado_centavos"),
-                            rs.getLong("diferencia_centavos"), rs.getString("cerrado_por_nombre"),
+                            rs.getLong("diferencia_centavos"), rs.getLong("llego_despues"), rs.getString("cerrado_por_nombre"),
                             rs.getString("notas_cierre")));
                 }
                 return lista;

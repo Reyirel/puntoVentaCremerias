@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.sync.EstadoCajas.Conexion;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
+import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
@@ -169,6 +170,8 @@ public class EstadoCajasPagina extends Pagina {
                         : "Desde " + Formatos.FECHA_HORA_CORTA.format(c.turnoDesde().atZone(ZoneId.systemDefault())))
                 .ancho(210).minimo(160);
         tabla.marcar("atenuada", c -> !c.activa());
+        tabla.acciones(TablaDatos.Accion.<Caja>menu("mdi2m-monitor-off", c -> "Quitar esta computadora", this::quitar)
+                .si(c -> c.activa() && !c.id().equals(a.ctx().caja().dispositivoId())).peligrosa());
         tabla.setVacio(new EstadoVacio("mdi2m-monitor-dashboard", "Aún no hay cajas en la nube.",
                 "Cada computadora aparece aquí cuando se vincula con la nube."));
         tabla.setSinResultados(EstadoVacio.sinResultados("Ninguna caja coincide con los filtros.", barra::limpiar));
@@ -176,6 +179,23 @@ public class EstadoCajasPagina extends Pagina {
         VBox panel = Ui.panelTabla(barra, tabla);
         pagina.getChildren().addAll(resumen, panel);
         return Ui.ajustable(pagina, panel, 300);
+    }
+
+    /** Una computadora que se vendió, se perdió o ya no se usa: deja de poder entrar a la nube. */
+    private void quitar(Caja c) {
+        String porSubir = c.pendientes() > 0
+                ? "Tiene " + Texto.plural(c.pendientes(), "cambio", "cambios") + " sin subir: ya no van a llegar. " : "";
+        DialogoConfirmacion.mostrar(a.dialogos(), "¿Quitar «" + c.nombre() + "»?",
+                porSubir + "Esa computadora ya no recibirá ni subirá nada. Lo que ya subió no se borra. Para volver a usarla, "
+                        + "un administrador entra en ella con su usuario y contraseña.",
+                "Quitar", true, () -> ConexionNube.guardar(a, null, s -> {
+                    s.cambiar("dispositivo", c.id(),
+                            com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().put("activo", false));
+                    return true;
+                }, x -> {
+                    a.avisos().exito("«" + c.nombre() + "» ya no se conecta a la nube.");
+                    cargar();
+                }));
     }
 
     private static final String TODAS = "Todas las sucursales";

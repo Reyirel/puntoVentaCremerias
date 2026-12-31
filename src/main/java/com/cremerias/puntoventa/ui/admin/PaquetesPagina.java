@@ -147,7 +147,10 @@ public class PaquetesPagina extends Pagina {
                         Cantidades.formatear(c.unidad(), total), falta ? Etiqueta.de("No alcanza", Etiqueta.Tono.PELIGRO) : null);
             }).toList());
         };
-        cuantos.textProperty().addListener((o, x, y) -> dibujar.run());
+        cuantos.textProperty().addListener((o, x, y) -> {
+            d.limpiarError();
+            dibujar.run();
+        });
         dibujar.run();
         d.setContenido(Formulario.campo("¿Cuántos armas?", cuantos).ayuda(p.alcanza() == 0 ? "Ahora no alcanza para ninguno."
                         : "Alcanza para " + p.alcanza() + "."),

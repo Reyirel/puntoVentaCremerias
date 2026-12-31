@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.service.admin.LlegadaSurtidoService;
 import com.cremerias.puntoventa.service.admin.RecepcionSurtidoService;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
+import com.cremerias.puntoventa.ui.componentes.UnaSolaComputadora;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
@@ -159,20 +160,20 @@ public class SurtidosPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(SurtidoService.Resumen::id);
-        tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(128);
+        tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(112);
         tabla.dosLineas("Folio", SurtidoService.Resumen::folio,
-                s -> s.ordenFolio() == null ? null : s.ordenFolio()).ancho(164).minimo(160);
+                SurtidoService.Resumen::pedidos).ancho(164).minimo(160);
         tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> (codigo(s.sucursalId()) == null ? "" : codigo(s.sucursalId()) + " · ")
-                + Texto.plural(s.productos(), "producto", "productos")).flexible(160)
+                + Texto.plural(s.productos(), "producto", "productos")).flexible(205)
                 .exportar(s -> s.sucursal() + (codigo(s.sucursalId()) == null ? "" : " · " + codigo(s.sucursalId())));
         var columnaPago = tabla.etiqueta("Pago", SurtidoService.Resumen::formaPago, f -> f.nombre(),
-                f -> Etiqueta.Tono.NEUTRO).ancho(112);
+                f -> Etiqueta.Tono.NEUTRO).ancho(98);
         var columnaEstado = tabla.etiqueta("Recepción", this::estado, e -> switch (e) {
                     case CON_DIFERENCIA -> "Con diferencia";
                     case ACLARADO -> "Aclarado";
                     default -> e.nombre();
                 },
-                SurtidosPagina::tono).ancho(150);
+                SurtidosPagina::tono).ancho(136);
         tabla.marcar("con-perdida", s -> canceladosQueLlegaron.contains(s.id()));
         var columnaProductos = tabla.numero("Productos", SurtidoService.Resumen::productos, String::valueOf).ancho(92).oculta().siempreEnExcel()
                 .ayuda("Cuántos productos distintos lleva el surtido.");
@@ -355,7 +356,7 @@ public class SurtidosPagina extends Pagina {
         metricaCredito.setValor(Dinero.formatear(credito.stream().mapToLong(SurtidoService.Resumen::internoCentavos).sum()))
                 .setContexto(Texto.plural(credito.size(), "surtido", "surtidos") + " a crédito");
         barra.exportar(tabla, "Surtidos");
-        barra.setResultados(tabla.cuantos("surtido", "surtidos"));
+        barra.setResultados(tabla.cuantos("surtido", "surtidos"), "Costó " + Dinero.formatear(costo));
     }
 
     private String periodoTexto() {
@@ -368,8 +369,8 @@ public class SurtidosPagina extends Pagina {
         List<Node> etiquetas = new ArrayList<>();
         etiquetas.add(Etiqueta.de(s.formaPago().nombre(), Etiqueta.Tono.NEUTRO));
         etiquetas.add(Etiqueta.de(estado(s).nombre(), tono(estado(s))));
-        if (s.ordenFolio() != null) {
-            etiquetas.add(Etiqueta.simple("Pedido " + s.ordenFolio(), Etiqueta.Tono.NEUTRO));
+        if (s.pedidos() != null) {
+            etiquetas.add(Etiqueta.simple((s.pedidos().equals(s.ordenFolio()) ? "Pedido " : "De ") + s.pedidos(), Etiqueta.Tono.NEUTRO));
         }
         detalle.setEtiquetas(etiquetas.toArray(Node[]::new));
         VBox cifras = new VBox(6,
@@ -623,7 +624,7 @@ public class SurtidosPagina extends Pagina {
         Runnable guardar = () -> {
             LlegadaSurtidoService.Decision elegida = decision.getValor();
             String texto = nota.getText();
-            UnaSolaComputadora.revisar(a, d, List.of(com.cremerias.puntoventa.sync.Apartados.deMas(x.id())), () -> false,
+            UnaSolaComputadora.revisar(a.ctx().sincronizador(), a.dialogos(), d, List.of(com.cremerias.puntoventa.sync.Apartados.deMas(x.id())), () -> false,
                     "Guardar", "la mercancía y la deuda de la tienda se cuentan doble",
                     () -> a.guardar(d, elegida == LlegadaSurtidoService.Decision.SE_QUEDA ? x.producto() + " ya está en " + x.sucursal()
                     : "Queda anotado que regresa al almacén", () -> {
@@ -694,7 +695,7 @@ public class SurtidosPagina extends Pagina {
             RecepcionSurtidoService.Decision decisionElegida = decision.getValor();
             boolean absorbeCentral = !bloquePaga.isVisible() || !pagaTienda.isSelected();
             String texto = nota.getText();
-            UnaSolaComputadora.revisar(a, d, List.of(com.cremerias.puntoventa.sync.Apartados.diferencia(
+            UnaSolaComputadora.revisar(a.ctx().sincronizador(), a.dialogos(), d, List.of(com.cremerias.puntoventa.sync.Apartados.diferencia(
                     dif.recepcionDetalleId())), () -> false, "Aclarar", "la mercancía o la deuda de la tienda se cuenta doble",
                     () -> a.guardar(d, "Diferencia aclarada", () -> a.admin().recepciones().aclarar(aclaracionId, dif, decisionElegida,
                     absorbeCentral, texto, a.usuario()), () -> {

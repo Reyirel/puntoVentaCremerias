@@ -352,12 +352,37 @@ public class InventarioSucursalService {
         }
     }
 
+    /** Casi todo se vendió hace poco: solo si algo no, se repasa toda la historia de la tienda, que crece cada día. */
+    private static final int DIAS_RECIENTES = 60;
+
     private static Map<String, Instant> ultimaVentaPorProducto(Connection c, String sucursalId) throws SQLException {
+        String reciente = Tiempo.formatear(Instant.now().minus(DIAS_RECIENTES, ChronoUnit.DAYS));
+        Map<String, Instant> mapa = ultimaVenta(c, sucursalId, ">= ?", reciente);
+        Set<String> vendidos = new HashSet<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT d.producto_id, MAX(v.fecha) FROM venta_detalle d JOIN ventas v ON v.id = d.venta_id
-                WHERE v.sucursal_id = ? AND v.estado = 'COMPLETADA'
-                GROUP BY d.producto_id""")) {
+                SELECT p.id FROM productos p WHERE EXISTS (SELECT 1 FROM movimientos_inventario m
+                    WHERE m.sucursal_id = ? AND m.producto_id = p.id AND m.cantidad < 0 AND m.tipo = 'VENTA')""")) {
             ps.setString(1, sucursalId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    vendidos.add(rs.getString(1));
+                }
+            }
+        }
+        if (!mapa.keySet().containsAll(vendidos)) {
+            ultimaVenta(c, sucursalId, "< ?", reciente).forEach(mapa::putIfAbsent);
+        }
+        return mapa;
+    }
+
+    private static Map<String, Instant> ultimaVenta(Connection c, String sucursalId, String cuando, String fecha)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT d.producto_id, MAX(v.fecha) FROM ventas v CROSS JOIN venta_detalle d ON d.venta_id = v.id
+                WHERE v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha %s
+                GROUP BY d.producto_id""".formatted(cuando))) {
+            ps.setString(1, sucursalId);
+            ps.setString(2, fecha);
             try (ResultSet rs = ps.executeQuery()) {
                 Map<String, Instant> mapa = new HashMap<>();
                 while (rs.next()) {

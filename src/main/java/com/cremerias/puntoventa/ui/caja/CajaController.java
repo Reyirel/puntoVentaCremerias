@@ -114,6 +114,7 @@ public class CajaController {
     private static final double BRILLO = 0.38;
     /** Avisos que hablan de la venta en pantalla: se van con ella. */
     private static final String DE_LA_VENTA = "de-la-venta";
+    private static final String VENTA_VACIA = "venta-vacia";
     private static final PseudoClass RESALTADA = PseudoClass.getPseudoClass("resaltada");
     private static final PseudoClass COMPACTA = PseudoClass.getPseudoClass("compacta");
     private static final PseudoClass ANGOSTA = PseudoClass.getPseudoClass("angosta");
@@ -216,6 +217,7 @@ public class CajaController {
 
     @FXML
     private void initialize() {
+        RecorridoGuiado.setAlLeerCodigo(this::escaneadoConGuia);
         // Antes de revisar el turno: al recuperar la venta autoguardada se buscan sus productos.
         ctx.catalogo().cargarSucursal(sesion.usuario().sucursalId());
         configurarTabla();
@@ -732,6 +734,11 @@ public class CajaController {
         etiquetaTotal.textProperty().bind(Bindings.createStringBinding(
                 () -> Dinero.formatear(Math.round(totalAnimado.get())), totalAnimado));
         carrito.totalProperty().addListener((o, antes, ahora) -> animarTotal(antes.longValue(), ahora.longValue()));
+        carrito.lineas().addListener((javafx.beans.Observable o) -> {
+            if (!carrito.vacio()) {
+                avisos.quitar(VENTA_VACIA);
+            }
+        });
         etiquetaArticulos.textProperty().bind(Bindings.createStringBinding(() -> {
             BigDecimal n = carrito.articulosProperty().get();
             String texto = n.stripTrailingZeros().toPlainString();
@@ -739,8 +746,10 @@ public class CajaController {
         }, carrito.articulosProperty()));
         etiquetaRenglones.textProperty().bind(Bindings.createStringBinding(() -> {
             int n = carrito.lineas().size();
-            return n == 0 ? "Sin productos" : n == 1 ? "1 producto en la venta" : n + " productos en la venta";
-        }, carrito.lineas()));
+            // Si son los mismos que los artículos de arriba, repetirlo no dice nada.
+            return n == 0 ? "Sin productos" : carrito.articulosProperty().get().compareTo(BigDecimal.valueOf(n)) == 0 ? ""
+                    : n == 1 ? "1 producto en la venta" : n + " productos en la venta";
+        }, carrito.lineas(), carrito.articulosProperty()));
         botonCobrar.disableProperty().bind(Bindings.isEmpty(carrito.lineas()));
         // Sin nada que cobrar la franja va clara: el naranja fuerte aparece cuando ya hay una cuenta.
         tarjetaTotal.pseudoClassStateChanged(VACIA, carrito.lineas().isEmpty());
@@ -952,6 +961,18 @@ public class CajaController {
             return;
         }
         procesarCaptura();
+    }
+
+    /** Lo que se escanea con la guía abierta. Se agrega en cuanto se cierra. */
+    private boolean escaneadoConGuia(String codigo) {
+        if (raiz.getScene() == null || !cajaAbierta() || dialogos.hayAbierto()) {
+            return false;
+        }
+        javafx.application.Platform.runLater(() -> {
+            campoBusqueda.setText(codigo);
+            procesarCaptura();
+        });
+        return true;
     }
 
     private void procesarCaptura() {
@@ -1450,7 +1471,7 @@ public class CajaController {
             return;
         }
         if (carrito.vacio()) {
-            avisos.advertencia("Agrega productos antes de cobrar.");
+            avisos.advertenciaDe(VENTA_VACIA, "Agrega productos antes de cobrar.");
             enfocarBusqueda();
             return;
         }
@@ -1884,7 +1905,8 @@ public class CajaController {
             return;
         }
         DialogoDevolucion.mostrar(dialogos, avisos, ctx.devoluciones(), venta, turno, sesion.usuario(),
-                ctx.nombreSucursal(sesion.usuario().sucursalId()), this::autorizar, resultado -> {
+                ctx.nombreSucursal(sesion.usuario().sucursalId()), this::autorizar,
+                (d, seguir) -> unaSolaVez(d, venta.ventaId(), "Devolver", seguir), resultado -> {
                     if (resultado.tipo() == DevolucionService.Tipo.CAMBIO) {
                         cambioPendiente = resultado.id();
                         avisos.info("Cobra los productos del cambio: la siguiente venta quedará ligada a "
@@ -1903,7 +1925,7 @@ public class CajaController {
             return;
         }
         try {
-            ctx.devoluciones().ligarCambio(cambioPendiente, ticket.ventaId(), sesion.usuario());
+            ctx.devoluciones().ligarCambio(cambioPendiente, ticket.ventaId());
         } catch (RuntimeException e) {
             log.warn("No se pudo ligar el cambio {} con la venta {}", cambioPendiente, ticket.folio(), e);
         }
@@ -1917,6 +1939,14 @@ public class CajaController {
                 TicketTexto.lineasCopia(ticket), null);
     }
 
+    /** Con dos cajas en la tienda, la misma venta no se devuelve o se cancela en las dos: el dinero saldría dos veces. */
+    private void unaSolaVez(Dialogo d, String ventaId, String accion, Runnable seguir) {
+        java.util.List<String> clave = ctx.ultimasPiezas().hayOtrasCajas(turno.sucursalId())
+                ? List.of(com.cremerias.puntoventa.sync.Apartados.regreso(ventaId, ctx.devoluciones().cuantas(ventaId))) : List.of();
+        com.cremerias.puntoventa.ui.componentes.UnaSolaComputadora.revisar(ctx.sincronizador(), dialogos, d, clave,
+                () -> ctx.devoluciones().soloAqui(ventaId), accion, "el dinero sale dos veces y la mercancía se cuenta doble", seguir);
+    }
+
     private void cancelarVentaRegistrada(VentaResumen venta, Runnable refrescar) {
         LoQueRegresa regresa = new LoQueRegresa(ctx.ventas().productosDeVenta(venta.id()));
         DialogoTexto.motivo(dialogos, "Cancelar venta " + venta.folio(),
@@ -1924,7 +1954,7 @@ public class CajaController {
                 "mdi2c-close-circle-outline", "Motivo de la cancelación", "Ej. El cliente devolvió la mercancía",
                 "Cancelar la venta", List.of("El cliente no se lo llevó", "Se cobró dos veces", "Producto equivocado", "Ya no lo quiso"),
                 regresa, regresa::problema,
-                motivo -> autorizar("cancelar la venta " + venta.folio() + regresa.paraAutorizar(), autorizador -> {
+                motivo -> autorizar("cancelar la venta " + venta.folio() + regresa.paraAutorizar(), autorizador -> unaSolaVez(null, venta.id(), "Cancelar", () -> {
                             try {
                                 ctx.ventas().cancelar(venta.id(), turno, sesion.usuario(), autorizador, motivo,
                                         regresa.perdidos());
@@ -1938,7 +1968,7 @@ public class CajaController {
                             revisarSinVenta();
                             ctx.sincronizador().revisarAhora();
                             avisos.exito("Venta " + venta.folio() + " cancelada. " + comoSeRegresa(venta));
-                        }));
+                        })));
     }
 
     /** «Entrega $20.00 en efectivo y cancela $24.50 en la terminal»: se regresa como se pagó. */

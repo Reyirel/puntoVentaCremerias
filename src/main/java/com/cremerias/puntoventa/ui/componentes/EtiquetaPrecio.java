@@ -82,12 +82,13 @@ public final class EtiquetaPrecio {
         Producto p = etiqueta.producto();
         Label nombre = new Label(p.nombre());
         nombre.setWrapText(true);
-        nombre.setMaxHeight(32);
         // Con caducidad hay un renglón más: con la letra más chica, el nombre sigue cabiendo en dos.
         boolean apretada = etiqueta.caduca() != null;
+        double letra = letraDelNombre(p.nombre(), apretada ? 9 : 11, apretada ? 23 : 32);
+        nombre.setMaxHeight(32);
         nombre.setMinHeight(0);
         nombre.setAlignment(Pos.CENTER);
-        nombre.setStyle("-fx-font-size: " + (apretada ? 9 : 11) + "px; -fx-font-weight: bold; -fx-text-fill: black; -fx-text-alignment: center;");
+        nombre.setStyle("-fx-font-size: " + letra + "px; -fx-font-weight: bold; -fx-text-fill: black; -fx-text-alignment: center;");
         Label precio = new Label(Dinero.formatear(etiqueta.precioCentavos()));
         precio.setMinHeight(Region.USE_PREF_SIZE);
         precio.setStyle("-fx-font-family: 'Inter Bold'; -fx-font-size: " + (apretada ? 23 : 28) + "px; -fx-font-weight: bold; -fx-text-fill: black;"
@@ -122,6 +123,19 @@ public final class EtiquetaPrecio {
         caja.setMaxSize(ANCHO, ALTO);
         caja.setStyle("-fx-background-color: white; -fx-border-color: black; -fx-border-width: 0.6; -fx-padding: 4 6 4 6;");
         return caja;
+    }
+
+    /** Un nombre largo achica su letra antes de cortarse: al final viene lo que distingue una presentación de otra. */
+    static double letraDelNombre(String nombre, double normal, double alto) {
+        javafx.scene.text.Text medida = new javafx.scene.text.Text(nombre);
+        medida.setWrappingWidth(ANCHO - 14);
+        for (double letra = normal; letra > 6; letra -= 0.5) {
+            medida.setFont(javafx.scene.text.Font.font("Inter", javafx.scene.text.FontWeight.BOLD, letra));
+            if (medida.getLayoutBounds().getHeight() <= alto) {
+                return letra;
+            }
+        }
+        return 6;
     }
 
     /**

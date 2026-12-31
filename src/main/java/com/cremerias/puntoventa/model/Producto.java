@@ -129,7 +129,7 @@ public record Producto(
         return n + " " + ("pieza".equals(que) ? (uno ? "pza" : "pzas") : uno ? que : enPlural(que));
     }
 
-    static String enPlural(String palabra) {
+    public static String enPlural(String palabra) {
         char ultima = palabra.charAt(palabra.length() - 1);
         return "aeiouáéó".indexOf(ultima) >= 0 ? palabra + "s" : "lnrd".indexOf(ultima) >= 0 ? palabra + "es" : palabra;
     }

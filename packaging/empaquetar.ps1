@@ -48,6 +48,11 @@ $busca = [regex]'(<artifactId>puntoVentaCremerias</artifactId>[\s\S]*?<version>)
 $hallada = $busca.Match($pomAntes)
 if (-not $hallada.Success) { throw "pom.xml debe traer la version con tres numeros, por ejemplo 1.1.0" }
 $mayor = $hallada.Groups[2].Value; $medio = $hallada.Groups[3].Value; $ultimo = [int]$hallada.Groups[4].Value
+# Si algo falla en cualquier paso no se armo nada: el numero no se gasta.
+trap {
+    if (-not $Prueba) { [IO.File]::WriteAllText($pom, $pomAntes, (New-Object Text.UTF8Encoding $false)) }
+    break
+}
 if (-not $Prueba) { $ultimo++ }
 $version = "$mayor.$medio.$ultimo"
 if (-not $Prueba) {
@@ -58,11 +63,7 @@ Write-Host "Version: $version"
 
 Write-Host "`n== Compilando (sin pruebas) =="
 & .\mvnw.cmd -q clean package "-Dmaven.test.skip=true"
-if ($LASTEXITCODE -ne 0) {
-    # No se armo nada: el numero no se gasta.
-    if (-not $Prueba) { [IO.File]::WriteAllText($pom, $pomAntes, (New-Object Text.UTF8Encoding $false)) }
-    throw "Fallo la compilacion"
-}
+if ($LASTEXITCODE -ne 0) { throw "Fallo la compilacion" }
 
 Write-Host "`n== Reuniendo dependencias =="
 Remove-Item -Recurse -Force "target\app-input" -ErrorAction SilentlyContinue

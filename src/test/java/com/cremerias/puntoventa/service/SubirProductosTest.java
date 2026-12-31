@@ -74,6 +74,24 @@ class SubirProductosTest {
     }
 
     @Test
+    void unNombreLarguisimoOUnCodigoQueNoSeImprimeNoPasan() {
+        Database db = new Database(carpeta.resolve("raros.db"));
+        new Migraciones(db).aplicar();
+        PasswordHasher hasher = new PasswordHasher(4);
+        String matriz = new DatosIniciales(db, hasher).sembrarSiVacia();
+        Administracion admin = new Administracion(db, hasher, Clock.systemDefaultZone(),
+                db.con(c -> new DispositivoRepository().obtenerOCrear(c, matriz)));
+        List<List<String>> filas = new ArrayList<>(SubirProductosService.plantilla());
+        int van = filas.size();
+        filas.add(List.of("Q".repeat(300), "Pieza", "10", "", "", "", "", ""));
+        filas.add(List.of("Con eñe", "Pieza", "10", "", "", "", "ABC-ñ12", ""));
+        filas.add(List.of("Con letras", "Pieza", "10", "", "", "", "ABC-12", ""));
+        var r = admin.subirProductos().revisar(filas);
+        assertEquals(List.of(van + 1, van + 2), r.problemas().stream().map(SubirProductosService.Problema::fila).toList());
+        assertEquals(List.of(van + 3), r.nuevos().stream().map(SubirProductosService.Nuevo::fila).toList());
+    }
+
+    @Test
     void unArchivoQueNoEsDeExcelSeDiceClaro() throws Exception {
         Path malo = Files.writeString(carpeta.resolve("x.xlsx"), "hola");
         assertTrue(assertThrows(IllegalArgumentException.class, () -> LectorExcel.leer(malo)).getMessage().contains("Excel"));

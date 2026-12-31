@@ -233,6 +233,18 @@ class ArreglosMedianosTest extends EscenarioBase {
     }
 
     @Test
+    void laGananciaDeTodasEsLaSumaDeCadaTiendaHastaElCentavo() {
+        ejecutar("UPDATE lotes SET costo_unitario_centavos = 1333");
+        var turno = caja.abrir(cajero, 50000);
+        vender(turno, articulo("Queso Oaxaca"), "0.101");
+        var otra = vender(turno, articulo("Queso Oaxaca"), "0.101");
+        Sucursal norte = norte();
+        ejecutar("UPDATE ventas SET sucursal_id = '" + norte.id() + "' WHERE id = '" + otra.ventaId() + "'");
+        long suma = ventas.gananciaEn(matriz.id(), hoy, hoy, administrador) + ventas.gananciaEn(norte.id(), hoy, hoy, administrador);
+        assertEquals(suma, ventas.gananciaEn(null, hoy, hoy, administrador));
+    }
+
+    @Test
     void laDevolucionBajaLaGananciaDelDiaEnQueSeHizo() {
         ejecutar("UPDATE lotes SET costo_unitario_centavos = 1000");
         var turno = caja.abrir(cajero, 50000);

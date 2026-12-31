@@ -131,6 +131,28 @@ class InventarioSucursalServiceTest {
         assertEquals(0, BigDecimal.ZERO.compareTo(f.cantidadVendida()));
     }
 
+    /** La búsqueda empieza por lo reciente: lo que dejó de venderse hace meses también tiene que salir con su fecha. */
+    @Test
+    void laUltimaVentaSaleAunqueSeaDeHaceMeses() {
+        LocalDate hoy = LocalDate.now();
+        Turno turno = caja.abrir(sesionCajero, 0);
+        Producto bolillo = catalogo.buscar("bolillo", 1).getFirst();
+        ventas.registrar(List.of(new VentaService.Renglon(bolillo, BigDecimal.ONE)),
+                List.of(new Pago(MetodoPago.EFECTIVO, 300, null)), sesionCajero, turno);
+        assertEquals(0, filaDe("Bolillo", hoy).diasSinVenta());
+
+        db.enTransaccion(c -> {
+            // El candado no deja cambiar una venta: se quita solo aquí, para que parezca vieja
+            try (var st = c.createStatement(); var ps = c.prepareStatement("UPDATE ventas SET fecha = ?")) {
+                st.execute("DROP TRIGGER candado_ventas_upd");
+                ps.setString(1, com.cremerias.puntoventa.util.Tiempo.formatear(
+                        java.time.Instant.now().minus(100, java.time.temporal.ChronoUnit.DAYS)));
+                return ps.executeUpdate();
+            }
+        });
+        assertEquals(100, filaDe("Bolillo", hoy).diasSinVenta());
+    }
+
     /**
      * Con mínimo 55 el bolillo (60 piezas) empieza "Con existencia"; al vender 10 la existencia
      * (50) cae por debajo del mínimo y el sistema solo genera una orden de reabastecimiento,

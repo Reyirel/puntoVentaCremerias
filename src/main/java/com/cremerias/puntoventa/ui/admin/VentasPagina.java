@@ -259,7 +259,10 @@ public class VentasPagina extends Pagina {
         metricaCanceladas.setValor(canceladasN).setContexto("El ticket dice por qué")
                 .setTono(canceladasN > 0 ? Etiqueta.Tono.AVISO : null);
         barra.exportar(tabla, "Ventas");
-        barra.setResultados(tabla.cuantos("venta", "ventas"));
+        barra.setResultados(tabla.cuantos("venta", "ventas"), validas.isEmpty() || tabla.visibles().stream().allMatch(VentaService.Registro::cancelada) ? "" : "Total "
+                // Sin otro filtro, el mismo total de arriba.
+                + Dinero.formatear(tabla.mostrados() == todas.size() ? total : tabla.visibles().stream()
+                .filter(v -> !v.cancelada()).mapToLong(v -> v.totalCentavos() - v.devueltoCentavos()).sum()));
     }
 
     private void verTicket(VentaService.Registro v) {

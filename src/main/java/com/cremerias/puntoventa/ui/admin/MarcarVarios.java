@@ -118,10 +118,6 @@ final class MarcarVarios {
         return barra;
     }
 
-    boolean activo() {
-        return activo;
-    }
-
     /** Tras recargar la lista se olvidan los que ya no existen. */
     void alRecargar() {
         Set<String> existen = new java.util.HashSet<>();

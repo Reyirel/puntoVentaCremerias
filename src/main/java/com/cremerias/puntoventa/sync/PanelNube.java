@@ -68,10 +68,6 @@ public final class PanelNube implements NubeAdmin {
         return usuario;
     }
 
-    public URI url() {
-        return proyecto.url();
-    }
-
     @Override
     public JsonNode rpc(String funcion, ObjectNode parametros) throws IOException, ErrorNube {
         HttpRequest.Builder p = HttpRequest.newBuilder(URI.create(proyecto.url() + "/rest/v1/rpc/" + funcion))
@@ -88,6 +84,19 @@ public final class PanelNube implements NubeAdmin {
             throw new ErrorNube(500, "Respuesta inesperada al consultar " + consulta);
         }
         return filas;
+    }
+
+    @Override
+    public void cambiar(String tabla, String id, ObjectNode datos) throws IOException, ErrorNube {
+        String cuerpo = conSesion(HttpRequest.newBuilder(
+                        URI.create(proyecto.url() + "/rest/v1/" + tabla + "?id=eq." + codificar(id) + "&select=id"))
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(datos)))
+                .header("Content-Type", "application/json")
+                .header("Prefer", "return=representation"));
+        // Sin permiso, la nube contesta bien pero no cambia nada.
+        if (JSON.readTree(cuerpo).isEmpty()) {
+            throw new ErrorNube(403, "La nube no hizo el cambio. Entra con un administrador e intenta de nuevo.");
+        }
     }
 
     /** Sube (o reemplaza) un archivo en Storage. */

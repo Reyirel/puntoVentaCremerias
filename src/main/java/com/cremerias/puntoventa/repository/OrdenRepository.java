@@ -105,9 +105,9 @@ public class OrdenRepository {
                    AND NOT EXISTS (SELECT 1 FROM movimientos_inventario m WHERE m.producto_id = o.producto_id
                                    AND m.sucursal_id = o.sucursal_id AND m.cantidad < 0 AND m.fecha >= o.resuelto_en)
                    AND NOT EXISTS (SELECT 1 FROM productos p WHERE p.id = o.producto_id AND p.disponibilidad = 'TEMPORADA'
-                                   AND p.temporada_desde > date(o.resuelto_en, 'localtime'))
+                                   AND p.temporada_desde > %s)
                 FROM ordenes_reabastecimiento o WHERE o.sucursal_id = ? AND o.producto_id = ?
-                ORDER BY o.creado_en DESC, o.rowid DESC LIMIT 1""")) {
+                ORDER BY o.creado_en DESC, o.rowid DESC LIMIT 1""".formatted(FechaSql.dia("o.resuelto_en")))) {
             ps.setString(1, sucursalId);
             ps.setString(2, productoId);
             try (ResultSet rs = ps.executeQuery()) {

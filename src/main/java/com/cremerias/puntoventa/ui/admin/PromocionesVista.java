@@ -276,7 +276,8 @@ final class PromocionesVista {
         queda.setVisible(false);
 
         d.setContenido(campoProducto, tipo, campoPorcentaje, campoPresentacion, campoPrecio, queda,
-                Formulario.campo("¿Cuánto dura?", duracion), fechas, Formulario.campo("¿Dónde?", sucursal));
+                Formulario.campo("¿Cuánto dura?", duracion), fechas, Formulario.campo("¿Dónde?", sucursal)
+                        .ayuda("Solo se cobra en las cajas de las tiendas. En los camiones se vende al precio normal."));
 
         Runnable guardar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);

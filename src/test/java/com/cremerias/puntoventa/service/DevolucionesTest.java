@@ -223,12 +223,12 @@ class DevolucionesTest extends EscenarioBase {
                         DevolucionService.EstadoProducto.VENDIBLE)), DevolucionService.Tipo.CAMBIO,
                 DevolucionService.Metodo.EFECTIVO, "Quería deslactosada", turno, cajero.usuario(), supervisor);
         Ticket nueva = vender(turno, articulo("Leche deslactosada 1 L"), "1");
-        devoluciones.ligarCambio(id, nueva.ventaId(), cajero.usuario());
+        devoluciones.ligarCambio(id, nueva.ventaId());
 
         var lista = devoluciones.listar(matriz.id(), LocalDate.now(), LocalDate.now(), administrador);
         assertEquals(DevolucionService.Tipo.CAMBIO, lista.getFirst().tipo());
         assertEquals(nueva.folio(), lista.getFirst().ventaCambioFolio());
-        assertThrows(IllegalStateException.class, () -> devoluciones.ligarCambio(id, nueva.ventaId(), cajero.usuario()));
+        assertThrows(IllegalStateException.class, () -> devoluciones.ligarCambio(id, nueva.ventaId()));
         // En el cajón: entró la leche ($28), salió el reembolso ($28) y entró la deslactosada ($30).
         assertEquals(2800 - 2800 + 3000, caja.resumen(turno).efectivoEsperado());
     }

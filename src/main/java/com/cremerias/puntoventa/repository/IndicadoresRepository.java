@@ -157,14 +157,16 @@ public class IndicadoresRepository {
     /**
      * De cada entrada de una tienda, lo que el almacén le gana por pieza o kilo: el precio al que se la dio menos lo que
      * le costó. Lo que no llegó por un surtido (inventario inicial) no le deja nada al almacén. Lo que la tienda convirtió
-     * (un queso entero en paquetes) lleva la ganancia de la mercancía de donde salió.
+     * (un queso entero en paquetes) lleva la ganancia de la mercancía de donde salió. ?1 es la tienda: con decenas, sacar
+     * la de todas en cada consulta de cada tienda tardaba segundos.
      */
     private static final String MARGEN = """
             JOIN (WITH RECURSIVE surtido(lote, margen) AS (
-                      SELECT lote_destino_id,
-                             SUM(COALESCE(importe_interno_centavos, costo_total_centavos) - costo_total_centavos) * 1.0
-                                 / SUM(cantidad)
-                      FROM surtido_detalle GROUP BY lote_destino_id),
+                      SELECT d.lote_destino_id,
+                             SUM(COALESCE(d.importe_interno_centavos, d.costo_total_centavos) - d.costo_total_centavos) * 1.0
+                                 / SUM(d.cantidad)
+                      FROM lotes z CROSS JOIN surtido_detalle d ON d.lote_destino_id = z.id
+                      WHERE z.sucursal_id = ?1 GROUP BY d.lote_destino_id),
                   partes(lote, origen, parte) AS (
                       SELECT t.lote_destino_id, m.lote_id, -m.cantidad * 1.0 / t.cantidad_destino
                       FROM transformaciones t CROSS JOIN movimientos_inventario m ON m.referencia_id = t.id
@@ -189,29 +191,29 @@ public class IndicadoresRepository {
         long vendido = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen), 0)) AS INTEGER)"
                 + " FROM movimientos_inventario mi JOIN v_ventas v ON v.id = mi.referencia_id " + MARGEN + """
                  mi.lote_id
-                WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ? AND v.estado = 'COMPLETADA' AND v.fecha >= ? AND v.fecha < ?""",
+                WHERE mi.tipo = 'VENTA' AND v.sucursal_id = ?1 AND v.estado = 'COMPLETADA' AND v.fecha >= ?2 AND v.fecha < ?3""",
                 sucursalId, d, h);
         long devuelto = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(mi.cantidad * g.margen), 0)) AS INTEGER)"
                 + " FROM devoluciones_venta dv CROSS JOIN movimientos_inventario mi ON mi.referencia_id = dv.id "
                 + MARGEN + """
                  mi.lote_id
-                WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND dv.sucursal_id = ? AND mi.sucursal_id = dv.sucursal_id
-                  AND mi.fecha >= ? AND mi.fecha < ?""",
+                WHERE mi.tipo = 'DEVOLUCION_CLIENTE' AND dv.sucursal_id = ?1 AND mi.sucursal_id = dv.sucursal_id
+                  AND mi.fecha >= ?2 AND mi.fecha < ?3""",
                 sucursalId, d, h);
         long merma = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen), 0)) AS INTEGER)"
                 + " FROM movimientos_inventario mi JOIN mermas m ON m.id = mi.referencia_id " + MARGEN + """
                  mi.lote_id
-                WHERE mi.tipo = 'MERMA' AND m.sucursal_id = ? AND m.fecha >= ? AND m.fecha < ?""", sucursalId, d, h);
+                WHERE mi.tipo = 'MERMA' AND m.sucursal_id = ?1 AND m.fecha >= ?2 AND m.fecha < ?3""", sucursalId, d, h);
         long ajustes = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(-mi.cantidad * g.margen), 0)) AS INTEGER)"
                 + " FROM movimientos_inventario mi JOIN ajustes_inventario a ON a.id = mi.referencia_id " + MARGEN + """
                  mi.lote_id
-                WHERE mi.tipo = 'AJUSTE' AND a.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ?
+                WHERE mi.tipo = 'AJUSTE' AND a.sucursal_id = ?1 AND a.fecha >= ?2 AND a.fecha < ?3
                   AND a.motivo IN ('CADUCIDAD', 'DANO')""", sucursalId, d, h);
         long faltante = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(MAX(0, falta)), 0)) AS INTEGER) FROM ("
                 + "SELECT SUM(-mi.cantidad * g.margen) AS falta"
                 + " FROM movimientos_inventario mi JOIN ajustes_inventario a ON a.id = mi.referencia_id " + MARGEN + """
                  mi.lote_id
-                WHERE mi.tipo = 'AJUSTE' AND a.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ?
+                WHERE mi.tipo = 'AJUSTE' AND a.sucursal_id = ?1 AND a.fecha >= ?2 AND a.fecha < ?3
                   AND a.motivo IN ('FALTANTE', 'SOBRANTE') GROUP BY a.producto_id)""", sucursalId, d, h);
         // Lo que se perdió en el camino: si la tienda lo pagó, el almacén ganó igual; si no, el almacén pierde lo que costó.
         long camino = suma(c, "SELECT CAST(ROUND(COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM movimientos_credito k"
@@ -222,7 +224,7 @@ public class IndicadoresRepository {
                 + " FROM aclaraciones_surtido a JOIN recepcion_surtido_detalle x ON x.id = a.recepcion_detalle_id"
                 + " JOIN recepciones_surtido r ON r.id = x.recepcion_id JOIN v_lotes l ON l.id = x.lote_id " + MARGEN + """
                  l.id
-                WHERE a.decision = 'PERDIDA' AND r.sucursal_id = ? AND a.fecha >= ? AND a.fecha < ?""", sucursalId, d, h);
+                WHERE a.decision = 'PERDIDA' AND r.sucursal_id = ?1 AND a.fecha >= ?2 AND a.fecha < ?3""", sucursalId, d, h);
         long aceptado = suma(c, """
                 SELECT COALESCE(SUM(x.costo_centavos), 0)
                 FROM devolucion_sucursal_detalle x JOIN devoluciones_sucursal v ON v.id = x.devolucion_id
@@ -236,7 +238,7 @@ public class IndicadoresRepository {
                 + " ON x.devolucion_id = v.id AND x.producto_id = mi.producto_id " + MARGEN + """
                  mi.lote_id
                 WHERE mi.tipo = 'DEVOLUCION_SUCURSAL_SALIDA' AND v.nota_credito_centavos = 0
-                  AND v.sucursal_id = ? AND v.fecha >= ? AND v.fecha < ?""", sucursalId, d, h);
+                  AND v.sucursal_id = ?1 AND v.fecha >= ?2 AND v.fecha < ?3""", sucursalId, d, h);
         return vendido - devuelto + merma + ajustes + faltante + camino - aceptado + noAceptado;
     }
 
@@ -246,7 +248,7 @@ public class IndicadoresRepository {
         return suma(c, "SELECT CAST(ROUND(COALESCE(SUM(x.cantidad_recibida * g.margen), 0)) AS INTEGER)"
                 + " FROM recepcion_surtido_detalle x JOIN recepciones_surtido r ON r.id = x.recepcion_id " + MARGEN + """
                  x.lote_id
-                WHERE r.sucursal_id = ? AND r.fecha >= ? AND r.fecha < ?""", sucursalId, Tiempo.formatear(desde),
+                WHERE r.sucursal_id = ?1 AND r.fecha >= ?2 AND r.fecha < ?3""", sucursalId, Tiempo.formatear(desde),
                 Tiempo.formatear(hastaExclusivo));
     }
 

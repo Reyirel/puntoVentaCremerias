@@ -38,6 +38,14 @@ public final class Apartados {
         return "de-mas:" + sobranteId;
     }
 
+    /**
+     * Devolver o cancelar una venta. Lleva cuántas veces ya se devolvió algo de ella: una venta admite varias
+     * devoluciones, pero dos computadoras no hacen la misma.
+     */
+    public static String regreso(String ventaId, int devoluciones) {
+        return "regreso:" + ventaId + ":" + devoluciones;
+    }
+
     /** Resultado de apartar. {@code nuevo}: se apartó en este momento (la nube sin actualizar no lo dice). */
     public record Apartado(Estado estado, String otraCaja, boolean nuevo) {
 

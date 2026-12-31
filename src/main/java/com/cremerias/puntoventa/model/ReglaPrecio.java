@@ -56,10 +56,6 @@ public record ReglaPrecio(String id, String folio, Canal canal, Tipo tipo, BigDe
             this.nombre = nombre;
         }
 
-        public String nombre() {
-            return nombre;
-        }
-
         @Override
         public String toString() {
             return nombre;

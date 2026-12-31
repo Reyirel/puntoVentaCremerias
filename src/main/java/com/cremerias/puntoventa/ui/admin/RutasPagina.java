@@ -500,11 +500,15 @@ public class RutasPagina extends Pagina {
             });
         }
 
+        /** Lo mismo que el mapa y el panel: 15 minutos sin ubicación. Una jornada de más de 18 h ya es olvido de cerrarla. */
+        private static boolean sinSenal(Jornada j, Instant ahora) {
+            return j.enRuta() && Duration.between(j.salida(), ahora).toHours() < 18
+                    && (j.ultimaUbicacion() == null || Duration.between(j.ultimaUbicacion(), ahora).toMinutes() > 15);
+        }
+
         private void resumir(List<Jornada> lista) {
             long ahora = lista.stream().filter(Jornada::enRuta).count();
-            long sinSenal = lista.stream().filter(j -> j.enRuta()
-                    && (j.ultimaUbicacion() == null || Duration.between(j.ultimaUbicacion(), Instant.now()).toMinutes() > 30))
-                    .count();
+            long sinSenal = lista.stream().filter(j -> sinSenal(j, Instant.now())).count();
             enRuta.setValor(ahora)
                     .setContexto(ahora == 0 ? "Ningún camión en la calle" : sinSenal > 0
                             ? sinSenal + " sin señal" : "Todos con ubicación")
@@ -1305,7 +1309,7 @@ public class RutasPagina extends Pagina {
             }
             Integer k = km.getText().isBlank() ? null : Integer.valueOf(km.getText());
             ConexionNube.guardar(a, d, s -> {
-                RutasDatos.guardarVehiculo(s, nuevo ? null : v.id(), numero.getText().strip(), placas.getText().strip(),
+                RutasDatos.guardarVehiculo(s, nuevo ? null : v.id(), numero.getText().strip(), placas.getText().strip().toUpperCase(java.util.Locale.ROOT),
                         marca.getText(), modelo.getText(), a1, k, notas.getText(), activo.isSelected());
                 return true;
             }, x -> {

@@ -119,7 +119,8 @@ public class CierreMesPagina extends Pagina {
     private void filtrar() {
         String t = barra.busqueda();
         tabla.setFiltro(c -> Texto.contiene(t, c.sucursal().nombre(), c.sucursal().codigo()));
-        barra.setResultados(tabla.cuantos("sucursal", "sucursales"));
+        barra.setResultados(tabla.cuantos("sucursal", "sucursales"), "Quedará "
+                + Dinero.formatear(tabla.visibles().stream().mapToLong(Cierre::queda).sum()));
     }
 
     private void pintar(List<Cierre> lista) {

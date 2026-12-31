@@ -180,11 +180,6 @@ public final class Formulario {
         return h;
     }
 
-    /** Cantidad de un producto con su unidad; en lo de granel, los gramos escritos y cuántos kilos son. */
-    public static HBox conUnidad(javafx.scene.control.TextField campo, com.cremerias.puntoventa.model.Unidad unidad) {
-        return conUnidad(campo, new UnidadCaptura(campo, unidad));
-    }
-
     public static HBox conUnidad(javafx.scene.control.TextField campo, UnidadCaptura unidad) {
         HBox h = new HBox(8, campo, unidad);
         h.setAlignment(Pos.CENTER_LEFT);

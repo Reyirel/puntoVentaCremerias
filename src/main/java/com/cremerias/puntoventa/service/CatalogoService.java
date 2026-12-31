@@ -65,10 +65,6 @@ public class CatalogoService {
         this.sucursalId = sucursalId;
     }
 
-    public String sucursalId() {
-        return sucursalId;
-    }
-
     /** Cambia a la sucursal de quien entra a la caja y carga su catálogo. */
     public void cargarSucursal(String sucursalId) {
         this.sucursalId = sucursalId;

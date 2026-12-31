@@ -13,15 +13,7 @@ public final class DialogoTexto {
     private DialogoTexto() {
     }
 
-    public static void mostrar(Dialogos dialogos, String titulo, String subtitulo, String icono, String etiqueta,
-                               String ejemplo, boolean requerido, String textoConfirmar, Consumer<String> alAceptar) {
-        mostrar(dialogos, titulo, subtitulo, icono, etiqueta, ejemplo, requerido, textoConfirmar, texto -> null, alAceptar);
-    }
-
-    /**
-     * Igual, pero antes de cerrar {@code revisar} puede decir por qué no sirve lo que se escribió: sale
-     * bajo el campo y ahí mismo se corrige.
-     */
+    /** @param revisar dice por qué no sirve lo que se escribió ({@code null} si está bien): sale bajo el campo y ahí mismo se corrige */
     public static void mostrar(Dialogos dialogos, String titulo, String subtitulo, String icono, String etiqueta,
                                String ejemplo, boolean requerido, String textoConfirmar, Function<String, String> revisar,
                                Consumer<String> alAceptar) {

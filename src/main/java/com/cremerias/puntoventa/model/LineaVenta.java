@@ -95,10 +95,6 @@ public class LineaVenta {
         return variosPrecios.getReadOnlyProperty();
     }
 
-    void aplicar(Escalas.Aplicacion aplicacion) {
-        aplicar(aplicacion, null);
-    }
-
     void aplicar(Escalas.Aplicacion aplicacion, String detalleCaja) {
         aplicar(aplicacion, detalleCaja, null);
     }

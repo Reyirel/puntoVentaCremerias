@@ -121,7 +121,7 @@ final class VentanaGuias {
         });
 
         d.setContenido(new VBox(10, buscar, lista));
-        d.agregarBoton("Imprimir las guías", "mdi2p-printer-outline", () -> {
+        d.agregarBoton("Guardar las guías en PDF", "mdi2f-file-pdf-box", () -> {
             com.cremerias.puntoventa.ui.componentes.Cargador.ejecutar(() -> {
                 java.nio.file.Path archivo = ArchivoListo.nuevo(GuiaImpresa.titulo(rol), "pdf");
                 GuiaImpresa.pdf(archivo, rol, tareas);

@@ -54,6 +54,22 @@ class HojaExcelTest {
     }
 
     @Test
+    void enUnReporteLosGramosVanEnKilosParaPoderOrdenar() throws Exception {
+        Path archivo = carpeta.resolve("minimos.xlsx");
+        HojaExcel.reporte(archivo, "Mínimos", null, List.of(List.of("Mínimo", "Máximo", "Falta"),
+                List.of("500 g", "2 kg", "-190 g"), List.of("1,250 g", "0 g", "0.5 g")));
+        try (ZipFile zip = new ZipFile(archivo.toFile())) {
+            String hoja = new String(zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).readAllBytes(), "UTF-8");
+            assertTrue(hoja.contains("<c r=\"A5\" s=\"15\"><v>0.5</v></c>"), hoja);
+            assertTrue(hoja.contains("<c r=\"B5\" s=\"15\"><v>2</v></c>"));
+            assertTrue(hoja.contains("<c r=\"C5\" s=\"15\"><v>-0.19</v></c>"));
+            assertTrue(hoja.contains("<c r=\"A6\" s=\"15\"><v>1.25</v></c>"));
+            assertTrue(hoja.contains("<c r=\"B6\" s=\"15\"><v>0</v></c>"));
+            assertTrue(hoja.contains("<c r=\"C6\" s=\"15\"><v>0.0005</v></c>"));
+        }
+    }
+
+    @Test
     void enUnReporteLoQueLlevaUnidadTambienSeSuma() throws Exception {
         Path archivo = carpeta.resolve("caducidades.xlsx");
         HojaExcel.reporte(archivo, "Caducidades", null, List.of(List.of("Existencia", "Costo", "Pérdida", "Caduca"),

@@ -72,7 +72,8 @@ public class SubirProductosService {
             }
         }
         if (!donde.containsKey("nombre")) {
-            throw new IllegalArgumentException("No encontré la columna «Nombre». Usa la plantilla: tiene los títulos que van.");
+            throw new IllegalArgumentException("No encontré la columna «Nombre». Solo leo la primera hoja del archivo. Usa la plantilla: "
+                    + "tiene los títulos que van.");
         }
         Map<String, String> usados = new HashMap<>(); // nombre, código o clave → producto que ya lo tiene
         for (ProductoCatalogo p : productos.listar()) {
