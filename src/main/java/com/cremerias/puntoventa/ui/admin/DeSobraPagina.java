@@ -60,13 +60,13 @@ public class DeSobraPagina extends Pagina {
         barra.setAlCambiar(this::filtrar);
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(x -> x.sucursalId() + x.productoId());
-        tabla.dosLineas("Producto", DeSobra::producto, DeSobra::sucursal).flexible(220);
+        tabla.dosLineas("Producto", DeSobra::producto, DeSobra::sucursal).flexible(200).minimo(130);
         tabla.cantidad("Hay", DeSobra::hay, DeSobra::unidad).ancho(104);
         tabla.cantidad("Su máximo", DeSobra::maximo, DeSobra::unidad).ancho(110);
         tabla.cantidad("Sobran", DeSobra::sobra, DeSobra::unidad).ancho(110).clase("columna-fuerte");
         tabla.dinero("Dinero parado", DeSobra::costoCentavos).ancho(130).ayuda("Lo que costó lo que sobra.");
         tabla.dosLineas("Conviene mandar a", x -> x.destino() == null ? "Ninguna lo necesita" : x.destino(),
-                x -> x.destino() == null ? null : "Le caben " + Cantidades.formatear(x.unidad(), x.mandar())).ancho(190);
+                x -> x.destino() == null ? null : "Le caben " + Cantidades.formatear(x.unidad(), x.mandar())).ancho(190).minimo(146);
         tabla.acciones(Accion.<DeSobra>boton("mdi2s-swap-horizontal", "Mandar…", this::mandar).si(x -> x.destino() != null));
         tabla.setAlActivar(x -> {
             if (x.destino() != null) {

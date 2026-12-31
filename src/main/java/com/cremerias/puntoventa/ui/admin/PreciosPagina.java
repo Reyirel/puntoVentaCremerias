@@ -238,7 +238,7 @@ public class PreciosPagina extends Pagina {
         reglas.setClave(ReglaPrecio::id);
         reglas.etiqueta("Cliente", ReglaPrecio::canal, ReglaPrecio.Canal::nombre, PreciosPagina::tono).ancho(170);
         reglas.dosLineas("Aplica a", this::alcance, r -> donde(r.sucursalId())).flexible(220);
-        reglas.dosLineas("Porcentaje", PreciosService::porcentaje, PreciosPagina::equivalente).ancho(200)
+        reglas.dosLineas("Porcentaje", PreciosService::porcentaje, PreciosPagina::equivalente).ancho(190).minimo(172)
                 .orden(Comparator.comparing((String s) -> s));
         reglas.dosLineas("Fechas", r -> "Desde " + Formatos.FECHA_CORTA.format(r.vigenteDesde()),
                 r -> r.vigenteHasta() == null ? "Sin fecha final" : "Hasta " + Formatos.FECHA_CORTA.format(r.vigenteHasta()))
@@ -278,7 +278,7 @@ public class PreciosPagina extends Pagina {
 
     static String equivalente(ReglaPrecio r) {
         return r.tipo() == ReglaPrecio.Tipo.RECARGO_COSTO
-                ? "De cada $100 que vendas, $" + texto(r.margenEquivalente()) + " son tu ganancia"
+                ? "Ganas $" + texto(r.margenEquivalente()) + " de $100"
                 : "Es " + texto(r.recargoEquivalente()) + " % sobre el costo";
     }
 
@@ -460,8 +460,8 @@ public class PreciosPagina extends Pagina {
             ReglaPrecio prueba = new ReglaPrecio(null, null, c, tipo.getValor(), pct.get(), null, null, null, null,
                     LocalDate.now(), null, null, true);
             ejemplo.setText(Dinero.formatear(prueba.precioDesde(10000)));
-            equivalencia.setText(equivalente(prueba) + ". Ganas "
-                    + Dinero.formatear(prueba.precioDesde(10000) - 10000) + " por cada $100.00 de costo.");
+            equivalencia.setText(prueba.margenEquivalente() == null ? "" : "De cada $100 que vendas, $"
+                    + texto(prueba.margenEquivalente()) + " son tu ganancia.");
         };
         canal.valorProperty().addListener((o, x, y) -> vista.run());
         tipo.valorProperty().addListener((o, x, y) -> vista.run());

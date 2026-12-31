@@ -155,7 +155,7 @@ public class EstadoCajasPagina extends Pagina {
                         + "(puede estar apagada o sin internet; sus ventas se suben solas al volver). Sin avisos todavía: "
                         + "aún no tiene la versión nueva (aun así puede subir y bajar bien) o nunca se ha conectado.");
         tabla.formato("Último aviso", c -> c.ultimoContacto() == null ? null : c.ultimoContacto(),
-                (c, v) -> hace(c)).ancho(130);
+                (c, v) -> hace(c)).ancho(130).minimo(112);
         tabla.dosLineas("Por subir", EstadoCajasPagina::porSubir,
                 c -> c.rechazados() > 0 ? Texto.plural(c.rechazados(), "rechazado", "rechazados") : null).ancho(150)
                 .ayuda("Cambios que la caja tenía guardados sin subir a la nube en su último aviso. "

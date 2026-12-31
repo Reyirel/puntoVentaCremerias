@@ -164,6 +164,9 @@ public class ResumenMetricas extends HBox {
 
         public Metrica setContexto(String texto) {
             contexto.setText(texto == null ? "" : texto);
+            // Angosto baja de renglón entre palabras, nunca a media palabra («Gen eral»).
+            contexto.setMinWidth(texto == null ? 0 : java.util.Arrays.stream(texto.split(" "))
+                    .mapToInt(String::length).max().orElse(0) * 7.5);
             contexto.setVisible(texto != null && !texto.isBlank());
             return this;
         }

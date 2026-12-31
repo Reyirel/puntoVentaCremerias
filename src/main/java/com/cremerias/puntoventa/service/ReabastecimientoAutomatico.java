@@ -84,7 +84,8 @@ public class ReabastecimientoAutomatico {
         Unidad unidad = Unidad.valueOf(datos[1]);
         bitacora.registrar(c, AccionBitacora.ORDEN_GENERADA, usuario, dispositivoId, "ordenes_reabastecimiento", id,
                 datos[0] + " en " + datos[2] + ": quedan " + Cantidades.formatear(unidad, existencia)
-                        + " (mínimo " + Cantidades.formatear(unidad, limite.get().minimo()) + "). Se piden "
+                        + " (mínimo " + Cantidades.formatear(unidad, limite.get().minimo()) + "). "
+                        + (aunqueTenga ? "Se le mandó una parte; quedan pedidos " : "Se piden ")
                         + Cantidades.formatear(unidad, sugerida) + ".", folio);
         log.info("Orden de reabastecimiento {} generada", folio);
         return folio;

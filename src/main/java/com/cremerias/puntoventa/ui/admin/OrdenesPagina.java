@@ -96,8 +96,10 @@ public class OrdenesPagina extends Pagina {
         pendientes.fecha("Llegó", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA_CORTA).ancho(106);
         pendientes.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).flexible(205).minimo(140);
         // El folio no ayuda a decidir; se puede buscar y sale en el Excel.
-        pendientes.dosLineas("Producto", OrdenRepository.Orden::producto, o -> null).flexible(205).minimo(130)
-                .exportar(o -> o.producto() + " · " + o.folio());
+        pendientes.dosLineas("Producto", OrdenRepository.Orden::producto, OrdenesPagina::porQueSigue).flexible(205).minimo(130)
+                .exportar(o -> o.producto() + " · " + o.folio())
+                .ayuda("«Falta completar»: ya no está en su mínimo, pero se le mandó solo una parte o le llegó después. "
+                        + "Si ya no hace falta, recházalo.");
         pendientes.cantidad("Le quedaba", OrdenRepository.Orden::existencia, o -> Unidad.valueOf(o.unidad()),
                         o -> "Mín. " + cantidad(o, o.minimo())).ancho(112).minimo(104)
                 .ayuda("Lo que tenía la sucursal cuando pidió, y el mínimo al que llegó.");
@@ -107,7 +109,7 @@ public class OrdenesPagina extends Pagina {
         pendientes.cantidad("En el almacén", this::enAlmacen, o -> Unidad.valueOf(o.unidad()), this::reparto).ancho(128).minimo(120)
                 .ayuda("Lo que hay para mandarle. Si no alcanza para todas las que lo piden, dice cuánto le toca a "
                         + "cada una según lo que pidió.");
-        pendientes.nodo("", this::botonesDecision).ancho(176).minimo(176);
+        pendientes.nodo("", this::botonesDecision).ancho(154).minimo(154);
         pendientes.setVacio(new EstadoVacio("mdi2c-check-circle-outline", "No hay pedidos pendientes.",
                 "Llegan solos cuando un producto baja a su mínimo en una sucursal.").tono("exito")
                 .accion("Ver mínimos y máximos", "mdi2t-tune-vertical", () -> a.irA().accept("productos-sucursal#limites")));
@@ -149,6 +151,11 @@ public class OrdenesPagina extends Pagina {
         return s == null ? null : s.codigo();
     }
 
+    /** Sin esto, «le quedaban 27, mínimo 10» parece un error de cuentas. */
+    private static String porQueSigue(OrdenRepository.Orden o) {
+        return o.existencia().compareTo(o.minimo()) > 0 ? "Falta completar" : null;
+    }
+
     private static String cantidad(OrdenRepository.Orden o, BigDecimal valor) {
         return Cantidades.formatear(Unidad.valueOf(o.unidad()), valor);
     }
@@ -165,8 +172,8 @@ public class OrdenesPagina extends Pagina {
 
     private Node botonesDecision(OrdenRepository.Orden o) {
         boolean hay = enAlmacen(o).signum() > 0;
-        Button surtir = hay ? Ui.boton("Surtir…", "mdi2t-truck-delivery-outline", "small")
-                : Ui.boton("Comprar…", "mdi2c-cart-arrow-down", "small");
+        Button surtir = hay ? Ui.boton("Surtir…", null, "small")
+                : Ui.boton("Comprar…", null, "small");
         surtir.setOnAction(e -> surtir(List.of(o)));
         surtir.setMinWidth(Region.USE_PREF_SIZE);
         surtir.setTooltip(new Tooltip(hay ? "Revisa la cantidad y súrtela desde el almacén"

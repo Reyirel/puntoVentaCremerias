@@ -246,7 +246,7 @@ public class ComprasPagina extends Pagina {
         compras.dosLineas("Folio", CompraService.Resumen::folio,
                 c -> c.documento() == null ? null : "Nota " + c.documento()).ancho(170).minimo(160);
         compras.texto("Proveedor", CompraService.Resumen::proveedor).flexible(180);
-        var columnaLineas = compras.numero("Productos", CompraService.Resumen::lineas, String::valueOf).ancho(96);
+        var columnaLineas = compras.numero("Productos", CompraService.Resumen::lineas, String::valueOf).ancho(96).minimo(94);
         compras.dinero("Total", CompraService.Resumen::totalCentavos).ancho(124);
         var columnaBonificacion = compras.etiqueta("Mercancía regalada", c -> c.conBonificacion() ? c.politica().nombre() : null,
                 t -> t == null ? null : "Con regalo", t -> Etiqueta.Tono.INFO).ancho(150);
