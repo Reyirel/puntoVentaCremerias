@@ -245,7 +245,7 @@ final class DialogoCompra {
         errorCaptura.setVisible(false);
 
         List<Linea> lineas = new ArrayList<>();
-        GridPane grid = new GridPane(12, 8);
+        GridPane grid = new GridPane(10, 8);
         grid.getStyleClass().add("grid-surtido");
         for (double ancho : new double[]{220, 124, 124, 130, 104, 36}) {
             ColumnConstraints col = new ColumnConstraints();
@@ -253,7 +253,11 @@ final class DialogoCompra {
             col.setMinWidth(Region.USE_PREF_SIZE);
             grid.getColumnConstraints().add(col);
         }
-        grid.getColumnConstraints().getFirst().setMinWidth(150); // que quepa sin barra horizontal
+        // Que quepa sin barra horizontal, también con la letra muy grande: si no, se sale el botón de quitar.
+        double[] angostas = {124, 124, 124, 118, 92, 36};
+        for (int i = 0; i < angostas.length; i++) {
+            grid.getColumnConstraints().get(i).setMinWidth(angostas[i]);
+        }
         grid.getColumnConstraints().getFirst().setHgrow(Priority.ALWAYS);
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
@@ -273,7 +277,7 @@ final class DialogoCompra {
                 bloqueRegalo);
         resumen.getStyleClass().add("surtido-resumen");
         resumen.setPrefWidth(276);
-        resumen.setMinWidth(276);
+        resumen.setMinWidth(226);
 
         Runnable[] recalcular = new Runnable[1];
         Runnable[] redibujar = new Runnable[1];
@@ -769,6 +773,9 @@ final class DialogoCompra {
                 return;
             }
             for (Linea l : lineas) {
+                if (foco == l.pagada && l.enBlanco()) {
+                    return; // falta cuánto llegó: si brincara al costo, ahí se escribiría la cantidad
+                }
                 if (foco == l.pagada || foco == l.bonificada) {
                     l.costo.requestFocus();
                     return;
@@ -864,6 +871,7 @@ final class DialogoCompra {
         l.caduca.setPrefWidth(200);
         l.caduca.setAccessibleText("Cuándo caduca " + l.producto.nombre());
         javafx.scene.control.Hyperlink anotar = new javafx.scene.control.Hyperlink("Anotar caducidad");
+        anotar.setWrapText(true);
         anotar.setAccessibleText("Anotar caducidad de " + l.producto.nombre());
         VBox caja = new VBox(l.caduca.getValue() == null && !l.pideCaducidad ? anotar : l.caduca);
         anotar.setOnAction(e -> {

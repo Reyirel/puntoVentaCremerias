@@ -530,7 +530,7 @@ final class DialogoSurtido {
         resumenCarga.setVisible(false);
 
         List<Linea> lineas = new ArrayList<>();
-        GridPane grid = new GridPane(12, 8);
+        GridPane grid = new GridPane(10, 8);
         grid.getStyleClass().add("grid-surtido");
         // Caben sin barra horizontal a 1366 px: el producto (con su ícono) se encoge hasta 130 y
         // recorta el nombre; la cantidad deja lugar a su unidad («pzas», «g = 5 kg»).
@@ -540,14 +540,21 @@ final class DialogoSurtido {
             col.setMinWidth(Region.USE_PREF_SIZE);
             grid.getColumnConstraints().add(col);
         }
-        grid.getColumnConstraints().getFirst().setMinWidth(130);
-        // Con la letra muy grande se encogen los precios (al pulsarlos se ven todos) y no el botón de quitar.
-        grid.getColumnConstraints().get(3).setMinWidth(110);
+        // Con la letra muy grande se encoge todo un poco y no se sale el botón de quitar.
+        double[] angostas = {120, 178, 124, 130, 92, 36};
+        for (int i = 0; i < angostas.length; i++) {
+            grid.getColumnConstraints().get(i).setMinWidth(angostas[i]);
+        }
         grid.getColumnConstraints().getFirst().setHgrow(Priority.ALWAYS);
         ScrollPane scroll = new ScrollPane(grid);
         scroll.setFitToWidth(true);
         scroll.setPrefViewportHeight(260);
         scroll.getStyleClass().add("scroll-surtido");
+        // Si no cabe (letra muy grande), se quita el valor de cada renglón: el total ya está a la derecha.
+        var cabeValor = scroll.widthProperty().greaterThan(760);
+        ColumnConstraints columnaValor = grid.getColumnConstraints().get(4);
+        columnaValor.minWidthProperty().bind(Bindings.when(cabeValor).then(92.0).otherwise(0.0));
+        columnaValor.prefWidthProperty().bind(Bindings.when(cabeValor).then(96.0).otherwise(0.0));
         Label vacio = Ui.texto("Escanea cada producto que vas a enviar, o búscalo por nombre, pon la cantidad y pulsa Enter.", "campo-ayuda");
 
         // Sin margen y sin precio anterior no hay de dónde sacar el precio: se dice una vez, con la salida.
@@ -762,6 +769,8 @@ final class DialogoSurtido {
                 l.detalleCosto.getStyleClass().setAll("celda-secundaria");
                 l.detalleCosto.setWrapText(true);
                 l.venta.getStyleClass().setAll("celda-principal");
+                l.venta.visibleProperty().bind(cabeValor);
+                l.venta.managedProperty().bind(cabeValor);
                 l.celdas = new javafx.scene.Node[]{com.cremerias.puntoventa.ui.componentes.IconoCategoria.conIcono(
                         l.producto.categoria(), l.producto.nombre(), producto), cantidad, costo,
                         new VBox(2, l.botonPrecios, l.origenPrecios, l.usarGanancia), l.venta, quitar};
@@ -802,11 +811,15 @@ final class DialogoSurtido {
                 return; // se están agregando varios: se dibuja una sola vez al final
             }
             grid.getChildren().clear();
-            String[] titulos = {"Producto", "Cantidad", "Lo que costó", "Precios en la sucursal",
+            String[] titulos = {"Producto", "Cantidad", "Lo que costó", "Se vende a",
                     "Valor de venta", ""};
             for (int i = 0; i < titulos.length; i++) {
                 Label t = new Label(titulos[i]);
                 t.getStyleClass().add("grid-surtido-encabezado");
+                if (i == 4) {
+                    t.visibleProperty().bind(cabeValor);
+                    t.managedProperty().bind(cabeValor);
+                }
                 grid.add(t, i, 0);
             }
             tandas.dibujar(lineas, dibujar);

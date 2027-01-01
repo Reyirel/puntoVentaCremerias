@@ -400,7 +400,7 @@ public class AjustesPagina extends Pagina {
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Registrar ajuste", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
-        d.setAlConfirmar(guardar);
+        d.setAlConfirmar(SelectorProducto.enterSigue(producto, () -> cantidad, guardar));
         d.setFocoInicial(productoFijo == null ? producto : cantidad);
         d.vigilarCambios(lugar, producto, motivo, direccion, cantidad, documento, nota);
         a.dialogos().mostrar(d);
@@ -637,7 +637,8 @@ public class AjustesPagina extends Pagina {
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Convertir", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
-        d.setAlConfirmar(guardar);
+        d.setAlConfirmar(SelectorProducto.enterSigue(origen, () -> cantidadOrigen,
+                SelectorProducto.enterSigue(destino, () -> cantidadDestino, guardar)));
         d.setFocoInicial(origen);
         d.vigilarCambios(lugar, origen, cantidadOrigen, destino, cantidadDestino, equivalencia, nota);
         a.dialogos().mostrar(d);

@@ -330,7 +330,8 @@ final class PromocionesVista {
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Poner promoción", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
-        d.setAlConfirmar(guardar);
+        d.setAlConfirmar(SelectorProducto.enterSigue(producto,
+                () -> tipo.getValor() == Escala.Tipo.PRECIO_FIJO ? precio : porcentaje, guardar));
         d.setFocoInicial(producto);
         d.vigilarCambios(producto, porcentaje, precio, presentacion, desde, hasta, sucursal);
         a.dialogos().mostrar(d);

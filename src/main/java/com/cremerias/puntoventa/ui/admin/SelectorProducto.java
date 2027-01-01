@@ -48,6 +48,9 @@ public final class SelectorProducto {
     /** Clave de la presentación cuyo código se escaneó (en {@code combo.getProperties()}). */
     static final String PRESENTACION_ESCANEADA = "selector.presentacionEscaneada";
 
+    /** Qué hacer al leer un código con el lector (en {@code combo.getProperties()}). */
+    private static final String AL_LEER = "selector.alLeer";
+
     private SelectorProducto() {
     }
 
@@ -126,6 +129,9 @@ public final class SelectorProducto {
             campo.setText(exactos.getFirst().nombre());
             campo.end();
             Dialogo.codigoLeido();
+            if (combo.getProperties().get(AL_LEER) instanceof Runnable seguir) {
+                Platform.runLater(seguir);
+            }
             return;
         }
         // Lista nueva en cada cambio: filtrar la misma le cambia al ComboBox el producto elegido por posición.
@@ -229,6 +235,31 @@ public final class SelectorProducto {
     }
 
     /** Qué decir cuando falta el producto: no es lo mismo no haber escrito nada que escribir algo que tienen varios. */
+    /**
+     * Al escanear o con Enter, del producto se pasa a lo que sigue si está vacío: el cursor se quedaba en el producto y
+     * la cantidad se pegaba a su nombre.
+     */
+    static Runnable enterSigue(ComboBox<ProductoCatalogo> combo,
+                               java.util.function.Supplier<? extends javafx.scene.control.TextInputControl> siguiente,
+                               Runnable guardar) {
+        java.util.function.BooleanSupplier seguir = () -> {
+            var campo = siguiente.get();
+            boolean aqui = combo.isFocused() || combo.getEditor().isFocused();
+            if (!aqui || valor(combo) == null || campo.getText() != null && !campo.getText().isBlank()) {
+                return false;
+            }
+            combo.hide();
+            campo.requestFocus();
+            return true;
+        };
+        combo.getProperties().put(AL_LEER, (Runnable) seguir::getAsBoolean);
+        return () -> {
+            if (!seguir.getAsBoolean()) {
+                guardar.run();
+            }
+        };
+    }
+
     /** Hay algo elegido o escrito que todavía no se agrega a la lista: no se debe perder al registrar. */
     public static boolean pendiente(ComboBox<ProductoCatalogo> combo) {
         String texto = combo.getEditor().getText();

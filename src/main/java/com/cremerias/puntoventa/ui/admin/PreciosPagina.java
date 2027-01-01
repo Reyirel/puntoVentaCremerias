@@ -836,7 +836,8 @@ public class PreciosPagina extends Pagina {
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
-        d.setAlConfirmar(guardar);
+        d.setAlConfirmar(SelectorProducto.enterSigue(producto,
+                () -> Boolean.TRUE.equals(porImporte.getValor()) ? importeMinimo : minima, guardar));
         d.setFocoInicial(producto);
         otraVez[0] = guardar;
         d.vigilarCambios(producto, presentacion, porImporte, minima, importeMinimo, tipo, descuento, precio, sucursal, desde, hasta, conFin);
