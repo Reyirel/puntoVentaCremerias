@@ -294,6 +294,11 @@ class CajaYVentasTest {
         assertTrue(espera.autoguardado(sesion.usuario().id()).isEmpty());
         assertEquals(1, espera.contar());
         assertEquals(1200, espera.listar().getFirst().totalCentavos());
+        assertEquals("Señora", espera.listar().getFirst().comoSeReconoce());
+        espera.ponerEnEspera(sesion.usuario().id(), null, List.of(linea));
+        var sinNota = espera.listar().stream().filter(v -> v.nota() == null).findFirst().orElseThrow();
+        assertEquals(List.of(sinNota.comoSeReconoce()), sinNota.productos(), "sin nota se reconoce por lo que lleva");
+        espera.descartar(sinNota.id());
 
         var renglones = espera.recuperar(espera.listar().getFirst().id());
         assertEquals(new BigDecimal("4.000"), renglones.getFirst().cantidad());

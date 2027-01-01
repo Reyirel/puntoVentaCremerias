@@ -1,6 +1,5 @@
 package com.cremerias.puntoventa.ui.caja;
 
-import atlantafx.base.controls.Spacer;
 import com.cremerias.puntoventa.model.VentaEspera;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
@@ -47,22 +46,32 @@ final class DialogoVentasEspera {
                 super.updateItem(v, vacio);
                 if (vacio || v == null) {
                     setGraphic(null);
+                    setTooltip(null);
                     return;
                 }
                 StackPane icono = new StackPane(new FontIcon("mdi2c-cart-outline"));
                 icono.getStyleClass().add("espera-icono");
-                Label nota = new Label(v.nota() == null || v.nota().isBlank() ? "Venta en espera" : v.nota());
+                // Sin nota, todas decían «Venta en espera» y había que abrirlas para saber cuál era la del cliente.
+                Label nota = new Label(v.comoSeReconoce());
                 nota.getStyleClass().add("texto-negrita");
                 Label detalle = new Label((v.creadoEn().atZone(ZoneId.systemDefault()).toLocalDate()
                         .equals(java.time.LocalDate.now()) ? "Pausada a las " : "Pausada el "
                         + DIA.format(v.creadoEn().atZone(ZoneId.systemDefault())) + " a las ")
                         + HORA.format(v.creadoEn().atZone(ZoneId.systemDefault()))
-                        + " · " + v.renglones() + (v.renglones() == 1 ? " producto" : " productos"));
+                        + " · " + v.renglones() + (v.renglones() == 1 ? " producto" : " productos")
+                        + (v.conNota() && !v.productos().isEmpty() ? ": " + String.join(", ", v.productos()) : ""));
                 detalle.getStyleClass().add("texto-secundario");
                 Label total = new Label(Dinero.formatear(v.totalCentavos()));
                 total.getStyleClass().add("espera-total");
-                HBox fila = new HBox(12, icono, new VBox(2, nota, detalle), new Spacer(), total);
+                total.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                icono.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                VBox textos = new VBox(2, nota, detalle);
+                textos.setMinWidth(0);
+                HBox.setHgrow(textos, javafx.scene.layout.Priority.ALWAYS);
+                HBox fila = new HBox(12, icono, textos, total);
                 fila.setAlignment(Pos.CENTER_LEFT);
+                fila.setPrefWidth(0); // lo que no cabe se corta con puntos, sin barra para moverse a los lados
+                setTooltip(v.productos().isEmpty() ? null : new javafx.scene.control.Tooltip(String.join("\n", v.productos())));
                 setGraphic(fila);
             }
         });

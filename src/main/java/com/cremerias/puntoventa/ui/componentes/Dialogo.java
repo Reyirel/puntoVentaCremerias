@@ -326,13 +326,15 @@ public class Dialogo extends VBox {
         });
     }
 
-    /** El código que cayó en un campo de números se busca en la ventana o, si ahí no se escanea nada, se avisa. */
+    /** El código que cayó donde no va se busca en la ventana o, si ahí no se escanea nada, se avisa. */
     private void codigoEnNumero(String codigo) {
         if (cerrado || ocupado) {
             return;
         }
         if (alEscanear == null) {
-            mostrarError("Se leyó un código de barras donde va un número. No se anotó: escribe el número.");
+            mostrarError(getScene() != null && Campos.deNumeros(getScene().getFocusOwner())
+                    ? "Se leyó un código de barras donde va un número. No se anotó: escribe el número."
+                    : "Se leyó un código de barras, pero aquí no se usa. No se hizo nada.");
         } else {
             alEscanear.accept(codigo);
         }

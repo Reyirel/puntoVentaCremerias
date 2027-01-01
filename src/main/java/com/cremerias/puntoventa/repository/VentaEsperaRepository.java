@@ -68,7 +68,8 @@ public class VentaEsperaRepository {
             List<VentaEspera> lista = new ArrayList<>();
             while (rs.next()) {
                 lista.add(new VentaEspera(rs.getString(1), rs.getString(2), Tiempo.leer(rs.getString(3)),
-                        rs.getInt(4), rs.getLong(5), rs.getString(6)));
+                        rs.getInt(4), rs.getLong(5), rs.getString(6),
+                        renglones(c, rs.getString(1)).stream().map(Renglon::nombre).filter(java.util.Objects::nonNull).toList()));
             }
             return lista;
         }

@@ -174,6 +174,8 @@ final class DialogoCobro {
             }
         });
 
+        dialogo.setAlEscanear(codigo -> escaneo());
+
         formas.getToggles().getFirst().setSelected(true);
     }
 
@@ -363,13 +365,17 @@ final class DialogoCobro {
         }
     }
 
+    private void escaneo() {
+        dialogo.mostrarError("Escaneaste un código y la venta no se cobró. Para agregar otro producto, pulsa «Regresar» "
+                + "y escanéalo otra vez.");
+    }
+
     private void confirmar(Consumer<List<Pago>> alCobrar) {
         if (lectura.tomar(System.currentTimeMillis(), esCodigo) != null) {
             if (dondeCayo != null) {
                 dondeCayo.setText(loQueTenia);
             }
-            dialogo.mostrarError("Escaneaste un código y la venta no se cobró. Para agregar otro producto, pulsa «Regresar» "
-                    + "y escanéalo otra vez.");
+            escaneo();
             return;
         }
         dialogo.limpiarError();

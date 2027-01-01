@@ -1723,11 +1723,11 @@ public class CajaController {
         }
     }
 
-    /** Aparta la venta de la pantalla, sin preguntar nada: en la lista se reconoce por su primer producto. */
+    /** Aparta la venta de la pantalla, sin preguntar nada: en la lista se reconoce por lo que lleva. */
     private boolean guardarEnEspera() {
         try {
             // El cambio va con su venta: al recuperarla sigue siendo suyo y no del cliente de en medio.
-            ctx.ventasEspera().ponerEnEspera(sesion.usuario().id(), carrito.lineas().getFirst().producto().nombre(),
+            ctx.ventasEspera().ponerEnEspera(sesion.usuario().id(), null,
                     List.copyOf(carrito.lineas()), cambioPendiente);
         } catch (RuntimeException e) {
             log.error("No se pudo guardar la venta en espera", e);
@@ -1775,7 +1775,7 @@ public class CajaController {
             }
             enfocarBusqueda();
         }, v -> DialogoConfirmacion.mostrar(dialogos, "¿Descartar la venta en espera?",
-                "Se eliminará la venta pausada" + (v.nota() != null ? " «" + v.nota() + "»" : "") + ".",
+                "Se eliminará la de " + Dinero.formatear(v.totalCentavos()) + ": " + v.comoSeReconoce() + ".",
                 "Descartar", true, () -> {
                     ctx.ventasEspera().descartar(v.id());
                     actualizarContadorEspera();

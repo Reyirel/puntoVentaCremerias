@@ -171,7 +171,7 @@ final class DialogoAsignar {
         columnaCantidad("Máximo", r -> r.maximo, "Hasta aquí se pide. Vacío o en 0: se vende, pero no se pide solo.");
         tabla.marcar("modificada", r -> r.marcado.get());
         tabla.setAlActivar(r -> r.marcado.set(!r.marcado.get()));
-        tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos productos con esa búsqueda.", barra::limpiar));
+        tabla.setSinResultados(EstadoVacio.sinResultados("No está entre los que le faltan: si ya lo diste de alta, esta tienda ya lo vende.", barra::limpiar));
         tabla.tabla().setMinHeight(180);
         d.ajustarAlto(tabla.tabla(), 264, 180, 330);
         VBox panel = Ui.panelTabla(barra, tabla);
@@ -184,6 +184,9 @@ final class DialogoAsignar {
         asignar = d.agregarBoton("Agregar", "mdi2c-check", this::guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(this::enter);
+        // También si el lector no manda Enter, o si se escanea el que sigue con el cursor en un mínimo.
+        barra.setAlEscanear(this::enter);
+        d.setAlEscanear(barra::buscarCodigo);
         d.setFocoInicial(elegida == null ? sucursal : barra.campoBusqueda());
         sucursal.valueProperty().addListener((o, x, s) -> {
             campoSucursal.setError(null);
