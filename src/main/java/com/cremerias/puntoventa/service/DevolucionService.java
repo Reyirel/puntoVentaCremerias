@@ -238,7 +238,7 @@ public class DevolucionService {
      * @param factor cuántas piezas (o kilos) trae esa presentación
      * @param kilos  lo que pesa, si es una etiqueta de la báscula; si no, nulo
      */
-    public record Leido(String productoId, BigDecimal factor, BigDecimal kilos) {
+    public record Leido(String productoId, String nombre, BigDecimal factor, BigDecimal kilos) {
     }
 
     /** El producto de ese código, aunque aquí ya no se venda o se haya acabado: lo que importa es que viene en el ticket. */
@@ -260,15 +260,49 @@ public class DevolucionService {
     }
 
     private static Optional<Leido> leer(Connection c, String condicion, String valor, BigDecimal kilos) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT pr.producto_id, pr.factor FROM presentaciones pr "
+        try (PreparedStatement ps = c.prepareStatement("SELECT pr.producto_id, p.nombre, pr.factor FROM presentaciones pr "
                 + "JOIN productos p ON p.id = pr.producto_id WHERE pr.eliminado_en IS NULL AND p.eliminado_en IS NULL AND "
                 + condicion + " ORDER BY p.activo DESC LIMIT 1")) {
             ps.setString(1, valor);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(new Leido(rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)), kilos))
+                return rs.next() ? Optional.of(new Leido(rs.getString(1), rs.getString(2), BigDecimal.valueOf(rs.getDouble(3)), kilos))
                         : Optional.empty();
             }
         }
+    }
+
+    /** Hasta cuántos días atrás y cuántos tickets se ofrecen a quien no trae el suyo. */
+    public static final int DIAS_SIN_TICKET = 30;
+    private static final int TICKETS_SIN_FOLIO = 30;
+
+    /** Para quien no trae su ticket: los más recientes que llevaron ese producto y todavía pueden regresarlo. */
+    public List<VentaDevolvible> conProducto(String productoId, String sucursalId) {
+        return database.con(c -> {
+            List<String> ids = new ArrayList<>();
+            // «+d.producto_id»: que busque dentro de cada ticket, no en todo lo que se ha vendido de ese producto.
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT v.id FROM ventas v
+                    WHERE v.sucursal_id = ? AND v.fecha >= ? AND v.estado <> 'CANCELADA'
+                      AND EXISTS (SELECT 1 FROM venta_detalle d WHERE d.venta_id = v.id AND +d.producto_id = ?
+                                    AND d.cantidad > COALESCE((SELECT SUM(x.cantidad) FROM devolucion_venta_detalle x
+                                                               WHERE x.venta_detalle_id = d.id), 0))
+                    ORDER BY v.fecha DESC LIMIT ?""")) {
+                ps.setString(1, sucursalId);
+                ps.setString(2, Tiempo.formatear(LocalDate.now().minusDays(DIAS_SIN_TICKET).atStartOfDay(ZoneId.systemDefault()).toInstant()));
+                ps.setString(3, productoId);
+                ps.setInt(4, TICKETS_SIN_FOLIO);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        ids.add(rs.getString(1));
+                    }
+                }
+            }
+            List<VentaDevolvible> tickets = new ArrayList<>();
+            for (String id : ids) {
+                tickets.add(venta(c, id));
+            }
+            return tickets;
+        });
     }
 
     public VentaDevolvible venta(String ventaId) {

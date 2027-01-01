@@ -1847,6 +1847,7 @@ public class CajaController {
         }
         Runnable[] refrescar = new Runnable[1];
         refrescar[0] = DialogoVentasTurno.mostrar(dialogos, () -> ctx.ventas().delTurno(turno.id()),
+                codigo -> ctx.devoluciones().leer(codigo).map(DevolucionService.Leido::nombre).orElse(null),
                 this::verTicket, v -> cancelarVentaRegistrada(v, refrescar[0]), v -> devolver(v.id(), refrescar[0]));
     }
 
@@ -1863,20 +1864,38 @@ public class CajaController {
             return;
         }
         List<DevolucionService.VentaDevolvible> tickets = new ArrayList<>();
+        DevolucionService.Leido[] sinTicket = new DevolucionService.Leido[1];
         DialogoTexto.mostrar(dialogos, "Devolución",
                 "Escribe el folio del ticket que trae el cliente. Basta el número del final: de «…-000123», 123. "
-                        + "Si fue en este turno y no trae el ticket, búscalo en Ventas (F5) por lo que llevó o por el total.",
-                "mdi2k-keyboard-return", "Folio del ticket", "Ej. 123", true, "Buscar", folio -> {
+                        + "Si no trae el ticket, escanea lo que regresa.",
+                "mdi2k-keyboard-return", "Folio del ticket o código del producto", "Ej. 123", true, "Buscar", folio -> {
                     try {
                         tickets.clear();
+                        sinTicket[0] = null;
                         tickets.addAll(ctx.devoluciones().buscarVentas(folio, sesion.usuario().sucursalId()));
+                        var producto = tickets.isEmpty() ? ctx.devoluciones().leer(folio) : Optional.<DevolucionService.Leido>empty();
+                        if (producto.isPresent()) {
+                            tickets.addAll(ctx.devoluciones().conProducto(producto.get().productoId(), sesion.usuario().sucursalId()));
+                            if (tickets.isEmpty()) {
+                                return "En esta sucursal no se ha vendido " + producto.get().nombre() + " en los últimos "
+                                        + DevolucionService.DIAS_SIN_TICKET + " días, o ya se devolvió.";
+                            }
+                            sinTicket[0] = producto.get();
+                        }
                     } catch (RuntimeException e) {
                         return mensaje(e);
+                    }
+                    if (tickets.isEmpty() && folio.strip().matches("\\d{8,}")) {
+                        return "Ese código no es de ningún producto. Escribe el número del ticket o busca la venta en Ventas (F5).";
                     }
                     return tickets.isEmpty() ? "No encontramos el ticket " + folio + " en esta sucursal. Si se acaba de cobrar "
                             + "en otra caja, espera un minuto o haz la devolución en esa caja." : null;
                 }, folio -> {
-                    if (tickets.size() == 1) {
+                    if (sinTicket[0] != null) {
+                        DevolucionService.Leido leido = sinTicket[0];
+                        DialogoElegirTicket.conProducto(dialogos, tickets, leido.productoId(), leido.nombre(),
+                                t -> abrirDevolucion(t, leido, () -> { }));
+                    } else if (tickets.size() == 1) {
                         abrirDevolucion(tickets.getFirst(), () -> { });
                     } else {
                         DialogoElegirTicket.mostrar(dialogos, tickets, t -> abrirDevolucion(t, () -> { }));
@@ -1896,6 +1915,11 @@ public class CajaController {
     }
 
     private void abrirDevolucion(DevolucionService.VentaDevolvible venta, Runnable refrescar) {
+        abrirDevolucion(venta, null, refrescar);
+    }
+
+    /** @param leido lo que ya se escaneó para encontrar el ticket, o nulo: queda contado */
+    private void abrirDevolucion(DevolucionService.VentaDevolvible venta, DevolucionService.Leido leido, Runnable refrescar) {
         if (venta.cancelada()) {
             avisos.advertencia("La venta " + venta.folio() + " está cancelada: no hay nada que devolver.");
             return;
@@ -1904,7 +1928,7 @@ public class CajaController {
             avisos.advertencia("Del ticket " + venta.folio() + " ya se devolvió todo.");
             return;
         }
-        DialogoDevolucion.mostrar(dialogos, avisos, ctx.devoluciones(), venta, turno, sesion.usuario(),
+        DialogoDevolucion.mostrar(dialogos, avisos, ctx.devoluciones(), venta, leido, turno, sesion.usuario(),
                 ctx.nombreSucursal(sesion.usuario().sucursalId()), this::autorizar,
                 (d, seguir) -> unaSolaVez(d, venta.ventaId(), "Devolver", seguir), resultado -> {
                     if (resultado.tipo() == DevolucionService.Tipo.CAMBIO) {

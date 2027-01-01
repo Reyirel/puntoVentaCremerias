@@ -139,7 +139,7 @@ final class DialogoDevolucion {
      * @param alTerminar al registrar (para refrescar la caja); recibe el resultado
      */
     static void mostrar(Dialogos dialogos, Avisos avisos, DevolucionService servicio, DevolucionService.VentaDevolvible venta,
-                        Turno turno, Usuario usuario, String sucursal, BiConsumer<String, Consumer<Usuario>> autorizar,
+                        DevolucionService.Leido leido, Turno turno, Usuario usuario, String sucursal, BiConsumer<String, Consumer<Usuario>> autorizar,
                         java.util.function.BiConsumer<Dialogo, Runnable> unaSolaVez,
                         Consumer<DevolucionService.Resultado> alTerminar) {
         Dialogo d = new Dialogo("Devolución del ticket " + venta.folio(),
@@ -362,6 +362,10 @@ final class DialogoDevolucion {
         });
         d.setAlEscanear(codigo -> escanear(d, renglones, servicio.leer(codigo)));
         renglones.stream().filter(x -> !x.cantidad.isDisabled()).findFirst().ifPresent(x -> d.setFocoInicial(x.cantidad));
+        if (leido != null && renglones.stream().allMatch(x -> x.capturada().isEmpty())) {
+            escanear(d, renglones, Optional.of(leido));
+            renglones.stream().filter(x -> x.capturada().isPresent()).findFirst().ifPresent(x -> d.setFocoInicial(x.cantidad));
+        }
         d.vigilarCambios(motivo);
         renglones.forEach(x -> d.vigilarCambios(x.cantidad));
         dialogos.mostrar(d);

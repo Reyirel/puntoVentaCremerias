@@ -187,7 +187,10 @@ public class BarraHerramientas extends VBox {
             }
         });
         buscador.textProperty().addListener((o, a, b) -> cambio());
-        vigilarLector(buscador);
+        alEscanear(buscador, codigo -> {
+            alEscanear.run();
+            return false;
+        });
         // Que los filtros quepan en un renglón: así se ven más filas de la tabla.
         int largo = ayuda == null ? 0 : ayuda.length();
         anchoBuscador = Math.max(220, Math.min(340, 96 + largo * 7.4));
@@ -199,24 +202,28 @@ public class BarraHerramientas extends VBox {
         return buscador;
     }
 
-    /** Escanear otro producto sin borrar el anterior: se busca solo el nuevo, no los dos códigos pegados. */
-    private void vigilarLector(TextField campo) {
+    /**
+     * Escanear otro producto sin borrar el anterior: se busca solo el nuevo, no los dos códigos pegados.
+     *
+     * @param alLeer recibe el código; si regresa verdadero, el Enter del lector ya no hace nada más
+     */
+    public static void alEscanear(TextField campo, java.util.function.Predicate<String> alLeer) {
         LecturaSuelta lectura = new LecturaSuelta(250); // la lista se filtra con cada letra y eso tarda
-        Runnable leer = () -> {
+        BooleanSupplier leer = () -> {
             String leido = lectura.tomar(System.currentTimeMillis());
             String codigo = leido == null ? "" : leido.replaceFirst("^.*\\D", ""); // sin lo que se acababa de teclear
             if (codigo.length() < 6) {
-                return;
+                return false;
             }
             String solo = LecturaSuelta.soloElCodigo(campo.getText(), codigo);
             if (!solo.equals(campo.getText())) {
                 campo.setText(solo);
                 campo.end();
             }
-            alEscanear.run();
+            return alLeer.test(campo.getText());
         };
         javafx.animation.PauseTransition sinEnter = new javafx.animation.PauseTransition(javafx.util.Duration.millis(250));
-        sinEnter.setOnFinished(e -> leer.run());
+        sinEnter.setOnFinished(e -> leer.getAsBoolean());
         campo.addEventFilter(javafx.scene.input.KeyEvent.KEY_TYPED, e -> {
             lectura.tecla(e.getCharacter(), System.currentTimeMillis());
             sinEnter.playFromStart();
@@ -224,7 +231,9 @@ public class BarraHerramientas extends VBox {
         campo.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
             if (e.getCode() == KeyCode.ENTER) {
                 sinEnter.stop();
-                leer.run();
+                if (leer.getAsBoolean()) {
+                    e.consume();
+                }
             }
         });
     }

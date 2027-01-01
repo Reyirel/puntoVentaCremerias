@@ -28,8 +28,23 @@ final class DialogoElegirTicket {
     }
 
     static void mostrar(Dialogos dialogos, List<VentaDevolvible> tickets, Consumer<VentaDevolvible> alElegir) {
-        Dialogo d = new Dialogo("¿Cuál es el ticket?", "Hay " + tickets.size()
+        mostrar(dialogos, tickets, "Hay " + tickets.size()
                 + " con ese número. Compara la fecha y el total con el que trae el cliente.",
+                t -> Texto.plural(t.renglones().size(), "producto", "productos"), alElegir);
+    }
+
+    /** El cliente no trae su ticket: los que llevaron lo que regresa, del más reciente al más viejo. */
+    static void conProducto(Dialogos dialogos, List<VentaDevolvible> tickets, String productoId, String nombre,
+                            Consumer<VentaDevolvible> alElegir) {
+        mostrar(dialogos, tickets, "Estos llevaron " + nombre + ". Pregúntale al cliente qué día vino y cuánto pagó.",
+                t -> t.renglones().stream().filter(r -> r.productoId().equals(productoId) && r.disponible().signum() > 0)
+                        .map(r -> com.cremerias.puntoventa.util.Cantidades.formatear(r.unidad(), r.disponible()))
+                        .collect(java.util.stream.Collectors.joining(" + ", "Llevó ", "")), alElegir);
+    }
+
+    private static void mostrar(Dialogos dialogos, List<VentaDevolvible> tickets, String subtitulo,
+                                java.util.function.Function<VentaDevolvible, String> que, Consumer<VentaDevolvible> alElegir) {
+        Dialogo d = new Dialogo("¿Cuál es el ticket?", subtitulo,
                 "mdi2r-receipt-text-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(560);
 
@@ -49,7 +64,7 @@ final class DialogoElegirTicket {
                 Label folio = new Label(t.folio());
                 folio.getStyleClass().add("texto-negrita");
                 Label detalle = new Label(com.cremerias.puntoventa.util.FechaEscrita.conHora(t.fecha()) + " · "
-                        + (t.cancelada() ? "Cancelada" : Texto.plural(t.renglones().size(), "producto", "productos")));
+                        + (t.cancelada() ? "Cancelada" : que.apply(t)));
                 detalle.getStyleClass().add("texto-secundario");
                 Label total = new Label(Dinero.formatear(t.totalCentavos()));
                 total.getStyleClass().add("espera-total");

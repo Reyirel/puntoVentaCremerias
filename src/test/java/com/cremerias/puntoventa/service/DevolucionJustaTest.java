@@ -81,6 +81,22 @@ class DevolucionJustaTest extends EscenarioBase {
     }
 
     @Test
+    void sinTicketSeBuscaPorLoQueRegresa() {
+        Producto refresco = articulo("Refresco de cola 600 ml");
+        String tienda = devoluciones.venta(vender(turno, articulo("Queso Oaxaca"), "0.200").ventaId()).sucursalId();
+        Ticket primero = vender(turno, refresco, "2");
+        Ticket segundo = vender(turno, refresco, "1");
+        assertEquals(java.util.Set.of(primero.ventaId(), segundo.ventaId()), devoluciones.conProducto(refresco.productoId(), tienda)
+                .stream().map(DevolucionService.VentaDevolvible::ventaId).collect(Collectors.toSet()));
+
+        devolver(segundo, EFECTIVO, linea(segundo, "1", VENDIBLE));
+        devolver(primero, EFECTIVO, linea(primero, "1", VENDIBLE));
+        assertEquals(List.of(primero.ventaId()), devoluciones.conProducto(refresco.productoId(), tienda)
+                .stream().map(DevolucionService.VentaDevolvible::ventaId).toList(), "el que ya se devolvió completo no sale");
+        assertTrue(devoluciones.conProducto(refresco.productoId(), "otra").isEmpty());
+    }
+
+    @Test
     void elMismoRenglonEnDosLineasCuentaJunto() {
         Ticket t = vender(turno, articulo("Refresco de cola 600 ml"), "2");
         assertThrows(IllegalArgumentException.class,

@@ -40,8 +40,12 @@ final class DialogoVentasTurno {
     private DialogoVentasTurno() {
     }
 
-    /** @return acción para refrescar el listado después de cancelar. */
-    static Runnable mostrar(Dialogos dialogos, Supplier<List<VentaResumen>> cargar, Consumer<VentaResumen> verTicket,
+    /**
+     * @param producto el nombre del producto de un código escaneado, o nulo
+     * @return acción para refrescar el listado después de cancelar.
+     */
+    static Runnable mostrar(Dialogos dialogos, Supplier<List<VentaResumen>> cargar,
+                            java.util.function.UnaryOperator<String> producto, Consumer<VentaResumen> verTicket,
                             Consumer<VentaResumen> cancelar, Consumer<VentaResumen> devolver) {
         Dialogo d = new Dialogo("Ventas del turno", "Enter o doble clic para ver el ticket", "mdi2h-history",
                 Dialogo.Tono.INFO);
@@ -50,7 +54,7 @@ final class DialogoVentasTurno {
         // El cliente que no trae ticket dice qué llevó o cuánto pagó: con cientos de ventas, eso es lo que se busca.
         CustomTextField buscar = new CustomTextField();
         buscar.setLeft(new FontIcon("mdi2m-magnify"));
-        buscar.setPromptText("Busca por lo que llevó, el total, la hora o el folio");
+        buscar.setPromptText("Escanea o escribe lo que llevó, el total, la hora o el folio");
         buscar.setAccessibleText("Buscar por lo que llevó, el total, la hora o el folio");
         buscar.setId("ventas-buscar");
         buscar.getStyleClass().add("campo-grande");
@@ -128,6 +132,15 @@ final class DialogoVentasTurno {
                 tabla.scrollTo(Math.max(0, i - 2));
                 e.consume();
             }
+        });
+        com.cremerias.puntoventa.ui.componentes.BarraHerramientas.alEscanear(buscar, codigo -> {
+            String nombre = producto.apply(codigo);
+            if (nombre == null) {
+                return false;
+            }
+            buscar.setText(nombre); // las ventas dicen qué llevaron por su nombre
+            buscar.end();
+            return true; // el Enter del lector abría el primer ticket
         });
         tabla.setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && tabla.getSelectionModel().getSelectedItem() != null) {

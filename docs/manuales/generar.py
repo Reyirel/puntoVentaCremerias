@@ -104,7 +104,7 @@ DUDAS = [
     ('Olvidé mi contraseña', 'El administrador te pone una nueva en «Usuarios y horarios».'),
     ('No salió el ticket', 'Revisa el papel y que la impresora esté prendida. Con F5 buscas la venta y lo imprimes otra vez.'),
     ('Cobré mal una venta', 'Con F5 búscala y cancélala. Pide autorización del supervisor.'),
-    ('El cliente quiere regresar algo', 'Pide su ticket y pulsa F7. También pide autorización.'),
+    ('El cliente quiere regresar algo', 'Pulsa F7 y escribe el número de su ticket. Si no lo trae, escanea lo que regresa. Pide autorización.'),
     ('Conté y creo que falta dinero', 'Escribe lo que de verdad hay en el cajón y anota qué pasó. La sede principal lo revisa.'),
 ]
 

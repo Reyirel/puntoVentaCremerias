@@ -63,7 +63,7 @@ public final class GuiasTareas {
                     "Siempre lo autoriza un supervisor. Si el producto ya no se puede vender, elige «No, se perdió»: así no regresa al inventario.",
                     "Cobraste dos veces la misma crema hace un minuto: cancela esa venta. Si regresan un yogur de ayer, usa «Devolución».",
                     en("caja", "#accion-F5", "Se cobró mal: «Ventas» (F5)", "Busca la venta por lo que llevó o por el total, elígela y pulsa «Cancelar venta». Se deshace completa y te pregunta si la mercancía regresa."),
-                    y("#accion-F7", "Regresan algo: «Devolución» (F7)", "Escribe el número del final del ticket, elige qué regresa y por qué. La venta se queda; solo se devuelve eso."),
+                    y("#accion-F7", "Regresan algo: «Devolución» (F7)", "Escribe el número del final del ticket; si no lo trae, escanea lo que regresa. Elige qué regresa y por qué. La venta se queda; solo se devuelve eso."),
                     y("#accion-F8", "Todavía no pagan: «Cancelar» (F8)", "Borra lo que llevas capturado. No pide permiso porque todavía no se cobra nada.")),
             tarea("efectivo", "mdi2s-swap-horizontal", "Meter o sacar dinero de la caja",
                     "Para retiros, cambio o pagos con dinero del cajón.", CAJA,
