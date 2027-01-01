@@ -10,7 +10,14 @@ import java.util.regex.Pattern;
 /** Ayudas para campos de captura numérica. */
 public final class Campos {
 
+    private static final String DE_NUMEROS = "campos.deNumeros";
+
     private Campos() {
+    }
+
+    /** Si el campo solo acepta números (cantidades, dinero): ahí nunca va un código de barras. */
+    static boolean deNumeros(javafx.scene.Node campo) {
+        return campo instanceof TextField && campo.hasProperties() && campo.getProperties().containsKey(DE_NUMEROS);
     }
 
     /** Solo permite números con hasta {@code decimales} decimales. */
@@ -24,6 +31,7 @@ public final class Campos {
         Pattern patron = decimales == 0
                 ? Pattern.compile("\\d{0,9}")
                 : Pattern.compile("\\d{0,9}(\\.\\d{0," + decimales + "})?");
+        campo.getProperties().put(DE_NUMEROS, Boolean.TRUE);
         campo.setTextFormatter(new TextFormatter<>(cambio -> {
             cambio.setText(numero(cambio.getText(), decimales));
             return patron.matcher(cambio.getControlNewText()).matches() ? cambio : null;

@@ -44,6 +44,10 @@ public class Dialogo extends VBox {
 
     /** Tiempo en que un Enter todavía es el que manda el lector al terminar el código. */
     private static final long ENTER_DEL_LECTOR_MS = 400;
+    /** Lo más que tarda el lector entre letra y letra; ocho números así de seguidos no los escribe una persona. */
+    private static final long ENTRE_LETRAS_DEL_LECTOR_MS = 100;
+    private static final int LARGO_DE_CODIGO = 8;
+    private static final double ENTER_TARDE_MS = 250;
     /** Lo que ocupan el encabezado, los botones y el margen de la ventana. */
     private static final double ALTO_MARCO = 170;
     /** Por debajo de este alto (Windows al 125 % en una laptop) la ventana se aprieta. */
@@ -61,6 +65,13 @@ public class Dialogo extends VBox {
     private final List<Button> botones = new ArrayList<>();
     private Button principal;
     private Runnable alConfirmar;
+    private Consumer<String> alEscanear;
+    private final StringBuilder leido = new StringBuilder();
+    private final javafx.animation.PauseTransition sinEnter =
+            new javafx.animation.PauseTransition(javafx.util.Duration.millis(ENTER_TARDE_MS));
+    private TextField campoLeido;
+    private String antesDeLeer;
+    private long ultimaLetra;
     private Runnable alCancelar;
     private Runnable cerrador = () -> { };
     private Dialogos dialogos;
@@ -140,6 +151,8 @@ public class Dialogo extends VBox {
 
         getChildren().addAll(encabezado, desplazable, pie);
         addEventFilter(KeyEvent.KEY_PRESSED, this::teclas);
+        addEventFilter(KeyEvent.KEY_TYPED, this::vigilarLector);
+        sinEnter.setOnFinished(e -> codigoEnNumero());
         // Después de que el campo atendió la tecla: el que tiene su propio Enter lo consume y aquí ya no llega.
         addEventHandler(KeyEvent.KEY_PRESSED, e -> {
             Node foco = getScene() == null ? null : getScene().getFocusOwner();
@@ -307,7 +320,65 @@ public class Dialogo extends VBox {
         return caja;
     }
 
+    /**
+     * Qué hacer con un código leído mientras el cursor estaba en un campo de números. Sin esto, escanear dos productos
+     * seguidos dejaba el segundo código como cantidad del primero (750,123,400 piezas).
+     */
+    public void setAlEscanear(Consumer<String> alEscanear) {
+        this.alEscanear = alEscanear;
+    }
+
+    /** El código leído se pasa al campo del escáner de la ventana, como si el cursor hubiera estado ahí. */
+    public void setAlEscanear(TextField escaner) {
+        setAlEscanear(codigo -> {
+            escaner.requestFocus();
+            escaner.setText(codigo);
+            escaner.fireEvent(new javafx.event.ActionEvent());
+        });
+    }
+
+    /** El lector escribe mucho más rápido que una persona: así se sabe que lo que entra es un código y no una cantidad. */
+    private void vigilarLector(KeyEvent e) {
+        String letra = e.getCharacter();
+        Node foco = getScene() == null ? null : getScene().getFocusOwner();
+        if (!Campos.deNumeros(foco) || letra == null || letra.length() != 1 || Character.isISOControl(letra.charAt(0))) {
+            return;
+        }
+        long ahora = System.currentTimeMillis();
+        if (foco != campoLeido || ahora - ultimaLetra > ENTRE_LETRAS_DEL_LECTOR_MS) {
+            campoLeido = (TextField) foco;
+            antesDeLeer = campoLeido.getText();
+            leido.setLength(0);
+        }
+        ultimaLetra = ahora;
+        leido.append(letra);
+        sinEnter.playFromStart(); // hay lectores que no mandan Enter
+    }
+
+    /** @return si lo último que entró al campo de números era un código: el campo queda como estaba y se usa el código. */
+    private boolean codigoEnNumero() {
+        sinEnter.stop();
+        TextField campo = campoLeido;
+        String codigo = leido.toString();
+        campoLeido = null;
+        leido.setLength(0);
+        if (campo == null || codigo.length() < LARGO_DE_CODIGO || cerrado || ocupado) {
+            return false;
+        }
+        campo.setText(antesDeLeer);
+        if (alEscanear == null) {
+            mostrarError("Se leyó un código de barras donde va un número. No se anotó: escribe el número.");
+        } else {
+            alEscanear.accept(codigo);
+        }
+        return true;
+    }
+
     void teclas(KeyEvent e) {
+        if (e.getCode() == KeyCode.ENTER && codigoEnNumero()) {
+            e.consume();
+            return;
+        }
         if (listaAbierta()) {
             return; // Esc/Enter los maneja la lista desplegada (ComboBox, calendario...).
         }

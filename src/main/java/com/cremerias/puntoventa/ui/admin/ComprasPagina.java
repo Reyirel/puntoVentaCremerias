@@ -514,6 +514,7 @@ public class ComprasPagina extends Pagina {
         TextField cantidad = new TextField();
         Campos.soloNumeros(cantidad, 0);
         cantidad.setPrefColumnCount(7);
+        cantidad.setMinWidth(Region.USE_PREF_SIZE); // un nombre largo no le quita su lugar
         cantidad.setAlignment(Pos.CENTER_RIGHT);
         cantidad.setPromptText("Cantidad");
         UnidadCaptura unidad = new UnidadCaptura(cantidad, null);
@@ -639,6 +640,7 @@ public class ComprasPagina extends Pagina {
         otraVez[0] = guardar;
         d.agregarBoton("Registrar devolución", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
+        SelectorProducto.alLeer(d, producto, cantidad);
         d.setFocoInicial(compra == null ? proveedor : producto);
         d.vigilarCambios(proveedor, motivo, tratamiento, evidencia);
         a.dialogos().mostrar(d);

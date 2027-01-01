@@ -401,6 +401,12 @@ public class AjustesPagina extends Pagina {
         d.agregarBoton("Registrar ajuste", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(SelectorProducto.enterSigue(producto, () -> cantidad, guardar));
+        if (productoFijo == null) {
+            d.setAlEscanear(codigo -> {
+                cantidad.clear();
+                SelectorProducto.leer(producto, codigo);
+            });
+        }
         d.setFocoInicial(productoFijo == null ? producto : cantidad);
         d.vigilarCambios(lugar, producto, motivo, direccion, cantidad, documento, nota);
         a.dialogos().mostrar(d);

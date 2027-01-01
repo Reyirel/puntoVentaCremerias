@@ -46,6 +46,14 @@ class SelectorProductoTest {
     }
 
     @Test
+    void elCodigoEscaneadoDetrasDeLoQueYaHabiaCambiaElProducto() {
+        assertEquals(OAXACA_KILO, SelectorProducto.buscar(CATALOGO, "Queso panela7501055300075"));
+        ProductoCatalogo numerado = producto("Chorizo 108", "205", null);
+        assertEquals(OAXACA_KILO, SelectorProducto.buscar(List.of(numerado, OAXACA_KILO), "Chorizo 1087501055300075"));
+        assertNull(SelectorProducto.buscar(CATALOGO, "17501055300075"), "es otro código, más largo");
+    }
+
+    @Test
     void dosProductosConElMismoNombreSeEligenDeLaLista() {
         ProductoCatalogo otra = producto("Queso panela", "204", null);
         assertNull(SelectorProducto.buscar(List.of(PANELA, otra), "Queso panela"));

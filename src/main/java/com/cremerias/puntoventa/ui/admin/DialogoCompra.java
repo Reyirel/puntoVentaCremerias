@@ -788,6 +788,7 @@ final class DialogoCompra {
             }
             selector.requestFocus();
         });
+        d.setAlEscanear(codigo -> SelectorProducto.leer(selector, codigo));
         d.setFocoInicial(!proveedor.getItems().isEmpty() && proveedor.getValue() == null ? proveedor
                 : lineas.isEmpty() ? selector : lineas.getFirst().pagada);
         d.vigilarCambios(proveedor, documento, fechaDocumento, notas);

@@ -211,6 +211,7 @@ final class DialogoDevolucionSucursal {
         otraVez[0] = guardar;
         d.agregarBoton("Registrar devolución", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
+        SelectorProducto.alLeer(d, producto, cantidad);
         d.setFocoInicial(origen.getValue() == null ? origen : producto);
         d.vigilarCambios(origen, motivo, acreditar);
         a.dialogos().mostrar(d);

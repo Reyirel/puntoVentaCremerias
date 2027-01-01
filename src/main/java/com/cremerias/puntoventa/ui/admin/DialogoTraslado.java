@@ -227,6 +227,7 @@ final class DialogoTraslado {
         otraVez[0] = guardar;
         d.agregarBoton("Mandar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
+        SelectorProducto.alLeer(d, producto, cantidad);
         d.setFocoInicial(origen);
         if (propuesta != null) {
             datos.tiendas().stream().filter(s -> s.id().equals(propuesta.origenId())).findFirst().ifPresent(origen::setValue);

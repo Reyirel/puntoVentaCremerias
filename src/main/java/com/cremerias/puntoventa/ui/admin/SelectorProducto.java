@@ -123,9 +123,13 @@ public final class SelectorProducto {
         // producto: se elige solo. Las claves cortas no, para no interrumpir a quien teclea "201".
         List<ProductoCatalogo> exactos = t.length() < 6 ? List.of()
                 : todos.stream().filter(p -> porCodigoBarras(p, t)).toList();
+        String codigo = exactos.isEmpty() ? codigoPegado(todos, t) : t;
+        if (exactos.isEmpty() && codigo != null) {
+            exactos = todos.stream().filter(p -> porCodigoBarras(p, codigo)).toList();
+        }
         if (exactos.size() == 1) {
             combo.hide();
-            elegir(combo, exactos.getFirst(), t);
+            elegir(combo, exactos.getFirst(), codigo);
             campo.setText(exactos.getFirst().nombre());
             campo.end();
             Dialogo.codigoLeido();
@@ -211,8 +215,9 @@ public final class SelectorProducto {
         if (t.isEmpty()) {
             return List.of();
         }
+        String codigo = codigoPegado(productos, t);
         return Stream.<Predicate<ProductoCatalogo>>of(p -> Texto.normalizar(p.nombre()).equals(t), p -> porCodigo(p, t),
-                        p -> porNombre(p, t))
+                        p -> porNombre(p, t), p -> codigo != null && porCodigoBarras(p, codigo))
                 .map(regla -> productos.stream().filter(regla).toList())
                 .filter(encontrados -> !encontrados.isEmpty())
                 .findFirst().orElse(List.of());
@@ -234,7 +239,40 @@ public final class SelectorProducto {
                 })).toList();
     }
 
-    /** Qué decir cuando falta el producto: no es lo mismo no haber escrito nada que escribir algo que tienen varios. */
+    /** Al escanear el producto se pasa a la cantidad; y si se escanea estando en la cantidad, es otro producto. */
+    static void alLeer(Dialogo d, ComboBox<ProductoCatalogo> combo, TextField cantidad) {
+        enterSigue(combo, () -> cantidad, () -> { });
+        d.setAlEscanear(codigo -> {
+            // Ya había escrito cuánto del anterior: primero se agrega ese, para que no se pierda ni pase al nuevo.
+            if (combo.getValue() != null && !cantidad.getText().isBlank() && cantidad.getOnAction() != null) {
+                cantidad.fireEvent(new javafx.event.ActionEvent());
+                if (combo.getValue() != null) {
+                    return; // no se pudo agregar: la ventana ya dice por qué
+                }
+            }
+            cantidad.clear();
+            leer(combo, codigo);
+        });
+    }
+
+    /** Al escanear en {@code combo}, el cursor pasa a otro campo que no es de cantidad. */
+    static void alLeer(ComboBox<ProductoCatalogo> combo, javafx.scene.Node siguiente) {
+        combo.getProperties().put(AL_LEER, (Runnable) siguiente::requestFocus);
+    }
+
+    /** Como si el código se hubiera escaneado con el cursor en el producto. */
+    static void leer(ComboBox<ProductoCatalogo> combo, String codigo) {
+        combo.requestFocus();
+        combo.getEditor().setText(codigo);
+        combo.getEditor().end();
+        // Si había otro elegido, el Enter del lector elige este antes que el buscador y el cursor no pasaba al que sigue.
+        Platform.runLater(() -> {
+            if (valor(combo) != null && combo.getProperties().get(AL_LEER) instanceof Runnable seguir) {
+                seguir.run();
+            }
+        });
+    }
+
     /**
      * Al escanear o con Enter, del producto se pasa a lo que sigue si está vacío: el cursor se quedaba en el producto y
      * la cantidad se pegaba a su nombre.
@@ -266,6 +304,7 @@ public final class SelectorProducto {
         return combo.getValue() != null || texto != null && !texto.isBlank();
     }
 
+    /** Qué decir cuando falta el producto: no es lo mismo no haber escrito nada que escribir algo que tienen varios. */
     public static String falta(ComboBox<ProductoCatalogo> combo) {
         return falta(todos(combo), combo.getEditor().getText());
     }
@@ -288,6 +327,27 @@ public final class SelectorProducto {
     /** Sus palabras en cualquier orden, y también la marca: «lala entera» es «Leche entera» de Lala. */
     private static boolean porNombre(ProductoCatalogo p, String t) {
         return Texto.contiene(t, p.nombre(), p.marca());
+    }
+
+    /**
+     * El código que el lector escribió detrás de lo que ya había en el campo: «Leche entera7501234000093». Lo de antes
+     * debe ser un nombre completo o no terminar en número: si no, sería parte de otro código más largo.
+     */
+    private static String codigoPegado(List<ProductoCatalogo> productos, String t) {
+        int desde = t.length();
+        while (desde > 0 && Character.isDigit(t.charAt(desde - 1))) {
+            desde--;
+        }
+        if (desde == 0 || t.length() - desde < 8) {
+            return null;
+        }
+        String suelto = t.substring(desde);
+        if (productos.stream().anyMatch(p -> porCodigoBarras(p, suelto))) {
+            return suelto;
+        }
+        return productos.stream().map(p -> Texto.normalizar(p.nombre()))
+                .filter(n -> !n.isEmpty() && t.startsWith(n) && t.length() - n.length() >= 8).map(n -> t.substring(n.length()))
+                .filter(resto -> productos.stream().anyMatch(p -> porCodigoBarras(p, resto))).findFirst().orElse(null);
     }
 
     private static boolean porCodigoBarras(ProductoCatalogo p, String t) {

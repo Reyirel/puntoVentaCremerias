@@ -703,6 +703,7 @@ public class RecepcionVista {
         d.vigilarCambios(campos.toArray(TextField[]::new));
         d.vigilarCambios(motivos.toArray(javafx.scene.Node[]::new));
         d.vigilarCambios(notas);
+        d.setAlEscanear(escaner);
         d.setFocoInicial(campos.isEmpty() ? botonConfirmar[0] : campos.getFirst());
         dialogos.mostrar(d);
     }

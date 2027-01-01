@@ -312,6 +312,8 @@ public class PaquetesPagina extends Pagina {
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
+        SelectorProducto.alLeer(paquete, producto);
+        SelectorProducto.alLeer(d, producto, cantidad);
         d.setFocoInicial(actual == null ? paquete : producto);
         a.dialogos().mostrar(d);
     }

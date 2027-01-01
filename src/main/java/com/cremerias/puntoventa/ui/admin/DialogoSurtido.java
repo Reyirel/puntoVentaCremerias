@@ -1422,6 +1422,7 @@ final class DialogoSurtido {
         d.separarBotones();
         d.agregarBoton("Surtir", "mdi2t-truck-delivery-outline", surtir, "accent", "large");
         d.setAlCancelar(d::cerrar);
+        d.setAlEscanear(escaner);
         d.setFocoInicial(sucursalFija == null ? sucursal : escaner);
         d.vigilarCambios(sucursal, pago, notas, encargados.preparo.getEditor(), encargados.llevo.getEditor(), envio);
         a.dialogos().mostrar(d);

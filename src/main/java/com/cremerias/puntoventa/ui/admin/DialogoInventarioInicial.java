@@ -77,7 +77,7 @@ final class DialogoInventarioInicial {
         lugar.setConverter(Combos.sucursal());
         com.cremerias.puntoventa.ui.componentes.TeclearEnLista.en(lugar);
         lugar.setMaxWidth(Double.MAX_VALUE);
-        lugar.setPromptText("¿Dónde está?");
+        lugar.setPromptText("Elige el lugar");
         lugar.setId("inicial-lugar");
         Formulario.Campo campoLugar = Formulario.campo("¿Dónde está?", lugar);
 
@@ -328,6 +328,7 @@ final class DialogoInventarioInicial {
         otraVez[0] = guardar;
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
+        SelectorProducto.alLeer(d, producto, cantidad);
         d.setFocoInicial(lugar);
         a.dialogos().mostrar(d);
     }

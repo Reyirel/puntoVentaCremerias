@@ -625,6 +625,7 @@ final class DialogoConteo {
         d.separarBotones();
         d.agregarBoton("Guardar conteo", "mdi2c-check", aplicar, "accent");
         d.setAlCancelar(d::cerrar);
+        d.setAlEscanear(escaner);
         d.setFocoInicial(escaner);
         d.vigilarCambios(documento);
         a.dialogos().mostrar(d);
