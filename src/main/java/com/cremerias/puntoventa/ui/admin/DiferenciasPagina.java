@@ -81,7 +81,7 @@ public class DiferenciasPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(NoCuadro::id);
-        tabla.fecha("Se recibió", NoCuadro::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
+        tabla.fecha("Se recibió", NoCuadro::fecha, null).ancho(124);
         tabla.dosLineas("Producto", NoCuadro::producto, x -> x.sucursal() + " · " + x.surtidoFolio()).flexible(220);
         tabla.etiqueta("Qué pasó", NoCuadro::que, Que::nombre, q -> q.falto() ? Etiqueta.Tono.PELIGRO : Etiqueta.Tono.AVISO).ancho(128);
         tabla.cantidad("Cuánto", NoCuadro::cantidad, NoCuadro::unidad).ancho(104);

@@ -2475,7 +2475,8 @@ public class CajaController {
             return;
         }
         ResumenTurno r = ctx.caja().resumen(turno);
-        infoTurno.setText("Turno desde las " + HORA.format(turno.abiertoEn().atZone(ZoneId.systemDefault())));
+        infoTurno.setText((deOtroDia(turno) ? "Turno desde el " : "Turno desde las ")
+                + com.cremerias.puntoventa.util.FechaEscrita.horaODia(turno.abiertoEn(), java.time.LocalDate.now()));
         infoVentas.setText((r.numeroVentas() == 1 ? "1 venta" : r.numeroVentas() + " ventas")
                 + (deSucursal() ? "" : " · " + Dinero.formatear(r.totalVentas()) + " vendido"));
     }

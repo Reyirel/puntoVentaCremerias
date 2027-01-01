@@ -167,7 +167,7 @@ public class EstadoCajasPagina extends Pagina {
                 .ancho(176);
         tabla.dosLineas("Turno abierto", c -> c.turnoDe() == null ? "—" : c.turnoDe(),
                 c -> c.turnoDesde() == null ? null
-                        : "Desde " + Formatos.FECHA_HORA_CORTA.format(c.turnoDesde().atZone(ZoneId.systemDefault())))
+                        : "Desde " + Formatos.fechaHora(c.turnoDesde()))
                 .ancho(210).minimo(160);
         tabla.marcar("atenuada", c -> !c.activa());
         tabla.acciones(TablaDatos.Accion.<Caja>menu("mdi2m-monitor-off", c -> "Quitar esta computadora", this::quitar)

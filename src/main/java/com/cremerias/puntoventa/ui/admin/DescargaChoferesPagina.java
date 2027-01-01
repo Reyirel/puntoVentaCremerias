@@ -131,7 +131,7 @@ public class DescargaChoferesPagina extends Pagina {
         Label titulo = new Label("Versión " + version);
         titulo.getStyleClass().add("panel-titulo");
         Label datos = new Label((publicada == null ? "" : "Publicada el "
-                + Formatos.FECHA_HORA_CORTA.format(publicada.atZone(ZoneId.systemDefault())) + " · ")
+                + Formatos.fechaHora(publicada) + " · ")
                 + (tamano > 0 ? String.format(Locale.ROOT, "%.1f MB", tamano / 1_000_000.0) : ""));
         datos.getStyleClass().add("campo-ayuda");
         VBox textos = new VBox(8, titulo, datos);

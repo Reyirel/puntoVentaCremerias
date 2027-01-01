@@ -160,7 +160,7 @@ public class SurtidosPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(SurtidoService.Resumen::id);
-        tabla.fecha("Fecha", SurtidoService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(112);
+        tabla.fecha("Fecha", SurtidoService.Resumen::fecha, null).ancho(112);
         tabla.dosLineas("Folio", SurtidoService.Resumen::folio,
                 SurtidoService.Resumen::pedidos).ancho(164).minimo(160);
         tabla.dosLineas("Destino", SurtidoService.Resumen::sucursal, s -> (codigo(s.sucursalId()) == null ? "" : codigo(s.sucursalId()) + " · ")

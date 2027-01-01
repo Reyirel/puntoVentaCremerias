@@ -93,7 +93,7 @@ public class OrdenesPagina extends Pagina {
 
         pendientes = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         pendientes.setClave(OrdenRepository.Orden::id);
-        pendientes.fecha("Llegó", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA_CORTA).ancho(106);
+        pendientes.fecha("Llegó", OrdenRepository.Orden::creadoEn, null).ancho(106);
         pendientes.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).flexible(205).minimo(140);
         // El folio no ayuda a decidir; se puede buscar y sale en el Excel.
         pendientes.dosLineas("Producto", OrdenRepository.Orden::producto, OrdenesPagina::porQueSigue).flexible(205).minimo(130)
@@ -117,7 +117,7 @@ public class OrdenesPagina extends Pagina {
 
         atendidas = new TablaDatos<>(Diseno.Densidad.NORMAL);
         atendidas.setClave(OrdenRepository.Orden::id);
-        atendidas.fecha("Llegó", OrdenRepository.Orden::creadoEn, Formatos.FECHA_HORA_CORTA).ancho(120);
+        atendidas.fecha("Llegó", OrdenRepository.Orden::creadoEn, null).ancho(120);
         atendidas.dosLineas("Sucursal", OrdenRepository.Orden::sucursal, o -> codigo(o.sucursalId())).ancho(180);
         atendidas.dosLineas("Producto", OrdenRepository.Orden::producto, OrdenRepository.Orden::folio).flexible(190);
         atendidas.cantidad("Pedía", OrdenRepository.Orden::cantidadSugerida, o -> Unidad.valueOf(o.unidad())).ancho(110);

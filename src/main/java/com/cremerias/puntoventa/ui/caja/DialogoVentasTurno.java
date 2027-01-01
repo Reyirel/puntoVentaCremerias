@@ -6,6 +6,7 @@ import com.cremerias.puntoventa.ui.componentes.Dialogos;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.util.Busqueda;
 import com.cremerias.puntoventa.util.Dinero;
+import com.cremerias.puntoventa.util.FechaEscrita;
 import atlantafx.base.controls.CustomTextField;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -22,6 +23,7 @@ import javafx.scene.input.MouseButton;
 
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -70,8 +72,9 @@ final class DialogoVentasTurno {
         TableColumn<VentaResumen, String> folio = columna("Folio", v -> v.folio());
         folio.setPrefWidth(190);
         folio.setMinWidth(178); // el final es lo que distingue una venta de otra
-        TableColumn<VentaResumen, String> hora = columna("Hora", v -> HORA.format(v.fecha().atZone(ZoneId.systemDefault())));
-        hora.setPrefWidth(70);
+        TableColumn<VentaResumen, String> hora = columna("Hora", v -> FechaEscrita.horaODia(v.fecha(), LocalDate.now()));
+        hora.setPrefWidth(112);
+        hora.setMinWidth(112); // un turno que pasó de la medianoche dice también el día
         TableColumn<VentaResumen, String> llevo = columna("Qué llevó", VentaResumen::productos);
         llevo.setPrefWidth(270);
         llevo.setCellFactory(c -> new TableCell<>() {

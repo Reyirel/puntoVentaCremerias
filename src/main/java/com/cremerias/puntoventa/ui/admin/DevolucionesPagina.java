@@ -145,7 +145,7 @@ public class DevolucionesPagina extends Pagina {
         barraClientes.setAlCambiar(this::filtrar);
         clientes = new TablaDatos<>(Diseno.Densidad.NORMAL);
         clientes.setClave(DevolucionService.Resumen::id);
-        clientes.fecha("Fecha", DevolucionService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        clientes.fecha("Fecha", DevolucionService.Resumen::fecha, null).ancho(120);
         if (fija == null) {
             clientes.texto("Folio", DevolucionService.Resumen::folio).ancho(162).minimo(162);
             clientes.dosLineas("Sucursal", DevolucionService.Resumen::sucursal, d -> "Ticket " + d.ventaFolio()).flexible(206)
@@ -177,7 +177,7 @@ public class DevolucionesPagina extends Pagina {
         barraSucursales.setAlCambiar(this::filtrar);
         sucursales = new TablaDatos<>(Diseno.Densidad.NORMAL);
         sucursales.setClave(DevolucionSucursalService.Resumen::id);
-        sucursales.fecha("Fecha", DevolucionSucursalService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        sucursales.fecha("Fecha", DevolucionSucursalService.Resumen::fecha, null).ancho(120);
         sucursales.texto("Folio", DevolucionSucursalService.Resumen::folio).ancho(162).minimo(162);
         sucursales.texto("Sucursal", DevolucionSucursalService.Resumen::sucursal).ancho(180);
         sucursales.numero("Productos", DevolucionSucursalService.Resumen::productos, String::valueOf).ancho(96);

@@ -162,7 +162,8 @@ public class CompararPagina extends Pagina {
         ahora.setValor(Dinero.formatear(hoy)).setContexto(Cantidades.formatear(Unidad.KG,
                 kilos(lista.stream().map(Comparacion::gramosAhora).reduce(BigDecimal.ZERO, BigDecimal::add))));
         if (otro <= 0) {
-            cambio.setValor("Sin datos").setTono(Etiqueta.Tono.NEUTRO).setContexto("No hay de " + nombre);
+            cambio.setValor("Sin datos").setTono(Etiqueta.Tono.NEUTRO).setContexto(completo > 0
+                    ? "A estas alturas de " + nombre + " todavía no se vendía" : "No hay de " + nombre);
         } else {
             // Solo las que ya vendían entonces: con las nuevas el cambio salía enorme sin que nadie vendiera más.
             long mismas = lista.stream().filter(x -> x.antes() > 0).mapToLong(Comparacion::ahora).sum();

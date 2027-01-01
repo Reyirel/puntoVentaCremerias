@@ -173,7 +173,7 @@ public class AjustesPagina extends Pagina {
 
         ajustes = new TablaDatos<>(Diseno.Densidad.NORMAL);
         ajustes.setClave(AjusteService.Ajuste::id);
-        ajustes.fecha("Fecha", AjusteService.Ajuste::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        ajustes.fecha("Fecha", AjusteService.Ajuste::fecha, null).ancho(120);
         ajustes.dosLineas("Folio", AjusteService.Ajuste::folio, x -> x.documento() == null ? null : "Doc. " + x.documento())
                 .ancho(156).minimo(156);
         ajustes.dosLineas("Producto", AjusteService.Ajuste::producto, AjusteService.Ajuste::sucursal).flexible(200);
@@ -420,7 +420,7 @@ public class AjustesPagina extends Pagina {
         barraTransformaciones.setAlCambiar(this::filtrarTransformaciones);
         transformaciones = new TablaDatos<>(Diseno.Densidad.AMPLIA);
         transformaciones.setClave(TransformacionService.Transformacion::id);
-        transformaciones.fecha("Fecha", TransformacionService.Transformacion::fecha, Formatos.FECHA_HORA_CORTA).ancho(120);
+        transformaciones.fecha("Fecha", TransformacionService.Transformacion::fecha, null).ancho(120);
         transformaciones.dosLineas("Folio", TransformacionService.Transformacion::folio,
                 TransformacionService.Transformacion::sucursal).ancho(184).minimo(176);
         transformaciones.dosLineas("Se usó", TransformacionService.Transformacion::origen,

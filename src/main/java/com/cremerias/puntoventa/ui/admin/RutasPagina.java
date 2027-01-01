@@ -258,7 +258,7 @@ public class RutasPagina extends Pagina {
     }
 
     private static String fechaHora(Instant i) {
-        return i == null ? "—" : Formatos.FECHA_HORA_CORTA.format(i.atZone(ZoneId.systemDefault()));
+        return i == null ? "—" : Formatos.fechaHora(i);
     }
 
     private static String dinero(Long c) {

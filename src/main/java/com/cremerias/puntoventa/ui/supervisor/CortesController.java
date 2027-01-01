@@ -51,7 +51,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -63,8 +62,6 @@ public class CortesController {
 
     private static final Logger log = LoggerFactory.getLogger(CortesController.class);
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("d MMM, HH:mm",
-            Locale.forLanguageTag("es-MX"));
     private static final Sucursal TODAS = new Sucursal(null, "", "Todas las sucursales", null, null, true, false);
 
     /** Lo que se muestra, cargado fuera del hilo de la interfaz. */
@@ -363,9 +360,10 @@ public class CortesController {
     // Cajas abiertas
     // ---------------------------------------------------------------------
 
-    /** "07:32 – 14:05": de cuándo a cuándo estuvo abierta la caja. */
+    /** "07:32 – 14:05": de cuándo a cuándo estuvo abierta la caja; si se abrió otro día, lo dice. */
     private static String horario(CorteRealizado c) {
-        return HORA.format(c.turno().abiertoEn().atZone(ZoneId.systemDefault())) + " – "
+        return com.cremerias.puntoventa.util.FechaEscrita.horaODia(c.turno().abiertoEn(),
+                c.cerradoEn().atZone(ZoneId.systemDefault()).toLocalDate()) + " – "
                 + HORA.format(c.cerradoEn().atZone(ZoneId.systemDefault()));
     }
 
@@ -456,7 +454,7 @@ public class CortesController {
         LocalDate dia = instante.atZone(ZoneId.systemDefault()).toLocalDate();
         return dia.equals(LocalDate.now())
                 ? "Hoy, " + HORA.format(instante.atZone(ZoneId.systemDefault()))
-                : FECHA_HORA.format(instante.atZone(ZoneId.systemDefault()));
+                : com.cremerias.puntoventa.util.FechaEscrita.conHora(instante);
     }
 
     // ---------------------------------------------------------------------

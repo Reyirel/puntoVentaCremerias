@@ -242,7 +242,7 @@ public class ComprasPagina extends Pagina {
 
         compras = new TablaDatos<>(Diseno.Densidad.NORMAL);
         compras.setClave(CompraService.Resumen::id);
-        compras.fecha("Fecha", CompraService.Resumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
+        compras.fecha("Fecha", CompraService.Resumen::fecha, null).ancho(124);
         compras.dosLineas("Folio", CompraService.Resumen::folio,
                 c -> c.documento() == null ? null : "Nota " + c.documento()).ancho(170).minimo(160);
         compras.texto("Proveedor", CompraService.Resumen::proveedor).flexible(180);
@@ -413,7 +413,7 @@ public class ComprasPagina extends Pagina {
         barraPagos.setAlCambiar(this::filtrarPagos);
         pagos = new TablaDatos<>(Diseno.Densidad.NORMAL);
         pagos.setClave(CompraService.PagoEnCaja::id);
-        pagos.fecha("Fecha", CompraService.PagoEnCaja::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
+        pagos.fecha("Fecha", CompraService.PagoEnCaja::fecha, null).ancho(124);
         pagos.dosLineas("Proveedor", p -> p.proveedor() == null ? "No dijeron a quién" : p.proveedor(),
                 p -> p.nota() == null ? null : "Nota " + p.nota()).flexible(180);
         pagos.dosLineas("Salió de", CompraService.PagoEnCaja::sucursal, p -> p.cajero()
@@ -454,7 +454,7 @@ public class ComprasPagina extends Pagina {
         barraDevoluciones.setAlCambiar(this::filtrarDevoluciones);
         devoluciones = new TablaDatos<>(Diseno.Densidad.NORMAL);
         devoluciones.setClave(CompraService.DevolucionResumen::id);
-        devoluciones.fecha("Fecha", CompraService.DevolucionResumen::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
+        devoluciones.fecha("Fecha", CompraService.DevolucionResumen::fecha, null).ancho(124);
         devoluciones.dosLineas("Folio", CompraService.DevolucionResumen::folio,
                 d -> d.compraFolio() == null ? null : "De la compra " + d.compraFolio()).ancho(190).minimo(180);
         devoluciones.texto("Proveedor", CompraService.DevolucionResumen::proveedor).ancho(200);

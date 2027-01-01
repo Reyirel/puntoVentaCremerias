@@ -22,7 +22,6 @@ final class Formatos {
     static final Locale ES = Locale.forLanguageTag("es-MX");
     static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     static final DateTimeFormatter FECHA_CORTA = DateTimeFormatter.ofPattern("d MMM yyyy", ES);
-    static final DateTimeFormatter FECHA_HORA_CORTA = DateTimeFormatter.ofPattern("d MMM, HH:mm", ES);
     static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     private Formatos() {
@@ -53,7 +52,7 @@ final class Formatos {
         if (local.toLocalDate().equals(LocalDate.now())) {
             return "Hoy, " + DateTimeFormatter.ofPattern("HH:mm").format(local);
         }
-        return FECHA_HORA_CORTA.format(local);
+        return fechaHora(instante);
     }
 
     static String seVende(Unidad unidad) {

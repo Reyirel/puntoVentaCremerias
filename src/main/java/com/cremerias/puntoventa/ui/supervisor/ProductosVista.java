@@ -113,7 +113,7 @@ public class ProductosVista {
                 : Cantidades.formatear(f.producto().unidad(), f.minimo()) + " / " + Cantidades.formatear(f.producto().unidad(), v))
                 .numero().ancho(170).ayuda("Con el máximo en 0, el producto no se pide solo.");
         tabla.nodo("Estado", this::estado).ancho(200).exportar(this::estadoTexto)
-                .ayuda("Solo se marcan los agotados, los que conviene poner en oferta, los que están en su mínimo y los que "
+                .ayuda("Solo se marcan los agotados, los que se venden poco, los que están en su mínimo y los que "
                         + "aún no te han surtido.");
         tabla.setVacio(new EstadoVacio("mdi2p-package-variant-closed", sucursalId == null
                 ? "Tu usuario no tiene una sucursal asignada." : "Esta sucursal aún no tiene productos surtidos.", null));
@@ -229,7 +229,7 @@ public class ProductosVista {
         }
         SinVenta s = paraOfertar.get(f.producto().id());
         if (s != null) {
-            partes.add("Poner en oferta · " + AvisoSinVenta.formatear(s.sinVender()));
+            partes.add("Se vende poco · " + AvisoSinVenta.formatear(s.sinVender()));
         }
         if (f.enMinimo()) {
             partes.add("En mínimo");

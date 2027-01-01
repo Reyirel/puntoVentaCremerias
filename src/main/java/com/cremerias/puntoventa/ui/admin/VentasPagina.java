@@ -121,7 +121,7 @@ public class VentasPagina extends Pagina {
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(VentaService.Registro::id);
-        tabla.fecha("Fecha", VentaService.Registro::fecha, Formatos.FECHA_HORA_CORTA).ancho(124);
+        tabla.fecha("Fecha", VentaService.Registro::fecha, null).ancho(124);
         tabla.dosLineas("Folio", VentaService.Registro::folio, VentaService.Registro::sucursal).ancho(210).minimo(200);
         tabla.texto("Cajero", VentaService.Registro::cajero).flexible(150);
         tabla.texto("Pago", v -> v.metodos().isEmpty() ? "—" : v.metodos()).ancho(124);

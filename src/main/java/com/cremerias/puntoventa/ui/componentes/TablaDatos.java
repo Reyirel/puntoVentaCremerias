@@ -933,9 +933,9 @@ public class TablaDatos<T> {
     public Columna<Instant> fecha(String titulo, Function<T, Instant> valor, DateTimeFormatter formato) {
         TableColumn<T, Instant> c = new TableColumn<>(titulo);
         c.setCellValueFactory(f -> new ReadOnlyObjectWrapper<>(valor.apply(f.getValue())));
-        // Sin formato, como en todo el sistema: «26 dic, 06:32», y el año si es de otro.
+        // Sin formato, como en todo el sistema: «26 dic, 06:32», y el año si fue hace mucho.
         c.setCellFactory(col -> new CeldaFormato<>(v -> v == null ? "—" : formato == null
-                ? com.cremerias.puntoventa.util.FechaEscrita.conHora(v) : formato.format(v.atZone(ZoneId.systemDefault()))));
+                ? com.cremerias.puntoventa.util.FechaEscrita.corta(v) : formato.format(v.atZone(ZoneId.systemDefault()))));
         c.setComparator(Comparator.nullsFirst(Comparator.naturalOrder()));
         c.getProperties().put(SIN_ENCOGER, true); // «25/12/2026…» no dice la hora
         return new Columna<>(c).ancho(140).exportar(f -> {
