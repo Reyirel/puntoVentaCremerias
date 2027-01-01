@@ -55,6 +55,7 @@ public class BarraHerramientas extends VBox {
     private final Button limpiarTodo = new Button("Limpiar");
     private CustomTextField buscador;
     private Runnable alCambiar = () -> { };
+    private Runnable alEscanear = () -> { };
     private boolean limpiando;
     private Button botonExportar;
     private TablaDatos<?> tablaExportar;
@@ -186,6 +187,7 @@ public class BarraHerramientas extends VBox {
             }
         });
         buscador.textProperty().addListener((o, a, b) -> cambio());
+        vigilarLector(buscador);
         // Que los filtros quepan en un renglón: así se ven más filas de la tabla.
         int largo = ayuda == null ? 0 : ayuda.length();
         anchoBuscador = Math.max(220, Math.min(340, 96 + largo * 7.4));
@@ -195,6 +197,49 @@ public class BarraHerramientas extends VBox {
         filtros.add(new Filtro("Búsqueda", () -> !buscador.getText().isBlank(), () -> buscador.getText().strip(),
                 buscador::clear, false));
         return buscador;
+    }
+
+    /** Escanear otro producto sin borrar el anterior: se busca solo el nuevo, no los dos códigos pegados. */
+    private void vigilarLector(TextField campo) {
+        LecturaSuelta lectura = new LecturaSuelta(250); // la lista se filtra con cada letra y eso tarda
+        Runnable leer = () -> {
+            String leido = lectura.tomar(System.currentTimeMillis());
+            String codigo = leido == null ? "" : leido.replaceFirst("^.*\\D", ""); // sin lo que se acababa de teclear
+            if (codigo.length() < 6) {
+                return;
+            }
+            String solo = LecturaSuelta.soloElCodigo(campo.getText(), codigo);
+            if (!solo.equals(campo.getText())) {
+                campo.setText(solo);
+                campo.end();
+            }
+            alEscanear.run();
+        };
+        javafx.animation.PauseTransition sinEnter = new javafx.animation.PauseTransition(javafx.util.Duration.millis(250));
+        sinEnter.setOnFinished(e -> leer.run());
+        campo.addEventFilter(javafx.scene.input.KeyEvent.KEY_TYPED, e -> {
+            lectura.tecla(e.getCharacter(), System.currentTimeMillis());
+            sinEnter.playFromStart();
+        });
+        campo.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ENTER) {
+                sinEnter.stop();
+                leer.run();
+            }
+        });
+    }
+
+    /** Después de buscar un código escaneado: por ejemplo, pasar el cursor a lo que se va a escribir de ese producto. */
+    public void setAlEscanear(Runnable accion) {
+        this.alEscanear = accion;
+    }
+
+    /** Busca un código que se leyó con el cursor en otro lado. */
+    public void buscarCodigo(String codigo) {
+        buscador.setText(codigo);
+        buscador.requestFocus();
+        buscador.end();
+        alEscanear.run();
     }
 
     public TextField campoBusqueda() {

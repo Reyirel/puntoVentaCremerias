@@ -7,18 +7,30 @@ package com.cremerias.puntoventa.ui.componentes;
 public final class LecturaSuelta {
 
     private static final long ENTRE_TECLAS_MS = 80;
+    /** El código de barras más largo de un producto o de una caja. */
+    private static final int CODIGO_MAS_LARGO = 14;
     private static final long HASTA_ENTER_MS = 400;
     private static final int LARGO_MINIMO = 6;
 
     private final StringBuilder leido = new StringBuilder();
     private long ultima;
+    private final long entreTeclas;
+
+    public LecturaSuelta() {
+        this(ENTRE_TECLAS_MS);
+    }
+
+    /** @param entreTeclas lo más que puede pasar entre dos letras: más si la pantalla trabaja con cada una */
+    LecturaSuelta(long entreTeclas) {
+        this.entreTeclas = entreTeclas;
+    }
 
     /** @return si con esta tecla empieza una lectura nueva */
     public boolean tecla(String caracter, long ahora) {
         if (caracter == null || caracter.isEmpty() || Character.isISOControl(caracter.charAt(0))) {
             return false;
         }
-        boolean empieza = leido.isEmpty() || ahora - ultima > ENTRE_TECLAS_MS;
+        boolean empieza = leido.isEmpty() || ahora - ultima > entreTeclas;
         if (empieza) {
             leido.setLength(0);
         }
@@ -35,6 +47,19 @@ public final class LecturaSuelta {
      */
     public static String sinLoAnterior(String texto, String codigo) {
         return codigo != null && codigo.matches("\\d+") && texto.endsWith(codigo) ? codigo : texto;
+    }
+
+    /**
+     * Como {@link #sinLoAnterior}, sin depender de que el lector no se haya detenido a medio código: mientras los números
+     * del final quepan en un solo código, son el código completo.
+     */
+    static String soloElCodigo(String texto, String codigo) {
+        int desde = texto.length();
+        while (desde > 0 && Character.isDigit(texto.charAt(desde - 1))) {
+            desde--;
+        }
+        String numeros = texto.substring(desde);
+        return numeros.length() <= CODIGO_MAS_LARGO && numeros.endsWith(codigo) ? numeros : sinLoAnterior(texto, codigo);
     }
 
     /** Al llegar el Enter: el código si lo escribió el lector, o nulo si lo tecleó una persona. */

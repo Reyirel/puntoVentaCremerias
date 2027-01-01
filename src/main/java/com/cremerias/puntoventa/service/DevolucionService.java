@@ -232,6 +232,45 @@ public class DevolucionService {
         });
     }
 
+    /**
+     * Lo que dice un código leído al devolver.
+     *
+     * @param factor cuántas piezas (o kilos) trae esa presentación
+     * @param kilos  lo que pesa, si es una etiqueta de la báscula; si no, nulo
+     */
+    public record Leido(String productoId, BigDecimal factor, BigDecimal kilos) {
+    }
+
+    /** El producto de ese código, aunque aquí ya no se venda o se haya acabado: lo que importa es que viene en el ticket. */
+    public Optional<Leido> leer(String codigo) {
+        String texto = codigo == null ? "" : codigo.strip();
+        if (texto.isEmpty()) {
+            return Optional.empty();
+        }
+        return database.con(c -> {
+            Optional<Leido> directo = leer(c, "pr.codigo_barras = ?", texto, null);
+            if (directo.isPresent()) {
+                return directo;
+            }
+            var etiqueta = com.cremerias.puntoventa.util.CodigoBarras.leerEtiquetaBascula(texto);
+            return etiqueta.isEmpty() ? directo
+                    : leer(c, "pr.es_principal = 1 AND p.unidad = 'KG' AND ltrim(p.clave, '0') = ?", etiqueta.get().plu(),
+                    etiqueta.get().kilos());
+        });
+    }
+
+    private static Optional<Leido> leer(Connection c, String condicion, String valor, BigDecimal kilos) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT pr.producto_id, pr.factor FROM presentaciones pr "
+                + "JOIN productos p ON p.id = pr.producto_id WHERE pr.eliminado_en IS NULL AND p.eliminado_en IS NULL AND "
+                + condicion + " ORDER BY p.activo DESC LIMIT 1")) {
+            ps.setString(1, valor);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(new Leido(rs.getString(1), BigDecimal.valueOf(rs.getDouble(2)), kilos))
+                        : Optional.empty();
+            }
+        }
+    }
+
     public VentaDevolvible venta(String ventaId) {
         return database.con(c -> venta(c, ventaId));
     }

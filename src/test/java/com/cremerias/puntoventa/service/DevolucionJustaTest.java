@@ -65,6 +65,22 @@ class DevolucionJustaTest extends EscenarioBase {
     }
 
     @Test
+    void loQueRegresaSeReconoceAlEscanearlo() {
+        Producto refresco = articulo("Refresco de cola 600 ml");
+        var leido = devoluciones.leer(refresco.codigoBarras()).orElseThrow();
+        assertEquals(refresco.productoId(), leido.productoId());
+        assertEquals(0, refresco.factor().compareTo(leido.factor()));
+        assertNull(leido.kilos());
+
+        Producto queso = articulo("Queso Oaxaca");
+        var pesado = devoluciones.leer(com.cremerias.puntoventa.util.CodigoBarras.completarEan13(
+                "20" + "0".repeat(5 - queso.clave().length()) + queso.clave() + "00350")).orElseThrow();
+        assertEquals(queso.productoId(), pesado.productoId());
+        assertEquals(0, new BigDecimal("0.350").compareTo(pesado.kilos()));
+        assertTrue(devoluciones.leer("9999999999999").isEmpty());
+    }
+
+    @Test
     void elMismoRenglonEnDosLineasCuentaJunto() {
         Ticket t = vender(turno, articulo("Refresco de cola 600 ml"), "2");
         assertThrows(IllegalArgumentException.class,

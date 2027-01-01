@@ -101,6 +101,39 @@ final class DialogoDevolucion {
     private DialogoDevolucion() {
     }
 
+    /** Lo que regresa se puede escanear: cada lectura suma una pieza, o el peso si es una etiqueta de la báscula. */
+    private static void escanear(Dialogo d, List<Renglon> renglones, Optional<DevolucionService.Leido> leido) {
+        List<Renglon> suyos = leido.isEmpty() ? List.of()
+                : renglones.stream().filter(x -> x.r.productoId().equals(leido.get().productoId())).toList();
+        if (suyos.isEmpty()) {
+            d.mostrarError("Lo que escaneaste no viene en este ticket.");
+            return;
+        }
+        BigDecimal suma = leido.get().kilos() == null ? BigDecimal.ONE : leido.get().kilos();
+        Unidad unidad = leido.get().kilos() == null ? Unidad.PZA : Unidad.KG;
+        List<Renglon> iguales = suyos.stream().filter(x -> x.r.unidad() == unidad
+                && (unidad == Unidad.KG || x.r.basePorUnidad().compareTo(leido.get().factor()) == 0)).toList();
+        if (iguales.isEmpty()) {
+            Renglon x = suyos.stream().filter(y -> !y.cantidad.isDisabled()).findFirst().orElse(suyos.getFirst());
+            x.cantidad.requestFocus();
+            d.mostrarError("En el ticket viene como «" + x.r.descripcion() + "»: escribe cuánto regresa.");
+            return;
+        }
+        for (Renglon x : iguales) {
+            BigDecimal nueva = x.capturada().orElse(BigDecimal.ZERO).add(suma);
+            if (nueva.compareTo(x.r.disponible()) <= 0) {
+                x.cantidad.setText(Cantidades.aCaptura(x.r.unidad(), nueva));
+                x.cantidad.requestFocus();
+                x.cantidad.end();
+                return;
+            }
+        }
+        Renglon x = iguales.getFirst();
+        x.cantidad.requestFocus();
+        d.mostrarError(x.r.disponible().signum() <= 0 ? "De " + x.r.descripcion() + " ya se devolvió todo."
+                : "De " + x.r.descripcion() + " solo se pueden devolver " + Cantidades.formatear(x.r.unidad(), x.r.disponible()) + ".");
+    }
+
     /**
      * @param autorizar pide la autorización de un supervisor (o la da quien ya lo es) y continúa
      * @param alTerminar al registrar (para refrescar la caja); recibe el resultado
@@ -165,6 +198,7 @@ final class DialogoDevolucion {
             x.cantidad.getStyleClass().add("devolucion-cantidad");
             x.cantidad.setDisable(r.disponible().signum() <= 0);
             x.cantidad.setAccessibleText("Cantidad a devolver de " + r.descripcion());
+            x.cantidad.setTooltip(new javafx.scene.control.Tooltip("Escanea lo que te regresan y se cuenta solo, o escribe cuánto."));
             x.cantidad.textProperty().addListener((o, a, b) -> {
                 recalcular.run();
                 d.limpiarError();
@@ -326,6 +360,7 @@ final class DialogoDevolucion {
                 registrar.run();
             }
         });
+        d.setAlEscanear(codigo -> escanear(d, renglones, servicio.leer(codigo)));
         renglones.stream().filter(x -> !x.cantidad.isDisabled()).findFirst().ifPresent(x -> d.setFocoInicial(x.cantidad));
         d.vigilarCambios(motivo);
         renglones.forEach(x -> d.vigilarCambios(x.cantidad));

@@ -36,6 +36,14 @@ class LecturaSueltaTest {
     }
 
     @Test
+    void alBuscarQuedaSoloElCodigoNuevoYCompleto() {
+        assertEquals("7501234000079", LecturaSuelta.soloElCodigo("leche7501234000079", "7501234000079"));
+        assertEquals("7501234000079", LecturaSuelta.soloElCodigo("75012340003147501234000079", "7501234000079"));
+        assertEquals("7501234000079", LecturaSuelta.soloElCodigo("7501234000079", "4000079"),
+                "la pantalla se detuvo a medio código");
+    }
+
+    @Test
     void unCodigoCortoDeUnProductoTambienEsDelLector() {
         assertEquals("101", lectura.tomar(escribir("101", 1000, 10), "101"::equals));
         assertNull(lectura.tomar(escribir("200", 3000, 10), "101"::equals), "un importe escrito rápido no es un código");

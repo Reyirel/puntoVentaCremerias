@@ -203,6 +203,7 @@ final class LimitesVista {
                 f -> f.texto);
         filtro.setValue(Filtro.TODOS);
         barra.setAlCambiar(this::filtrar);
+        barra.setAlEscanear(() -> javafx.application.Platform.runLater(this::alMinimo));
 
         tabla = new TablaDatos<>(Diseno.Densidad.NORMAL);
         tabla.setClave(e -> e.fila.producto().id());
@@ -235,6 +236,24 @@ final class LimitesVista {
         copiar.setMinWidth(Region.USE_PREF_SIZE);
         contenedor.getChildren().addAll(arriba, panel, barraCambios);
         contenedor.setAlignment(Pos.TOP_CENTER);
+        com.cremerias.puntoventa.ui.componentes.LectorEnNumeros.en(contenedor, barra::buscarCodigo);
+    }
+
+    /** Se escaneó un producto: el cursor pasa a su mínimo, para escribirlo y escanear el que sigue. */
+    private void alMinimo() {
+        contenedor.applyCss();
+        contenedor.layout();
+        List<TextField> campos = contenedor.lookupAll(".campo-celda").stream()
+                .filter(n -> n instanceof TextField && n.isVisible() && n.getParent() != null && n.getParent().getParent() != null
+                        && String.valueOf(n.getAccessibleText()).startsWith("Mínimo de "))
+                .map(TextField.class::cast).filter(t -> {
+                    javafx.scene.Node celda = t.getParent().getParent();
+                    return celda instanceof TableCell<?, ?> c && !c.isEmpty() && c.getTableRow() != null && !c.getTableRow().isEmpty();
+                }).toList();
+        if (campos.size() == 1) {
+            campos.getFirst().requestFocus();
+            com.cremerias.puntoventa.ui.componentes.Campos.seleccionar(campos.getFirst());
+        }
     }
 
     /** Columna con un campo numérico y su unidad. */

@@ -184,6 +184,25 @@ final class PresentacionesProducto {
         return List.copyOf(eliminadas);
     }
 
+    /**
+     * Un código leído con el cursor en un número: es el de la presentación donde está el cursor o, si solo a una le
+     * falta, el de esa.
+     *
+     * @return si se anotó
+     */
+    boolean leer(String codigo) {
+        List<Fila> sinCodigo = filas.stream().filter(f -> f.codigo.getText().isBlank()).toList();
+        Fila f = sinCodigo.stream().filter(x -> x.contenido.isFocused() || x.merma.isFocused()).findFirst()
+                .orElse(sinCodigo.size() == 1 ? sinCodigo.getFirst() : null);
+        if (f == null || filas.stream().anyMatch(x -> codigo.equals(x.codigo.getText().strip()))) {
+            return false;
+        }
+        f.codigo.setText(codigo);
+        f.codigo.requestFocus();
+        f.codigo.end();
+        return true;
+    }
+
     // ------------------------------------------------------------------ renglones
 
     private Fila nueva() {
