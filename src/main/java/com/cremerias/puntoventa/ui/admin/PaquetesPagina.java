@@ -83,7 +83,9 @@ public class PaquetesPagina extends Pagina {
                 .ayuda("Cuántos puedes armar con lo que hay en el almacén.");
         tabla.acciones(Accion.<Paquete>boton("mdi2p-package-variant", "Armar", this::armar).si(p -> p.alcanza() > 0),
                 Accion.<Paquete>boton("mdi2p-pencil-outline", "Cambiar lo que lleva", this::editar),
-                Accion.<Paquete>boton("mdi2t-trash-can-outline", "Dejar de armarlo", this::quitar).peligrosa());
+                Accion.<Paquete>menu("mdi2u-undo", p -> "Desarmar lo último que armaste", this::desarmar)
+                        .si(p -> p.hay().signum() > 0),
+                Accion.<Paquete>menu("mdi2t-trash-can-outline", p -> "Dejar de armarlo", this::quitar).peligrosa());
         tabla.setAlActivar(p -> {
             if (p.alcanza() > 0) {
                 armar(p);
@@ -131,6 +133,20 @@ public class PaquetesPagina extends Pagina {
                     a.admin().paquetes().quitar(a.usuario(), p.productoId());
                     return null;
                 }, this::cargar));
+    }
+
+    private void desarmar(Paquete p) {
+        Cargador.ejecutar(() -> a.admin().paquetes().ultimoArmado(a.usuario(), p.productoId()), ultimo -> {
+            if (ultimo.isEmpty()) {
+                a.avisos().info("No hay nada que desarmar de " + p.nombre() + ".");
+                return;
+            }
+            DialogoConfirmacion.mostrar(a.dialogos(), "¿Desarmar " + Texto.plural(ultimo.get().cuantos(), "paquete", "paquetes") + "?",
+                    "Es lo último que armaste de " + p.nombre() + ", el " + Formatos.fechaHora(ultimo.get().fecha())
+                            + ". Lo que llevan regresa al almacén.", "Desarmar", false,
+                    () -> a.enFondo("Listo: lo que llevaban ya está en el almacén",
+                            () -> a.admin().paquetes().desarmar(a.usuario(), p, ultimo.get()), this::cargar));
+        }, e -> a.avisos().error(AdminContexto.mensaje(e)));
     }
 
     private void armar(Paquete p) {

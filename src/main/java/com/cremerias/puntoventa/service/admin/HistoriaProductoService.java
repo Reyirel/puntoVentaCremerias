@@ -122,8 +122,8 @@ public class HistoriaProductoService {
             case "DEVOLUCION_SUCURSAL_SALIDA" -> "Se devolvió al almacén";
             case "DEVOLUCION_SUCURSAL_ENTRADA" -> "Llegó devuelto de una sucursal";
             case "DEVOLUCION_PROVEEDOR" -> "Se devolvió al proveedor";
-            case "TRANSFORMACION_SALIDA" -> "Se usó para preparar otro producto";
-            case "TRANSFORMACION_ENTRADA" -> "Se preparó a partir de otro producto";
+            case "TRANSFORMACION_SALIDA" -> e.entra() ? "Regresó: se deshizo lo que se preparó" : "Se usó para preparar otro producto";
+            case "TRANSFORMACION_ENTRADA" -> !e.entra() ? "Se deshizo: se había preparado por error" : "Se preparó a partir de otro producto";
             default -> e.entra() ? "Entrada" : "Salida";
         };
     }

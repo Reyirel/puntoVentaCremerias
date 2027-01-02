@@ -259,6 +259,38 @@ public class PaqueteService {
         });
     }
 
+    /** Lo último que se armó de un paquete. */
+    public record Armado(String id, String folio, int cuantos, java.time.Instant fecha, String loteId) {
+    }
+
+    public Optional<Armado> ultimoArmado(Usuario quien, String paqueteId) {
+        Permisos.exigirAdministrador(quien, "ver los paquetes");
+        return database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT id, folio, cantidad, fecha, lote_id FROM paquetes_armados k"
+                    + " WHERE paquete_id = ? AND NOT " + com.cremerias.puntoventa.service.DeshacerConversion.DESHECHA
+                    .formatted("k.lote_id") + " ORDER BY fecha DESC, rowid DESC LIMIT 1")) {
+                ps.setString(1, paqueteId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? Optional.of(new Armado(rs.getString(1), rs.getString(2), rs.getInt(3),
+                            Tiempo.leer(rs.getString(4)), rs.getString(5))) : Optional.<Armado>empty();
+                }
+            }
+        });
+    }
+
+    /** Desarma lo que se armó por error: cada cosa vuelve a su entrada del almacén. Devuelve el folio. */
+    public String desarmar(Usuario quien, Paquete paquete, Armado x) {
+        Permisos.exigirAdministrador(quien, "desarmar paquetes");
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            com.cremerias.puntoventa.service.DeshacerConversion.aplicar(c, inventario, x.id(), x.loteId(), paquete.nombre(),
+                    "Se desarmó " + x.folio(), quien);
+            return bitacora.registrar(c, AccionBitacora.TRANSFORMACION, quien, dispositivoId, "paquetes_armados", x.id(),
+                    "Se desarmaron " + EnPalabras.plural(x.cuantos(), "paquete", "paquetes") + " de " + paquete.nombre() + " ("
+                            + x.folio() + "): lo que llevaban volvió al almacén");
+        });
+    }
+
     /** Nombre y unidad. */
     private static String[] producto(Connection c, String id) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(

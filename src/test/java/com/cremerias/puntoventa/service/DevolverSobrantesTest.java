@@ -136,4 +136,19 @@ class DevolverSobrantesTest extends EscenarioBase {
         assertEquals(cobrado, debe(norte) + debe(sur));
         assertEquals(cobrado * 3 / 10, debe(sur));
     }
+
+    @Test
+    void siSeDeshaceLoPreparadoQuedaComoAntes() {
+        contar("5");
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        var conversiones = new TransformacionService(db, dispositivo);
+        conversiones.registrar(Ids.nuevo(), norte, leche, new BigDecimal("9"), queso, new BigDecimal("3"), new BigDecimal("3"),
+                precios(queso), null, administrador);
+        conversiones.deshacer(conversiones.listar(norte.id(), java.time.LocalDate.now(), java.time.LocalDate.now(), administrador)
+                .getFirst(), administrador);
+        regresar(leche, "4");
+        assertEquals(cobrado, debe(norte), "primero regresa lo que apareció de más, igual que si no se hubiera convertido");
+        regresar(leche, "11");
+        assertEquals(0, debe(norte));
+    }
 }

@@ -276,8 +276,8 @@ public class DevolucionSucursalService {
                     BigDecimal movio = BigDecimal.valueOf(rs.getDouble(2)).setScale(3, RoundingMode.HALF_UP);
                     if ("AJUSTE".equals(rs.getString(1))) {
                         libre = libre.add(movio);
-                    } else if ("CANCELACION_SURTIDO".equals(rs.getString(1))) {
-                        // No llegó a la otra tienda y volvió aquí: queda como antes de mandarla.
+                    } else if ("CANCELACION_SURTIDO".equals(rs.getString(1)) || movio.signum() > 0) {
+                        // No llegó a la otra tienda, o se deshizo la conversión, y volvió aquí: queda como antes de salir.
                         for (int i = salidas.size() - 1; i >= 0; i--) {
                             if (salidas.get(i).loteId().equals(suLote) && salidas.get(i).cantidad().compareTo(movio) == 0) {
                                 libre = libre.add(salidas.remove(i).sinCobrar());

@@ -216,4 +216,28 @@ class AjustesYTransformacionesTest extends EscenarioBase {
         assertEquals(22000, ticket.totalCentavos());
         mismo("2", existencia(paquete.id(), matriz.id()));
     }
+
+    @Test
+    void unaConversionMalCapturadaSeDeshaceUnaVezYSoloSiNadieTocoLoNuevo() {
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        ProductoCatalogo paquete = paquete();
+        var antes = admin.almacen().lotes(queso.id(), almacen.id());
+        transformaciones.registrar(Ids.nuevo(), almacen, queso, new BigDecimal("5"), paquete, BigDecimal.TEN,
+                new BigDecimal("0.5"), null, null, administrador);
+        var t = transformaciones.listar(almacen.id(), LocalDate.now(), LocalDate.now(), administrador).getFirst();
+        assertThrows(RuntimeException.class, () -> transformaciones.deshacer(t, supervisor));
+        transformaciones.deshacer(t, administrador);
+        assertEquals(antes, admin.almacen().lotes(queso.id(), almacen.id()), "vuelve a su entrada, con su costo");
+        mismo("0", existencia(paquete.id(), almacen.id()));
+        assertTrue(transformaciones.listar(almacen.id(), LocalDate.now(), LocalDate.now(), administrador).isEmpty());
+        assertThrows(IllegalStateException.class, () -> transformaciones.deshacer(t, administrador));
+
+        transformaciones.registrar(Ids.nuevo(), almacen, queso, new BigDecimal("5"), paquete, BigDecimal.TEN,
+                new BigDecimal("0.5"), null, null, administrador);
+        var otra = transformaciones.listar(almacen.id(), LocalDate.now(), LocalDate.now(), administrador).getFirst();
+        ajustes.registrar(Ids.nuevo(), almacen, paquete, AjusteService.Motivo.FALTANTE, new BigDecimal("-1"), null, null, null,
+                administrador);
+        assertThrows(IllegalStateException.class, () -> transformaciones.deshacer(otra, administrador));
+        mismo("45", existencia(queso.id(), almacen.id()));
+    }
 }

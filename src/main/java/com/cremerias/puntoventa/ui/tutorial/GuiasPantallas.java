@@ -292,7 +292,8 @@ public final class GuiasPantallas {
                                             + "puedes contar otros, o imprimir la hoja para quien cuenta."),
                             p("mdi2s-swap-horizontal", "Convertir productos",
                                     "Cuando un producto se convierte en otro (por ejemplo un queso en bloque que se "
-                                            + "rebana), registra cuánto sale de uno y cuánto entra del otro."),
+                                            + "rebana), registra cuánto sale de uno y cuánto entra del otro. Si te "
+                                            + "equivocas, «Deshacer» en su renglón."),
                             p("mdi2a-alert-outline", "Si algo se vendió de más",
                                     "Pasa cuando dos cajas sin internet venden las mismas últimas piezas. Sale un aviso "
                                             + "arriba que dice qué producto contar: pulsa «Contar» y escribe lo que hay.")))),
@@ -814,7 +815,7 @@ public final class GuiasPantallas {
                             p("mdi2p-package-variant", "Armar",
                                     "Di cuántos: sale del almacén lo que llevan y entran los paquetes con lo que costaron."),
                             p("mdi2a-alert-circle-outline", "Fíjate en el número",
-                                    "Armar no se deshace con un botón. Si te equivocas, se corrige en «Ajustes de inventario».")))),
+                                    "Si armaste de más, en el menú ⋯ está «Desarmar lo último que armaste», mientras no hayas mandado ninguno.")))),
 
             Map.entry("sobra", new Guia("Lo que sobra",
                     "Mercancía arriba del máximo de una tienda: dinero parado que otra puede vender.",

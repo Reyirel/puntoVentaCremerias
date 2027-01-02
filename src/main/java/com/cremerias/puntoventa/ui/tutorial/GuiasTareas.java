@@ -217,7 +217,7 @@ public final class GuiasTareas {
                     en("productos", "Más acciones", "¿A dónde se fue?", "En el menú ⋯ del producto, «Su historia» enseña cada entrada y cada salida.")),
             tarea("paquete", "mdi2p-package-variant", "Armar un paquete",
                     "Una despensa o una charola con varios productos.", ADMIN,
-                    "Armar no se deshace con un botón: fíjate en el número. Si te equivocas, se corrige en «Ajustes de inventario».",
+                    "Si armaste de más, en el menú ⋯ de su renglón está «Desarmar lo último que armaste». Solo mientras no hayas mandado ninguno.",
                     "Una despensa lleva 2 leches y 1 queso. Si armas 10, salen del almacén 20 leches y 10 quesos y entran 10 despensas.",
                     en("paquetes", "Nuevo paquete", "Di qué lleva", "Ponle nombre y agrega lo que lleva uno solo. Lo que pesa se suma solo; si ya lo tenías como producto, elígelo."),
                     y("Armar|@tabla", "Ármalo", "En su renglón, «Armar» y cuántos. Te dice para cuántos alcanza con lo que hay en el almacén."),

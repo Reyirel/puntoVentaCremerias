@@ -168,6 +168,16 @@ class CaducidadYPaquetesTest extends EscenarioBase {
         assertThrows(RuntimeException.class, () -> admin.paquetes().armar(administrador, Ids.nuevo(), paquete, 2));
         mismo("4", existencia(leche, almacen.id()));
         assertThrows(RuntimeException.class, () -> admin.paquetes().armar(supervisor, Ids.nuevo(), paquete, 1));
+
+        // Se armaron de más: se desarma y todo vuelve a su lugar.
+        var ultimo = admin.paquetes().ultimoArmado(administrador, paquete).orElseThrow();
+        assertEquals(3, ultimo.cuantos());
+        admin.paquetes().desarmar(administrador, p, ultimo);
+        mismo("10", existencia(leche, almacen.id()));
+        mismo("1", existencia(queso, almacen.id()));
+        mismo("0", existencia(paquete, almacen.id()));
+        assertTrue(admin.paquetes().ultimoArmado(administrador, paquete).isEmpty());
+        assertThrows(IllegalStateException.class, () -> admin.paquetes().desarmar(administrador, p, ultimo));
     }
 
     @Test

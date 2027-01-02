@@ -12,6 +12,7 @@ import com.cremerias.puntoventa.ui.componentes.CampoDinero;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
+import com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion;
 import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
@@ -20,6 +21,7 @@ import com.cremerias.puntoventa.ui.componentes.Pestanas;
 import com.cremerias.puntoventa.ui.componentes.ResumenMetricas;
 import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
+import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.ui.componentes.UnidadCaptura;
 import com.cremerias.puntoventa.util.Cantidades;
@@ -447,6 +449,7 @@ public class AjustesPagina extends Pagina {
         transformaciones.formato("Costo nuevo", TransformacionService.Transformacion::costoUnitarioDestino,
                 (t, v) -> Dinero.formatear(v) + Formatos.porUnidad(t.unidadDestino())).numero().ancho(140);
         transformaciones.texto("Registró", TransformacionService.Transformacion::usuario).ancho(170).oculta();
+        transformaciones.acciones(Accion.<TransformacionService.Transformacion>boton("mdi2u-undo", "Deshacer", this::deshacer));
         transformaciones.setVacio(new EstadoVacio("mdi2s-swap-horizontal", "No se ha convertido nada en estas fechas.",
                 "Convierte un producto en otro (p. ej. queso entero en paquetes) con «Convertir un producto».")
                 .accion("Convertir un producto", "mdi2p-plus", this::transformar));
@@ -462,6 +465,14 @@ public class AjustesPagina extends Pagina {
         transformaciones.setFiltro(x -> Texto.contiene(t, x.folio(), x.origen(), x.destino()));
         barraTransformaciones.exportar(transformaciones, "Productos convertidos");
         barraTransformaciones.setResultados(transformaciones.cuantos("conversión", "conversiones"));
+    }
+
+    private void deshacer(TransformacionService.Transformacion t) {
+        DialogoConfirmacion.mostrar(a.dialogos(), "¿Deshacer esta conversión?",
+                "Salen " + Cantidades.formatear(t.unidadDestino(), t.cantidadDestino()) + " de " + t.destino() + " y regresan "
+                        + Cantidades.formatear(t.unidadOrigen(), t.cantidadOrigen()) + " de " + t.origen() + " a " + t.sucursal()
+                        + ".", "Deshacer", false,
+                () -> a.enFondo("Conversión deshecha", () -> a.ctx().transformaciones().deshacer(t, a.usuario()), this::cargar));
     }
 
     private void transformar() {

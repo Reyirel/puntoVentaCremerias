@@ -261,6 +261,19 @@ public class TransformacionService {
                         + Cantidades.formatear(origen.unidad(), merma) : "") + ")", folio);
     }
 
+    /** Regresa una conversión mal capturada a como estaba. Solo si lo nuevo sigue completo. Devuelve el folio. */
+    public String deshacer(Transformacion t, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "deshacer una conversión");
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            DeshacerConversion.aplicar(c, inventario, t.id(), t.loteDestinoId(), t.destino(), "Se deshizo " + t.folio(), quien);
+            return bitacora.registrar(c, AccionBitacora.TRANSFORMACION, quien, dispositivoId, "transformaciones", t.id(),
+                    "Se deshizo " + t.folio() + " en " + t.sucursal() + ": " + Cantidades.formatear(t.unidadDestino(),
+                            t.cantidadDestino()) + " de " + t.destino() + " volvieron a ser " + Cantidades.formatear(
+                            t.unidadOrigen(), t.cantidadOrigen()) + " de " + t.origen());
+        });
+    }
+
     public List<Transformacion> listar(String sucursalId, LocalDate desde, LocalDate hasta, Usuario quien) {
         if (sucursalId != null) {
             Permisos.exigirAlcance(quien, sucursalId, "ver las transformaciones");
@@ -278,8 +291,8 @@ public class TransformacionService {
                     JOIN productos o ON o.id = t.producto_origen_id
                     JOIN productos d ON d.id = t.producto_destino_id
                     JOIN usuarios u ON u.id = t.usuario_id
-                    WHERE t.fecha >= ? AND t.fecha < ? AND (? IS NULL OR t.sucursal_id = ?)
-                    ORDER BY t.fecha DESC""")) {
+                    WHERE t.fecha >= ? AND t.fecha < ? AND (? IS NULL OR t.sucursal_id = ?) AND NOT\s
+                    """ + DeshacerConversion.DESHECHA.formatted("t.lote_destino_id") + " ORDER BY t.fecha DESC")) {
                 ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
                 ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
                 ps.setString(3, sucursalId);
