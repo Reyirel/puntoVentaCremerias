@@ -164,8 +164,9 @@ final class PromocionesVista {
     private void terminar(Escala e) {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Terminar la promoción?",
                 producto(e.productoId()) + " vuelve a su precio normal. Lo que ya se vendió no cambia.",
-                "Terminar", true, () -> a.enFondo("Promoción terminada",
-                        () -> a.admin().precios().desactivarEscala(e, a.usuario()), this::cargar));
+                "Terminar", true, () -> a.enFondoConDeshacer("Promoción terminada",
+                        () -> a.admin().precios().desactivarEscala(e, a.usuario()), this::cargar,
+                        "La promoción sigue", () -> a.admin().precios().reactivarEscala(e, a.usuario())));
     }
 
     void nueva() {

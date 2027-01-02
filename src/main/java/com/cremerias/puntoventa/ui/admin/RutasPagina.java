@@ -683,8 +683,10 @@ public class RutasPagina extends Pagina {
         TablaDatos<MermaRuta> mermas = new TablaDatos<>(Diseno.Densidad.COMPACTA);
         mermas.texto("Producto", MermaRuta::descripcion).flexible(180);
         mermas.texto("Cantidad", MermaRuta::cantidad).ancho(110);
-        mermas.texto("Motivo", m -> m.motivo() == null ? "" : m.motivo()).flexible(120);
+        mermas.texto("Motivo", m -> m.deshecha() ? "Deshecha: fue un error" : m.motivo() == null ? "" : m.motivo()).flexible(120);
         mermas.dinero("A precio de venta", MermaRuta::importe).ancho(130);
+        mermas.acciones(Accion.boton("mdi2u-undo-variant", "Deshacer: el chofer la apuntó por error",
+                (MermaRuta m) -> deshacerMerma(m, d)).si(m -> !m.deshecha()));
         mermas.setVacio(new EstadoVacio("mdi2t-trash-can-outline", "Sin merma.", null));
         mermas.tabla().setPrefHeight(130);
 
@@ -696,14 +698,14 @@ public class RutasPagina extends Pagina {
         d.setContenido(liquidacion,
                 Formulario.seccion("Ventas", "Si una venta se hizo por error, cancélala aquí: la mercancía regresa al camión.",
                         ventas.tabla()),
-                Formulario.seccionSeparada("Merma", "Lo que el chofer reportó como dañado o caducado. En ruta nadie la autoriza: aquí se revisa.",
+                Formulario.seccionSeparada("Merma", "Lo que el chofer reportó como dañado o caducado. Si la apuntó por error, deshazla: la mercancía regresa al camión.",
                         mermas.tabla()),
                 Formulario.seccionSeparada("Chequeo del vehículo", null, chequeo));
         d.agregarBoton("Cerrar", null, d::cerrar, "flat");
         d.setAlCancelar(d::cerrar);
         a.dialogos().mostrar(d);
 
-        Cargador.ejecutar(() -> new Object[]{RutasDatos.ventas(nube(), j.id()), RutasDatos.mermas(nube(), j.id()),
+        Cargador.ejecutar(() -> new Object[]{RutasDatos.ventas(nube(), j.id()), mermasDe(j.id()),
                         j.chequeoId() == null ? null : RutasDatos.chequeo(nube(), j.chequeoId())},
                 r -> {
                     @SuppressWarnings("unchecked") List<VentaRuta> vs = (List<VentaRuta>) r[0];
@@ -751,6 +753,23 @@ public class RutasPagina extends Pagina {
         if (c.notas() != null && !c.notas().isBlank()) {
             caja.getChildren().add(Ui.texto("Notas: " + c.notas(), "campo-ayuda"));
         }
+    }
+
+    /** Las mermas de la nube, con las que aquí ya se deshicieron marcadas. */
+    private List<MermaRuta> mermasDe(String jornadaId) throws java.io.IOException, com.cremerias.puntoventa.sync.ErrorNube {
+        List<MermaRuta> lista = RutasDatos.mermas(nube(), jornadaId);
+        java.util.Set<String> deshechas = a.ctx().ajustes().mermasDeshechas(lista.stream().map(MermaRuta::id).toList());
+        return lista.stream().map(m -> deshechas.contains(m.id()) ? m.yaDeshecha() : m).toList();
+    }
+
+    private void deshacerMerma(MermaRuta m, Dialogo detalle) {
+        com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(a.dialogos(),
+                "¿Deshacer la merma de " + m.descripcion() + "?", "Vuelven " + m.cantidad()
+                        + " al camión y deja de contar como pérdida. Si la cantidad era otra, el chofer la apunta de nuevo.",
+                "Deshacer", false, () -> Cargador.ejecutar(() -> a.ctx().ajustes().deshacerMerma(m.id(), a.usuario()), folio -> {
+                    a.avisos().exito("Merma deshecha: " + m.cantidad() + " de " + m.descripcion() + " volvieron al camión.");
+                    detalle.cerrar();
+                }, e -> a.avisos().error(AdminContexto.mensaje(e))));
     }
 
     private void cancelarVenta(VentaRuta v, Dialogo detalle, Jornada j) {

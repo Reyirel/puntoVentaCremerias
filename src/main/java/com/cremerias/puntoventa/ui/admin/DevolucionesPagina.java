@@ -186,6 +186,8 @@ public class DevolucionesPagina extends Pagina {
                 .ayuda("Lo que se le descontó de su deuda.");
         sucursales.dosLineas("Motivo", DevolucionSucursalService.Resumen::motivo, d -> "Registró " + d.usuario())
                 .flexible(220);
+        sucursales.acciones(Accion.<DevolucionSucursalService.Resumen>boton("mdi2u-undo", "Deshacer", this::deshacer)
+                .si(DevolucionSucursalService.Resumen::sePuedeDeshacer));
         sucursales.setVacio(new EstadoVacio("mdi2k-keyboard-return", "No hay devoluciones de sucursales en estas fechas.",
                 "Cuando una regrese mercancía, regístrala con «Devolución de sucursal»."));
         sucursales.setSinResultados(EstadoVacio.sinResultados("No encontramos devoluciones con esa búsqueda.",
@@ -269,6 +271,14 @@ public class DevolucionesPagina extends Pagina {
         barraClientes.setResultados(clientes.cuantos("devolución", "devoluciones"));
         barraSucursales.exportar(sucursales, "Devoluciones de sucursales");
         barraSucursales.setResultados(sucursales.cuantos("devolución", "devoluciones"));
+    }
+
+    private void deshacer(DevolucionSucursalService.Resumen d) {
+        com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(a.dialogos(), "¿Deshacer esta devolución?",
+                "La mercancía sale del almacén y vuelve a " + d.sucursal() + (d.notaCreditoCentavos() > 0
+                        ? ", que otra vez debe " + Dinero.formatear(d.notaCreditoCentavos()) + "." : "."), "Deshacer", false,
+                () -> a.enFondo("Devolución deshecha", () -> a.admin().devolucionesSucursal().deshacer(d.id(), a.usuario()),
+                        this::cargar));
     }
 
     private void comprobante(DevolucionService.Resumen d) {

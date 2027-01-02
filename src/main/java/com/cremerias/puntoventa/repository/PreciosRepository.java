@@ -92,11 +92,12 @@ public class PreciosRepository {
         }
     }
 
-    public void desactivarRegla(Connection c, String id) throws SQLException {
+    public void activarRegla(Connection c, String id, boolean activa) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE reglas_precio SET activo = 0, actualizado_en = ? WHERE id = ?")) {
-            ps.setString(1, Tiempo.ahora());
-            ps.setString(2, id);
+                "UPDATE reglas_precio SET activo = ?, actualizado_en = ? WHERE id = ?")) {
+            ps.setInt(1, activa ? 1 : 0);
+            ps.setString(2, Tiempo.ahora());
+            ps.setString(3, id);
             ps.executeUpdate();
         }
     }
@@ -181,11 +182,12 @@ public class PreciosRepository {
                 && minima.compareTo(Escala.DESDE_LA_PRIMERA) <= 0 ? Escala.Nivel.PROMOCION : Escala.Nivel.valueOf(guardado);
     }
 
-    public void desactivarEscala(Connection c, String id) throws SQLException {
+    public void activarEscala(Connection c, String id, boolean activa) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE escalas_precio SET activo = 0, actualizado_en = ? WHERE id = ?")) {
-            ps.setString(1, Tiempo.ahora());
-            ps.setString(2, id);
+                "UPDATE escalas_precio SET activo = ?, actualizado_en = ? WHERE id = ?")) {
+            ps.setInt(1, activa ? 1 : 0);
+            ps.setString(2, Tiempo.ahora());
+            ps.setString(3, id);
             ps.executeUpdate();
         }
     }

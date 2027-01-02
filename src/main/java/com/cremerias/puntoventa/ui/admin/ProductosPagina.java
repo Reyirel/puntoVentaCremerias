@@ -536,11 +536,11 @@ public class ProductosPagina extends Pagina {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar «" + p.nombre() + "»?",
                 "Nunca se ha comprado ni vendido. Se quitará del catálogo.",
                 "Eliminar producto", true,
-                () -> a.enFondo("Producto eliminado: " + p.nombre(),
+                () -> a.enFondoConDeshacer("Producto eliminado: " + p.nombre(),
                         () -> a.admin().productos().eliminar(p, a.usuario()), () -> {
                             maestro.cerrar();
                             cargar();
-                        }));
+                        }, "Producto recuperado: " + p.nombre(), () -> a.admin().productos().restaurar(p, a.usuario())));
     }
 
     /** El código de barras y la clave, sin los que falten. */

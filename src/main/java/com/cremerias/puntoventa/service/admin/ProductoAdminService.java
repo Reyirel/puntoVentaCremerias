@@ -509,6 +509,17 @@ public class ProductoAdminService {
         });
     }
 
+    /** Un producto que se acababa de eliminar por error vuelve al catálogo con sus códigos y precios. */
+    public String restaurar(ProductoCatalogo producto, Usuario quien) {
+        com.cremerias.puntoventa.service.Permisos.exigirAdministrador(quien, "recuperar productos");
+        return database.enTransaccion(c -> {
+            com.cremerias.puntoventa.service.Permisos.exigirVigente(c, quien);
+            productos.restaurar(c, producto);
+            return bitacora.registrar(c, AccionBitacora.PRODUCTO_CREADO, quien, dispositivoId, "productos", producto.id(),
+                    producto.nombre() + " (recuperado: se había eliminado por error)");
+        });
+    }
+
     private static final int MAXIMO_NOMBRE = 120;
 
     private static void validarTemporada(Temporada t) {

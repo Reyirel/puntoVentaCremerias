@@ -140,10 +140,33 @@ public class PreciosService {
         Permisos.exigirAdministrador(quien, "cambiar márgenes y precios");
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
-            precios.desactivarRegla(c, regla.id());
+            precios.activarRegla(c, regla.id(), false);
             return bitacora.registrar(c, AccionBitacora.REGLA_PRECIO_DESACTIVADA, quien, dispositivoId, "reglas_precio",
                     regla.id(), "Ganancia " + regla.folio() + " desactivada: " + regla.canal().nombre() + " "
                             + porcentaje(regla) + " · " + alcance(c, regla));
+        });
+    }
+
+    /** La que se acababa de desactivar por error vuelve a aplicar. */
+    public String reactivarRegla(ReglaPrecio regla, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "cambiar márgenes y precios");
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            precios.activarRegla(c, regla.id(), true);
+            return bitacora.registrar(c, AccionBitacora.REGLA_PRECIO_GUARDADA, quien, dispositivoId, "reglas_precio", regla.id(),
+                    "Ganancia " + regla.folio() + " activada otra vez: " + regla.canal().nombre() + " " + porcentaje(regla) + " · "
+                            + alcance(c, regla));
+        });
+    }
+
+    /** El mayoreo o la promoción que se acababa de quitar por error vuelve a aplicar. */
+    public String reactivarEscala(Escala escala, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "cambiar precios de mayoreo");
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            precios.activarEscala(c, escala.id(), true);
+            return bitacora.registrar(c, AccionBitacora.ESCALA_PRECIO_GUARDADA, quien, dispositivoId, "escalas_precio", escala.id(),
+                    escala.nivel().nombre() + " otra vez activo · " + valor(escala));
         });
     }
 
@@ -369,7 +392,7 @@ public class PreciosService {
         Permisos.exigirAdministrador(quien, "cambiar precios de mayoreo");
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
-            precios.desactivarEscala(c, escala.id());
+            precios.activarEscala(c, escala.id(), false);
             return bitacora.registrar(c, AccionBitacora.ESCALA_PRECIO_DESACTIVADA, quien, dispositivoId,
                     "escalas_precio", escala.id(), (escala.esPromocion() ? "" : "Escala " + escala.folio()
                             + " desactivada: ") + escala.nivel().nombre() + (escala.esPromocion() ? " terminada" : "") + " · " + valor(escala));

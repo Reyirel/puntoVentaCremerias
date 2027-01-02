@@ -60,7 +60,9 @@ public class RecepcionSurtidoService {
     }
 
     public enum Decision {
-        REINGRESO_ALMACEN("Regresó al almacén"), PERDIDA("Pérdida en el traslado");
+        REINGRESO_ALMACEN("Regresó al almacén"), PERDIDA("Pérdida en el traslado"),
+        /** En la tienda contaron de menos. Se guarda como {@link #REINGRESO_ALMACEN} con su nota: no es pérdida de nadie. */
+        SI_LLEGO("Sí llegó: contaron mal");
 
         private final String nombre;
 
@@ -77,6 +79,10 @@ public class RecepcionSurtidoService {
             return nombre;
         }
     }
+
+    private static final String SI_LLEGO_BIEN = "Sí llegó: se había contado mal";
+    /** La decisión de {@code aclaraciones_surtido a}, para las consultas. */
+    static final String DECISION = " CASE WHEN a.nota LIKE '" + SI_LLEGO_BIEN + "%' THEN 'SI_LLEGO' ELSE a.decision END ";
 
     /** Renglón enviado: lo que salió del almacén y el lote donde entró a la sucursal. */
     public record LineaEnviada(String surtidoDetalleId, String productoId, String producto, Unidad unidad,
@@ -493,7 +499,8 @@ public class RecepcionSurtidoService {
                            COALESCE(sd.importe_interno_centavos, sd.costo_total_centavos) AS interno, sd.cantidad,
                            EXISTS (SELECT 1 FROM movimientos_credito k WHERE k.surtido_id = t.id AND k.tipo = 'CARGO'
                                    AND k.referencia_id = t.id),
-                           a.decision, a.folio, d.motivo
+                           """ + DECISION + """
+                           , a.folio, d.motivo
                     FROM recepcion_surtido_detalle d
                     JOIN recepciones_surtido r ON r.id = d.recepcion_id
                     JOIN surtidos t ON t.id = r.surtido_id
@@ -550,7 +557,10 @@ public class RecepcionSurtidoService {
             String folio = bitacora.siguienteFolio(c, AccionBitacora.ACLARACION_SURTIDO.prefijo(), dispositivoId);
             Optional<Traslado> traslado = decision == Decision.REINGRESO_ALMACEN ? traslado(c, diferencia.surtidoId())
                     : Optional.empty();
-            if (traslado.isPresent()) {
+            boolean siLlego = decision == Decision.SI_LLEGO;
+            if (siLlego) {
+                entrarALaTienda(c, diferencia, aclaracionId, quien);
+            } else if (traslado.isPresent()) {
                 regresarALaTienda(c, traslado.get(), diferencia, aclaracionId, folio, quien);
             } else if (decision == Decision.REINGRESO_ALMACEN) {
                 String productoId;
@@ -576,7 +586,15 @@ public class RecepcionSurtidoService {
             }
             long acreditado = 0;
             long cobrado = 0;
-            if (!diferencia.cobradaAlSalir()) {
+            if (siLlego) {
+                // Lo recibió: lo paga como lo demás del surtido. Si se cobró todo al salir, ya lo debía.
+                if (!diferencia.cobradaAlSalir() && diferencia.internoCentavos() > 0) {
+                    cobrado = diferencia.internoCentavos();
+                    CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, diferencia.sucursalId(), "CARGO",
+                            CreditoService.Concepto.DIFERENCIA_ENTREGA.name(), cobrado, diferencia.surtidoId(), aclaracionId,
+                            "Sí llegó del surtido " + diferencia.surtidoFolio(), quien.id());
+                }
+            } else if (!diferencia.cobradaAlSalir()) {
                 if (!absorbeCentral && decision == Decision.PERDIDA && diferencia.internoCentavos() > 0) {
                     cobrado = diferencia.internoCentavos();
                     CreditoService.insertarMovimiento(c, Ids.nuevo(), folio, diferencia.sucursalId(), "CARGO",
@@ -595,10 +613,11 @@ public class RecepcionSurtidoService {
                 ps.setString(1, aclaracionId);
                 ps.setString(2, folio);
                 ps.setString(3, diferencia.recepcionDetalleId());
-                ps.setString(4, decision.name());
+                ps.setString(4, (siLlego ? Decision.REINGRESO_ALMACEN : decision).name());
                 ps.setBigDecimal(5, diferencia.cantidad());
                 ps.setLong(6, acreditado);
-                ps.setString(7, nota == null || nota.isBlank() ? null : nota.strip());
+                String escrita = nota == null || nota.isBlank() ? null : nota.strip();
+                ps.setString(7, !siLlego ? escrita : SI_LLEGO_BIEN + (escrita == null ? "" : ". " + escrita));
                 ps.setString(8, quien.id());
                 ps.setString(9, Tiempo.ahora());
                 ps.executeUpdate();
@@ -608,8 +627,25 @@ public class RecepcionSurtidoService {
                             + Cantidades.formatear(diferencia.unidad(), diferencia.cantidad()) + ": "
                             + traslado.map(t -> "regresó a " + t.origen()).orElse(decision.nombre().toLowerCase())
                             + (acreditado > 0 ? " · se acreditaron " + Dinero.formatear(acreditado) : "")
-                            + (cobrado > 0 ? " · lo paga la tienda: " + Dinero.formatear(cobrado) : ""), folio);
+                            + (cobrado > 0 ? siLlego ? " · la tienda lo debe: " : " · lo paga la tienda: " + Dinero.formatear(cobrado) : ""), folio);
         });
+    }
+
+    /** Lo que la tienda contó de menos vuelve a la entrada de ese surtido. Si ya lo contó después, su inventario ya está bien. */
+    private void entrarALaTienda(Connection c, Diferencia diferencia, String aclaracionId, Usuario quien) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT d.producto_id, d.lote_id, r.fecha FROM recepcion_surtido_detalle d
+                JOIN recepciones_surtido r ON r.id = d.recepcion_id WHERE d.id = ?""")) {
+            ps.setString(1, diferencia.recepcionDetalleId());
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                if (!com.cremerias.puntoventa.service.AjusteService.seRevisoDespues(c, null, rs.getString(1),
+                        diferencia.sucursalId(), rs.getString(3), false)) {
+                    inventario.registrar(c, rs.getString(1), diferencia.sucursalId(), rs.getString(2), "DIFERENCIA_SURTIDO",
+                            diferencia.cantidad(), aclaracionId, quien.id(), "Sí llegó en el surtido " + diferencia.surtidoFolio());
+                }
+            }
+        }
     }
 
     /** La tienda de donde salió, si es un envío de tienda a tienda: ahí regresa lo que no llegó. */

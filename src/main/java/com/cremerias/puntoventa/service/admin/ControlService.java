@@ -101,7 +101,8 @@ public class ControlService {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT d.id, r.fecha, s.nombre, t.folio, p.nombre, p.unidad, d.diferencia,
                            CASE WHEN d.motivo = 'DANADO' THEN 'DANADO' ELSE 'FALTO' END, ROUND(d.diferencia * l.costo_exacto),
-                           e.preparo, e.llevo, u.nombre_completo, a.decision
+                           e.preparo, e.llevo, u.nombre_completo,
+                           """ + RecepcionSurtidoService.DECISION + """
                     FROM recepcion_surtido_detalle d
                     JOIN recepciones_surtido r ON r.id = d.recepcion_id
                     JOIN surtidos t ON t.id = r.surtido_id

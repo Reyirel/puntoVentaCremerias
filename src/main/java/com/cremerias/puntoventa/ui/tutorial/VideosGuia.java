@@ -60,9 +60,9 @@ final class VideosGuia {
                     "abono deuda debe surtido"),
             new Video("09", "Revisar el día", "Los tickets, las devoluciones y los cortes de todas las tiendas.", 39, ADMIN,
                     "ventas faltante sobrante"),
-            new Video("10", "Aclarar faltantes y cobrar a las tiendas", "Lo que no llegó bien y el dinero que deben.", 51,
+            new Video("10", "Aclarar faltantes y cobrar a las tiendas", "Lo que no llegó bien y el dinero que deben.", 52,
                     ADMIN, "abono deuda crédito saldo"),
-            new Video("11", "Contar el inventario", "Ver si lo que dice el sistema es lo que hay.", 62, ADMIN,
+            new Video("11", "Contar el inventario", "Ver si lo que dice el sistema es lo que hay.", 65, ADMIN,
                     "conteo ajuste merma dañado"),
             new Video("12", "Abrir una tienda nueva", "Crear la tienda y dar de alta a quien la va a atender.", 55, ADMIN,
                     "sucursal usuario empleado contraseña"),
@@ -87,7 +87,9 @@ final class VideosGuia {
             new Video("28", "Horario y días libres", "A qué hora entra cada quien y sus vacaciones.", 48, ADMIN,
                     "permiso descanso tolerancia empleado"),
             new Video("29", "Lo que una tienda regresa al almacén", "Lo que no se vendió o llegó de más.", 36, ADMIN,
-                    "devolución sucursal devolver"));
+                    "devolución sucursal devolver"),
+            new Video("30", "Si te equivocaste", "Corregir una compra, un surtido en camino y un ajuste.", 74, ADMIN,
+                    "error deshacer corregir equivocación mal"));
 
     private VideosGuia() {
     }

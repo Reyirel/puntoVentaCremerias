@@ -555,7 +555,7 @@ final class DialogoConteo {
             }
             cajasRevisadas[0] = false; // si algo falla y se guarda otra vez, se vuelve a revisar
             String doc = documento.getText();
-            String nota = "Conteo físico";
+            String nota = AjusteService.CONTEO;
             d.enviar(() -> {
                 List<String> fallas = new ArrayList<>();
                 int hechos = 0;

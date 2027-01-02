@@ -208,6 +208,32 @@ public class ProductoRepository {
     }
 
     /** Borrado lógico: el producto deja de verse pero su historial se conserva. */
+    /** Vuelve como estaba antes de {@link #eliminar}, con sus códigos. Falla si otro producto ya los tiene. */
+    public void restaurar(Connection c, ProductoCatalogo p) throws SQLException {
+        String ahora = Tiempo.ahora();
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE productos SET eliminado_en = NULL, activo = ?, clave = ?, codigo_inventario = ?, actualizado_en = ?
+                WHERE id = ?""")) {
+            ps.setInt(1, p.activo() ? 1 : 0);
+            ps.setString(2, p.clave());
+            ps.setString(3, p.codigoInventario());
+            ps.setString(4, ahora);
+            ps.setString(5, p.id());
+            ps.executeUpdate();
+        }
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE presentaciones SET eliminado_en = NULL, activo = ?, codigo_barras = ?, actualizado_en = ?
+                WHERE id = ?""")) {
+            for (com.cremerias.puntoventa.model.Presentacion x : p.presentaciones()) {
+                ps.setInt(1, x.activo() ? 1 : 0);
+                ps.setString(2, x.codigoBarras());
+                ps.setString(3, ahora);
+                ps.setString(4, x.id());
+                ps.executeUpdate();
+            }
+        }
+    }
+
     public void eliminar(Connection c, String id) throws SQLException {
         String ahora = Tiempo.ahora();
         try (PreparedStatement ps = c.prepareStatement("""

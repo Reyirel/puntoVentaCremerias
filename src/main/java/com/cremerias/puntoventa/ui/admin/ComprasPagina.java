@@ -469,6 +469,7 @@ public class ComprasPagina extends Pagina {
         devoluciones.dinero("Costo", CompraService.DevolucionResumen::costoCentavos).ancho(120)
                 .ayuda("Lo que costó la mercancía que salió del almacén.");
         devoluciones.texto("Registró", CompraService.DevolucionResumen::usuario).ancho(170).oculta();
+        devoluciones.acciones(Accion.<CompraService.DevolucionResumen>boton("mdi2u-undo", "Deshacer", this::deshacerDevolucion));
         devoluciones.setVacio(new EstadoVacio("mdi2k-keyboard-return", "No hay devoluciones a proveedor en estas fechas.",
                 "Si algo llegó mal o caducado, regrésalo con «Devolver a proveedor»."));
         devoluciones.setSinResultados(EstadoVacio.sinResultados("No encontramos devoluciones con esa búsqueda.",
@@ -476,6 +477,13 @@ public class ComprasPagina extends Pagina {
         VBox panel = Ui.panelTabla(barraDevoluciones, devoluciones);
         VBox.setVgrow(panel, Priority.ALWAYS);
         return new VBox(panel);
+    }
+
+    private void deshacerDevolucion(CompraService.DevolucionResumen d) {
+        DialogoConfirmacion.mostrar(a.dialogos(), "¿Deshacer esta devolución?", "La mercancía que se le regresó a " + d.proveedor()
+                        + " vuelve al almacén, como si no se hubiera devuelto.", "Deshacer", false,
+                () -> a.enFondo("Devolución deshecha", () -> a.admin().compras().deshacerDevolucion(d.id(), a.usuario()),
+                        this::cargar));
     }
 
     private void filtrarDevoluciones() {

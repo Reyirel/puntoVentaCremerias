@@ -344,8 +344,9 @@ public class PreciosPagina extends Pagina {
                 PreciosService.porcentaje(r) + " para " + r.canal().nombre().toLowerCase() + " · " + alcance(r) + " · "
                         + donde(r.sucursalId()) + ". Los surtidos y precios ya registrados no cambian; lo que se haga "
                         + "después usará la siguiente ganancia que aplique.",
-                "Desactivar", true, () -> a.enFondo("Ganancia desactivada",
-                        () -> a.admin().precios().desactivarRegla(r, a.usuario()), this::cargar));
+                "Desactivar", true, () -> a.enFondoConDeshacer("Ganancia desactivada",
+                        () -> a.admin().precios().desactivarRegla(r, a.usuario()), this::cargar,
+                        "Ganancia activada otra vez", () -> a.admin().precios().reactivarRegla(r, a.usuario())));
     }
 
     private void formularioRegla(ReglaPrecio r) {
@@ -680,8 +681,9 @@ public class PreciosPagina extends Pagina {
         DialogoConfirmacion.mostrar(a.dialogos(), "¿Desactivar " + e.nivel().nombre().toLowerCase() + "?",
                 nombreProducto(e.productoId()) + " · " + presentacionEscala(e) + " · " + PreciosService.valor(e)
                         + ". Las ventas ya cobradas no cambian.",
-                "Desactivar", true, () -> a.enFondo("Precio de mayoreo desactivado",
-                        () -> a.admin().precios().desactivarEscala(e, a.usuario()), this::cargar));
+                "Desactivar", true, () -> a.enFondoConDeshacer("Precio de mayoreo desactivado",
+                        () -> a.admin().precios().desactivarEscala(e, a.usuario()), this::cargar,
+                        "Precio de mayoreo activado otra vez", () -> a.admin().precios().reactivarEscala(e, a.usuario())));
     }
 
     private void formularioEscala() {

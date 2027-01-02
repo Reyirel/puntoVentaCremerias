@@ -65,8 +65,8 @@ final class Novedades {
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
                 new Novedad("mdi2p-package-variant", "Armar un paquete es más corto",
                         "En «Inventario del almacén», pestaña «Paquetes»: le pones nombre y dices qué lleva. Lo que pesa se suma solo."),
-                new Novedad("mdi2p-pencil-outline", "Una compra mal puesta se corrige",
-                        "En «Compras», menú ⋯ de su renglón, «Corregir» la abre ya llena: cambias el costo o la cantidad y guardas. Solo mientras todo siga en el almacén."));
+                new Novedad("mdi2p-pencil-outline", "Si te equivocaste, se corrige ahí mismo",
+                        "En el renglón de una compra, un surtido en camino, un ajuste o una devolución está «Corregir» o «Deshacer». Ya no hay que hacer cuentas para arreglarlo."));
     }
 
     static void mostrar(Dialogos dialogos, Rol rol) {

@@ -112,16 +112,20 @@ public class HistoriaProductoService {
             case "ENTRADA" -> e.entra() ? "Se cargó: ya lo tenías" : "Se quitó: se había cargado mal";
             case "VENTA" -> varias ? "Se vendió en " + e.veces() + " tickets" : "Se vendió";
             case "CANCELACION_VENTA" -> "Regresó por una venta cancelada";
-            case "AJUSTE" -> e.entra() ? "Ajuste: había de más" : "Ajuste: faltaba";
+            case "AJUSTE" -> com.cremerias.puntoventa.service.AjusteService.DESHECHO.equals(e.notas())
+                    ? "Ajuste deshecho: se había hecho por error"
+                    : com.cremerias.puntoventa.service.AjusteService.MERMA_DESHECHA.equals(e.notas())
+                    ? "Merma deshecha: se había apuntado por error" : e.entra() ? "Ajuste: había de más" : "Ajuste: faltaba";
             case "MERMA" -> "Se echó a perder (merma)";
             case "SURTIDO_SALIDA" -> "Salió en un surtido";
             case "SURTIDO_ENTRADA" -> "Llegó en un surtido";
-            case "DIFERENCIA_SURTIDO" -> "Diferencia al recibir un surtido";
+            case "DIFERENCIA_SURTIDO" -> e.entra() ? "Apareció lo que faltaba de un surtido" : "No llegó bien en un surtido";
             case "CANCELACION_SURTIDO" -> "Regresó por un surtido cancelado";
             case "DEVOLUCION_CLIENTE" -> "Lo devolvió un cliente";
-            case "DEVOLUCION_SUCURSAL_SALIDA" -> "Se devolvió al almacén";
-            case "DEVOLUCION_SUCURSAL_ENTRADA" -> "Llegó devuelto de una sucursal";
-            case "DEVOLUCION_PROVEEDOR" -> "Se devolvió al proveedor";
+            case "DEVOLUCION_SUCURSAL_SALIDA" -> e.entra() ? "Volvió: la devolución se había hecho por error" : "Se devolvió al almacén";
+            case "DEVOLUCION_SUCURSAL_ENTRADA" -> e.entra() ? "Llegó devuelto de una sucursal"
+                    : "Salió: la devolución se había hecho por error";
+            case "DEVOLUCION_PROVEEDOR" -> e.entra() ? "Volvió: la devolución se había hecho por error" : "Se devolvió al proveedor";
             case "TRANSFORMACION_SALIDA" -> e.entra() ? "Regresó: se deshizo lo que se preparó" : "Se usó para preparar otro producto";
             case "TRANSFORMACION_ENTRADA" -> !e.entra() ? "Se deshizo: se había preparado por error" : "Se preparó a partir de otro producto";
             default -> e.entra() ? "Entrada" : "Salida";

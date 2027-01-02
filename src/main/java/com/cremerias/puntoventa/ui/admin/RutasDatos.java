@@ -72,7 +72,12 @@ final class RutasDatos {
         }
     }
 
-    record MermaRuta(Instant fecha, String descripcion, String cantidad, String motivo, long importe) {
+    record MermaRuta(String id, Instant fecha, String descripcion, String cantidad, String motivo, long importe,
+                     boolean deshecha) {
+
+        MermaRuta yaDeshecha() {
+            return new MermaRuta(id, fecha, descripcion, cantidad, motivo, importe, true);
+        }
     }
 
     record Telefono(String id, String terminal, String nombre, String sucursalId, boolean activo, Instant registrado,
@@ -266,12 +271,12 @@ final class RutasDatos {
 
     static List<MermaRuta> mermas(Nube nube, String jornadaId) throws IOException, ErrorNube {
         List<MermaRuta> lista = new ArrayList<>();
-        for (JsonNode f : nube.consultar("v_ruta_mermas?select=fecha,descripcion,cantidad,unidad,motivo,importe_centavos"
+        for (JsonNode f : nube.consultar("v_ruta_mermas?select=id,fecha,descripcion,cantidad,unidad,motivo,importe_centavos"
                 + "&jornada_id=eq." + jornadaId + "&order=fecha.desc")) {
             String cantidad = texto(f, "cantidad");
             String unidad = texto(f, "unidad");
-            lista.add(new MermaRuta(instante(f, "fecha"), texto(f, "descripcion"), cantidadMerma(cantidad, unidad),
-                    texto(f, "motivo"), centavos(f, "importe_centavos")));
+            lista.add(new MermaRuta(texto(f, "id"), instante(f, "fecha"), texto(f, "descripcion"),
+                    cantidadMerma(cantidad, unidad), texto(f, "motivo"), centavos(f, "importe_centavos"), false));
         }
         return lista;
     }

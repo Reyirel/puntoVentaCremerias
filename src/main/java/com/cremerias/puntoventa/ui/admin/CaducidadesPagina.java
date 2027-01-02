@@ -180,7 +180,7 @@ public class CaducidadesPagina extends Pagina {
                         + Dinero.formatear(e.costoCentavos()) + ". Queda registrado como caducidad en «Ajustes de inventario».",
                 "Sacar del inventario", true, () -> {
                     String ajuste = Ids.nuevo();
-                    a.enFondo("Se sacó " + e.producto() + " de " + e.lugar(), () -> {
+                    a.enFondoConDeshacer("Se sacó " + e.producto() + " de " + e.lugar(), () -> {
                         ProductoCatalogo p = a.admin().productos().listar().stream().filter(x -> x.id().equals(e.productoId()))
                                 .findFirst().orElseThrow(() -> new IllegalStateException("Ese producto ya no existe."));
                         Sucursal s = java.util.stream.Stream.concat(a.admin().sucursales().almacen().stream(),
@@ -188,7 +188,8 @@ public class CaducidadesPagina extends Pagina {
                                 .findFirst().orElseThrow(() -> new IllegalStateException("Esa sucursal ya no existe."));
                         return a.ctx().ajustes().registrar(ajuste, s, p, AjusteService.Motivo.CADUCIDAD, e.cantidad().negate(),
                                 e.loteId(), null, "Caducó el " + Formatos.FECHA_CORTA.format(e.caduca()), a.usuario());
-                    }, this::cargar);
+                    }, this::cargar, e.producto() + " volvió al inventario",
+                            () -> a.ctx().ajustes().deshacer(ajuste, a.usuario()));
                 });
     }
 }

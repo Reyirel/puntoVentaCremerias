@@ -187,6 +187,7 @@ public class AjustesPagina extends Pagina {
                 .ayuda("Lo que costó la mercancía que salió o entró.");
         ajustes.textoLargo("Nota", x -> x.nota() == null ? "" : x.nota()).flexible(170);
         ajustes.texto("Registró", AjusteService.Ajuste::usuario).ancho(170).oculta();
+        ajustes.acciones(Accion.<AjusteService.Ajuste>boton("mdi2u-undo", "Deshacer", this::deshacer));
         ajustes.setVacio(new EstadoVacio("mdi2c-clipboard-edit-outline", "No hay ajustes en estas fechas.",
                 "Aquí queda lo que se echó a perder, faltó o sobró.")
                 .accion("Nuevo ajuste", "mdi2p-plus", () -> ajustar(null, null, null)));
@@ -225,6 +226,20 @@ public class AjustesPagina extends Pagina {
     /** Ajuste nuevo; los parámetros (opcionales) llegan desde el aviso de lo que se vendió de más. */
     private void ajustar(Sucursal ubicacionFija, ProductoCatalogo productoFijo, AjusteService.Motivo motivoInicial) {
         nuevoAjuste(a, ubicaciones, productos, ubicacionFija, productoFijo, motivoInicial, this::cargar);
+    }
+
+    private void deshacer(AjusteService.Ajuste x) {
+        boolean vuelve = x.cantidad().signum() < 0;
+        DialogoConfirmacion.mostrar(a.dialogos(), "¿Deshacer este ajuste?",
+                (vuelve ? "Vuelven " : "Salen ") + Cantidades.formatear(x.unidad(), x.cantidad().abs()) + " de " + x.producto()
+                        + (vuelve ? " a " : " de ") + x.sucursal() + (x.costoCentavos() < 0 ? " y ya no cuentan como pérdida." : "."),
+                "Deshacer", false, () -> Cargador.ejecutar(() -> a.ctx().ajustes().deshacer(x.id(), a.usuario()), folio -> {
+                    // Casi siempre se deshace para ponerlo bien: ya va con el lugar, el producto y el motivo.
+                    a.avisos().conAccion("Ajuste deshecho: " + x.producto(), "Hacerlo bien", () -> ajustar(
+                            ubicaciones.stream().filter(s -> s.id().equals(x.sucursalId())).findFirst().orElse(null),
+                            productos.stream().filter(p -> p.id().equals(x.productoId())).findFirst().orElse(null), x.motivo()));
+                    cargar();
+                }, e -> a.avisos().error(AdminContexto.mensaje(e))));
     }
 
     /**

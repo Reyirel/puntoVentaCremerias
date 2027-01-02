@@ -132,7 +132,9 @@ final class DialogoHistoriaProducto {
         if (e.quien() != null) {
             sub.append(" · ").append(e.quien());
         }
-        if (e.notas() != null && !e.notas().isBlank()) {
+        if (e.notas() != null && !e.notas().isBlank()
+                && !e.notas().equals(com.cremerias.puntoventa.service.AjusteService.DESHECHO)
+                && !e.notas().equals(com.cremerias.puntoventa.service.AjusteService.MERMA_DESHECHA)) { // ya lo dice el título
             sub.append(" · ").append(e.notas().strip());
         }
         Label detalle = new Label(sub.toString());

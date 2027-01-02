@@ -34,7 +34,8 @@ public final class DeshacerConversion {
      */
     public static void aplicar(Connection c, InventarioRepository inventario, String id, String loteNuevo, String nombre,
                                String notas, Usuario quien) throws SQLException {
-        record Movimiento(String producto, String sucursal, String lote, String tipo, BigDecimal cantidad) {
+        record Movimiento(String producto, String sucursal, String lote, String tipo, BigDecimal cantidad, String nombre,
+                          String fecha) {
         }
         try (PreparedStatement ps = c.prepareStatement("SELECT " + DESHECHA.formatted("?1")
                 + ", (SELECT COUNT(*) FROM movimientos_inventario WHERE lote_id = ?1)")) {
@@ -52,15 +53,20 @@ public final class DeshacerConversion {
         }
         List<Movimiento> movimientos = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement("""
-                SELECT producto_id, sucursal_id, lote_id, tipo, cantidad FROM movimientos_inventario
-                WHERE referencia_id = ? AND tipo IN ('TRANSFORMACION_SALIDA', 'TRANSFORMACION_ENTRADA') ORDER BY rowid DESC""")) {
+                SELECT m.producto_id, m.sucursal_id, m.lote_id, m.tipo, m.cantidad, p.nombre, m.fecha
+                FROM movimientos_inventario m JOIN productos p ON p.id = m.producto_id
+                WHERE m.referencia_id = ? AND m.tipo IN ('TRANSFORMACION_SALIDA', 'TRANSFORMACION_ENTRADA')
+                ORDER BY m.rowid DESC""")) {
             ps.setString(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     movimientos.add(new Movimiento(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                            BigDecimal.valueOf(rs.getDouble(5)).setScale(3, RoundingMode.HALF_UP)));
+                            BigDecimal.valueOf(rs.getDouble(5)).setScale(3, RoundingMode.HALF_UP), rs.getString(6), rs.getString(7)));
                 }
             }
+        }
+        for (Movimiento m : movimientos) {
+            AjusteService.exigirSinRevisar(c, m.producto(), m.nombre(), m.sucursal(), m.fecha());
         }
         // Con otra referencia: lo que se gana de cada conversión se calcula con los movimientos de la suya.
         String referencia = UUID.nameUUIDFromBytes(("deshacer:" + id).getBytes(StandardCharsets.UTF_8)).toString();

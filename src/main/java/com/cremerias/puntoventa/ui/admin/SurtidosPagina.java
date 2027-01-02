@@ -195,6 +195,8 @@ public class SurtidosPagina extends Pagina {
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2a-account-switch-outline", s -> "Quién lo preparó y quién lo llevó",
                         s -> EncargadosSurtido.editar(a, s, this::cargar)),
+                Accion.<SurtidoService.Resumen>menu("mdi2p-pencil-outline", s -> "Corregir…", this::corregir)
+                        .si(s -> estado(s) == RecepcionSurtidoService.Estado.ENVIADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2r-repeat", s -> "Surtir lo mismo otra vez",
                         s -> DialogoSurtido.repetir(a, s, this::cargar))
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
@@ -410,6 +412,9 @@ public class SurtidosPagina extends Pagina {
             acciones.add(0, otraVez);
         }
         if (enCamino) {
+            Button corregir = Ui.boton("Corregir", "mdi2p-pencil-outline");
+            corregir.setOnAction(e -> corregir(s));
+            acciones.add(corregir);
             Button cancelar = Ui.boton("Cancelar", "mdi2c-cancel", "flat", "danger");
             cancelar.setOnAction(e -> cancelar(s));
             acciones.add(cancelar);
@@ -456,20 +461,39 @@ public class SurtidosPagina extends Pagina {
         cancelar(a, s.id(), s.folio(), s.sucursal() + " · " + Dinero.formatear(s.costoCentavos()), null, this::cargar);
     }
 
+    /** Mandado con algo mal: se cancela y se abre igual, para cambiar solo eso. */
+    private void corregir(SurtidoService.Resumen s) {
+        cancelar(a, s.id(), s.folio(), s.sucursal() + " · " + Dinero.formatear(s.costoCentavos()), "Se capturó mal", true, () -> {
+            cargar();
+            DialogoSurtido.corregir(a, s, this::cargar);
+        });
+    }
+
     /** Cancela un surtido que la sucursal no ha recibido ni tocado: todo regresa a los lotes del almacén. */
     static void cancelar(AdminContexto a, String surtidoId, String folio, String detalle, String motivoPropuesto,
                          Runnable despues) {
-        Dialogo d = new Dialogo("Cancelar el surtido " + folio, detalle,
-                "mdi2c-cancel", Dialogo.Tono.PELIGRO);
+        cancelar(a, surtidoId, folio, detalle, motivoPropuesto, false, despues);
+    }
+
+    private static void cancelar(AdminContexto a, String surtidoId, String folio, String detalle, String motivoPropuesto,
+                                 boolean corregir, Runnable despues) {
+        Dialogo d = new Dialogo((corregir ? "Corregir" : "Cancelar") + " el surtido " + folio, detalle,
+                corregir ? "mdi2p-pencil-outline" : "mdi2c-cancel", corregir ? Dialogo.Tono.ACENTO : Dialogo.Tono.PELIGRO);
         d.setPrefWidth(540);
         TextField motivo = new TextField();
         motivo.setPromptText("Ej. Se capturó a la sucursal equivocada");
         motivo.setText(motivoPropuesto);
         Formulario.Campo campoMotivo = Formulario.campo("Motivo", motivo);
         motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
-        d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa a "
+        if (corregir) {
+            d.setContenido(Formulario.nota("mdi2i-information-outline", "Este surtido se cancela y se abre otro con lo mismo, para "
+                    + "que cambies lo que está mal. No se manda nada hasta que pulses «Surtir». Si el chofer ya escaneó el QR, "
+                    + "enséñale el nuevo.", "aviso"));
+        } else {
+            d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa a "
                         + "donde salió: al almacén o a la tienda que la mandó. Lo que se le cobró a la sucursal también se cancela."
                         + " Solo se puede si la sucursal no lo ha recibido ni vendido.", "peligro"), campoMotivo);
+        }
         String cancelacionId = Ids.nuevo();
         Runnable confirmar = () -> {
             if (motivo.getText() == null || motivo.getText().isBlank()) {
@@ -485,7 +509,7 @@ public class SurtidosPagina extends Pagina {
                         && a.admin().recepciones().sinSubir(surtidoId) ? null : apartado;
             }, apartado -> {
                 if (apartado == null) {
-                    a.guardar(d, "Surtido " + folio + " cancelado",
+                    a.guardar(d, corregir ? "Cambia lo que está mal y pulsa «Surtir»" : "Surtido " + folio + " cancelado",
                             () -> a.admin().recepciones().cancelar(cancelacionId, surtidoId, texto, a.usuario()), despues);
                 } else if (apartado.estado() == com.cremerias.puntoventa.sync.Apartados.Apartado.Estado.DE_OTRA_CAJA) {
                     d.mostrarError("La tienda ya lo recibió o lo está recibiendo (" + apartado.otraCaja()
@@ -499,11 +523,17 @@ public class SurtidosPagina extends Pagina {
             });
         };
         d.agregarBoton("Regresar", null, d::cancelar, "flat");
-        d.agregarBoton("Cancelar surtido", "mdi2c-cancel", confirmar, "danger");
+        if (corregir) {
+            d.agregarBoton("Abrirlo para corregir", "mdi2p-pencil-outline", confirmar, "accent");
+        } else {
+            d.agregarBoton("Cancelar surtido", "mdi2c-cancel", confirmar, "danger");
+        }
         d.setAlCancelar(d::cerrar);
         d.setAlConfirmar(confirmar);
-        d.setFocoInicial(motivo);
-        d.vigilarCambios(motivo);
+        if (!corregir) {
+            d.setFocoInicial(motivo);
+            d.vigilarCambios(motivo);
+        }
         a.dialogos().mostrar(d);
     }
 
@@ -652,19 +682,21 @@ public class SurtidosPagina extends Pagina {
         Dialogo d = new Dialogo("Aclarar diferencia", dif.surtidoFolio() + " · " + dif.producto() + " · "
                 + (danado ? "llegaron dañados " : "no llegaron ") + Cantidades.formatear(dif.unidad(), dif.cantidad()),
                 "mdi2c-check-decagram-outline", Dialogo.Tono.ACENTO);
-        d.setPrefWidth(560);
+        d.setPrefWidth(640);
         Segmentado<RecepcionSurtidoService.Decision> decision = new Segmentado<>();
         // Si lo mandó otra tienda, lo que no llegó regresa con ella y no al almacén.
         String tienda = a.admin().recepciones().tiendaQueLoMando(dif.surtidoId()).orElse(null);
         for (RecepcionSurtidoService.Decision x : RecepcionSurtidoService.Decision.values()) {
             decision.opcion(x, tienda != null && x == RecepcionSurtidoService.Decision.REINGRESO_ALMACEN
-                    ? "Se quedó en " + tienda : x.nombre());
+                    ? "Se quedó en " + tienda : danado && x == RecepcionSurtidoService.Decision.SI_LLEGO ? "Sí llegó bien" : x.nombre());
         }
         String regresa = tienda == null ? "La mercancía vuelve a la existencia del almacén (al costo con que salió)."
                 : "La mercancía vuelve a la existencia de " + tienda + ".";
         Label ayuda = Ui.texto("", "campo-ayuda");
         decision.valorProperty().addListener((o, x, y) -> ayuda.setText(y == RecepcionSurtidoService.Decision.REINGRESO_ALMACEN
-                ? regresa : "La mercancía se perdió: no regresa a ningún inventario y baja la ganancia, al costo."));
+                ? regresa : y == RecepcionSurtidoService.Decision.SI_LLEGO ? "Entra al inventario de " + dif.sucursal()
+                + (dif.internoCentavos() > 0 && !dif.cobradaAlSalir() ? " y lo debe: " + Dinero.formatear(dif.internoCentavos()) + "."
+                : ".") : "La mercancía se perdió: no regresa a ningún inventario y baja la ganancia, al costo."));
         ayuda.setText(regresa);
         if (danado) {
             // Lo dañado en el traslado normalmente no se puede volver a vender.

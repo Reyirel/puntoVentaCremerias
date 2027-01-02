@@ -71,6 +71,68 @@ class AjustesYTransformacionesTest extends EscenarioBase {
     }
 
     @Test
+    void unAjusteHechoPorErrorSeDeshaceYNoQuedaComoPerdida() {
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        java.time.Instant hoy = LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+        var indicadores = new com.cremerias.puntoventa.repository.IndicadoresRepository();
+        for (Sucursal lugar : List.of(almacen, matriz)) {
+            BigDecimal antes = existencia(queso.id(), lugar.id());
+            String id = Ids.nuevo();
+            ajustes.registrar(id, lugar, queso, AjusteService.Motivo.DANO, new BigDecimal("-2"), null, "ACTA-1", null, administrador);
+            assertTrue(db.con(c -> indicadores.mermasCentavos(c, lugar.id(), hoy, hoy.plusSeconds(200_000))) > 0);
+
+            String folio = ajustes.deshacer(id, administrador);
+            assertEquals(folio, ajustes.deshacer(id, administrador)); // dos veces seguidas es una
+            mismo(antes.toPlainString(), existencia(queso.id(), lugar.id()));
+            assertEquals(0L, (long) db.con(c -> indicadores.mermasCentavos(c, lugar.id(), hoy, hoy.plusSeconds(200_000))));
+            assertEquals(0L, (long) db.con(c -> indicadores.gananciaAlmacen(c, lugar.id(), hoy, hoy.plusSeconds(200_000))));
+            assertTrue(ajustes.listar(lugar.id(), LocalDate.now(), LocalDate.now(), administrador).isEmpty());
+            assertEquals(0, numero("SELECT COUNT(*) FROM (SELECT lote_id FROM movimientos_inventario WHERE tipo = 'AJUSTE' AND sucursal_id = '" + lugar.id() + "'"
+                    + " GROUP BY lote_id HAVING ABS(SUM(cantidad)) > 0.0001)"));
+            // Con el mismo papel, ya bien.
+            ajustes.registrar(Ids.nuevo(), lugar, queso, AjusteService.Motivo.DANO, new BigDecimal("-0.2"), null, "ACTA-1", null,
+                    administrador);
+            assertEquals(1, ajustes.listar(lugar.id(), LocalDate.now(), LocalDate.now(), administrador).size());
+        }
+        assertThrows(IllegalStateException.class, () -> ajustes.deshacer(Ids.nuevo(), administrador));
+        assertThrows(IllegalStateException.class, () -> ajustes.deshacer(Ids.nuevo(), supervisor));
+    }
+
+    @Test
+    void unAjusteNoSeDeshaceSiDespuesSeContoOSeMovio() throws Exception {
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        String primero = Ids.nuevo();
+        ajustes.registrar(primero, almacen, queso, AjusteService.Motivo.FALTANTE, new BigDecimal("-2"), null, null,
+                AjusteService.CONTEO, administrador);
+        admin.conteos().anotar(almacen, queso, new BigDecimal("48"), new BigDecimal("-2"), administrador); // el suyo
+        Thread.sleep(5);
+        String segundo = Ids.nuevo();
+        ajustes.registrar(segundo, almacen, queso, AjusteService.Motivo.SOBRANTE, new BigDecimal("1"), null, null, null,
+                administrador);
+        assertThrows(IllegalStateException.class, () -> ajustes.deshacer(primero, administrador));
+        ajustes.deshacer(segundo, administrador);
+        ajustes.deshacer(primero, administrador);
+        mismo("50", existencia(queso.id(), almacen.id()));
+
+        // Se volvió a contar y cuadró: lo de ahora es lo bueno.
+        Thread.sleep(5);
+        String tercero = Ids.nuevo();
+        ajustes.registrar(tercero, almacen, queso, AjusteService.Motivo.DANO, new BigDecimal("-1"), null, null, null, administrador);
+        admin.conteos().anotar(almacen, queso, new BigDecimal("49"), BigDecimal.ZERO, administrador);
+        assertThrows(IllegalStateException.class, () -> ajustes.deshacer(tercero, administrador));
+
+        // Lo que entró de más en la tienda y ya se vendió no se puede quitar.
+        ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
+        String cuarto = Ids.nuevo();
+        ajustes.registrar(cuarto, matriz, leche, AjusteService.Motivo.SOBRANTE, new BigDecimal("3"), null, null, null, administrador);
+        BigDecimal hay = existencia(leche.id(), matriz.id());
+        Turno turno = caja.abrir(cajero, 0);
+        vender(turno, articulo("Leche entera 1 L"), hay.subtract(BigDecimal.ONE).toBigInteger().toString());
+        assertThrows(IllegalStateException.class, () -> ajustes.deshacer(cuarto, administrador));
+        mismo("1", existencia(leche.id(), matriz.id()));
+    }
+
+    @Test
     void cadaMotivoRespetaSuSignoYSusDatosObligatorios() {
         assertThrows(IllegalArgumentException.class,
                 () -> ajustar(almacen, "Queso Oaxaca", AjusteService.Motivo.FALTANTE, "1", null, null));

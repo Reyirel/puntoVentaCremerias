@@ -273,7 +273,7 @@ public final class GuiasPantallas {
                             p("mdi2s-scale-balance", "«Quién vende más barato»",
                               "Compara lo último que te cobró cada proveedor por el mismo producto, contando lo que te regaló."),
                             p("mdi2k-keyboard-return", "«Devolver al proveedor»",
-                                    "Si algo llegó mal, regístralo aquí: sale del almacén y queda anotado con su motivo.")))),
+                                    "Si algo llegó mal, regístralo aquí: sale del almacén y queda anotado con su motivo. Si fue por error, «Deshacer» en su renglón.")))),
 
             Map.entry("ajustes", new Guia("Ajustes de inventario",
                     "Aquí corriges las existencias cuando lo que hay no coincide con el sistema: lo que se "
@@ -285,7 +285,7 @@ public final class GuiasPantallas {
                     List.of(
                             p("mdi2c-clipboard-edit-outline", "«Nuevo ajuste»",
                                     "Elige el producto, el motivo (faltante, sobrante, caducado, dañado…) y cuánto. Antes "
-                                            + "de guardar te dice en cuánto queda la existencia."),
+                                            + "de guardar te dice en cuánto queda la existencia. Si te equivocas, «Deshacer» en su renglón."),
                             p("mdi2c-clipboard-check-outline", "«Qué contar hoy»",
                                     "Te da diez productos por lugar: los que más se venden, los que no cuadraron y los que "
                                             + "llevan tiempo sin contarse. Escribe cuánto hay o escanéalo; también "
@@ -462,7 +462,7 @@ public final class GuiasPantallas {
                             p("mdi2k-keyboard-return", "«Devolución de sucursal»",
                                     "Elige la sucursal, agrega lo que regresa y di si viene en buen "
                                             + "estado. Lo bueno vuelve al almacén; lo dañado o caducado solo sale "
-                                            + "de la sucursal."),
+                                            + "de la sucursal. Si te equivocas con algo bueno, «Deshacer»."),
                             p("mdi2c-cash-minus", "«Descontarle a la sucursal lo que devuelve»",
                                     "Enciéndelo al registrar la devolución si esa mercancía ya no la va a pagar: baja lo que debe la tienda."),
                             p("mdi2a-account-outline", "Las de clientes se hacen en la caja",
@@ -484,7 +484,8 @@ public final class GuiasPantallas {
                                             + "cuando todo está listo, desaparece."),
                             p("mdi2r-receipt-text-outline", "«Jornadas»",
                                     "Cada camión que salió: cuánto vendió, su chequeo y si entregó todo el efectivo. Pulsa el ojo "
-                                            + "de una jornada para ver sus ventas, la merma y el chequeo."),
+                                            + "de una jornada para ver sus ventas, la merma y el chequeo. Una merma que apuntó por error se "
+                                            + "deshace ahí."),
                             p("mdi2m-magnify", "El buscador",
                                     "Escribe una ruta o un chofer, o escanea el folio del ticket del camión (o escríbelo y pulsa "
                                             + "Enter) para encontrar esa venta. Ahí mismo la "

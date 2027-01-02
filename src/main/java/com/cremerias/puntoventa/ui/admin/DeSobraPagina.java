@@ -158,8 +158,10 @@ public class DeSobraPagina extends Pagina {
                         + s.lugar().nombre() + ". Se pierden " + Dinero.formatear(s.costoCentavos())
                         + " y bajan la ganancia. Queda en «Ajustes de inventario» como producto dañado, con la nota de que sobró "
                         + "de la temporada.", "Dar de baja", true,
-                () -> a.enFondo("Se dio de baja " + s.producto().nombre() + " de " + s.lugar().nombre(),
-                        () -> a.admin().sobrantesTemporada().darDeBaja(ajuste, s, a.usuario()), this::cargar));
+                () -> a.enFondoConDeshacer("Se dio de baja " + s.producto().nombre() + " de " + s.lugar().nombre(),
+                        () -> a.admin().sobrantesTemporada().darDeBaja(ajuste, s, a.usuario()), this::cargar,
+                        s.producto().nombre() + " volvió al inventario",
+                        () -> a.ctx().ajustes().deshacer(ajuste, a.usuario())));
     }
 
     private void cargarTemporada() {

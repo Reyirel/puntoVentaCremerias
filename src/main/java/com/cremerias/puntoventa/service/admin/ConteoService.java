@@ -85,8 +85,11 @@ public class ConteoService {
                     rs -> contado.put(rs.getString(1), Tiempo.leer(rs.getString(2))), entidad(lugar.id()));
             Set<String> noCuadro = new HashSet<>();
             leer(c, """
-                    SELECT producto_id, MAX(fecha) FROM ajustes_inventario
-                    WHERE sucursal_id = ? AND motivo IN ('FALTANTE', 'SOBRANTE') GROUP BY producto_id""", rs -> {
+                    SELECT producto_id, MAX(fecha) FROM (
+                        SELECT producto_id, fecha FROM ajustes_inventario
+                        WHERE sucursal_id = ? AND motivo IN ('FALTANTE', 'SOBRANTE')
+                        GROUP BY producto_id, fecha HAVING ABS(SUM(cantidad)) > 0.0005) -- lo que se deshizo queda en cero
+                    GROUP BY producto_id""", rs -> {
                 Instant fecha = Tiempo.leer(rs.getString(2));
                 contado.merge(rs.getString(1), fecha, (a, b) -> a.isAfter(b) ? a : b);
                 // Un conteo posterior que sí cuadró ya lo deja tranquilo.

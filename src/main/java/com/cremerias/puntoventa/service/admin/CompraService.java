@@ -162,6 +162,10 @@ public class CompraService {
     static final String VALE = " k.id NOT IN (SELECT x.compra_id FROM devoluciones_proveedor x"
             + " WHERE x.compra_id IS NOT NULL AND x.motivo = '" + MAL_CAPTURADA + "') ";
 
+    /** Para las consultas que leen {@code devoluciones_proveedor x}: deja fuera las que se deshicieron. */
+    private static final String NO_DESHECHA = " NOT EXISTS (SELECT 1 FROM movimientos_inventario q"
+            + " WHERE q.referencia_id = x.id AND q.tipo = 'DEVOLUCION_PROVEEDOR' AND q.cantidad > 0) ";
+
     /** Línea a devolver al proveedor; {@code loteId} nulo = de los lotes de la compra o los más antiguos. */
     public record LineaDevolucion(ProductoCatalogo producto, String loteId, BigDecimal cantidad) {
     }
@@ -420,7 +424,7 @@ public class CompraService {
 
     /** Solo se corrige lo que sigue entero en el almacén: lo que ya salió lleva su costo a otro lado. */
     private void exigirCompleta(Connection c, Detalle d) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT motivo FROM devoluciones_proveedor WHERE compra_id = ?")) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT x.motivo FROM devoluciones_proveedor x WHERE x.compra_id = ? AND" + NO_DESHECHA)) {
             ps.setString(1, d.resumen().id());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -584,7 +588,9 @@ public class CompraService {
                     SELECT v.nombre, k.documento,
                            -- Lo que se le regresó con nota de crédito ya no se le paga.
                            k.total_centavos - COALESCE((SELECT SUM(x.total_costo_centavos) FROM devoluciones_proveedor x
-                                                        WHERE x.compra_id = k.id AND x.tratamiento = 'NOTA_CREDITO'), 0),
+                                                        WHERE x.compra_id = k.id AND x.tratamiento = 'NOTA_CREDITO'
+                                                        AND """ + NO_DESHECHA + """
+                           ), 0),
                            k.folio
                     FROM compras k
                     JOIN proveedores v ON v.id = k.proveedor_id WHERE k.documento IS NOT NULL AND""" + VALE
@@ -921,6 +927,61 @@ public class CompraService {
         });
     }
 
+    /** Una devolución anotada por error: la mercancía vuelve a las mismas entradas del almacén. Devuelve el folio. */
+    public String deshacerDevolucion(String devolucionId, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "deshacer una devolución a proveedor");
+        record Salio(String productoId, String producto, String loteId, BigDecimal cantidad) {
+        }
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            String folio;
+            String fecha;
+            String proveedor;
+            try (PreparedStatement ps = c.prepareStatement("SELECT x.folio, x.fecha, x.motivo, v.nombre," + NO_DESHECHA
+                    + "FROM devoluciones_proveedor x JOIN proveedores v ON v.id = x.proveedor_id WHERE x.id = ?")) {
+                ps.setString(1, devolucionId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalStateException("Esa devolución ya no existe.");
+                    }
+                    if (MAL_CAPTURADA.equals(rs.getString(3))) {
+                        throw new IllegalStateException("Esa compra se quitó por estar mal capturada: regístrala otra vez.");
+                    }
+                    if (!rs.getBoolean(5)) {
+                        throw new IllegalStateException("Esa devolución ya se había deshecho.");
+                    }
+                    folio = rs.getString(1);
+                    fecha = rs.getString(2);
+                    proveedor = rs.getString(4);
+                }
+            }
+            List<Salio> salio = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT m.producto_id, p.nombre, m.lote_id, -m.cantidad FROM movimientos_inventario m
+                    JOIN productos p ON p.id = m.producto_id
+                    WHERE m.referencia_id = ? AND m.tipo = 'DEVOLUCION_PROVEEDOR'""")) {
+                ps.setString(1, devolucionId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        salio.add(new Salio(rs.getString(1), rs.getString(2), rs.getString(3),
+                                BigDecimal.valueOf(rs.getDouble(4)).setScale(3, RoundingMode.HALF_UP)));
+                    }
+                }
+            }
+            for (Salio s : salio) {
+                com.cremerias.puntoventa.service.AjusteService.exigirSinRevisar(c, s.productoId(), s.producto(), almacenId, fecha);
+            }
+            for (Salio s : salio) {
+                inventario.registrar(c, s.productoId(), almacenId, s.loteId(), "DEVOLUCION_PROVEEDOR", s.cantidad(), devolucionId,
+                        quien.id(), "Se deshizo la devolución " + folio);
+            }
+            return bitacora.registrar(c, AccionBitacora.DEVOLUCION_PROVEEDOR, quien, dispositivoId, "devoluciones_proveedor",
+                    devolucionId, "Se deshizo la devolución " + folio + " a " + proveedor + ": "
+                            + EnPalabras.plural(salio.stream().map(Salio::productoId).distinct().count(), "producto volvió",
+                            "productos volvieron") + " al almacén");
+        });
+    }
+
     private static String detalleFolio(Connection c, String compraId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("SELECT folio FROM compras WHERE id = ?")) {
             ps.setString(1, compraId);
@@ -984,13 +1045,13 @@ public class CompraService {
         ZoneId zona = ZoneId.systemDefault();
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT d.id, d.folio, d.fecha, v.nombre, k.folio, d.motivo, d.tratamiento, d.total_costo_centavos,
+                    SELECT x.id, x.folio, x.fecha, v.nombre, k.folio, x.motivo, x.tratamiento, x.total_costo_centavos,
                            u.nombre_completo
-                    FROM devoluciones_proveedor d
-                    JOIN proveedores v ON v.id = d.proveedor_id
-                    LEFT JOIN compras k ON k.id = d.compra_id
-                    JOIN usuarios u ON u.id = d.usuario_id
-                    WHERE d.fecha >= ? AND d.fecha < ? AND d.motivo <> ? ORDER BY d.fecha DESC""")) {
+                    FROM devoluciones_proveedor x
+                    JOIN proveedores v ON v.id = x.proveedor_id
+                    LEFT JOIN compras k ON k.id = x.compra_id
+                    JOIN usuarios u ON u.id = x.usuario_id
+                    WHERE x.fecha >= ? AND x.fecha < ? AND x.motivo <> ? AND""" + NO_DESHECHA + "ORDER BY x.fecha DESC")) {
                 ps.setString(3, MAL_CAPTURADA); // corregir una compra no es regresarle nada al proveedor
                 ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
                 ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));

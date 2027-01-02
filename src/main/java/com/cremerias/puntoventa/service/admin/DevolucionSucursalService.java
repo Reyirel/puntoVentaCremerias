@@ -44,7 +44,7 @@ public class DevolucionSucursalService {
     }
 
     public record Resumen(String id, String folio, Instant fecha, String sucursalId, String sucursal, String motivo,
-                          long costoCentavos, long notaCreditoCentavos, int productos, String usuario) {
+                          long costoCentavos, long notaCreditoCentavos, int productos, String usuario, boolean sePuedeDeshacer) {
     }
 
     private final Database database;
@@ -330,6 +330,88 @@ public class DevolucionSucursalService {
         return Optional.of(RecepcionSurtidoService.proporcion(total, cantidad, producido));
     }
 
+    /**
+     * Una devolución anotada por error: la mercancía vuelve a la tienda y lo que se le descontó lo vuelve a deber. Solo lo que
+     * regresó en buen estado y sigue completo en el almacén. Devuelve el folio.
+     */
+    public String deshacer(String id, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "deshacer la devolución de una sucursal");
+        record Movio(String productoId, String producto, String lugarId, String loteId, String tipo, BigDecimal cantidad,
+                     int vecesDelLote) {
+        }
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            String folio;
+            String fecha;
+            String tiendaId;
+            String tienda;
+            long descontado;
+            try (PreparedStatement ps = c.prepareStatement("SELECT d.folio, d.fecha, d.sucursal_id, s.nombre, d.nota_credito_centavos,"
+                    + SE_PUEDE_DESHACER + "," + NO_DESHECHA
+                    + " FROM devoluciones_sucursal d JOIN sucursales s ON s.id = d.sucursal_id WHERE d.id = ?")) {
+                ps.setString(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalStateException("Esa devolución ya no existe.");
+                    }
+                    if (!rs.getBoolean(7)) {
+                        throw new IllegalStateException("Esa devolución ya se había deshecho.");
+                    }
+                    if (!rs.getBoolean(6)) {
+                        throw new IllegalStateException("Solo se deshace lo que regresó en buen estado al almacén.");
+                    }
+                    folio = rs.getString(1);
+                    fecha = rs.getString(2);
+                    tiendaId = rs.getString(3);
+                    tienda = rs.getString(4);
+                    descontado = rs.getLong(5);
+                }
+            }
+            List<Movio> movio = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT m.producto_id, p.nombre, m.sucursal_id, m.lote_id, m.tipo, m.cantidad,
+                           (SELECT COUNT(*) FROM movimientos_inventario q WHERE q.lote_id = m.lote_id)
+                    FROM movimientos_inventario m JOIN productos p ON p.id = m.producto_id
+                    WHERE m.referencia_id = ? AND m.tipo IN ('DEVOLUCION_SUCURSAL_SALIDA', 'DEVOLUCION_SUCURSAL_ENTRADA')
+                    ORDER BY m.rowid DESC""")) {
+                ps.setString(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        movio.add(new Movio(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                                BigDecimal.valueOf(rs.getDouble(6)).setScale(3, RoundingMode.HALF_UP), rs.getInt(7)));
+                    }
+                }
+            }
+            for (Movio m : movio) {
+                if (m.cantidad().signum() > 0 && m.vecesDelLote() != 1) {
+                    throw new IllegalStateException("De «" + m.producto() + "» que regresó ya se mandó, se usó o se ajustó algo, así "
+                            + "que ya no se puede deshacer. Si la tienda lo necesita, mándaselo con un surtido.");
+                }
+                com.cremerias.puntoventa.service.AjusteService.exigirSinRevisar(c, m.productoId(), m.producto(), m.lugarId(), fecha);
+            }
+            for (Movio m : movio) {
+                inventario.registrar(c, m.productoId(), m.lugarId(), m.loteId(), m.tipo(), m.cantidad().negate(), id, quien.id(),
+                        "Se deshizo la devolución " + folio);
+            }
+            String nuevo = bitacora.siguienteFolio(c, AccionBitacora.DEVOLUCION_SUCURSAL.prefijo(), dispositivoId);
+            if (descontado > 0) {
+                CreditoService.insertarMovimiento(c, java.util.UUID.nameUUIDFromBytes(("deshacer:" + id)
+                                .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString(), nuevo, tiendaId, "CARGO",
+                        CreditoService.Concepto.DEVOLUCION.name(), descontado, null, id, "Se deshizo la devolución " + folio,
+                        quien.id());
+            }
+            return bitacora.registrar(c, AccionBitacora.DEVOLUCION_SUCURSAL, quien, dispositivoId, "devoluciones_sucursal", id,
+                    "Se deshizo la devolución " + folio + " de " + tienda + ": la mercancía volvió a la tienda"
+                            + (descontado > 0 ? " y vuelve a deber " + Dinero.formatear(descontado) : ""), nuevo);
+        });
+    }
+
+    /** Lo dañado o caducado ya se contó como pérdida, y lo que se mandó a otra tienda se arregla cancelando ese envío. */
+    private static final String SE_PUEDE_DESHACER = " (d.motivo NOT LIKE '" + TrasladoService.SE_MANDO + "%' AND NOT EXISTS ("
+            + "SELECT 1 FROM devolucion_sucursal_detalle y WHERE y.devolucion_id = d.id AND y.estado_producto <> 'VENDIBLE')) ";
+    private static final String NO_DESHECHA = " NOT EXISTS (SELECT 1 FROM movimientos_inventario q WHERE q.referencia_id = d.id"
+            + " AND q.tipo = 'DEVOLUCION_SUCURSAL_SALIDA' AND q.cantidad > 0) ";
+
     public List<Resumen> listar(LocalDate desde, LocalDate hasta, String sucursalId, Usuario quien) {
         Permisos.exigirAdministrador(quien, "ver las devoluciones de sucursales");
         ZoneId zona = ZoneId.systemDefault();
@@ -338,12 +420,12 @@ public class DevolucionSucursalService {
                     SELECT d.id, d.folio, d.fecha, d.sucursal_id, s.nombre, d.motivo, d.total_costo_centavos,
                            d.nota_credito_centavos,
                            (SELECT COUNT(*) FROM devolucion_sucursal_detalle x WHERE x.devolucion_id = d.id),
-                           u.nombre_completo
+                           u.nombre_completo, """ + SE_PUEDE_DESHACER + """
                     FROM devoluciones_sucursal d
                     JOIN sucursales s ON s.id = d.sucursal_id
                     JOIN usuarios u ON u.id = d.usuario_id
-                    WHERE d.fecha >= ? AND d.fecha < ? AND (? IS NULL OR d.sucursal_id = ?)
-                    ORDER BY d.fecha DESC""")) {
+                    WHERE d.fecha >= ? AND d.fecha < ? AND (? IS NULL OR d.sucursal_id = ?) AND""" + NO_DESHECHA
+                    + "ORDER BY d.fecha DESC")) {
                 ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
                 ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
                 ps.setString(3, sucursalId);
@@ -353,7 +435,7 @@ public class DevolucionSucursalService {
                     while (rs.next()) {
                         lista.add(new Resumen(rs.getString(1), rs.getString(2), Tiempo.leer(rs.getString(3)),
                                 rs.getString(4), rs.getString(5), rs.getString(6), rs.getLong(7), rs.getLong(8),
-                                rs.getInt(9), rs.getString(10)));
+                                rs.getInt(9), rs.getString(10), rs.getBoolean(11)));
                     }
                     return lista;
                 }
