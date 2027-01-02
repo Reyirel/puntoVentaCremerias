@@ -532,6 +532,7 @@ public class CreditoPagina extends Pagina {
         yaMandado.setVisible(enCamino > 0);
         yaMandado.setManaged(enCamino > 0);
         d.setContenido(yaMandado, campoMonto, rapidos, Formulario.opcional("Nota", nota), formas, resumen);
+        long[] revisado = {0};
         Runnable guardar = () -> {
             long centavos = monto.centavosOCero();
             if (centavos <= 0) {
@@ -540,6 +541,15 @@ public class CreditoPagina extends Pagina {
             }
             if (centavos > s.saldo()) {
                 campoMonto.setError("Es mayor que el saldo pendiente (" + Dinero.formatear(s.saldo()) + ").");
+                return;
+            }
+            var igual = revisado[0] == centavos ? java.util.Optional.<CreditoService.Movimiento>empty()
+                    : a.admin().credito().abonoIgual(s.sucursal().id(), centavos, LocalDate.now());
+            if (igual.isPresent()) {
+                revisado[0] = centavos;
+                d.mostrarError("Hoy ya anotaste un abono de " + Dinero.formatear(centavos) + " de " + s.sucursal().nombre()
+                        + " (folio " + igual.get().folio() + ", " + Formatos.fechaHora(igual.get().fecha())
+                        + "). Si es otro dinero, pulsa «Registrar abono» otra vez.");
                 return;
             }
             String textoNota = nota.getText();

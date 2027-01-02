@@ -506,6 +506,24 @@ public class PreciosService {
         return r.porcentaje().toPlainString() + (r.tipo() == ReglaPrecio.Tipo.RECARGO_COSTO ? " % sobre el costo" : " % del precio");
     }
 
+    /**
+     * La ganancia que casi siempre es un dedazo (350 por 35, o 3 por 35), dicha con pesos para que se note; vacío si es
+     * normal. Cambia el precio de todo lo que se surta después.
+     *
+     * @param antes la que había, o null
+     */
+    public static Optional<String> gananciaRara(ReglaPrecio antes, ReglaPrecio nueva) {
+        long gana = nueva.precioDesde(10000) - 10000;
+        long ganaba = antes == null ? 0 : antes.precioDesde(10000) - 10000;
+        boolean cambioMucho = ganaba > 0 && (gana >= ganaba * 3 || gana * 3 <= ganaba);
+        if (antes != null && gana == ganaba || gana < 15000 && !cambioMucho) {
+            return Optional.empty();
+        }
+        return Optional.of("¿Está bien la ganancia? Lo que te cuesta $100.00 se vendería en "
+                + Dinero.formatear(nueva.precioDesde(10000))
+                + (antes == null ? "." : " y hoy se vende en " + Dinero.formatear(antes.precioDesde(10000)) + "."));
+    }
+
     public static String vigencia(ReglaPrecio r) {
         return "desde el " + EnPalabras.fecha(r.vigenteDesde())
                 + (r.vigenteHasta() == null ? "" : " hasta el " + EnPalabras.fecha(r.vigenteHasta()));

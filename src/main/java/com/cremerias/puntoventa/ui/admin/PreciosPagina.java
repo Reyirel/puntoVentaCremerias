@@ -533,6 +533,7 @@ public class PreciosPagina extends Pagina {
                         alcance, campoCategoria, campoProducto, campoPresentacion),
                 verMas, masOpciones);
 
+        BigDecimal[] revisada = new BigDecimal[1];
         Runnable guardar = () -> {
             Optional<BigDecimal> pct = decimal(porcentaje.getText());
             boolean valido = true;
@@ -580,6 +581,16 @@ public class PreciosPagina extends Pagina {
                     igual != null ? igual.vigenteDesde() : desde.getValue(),
                     conFin.isSelected() ? hasta.getValue() : null,
                     igual != null && notas.getText().isBlank() ? igual.notas() : notas.getText());
+            ReglaPrecio quedaria = new ReglaPrecio(null, null, canal.getValor(), tipo.getValor(), pct.get(), null, null, null,
+                    null, LocalDate.now(), null, null, true);
+            Optional<String> rara = PreciosService.gananciaRara(base, quedaria);
+            if (rara.isPresent() && !pct.get().equals(revisada[0])) {
+                revisada[0] = pct.get();
+                d.mostrarError(rara.get() + " Si es correcto, pulsa «" + (nueva ? "Crear ganancia" : "Guardar cambios")
+                        + "» otra vez.");
+                porcentaje.requestFocus();
+                return;
+            }
             a.guardar(d, igual != null ? "Ganancia actualizada: antes " + PreciosService.porcentaje(igual)
                             : nueva ? "Ganancia guardada" : "Ganancia actualizada",
                     () -> a.admin().precios().guardarRegla(datos, a.usuario()), this::cargar);

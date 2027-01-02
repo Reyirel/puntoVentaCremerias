@@ -48,6 +48,9 @@ import java.util.List;
 /** Reglas de comisión y comisiones ganadas por los empleados. */
 public class ComisionesPagina extends Pagina {
 
+    /** Desde este porcentaje de la ganancia se pregunta si no sobra un cero. */
+    private static final BigDecimal MUCHA_COMISION = BigDecimal.valueOf(30);
+
     private final Cargador carga = new Cargador();
     private final Cargador calculo = new Cargador();
     private Pestanas pestanas;
@@ -745,6 +748,7 @@ public class ComisionesPagina extends Pagina {
                         Formulario.fila(Formulario.campo("Empleado", empleado), Formulario.campo("Sucursal", sucursal)),
                         campoNombre, activa),
                 verMas, masOpciones);
+        BigDecimal[] revisada = new BigDecimal[1];
         Runnable guardar = () -> {
             LocalDate empieza = soloFechas.isSelected() ? valeDesde.getValue() : null;
             LocalDate termina = soloFechas.isSelected() ? valeHasta.getValue() : null;
@@ -767,6 +771,16 @@ public class ComisionesPagina extends Pagina {
                         : new BigDecimal(porcentaje.getText().strip().replace(',', '.'));
                 if (parte.signum() <= 0 || parte.compareTo(BigDecimal.valueOf(100)) > 0) {
                     campoPorcentaje.setError("Escribe un porcentaje mayor a 0 y hasta 100.");
+                    return;
+                }
+                // 50 por 5: se iría la mitad de la ganancia en comisiones y se nota hasta el día de pagar.
+                boolean cambio = nueva || r.porcentaje() == null || parte.compareTo(r.porcentaje()) != 0;
+                if (cambio && parte.compareTo(MUCHA_COMISION) >= 0 && !parte.equals(revisada[0])) {
+                    revisada[0] = parte;
+                    d.mostrarError("¿Está bien el porcentaje? De cada $100.00 de ganancia, "
+                            + Dinero.formatear(parte.movePointRight(2).longValue()) + " serían de comisión. Si es correcto, pulsa «"
+                            + (nueva ? "Crear comisión" : "Guardar cambios") + "» otra vez.");
+                    porcentaje.requestFocus();
                     return;
                 }
                 var k = categoria.getValue();

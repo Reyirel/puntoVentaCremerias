@@ -436,6 +436,23 @@ class PreciosYMayoreoTest extends EscenarioBase {
                 Escala.Tipo.DESCUENTO_PCT, new BigDecimal("1"), null, HOY, HOY)).isEmpty());
     }
 
+    private static com.cremerias.puntoventa.model.ReglaPrecio ganancia(String pct) {
+        return new com.cremerias.puntoventa.model.ReglaPrecio(null, null,
+                com.cremerias.puntoventa.model.ReglaPrecio.Canal.PUBLICO,
+                com.cremerias.puntoventa.model.ReglaPrecio.Tipo.RECARGO_COSTO, new BigDecimal(pct), null, null, null,
+                null, HOY, null, null, true);
+    }
+
+    @Test
+    void preguntaSiLaGananciaPareceUnDedazo() {
+        assertTrue(PreciosService.gananciaRara(ganancia("35"), ganancia("350")).orElseThrow().contains("$450.00"));
+        assertTrue(PreciosService.gananciaRara(null, ganancia("350")).isPresent());
+        assertTrue(PreciosService.gananciaRara(ganancia("35"), ganancia("3.5")).isPresent());
+        assertTrue(PreciosService.gananciaRara(ganancia("35"), ganancia("40")).isEmpty());
+        assertTrue(PreciosService.gananciaRara(null, ganancia("35")).isEmpty());
+        assertTrue(PreciosService.gananciaRara(ganancia("200"), ganancia("200")).isEmpty(), "no cambió nada");
+    }
+
     @Test
     void lasEscalasContradictoriasSeRechazan() {
         escala("Refresco de cola 600 ml", "Pieza", Escala.Nivel.MAYOREO, "6", Escala.Tipo.DESCUENTO_PCT, "10", null);

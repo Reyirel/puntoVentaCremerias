@@ -72,11 +72,19 @@ final class DialogoMargen {
         d.setContenido(tipo, campo, resumen, Ui.texto("Es la ganancia al público, para todos los productos y sucursales. "
                 + "A tus tiendas se les cobra lo que costó. Si quieres ganarles algo, o un producto lleva otro porcentaje, "
                 + "ponlo en «Ganancias y promociones».", "campo-ayuda"));
+        BigDecimal[] revisada = new BigDecimal[1];
         Runnable guardar = () -> {
             Optional<ReglaPrecio> nueva = regla(tipo.getValor(), porcentaje.getText());
             if (nueva.isEmpty()) {
                 campo.setError(porcentaje.getText().replace(".", "").isBlank() ? "Escribe el porcentaje."
                         : "Sobre el precio debe ser menor a 100 %.");
+                return;
+            }
+            Optional<String> rara = PreciosService.gananciaRara(actual, nueva.get());
+            if (rara.isPresent() && !nueva.get().porcentaje().equals(revisada[0])) {
+                revisada[0] = nueva.get().porcentaje();
+                d.mostrarError(rara.get() + " Si es correcto, pulsa «Guardar ganancia» otra vez.");
+                porcentaje.requestFocus();
                 return;
             }
             PreciosService.DatosRegla datos = new PreciosService.DatosRegla(actual == null ? null : actual.id(),

@@ -355,9 +355,13 @@ class ArreglosMedianosTest extends EscenarioBase {
         debe(norte, 100000);
         admin.credito().abonar(norte, 50000, "Transferencia", administrador);
         var abono = admin.credito().movimientos(norte.id()).getFirst();
+        assertEquals(abono.id(), admin.credito().abonoIgual(norte.id(), 50000, hoy).orElseThrow().id());
+        assertTrue(admin.credito().abonoIgual(norte.id(), 50001, hoy).isEmpty());
+        assertTrue(admin.credito().abonoIgual(norte.id(), 50000, hoy.minusDays(1)).isEmpty());
         assertThrows(IllegalArgumentException.class, () -> admin.credito().quitarAbono(abono.id(), " ", administrador));
         assertThrows(RuntimeException.class, () -> admin.credito().quitarAbono(abono.id(), "x", cajero.usuario()));
         admin.credito().quitarAbono(abono.id(), "Era de Sur", administrador);
+        assertTrue(admin.credito().abonoIgual(norte.id(), 50000, hoy).isEmpty(), "ya se quitó");
         assertEquals(100000, admin.credito().saldo(norte.id()));
         var movimientos = admin.credito().movimientos(norte.id());
         assertEquals(3, movimientos.size());

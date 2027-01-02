@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Crédito de cada sucursal con el almacén: cargos (lo que recibió de cada surtido, al precio interno) y abonos.
@@ -225,6 +226,15 @@ public class CreditoService {
             }
             return abonar(c, sucursal, monto, null, nota, quien);
         });
+    }
+
+    /** Un abono de lo mismo que ya se anotó ese día y no se ha quitado: casi siempre es el mismo dinero dos veces. */
+    public Optional<Movimiento> abonoIgual(String sucursalId, long monto, LocalDate dia) {
+        List<Movimiento> todos = movimientos(sucursalId);
+        java.util.Set<String> quitados = quitados(todos);
+        return todos.stream().filter(m -> !m.esCargo() && m.concepto() == Concepto.PAGO && m.montoCentavos() == monto
+                && !quitados.contains(m.id())
+                && m.fecha().atZone(ZoneId.systemDefault()).toLocalDate().equals(dia)).findFirst();
     }
 
     private Abono abonar(Connection c, Sucursal sucursal, long monto, String referenciaId, String nota, Usuario quien)
