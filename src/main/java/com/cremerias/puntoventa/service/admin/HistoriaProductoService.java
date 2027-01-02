@@ -108,7 +108,8 @@ public class HistoriaProductoService {
     public static String titulo(Evento e) {
         boolean varias = e.veces() > 1;
         return switch (e.tipo()) {
-            case "COMPRA", "ENTRADA" -> "Llegó de una compra";
+            case "COMPRA" -> "Llegó de una compra";
+            case "ENTRADA" -> e.entra() ? "Se cargó: ya lo tenías" : "Se quitó: se había cargado mal";
             case "VENTA" -> varias ? "Se vendió en " + e.veces() + " tickets" : "Se vendió";
             case "CANCELACION_VENTA" -> "Regresó por una venta cancelada";
             case "AJUSTE" -> e.entra() ? "Ajuste: había de más" : "Ajuste: faltaba";

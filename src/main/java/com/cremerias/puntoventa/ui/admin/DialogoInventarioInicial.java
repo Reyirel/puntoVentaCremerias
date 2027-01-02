@@ -3,6 +3,7 @@ package com.cremerias.puntoventa.ui.admin;
 import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.service.admin.InventarioInicialService;
 import com.cremerias.puntoventa.service.admin.InventarioInicialService.Linea;
 import com.cremerias.puntoventa.service.admin.InventarioInicialService.Sugerencia;
 import com.cremerias.puntoventa.service.admin.SurtidoService;
@@ -105,7 +106,14 @@ final class DialogoInventarioInicial {
         HBox fila = new HBox(12, Formulario.campo("Cuánto hay", Formulario.conUnidad(cantidad, unidad)), campoCosto,
                 Formulario.opcional("Cuándo caduca", caduca));
         fila.setAlignment(Pos.BOTTOM_LEFT);
-        VBox capturar = new VBox(10, fila, precios, agregar);
+        // Lo que ya se cargó y nadie ha movido se corrige aquí mismo.
+        InventarioInicialService.Cargado[] corrige = new InventarioInicialService.Cargado[1];
+        Label yaCargado = Ui.texto("Ya lo habías cargado así. Cambia lo que está mal y guarda.", "campo-ayuda");
+        Button noEsDeAqui = Ui.boton("No está aquí: quitarlo", "mdi2t-trash-can-outline", "flat");
+        noEsDeAqui.setTooltip(new javafx.scene.control.Tooltip("Por si lo cargaste en otro lugar por error"));
+        yaCargado.managedProperty().bind(yaCargado.visibleProperty());
+        noEsDeAqui.managedProperty().bind(noEsDeAqui.visibleProperty());
+        VBox capturar = new VBox(10, yaCargado, fila, precios, new HBox(8, agregar, noEsDeAqui));
         capturar.setVisible(false);
         capturar.managedProperty().bind(capturar.visibleProperty());
         Label error = Ui.texto("", "campo-error");
@@ -127,7 +135,9 @@ final class DialogoInventarioInicial {
                 });
                 lista.getChildren().add(PanelDetalle.filaLista(l.producto().nombre(), "Costó "
                                 + Dinero.formatear(l.costoCentavos()) + Formatos.porUnidad(l.producto().unidad())
-                                + (l.caduca() == null ? "" : " · Caduca " + FECHA.format(l.caduca())),
+                                + (l.caduca() == null ? "" : " · Caduca " + FECHA.format(l.caduca()))
+                                + (l.corrige() == null ? "" : " · Antes: " + Cantidades.formatear(l.producto().unidad(),
+                                l.corrige().cantidad()) + " a " + Dinero.formatear(l.corrige().costoCentavos())),
                         Cantidades.formatear(l.producto().unidad(), l.cantidad()), quitar));
             }
             if (lineas.isEmpty()) {
@@ -180,26 +190,36 @@ final class DialogoInventarioInicial {
             }
             Sugerencia s = p == null || lugar.getValue() == null ? null
                     : a.admin().inventarioInicial().sugerencia(lugar.getValue(), p.id());
-            if (s != null && s.yaTiene()) {
-                error.setText(p.nombre() + " ya tiene entradas en " + lugar.getValue().nombre()
-                        + ". Corrígelo en «Ajustes de inventario».");
+            corrige[0] = s == null ? null : s.cargado();
+            yaCargado.setVisible(corrige[0] != null);
+            noEsDeAqui.setVisible(corrige[0] != null);
+            if (s != null && s.yaTiene() && corrige[0] == null) {
+                error.setText(InventarioInicialService.yaSeMovio(p, lugar.getValue()));
                 error.setVisible(true);
             }
-            capturar.setVisible(s != null && !s.yaTiene());
+            capturar.setVisible(s != null && (!s.yaTiene() || corrige[0] != null));
             if (!capturar.isVisible()) {
                 return;
             }
             unidad.setUnidad(p.unidad());
             campoCosto.etiqueta().setText(p.unidad() == com.cremerias.puntoventa.model.Unidad.KG ? "Costó cada kilo" : "Costó cada pieza");
-            if (s.costoCentavos() > 0) {
+            if (corrige[0] != null) {
+                cantidad.setText(Cantidades.aCaptura(p.unidad(), corrige[0].cantidad()));
+                costo.setCentavos(corrige[0].costoCentavos());
+                caduca.setValue(corrige[0].caduca());
+            } else if (s.costoCentavos() > 0) {
                 costo.setCentavos(s.costoCentavos());
             }
             if (!lugar.getValue().esAlmacen()) {
+                // Si el precio salió solo de un costo mal puesto, también se arregla al corregir el costo.
+                Map<String, Long> salian = corrige[0] == null ? Map.of() : a.admin().precios().preciosPublicosSugeridos(p,
+                        corrige[0].costoCentavos(), lugar.getValue().id(), LocalDate.now());
                 for (Presentacion x : p.presentaciones()) {
                     if (x.activo()) {
                         CampoDinero precio = new CampoDinero().normal();
                         precio.setPrefColumnCount(8);
-                        Long antes = s.precios().get(x.id());
+                        Long antes = (corrige[0] == null ? s.precios() : corrige[0].precios()).get(x.id());
+                        calculados.put(precio, salian.get(x.id()));
                         if (antes != null && antes > 0) {
                             precio.setCentavos(antes);
                         }
@@ -214,6 +234,26 @@ final class DialogoInventarioInicial {
         lugar.valueProperty().addListener((o, x, y) -> {
             campoLugar.setError(null);
             preparar.run();
+        });
+
+        noEsDeAqui.setOnAction(e -> {
+            ProductoCatalogo p = SelectorProducto.valor(producto);
+            Sucursal donde = lugar.getValue();
+            InventarioInicialService.Cargado x = corrige[0];
+            if (p == null || donde == null || x == null) {
+                return;
+            }
+            com.cremerias.puntoventa.ui.componentes.DialogoConfirmacion.mostrar(a.dialogos(), "¿Quitar " + p.nombre() + "?",
+                    Cantidades.formatear(p.unidad(), x.cantidad()) + " dejan de estar en " + donde.nombre()
+                            + ". Si están en otro lugar, cárgalos ahí.", "Quitarlo", true,
+                    () -> a.enFondo(p.nombre() + " ya no está en " + donde.nombre(),
+                            () -> a.admin().inventarioInicial().quitar(donde, p, x, a.usuario()), () -> {
+                                lineas.remove(p.id());
+                                dibujar[0].run();
+                                producto.getEditor().clear();
+                                producto.setValue(null);
+                                alGuardar.run();
+                            }));
         });
 
         var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
@@ -237,6 +277,10 @@ final class DialogoInventarioInicial {
                     : nuevos.containsValue(0L) ? "Escribe a cuánto se vende."
                     : caduca.getValue() == null && a.admin().caducidades().obligatorios().contains(p.id())
                     ? "Falta cuándo caduca " + p.nombre() + "."
+                    : corrige[0] != null && c.compareTo(corrige[0].cantidad()) == 0 && costo.centavosOCero() == corrige[0].costoCentavos()
+                    && java.util.Objects.equals(caduca.getValue(), corrige[0].caduca())
+                    && nuevos.entrySet().stream().allMatch(x -> x.getValue().equals(corrige[0].precios().get(x.getKey())))
+                    ? "Todavía no has cambiado nada de " + p.nombre() + "."
                     : caduca.getValue() != null && caduca.getValue().isBefore(LocalDate.now()) ? "Esa fecha ya pasó. Revisa cuándo caduca."
                     : null;
             if (problema == null) {
@@ -252,7 +296,7 @@ final class DialogoInventarioInicial {
             if (problema != null) {
                 return;
             }
-            lineas.put(p.id(), new Linea(p, c, costo.centavosOCero(), nuevos, caduca.getValue()));
+            lineas.put(p.id(), new Linea(p, c, costo.centavosOCero(), nuevos, caduca.getValue(), corrige[0]));
             d.limpiarError();
             producto.getEditor().clear();
             producto.setValue(null);

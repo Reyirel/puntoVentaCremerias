@@ -234,8 +234,8 @@ public final class GuiasPantallas {
                                             + "y «Agotados» dicen cuántos hay de cada uno. Busca un producto escribiendo "
                                             + "su nombre o escaneándolo."),
                             p("mdi2p-package-down", "«Lo que ya tenía»",
-                                    "Para empezar: carga la mercancía que ya había en el almacén o en una tienda, con lo que "
-                                            + "costó. No cuenta como compra ni como deuda. Cada producto se carga una vez por lugar."),
+                                    "Carga lo que ya había en el almacén o en una tienda, con lo que costó. No cuenta como "
+                                            + "compra ni deuda. ¿Lo pusiste mal? Elige otra vez ese producto y cámbialo."),
                             p("mdi2m-microsoft-excel", "¿Son muchos? Con Excel",
                                     "En «Lo que ya tenía», elige dónde está y pulsa «Bajar la lista». Escribe cuánto hay y lo que "
                                             + "costó en lo amarillo, y súbela con «Subir mi archivo». La revisas antes de guardar."),

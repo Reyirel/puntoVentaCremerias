@@ -109,7 +109,7 @@ public final class GuiasTareas {
                     en("usuarios", "Nuevo usuario", "2. Tu gente", "Crea a quien va a cobrar y a su supervisor, cada quien con su propia contraseña."),
                     en("productos", "Subir desde Excel", "3. Tus productos", "Uno por uno con «Nuevo producto», o muchos juntos desde Excel."),
                     en("precios", "Poner ganancia", "4. Tu ganancia", "Cuánto le sumas a lo que te costó. Con eso sale solo el precio de venta."),
-                    en("almacen", "Lo que ya tenía", "5. Lo que ya tienes", "Carga la mercancía que ya hay en el almacén o en la tienda, con lo que costó. Si son muchos, con Excel."),
+                    en("almacen", "Lo que ya tenía", "5. Lo que ya tienes", "Carga la mercancía que ya hay en el almacén o en la tienda, con lo que costó. Si son muchos, con Excel. ¿Pusiste mal un dato? Vuelve a elegir ese producto y cámbialo."),
                     en("surtidos", "Nuevo surtido", "6. Manda mercancía", "Lo que está en el almacén se manda a la tienda. Cuando lo reciba, ya lo puede vender.")),
             tarea("producto", "mdi2p-package-variant-closed-plus", "Dar de alta un producto",
                     "Con su código, dónde se vende y sus reglas.", ADMIN,

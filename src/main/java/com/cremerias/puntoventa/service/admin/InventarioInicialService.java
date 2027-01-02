@@ -30,7 +30,8 @@ import java.util.UUID;
 
 /**
  * Lo que un lugar ya tenía antes de usar el sistema: entra al inventario sin ser compra ni surtido, así que no se le debe
- * a nadie. Cada producto entra así una sola vez por lugar; después se corrige con un ajuste.
+ * a nadie. Cada producto entra así una sola vez por lugar; si se capturó mal se corrige aquí mismo mientras nadie lo haya
+ * movido, y después con un ajuste.
  */
 public class InventarioInicialService {
 
@@ -38,13 +39,27 @@ public class InventarioInicialService {
      * @param costoCentavos lo que costó cada pieza o kilo
      * @param precios       precio de cada presentación, solo si es una tienda
      * @param caduca        opcional
+     * @param corrige       lo que se había cargado mal y esto reemplaza; nulo si es la primera vez
      */
     public record Linea(ProductoCatalogo producto, BigDecimal cantidad, long costoCentavos, Map<String, Long> precios,
-                        LocalDate caduca) {
+                        LocalDate caduca, Cargado corrige) {
+
+        public Linea(ProductoCatalogo producto, BigDecimal cantidad, long costoCentavos, Map<String, Long> precios,
+                     LocalDate caduca) {
+            this(producto, cantidad, costoCentavos, precios, caduca, null);
+        }
     }
 
-    /** Para no volver a escribir lo mismo en cada tienda: el último costo y los últimos precios de ese producto. */
-    public record Sugerencia(boolean yaTiene, long costoCentavos, Map<String, Long> precios) {
+    /** Lo que se cargó de un producto y nadie ha vendido, surtido ni ajustado: todavía se puede corregir. */
+    public record Cargado(String loteId, BigDecimal cantidad, long costoCentavos, Map<String, Long> precios, LocalDate caduca) {
+    }
+
+    /**
+     * Para no volver a escribir lo mismo en cada tienda: el último costo y los últimos precios de ese producto.
+     *
+     * @param cargado lo que ya se había cargado ahí, si todavía se puede corregir; si no, nulo
+     */
+    public record Sugerencia(boolean yaTiene, long costoCentavos, Map<String, Long> precios, Cargado cargado) {
     }
 
     /** Lo mismo capturado en dos computadoras con números distintos: aquí había uno y en la nube se quedó otro. */
@@ -91,7 +106,9 @@ public class InventarioInicialService {
                     }
                 }
             }
-            return new Sugerencia(yaTiene(c, lugar.id(), productoId), costo, precios);
+            Cargado cargado = sinMover(c, lugar.id(), productoId);
+            return new Sugerencia(yaTiene(c, lugar.id(), productoId, cargado), costo, precios,
+                    cargado == null || cargado.cantidad().signum() <= 0 ? null : cargado);
         });
     }
 
@@ -103,12 +120,17 @@ public class InventarioInicialService {
             Permisos.exigirVigente(c, quien);
             exigirQueNoSeaCamion(c, lugar);
             String folio = bitacora.siguienteFolio(c, AccionBitacora.AJUSTE_INVENTARIO.prefijo(), dispositivoId);
+            List<String> corregidos = new java.util.ArrayList<>();
             for (Linea l : lineas) {
-                if (yaTiene(c, lugar.id(), l.producto().id())) {
-                    throw new IllegalStateException(l.producto().nombre() + " ya tiene entradas en " + lugar.nombre()
-                            + ". Corrígelo en «Ajustes de inventario».");
+                Cargado antes = sinMover(c, lugar.id(), l.producto().id());
+                if (l.corrige() != null) {
+                    exigirSinMover(antes, l.corrige(), l.producto(), lugar);
+                    quitarLote(c, lugar, l.producto(), antes, quien);
+                    corregidos.add(l.producto().nombre() + ", antes " + enPalabras(l.producto(), antes));
+                } else if (yaTiene(c, lugar.id(), l.producto().id(), antes)) {
+                    throw new IllegalStateException(yaSeMovio(l.producto(), lugar));
                 }
-                cargar(c, folio, lugar, l, quien);
+                cargar(c, folio, lugar, l, antes, quien);
                 if (!lugar.esAlmacen()) {
                     // Si empieza con menos de su mínimo, lo que falta se pide solo.
                     reabastecimiento.revisar(c, lugar.id(), l.producto().id(), quien, dispositivoId);
@@ -116,12 +138,101 @@ public class InventarioInicialService {
             }
             Linea una = lineas.getFirst();
             return bitacora.registrar(c, AccionBitacora.AJUSTE_INVENTARIO, quien, dispositivoId, "lotes",
-                    id("lote", lugar.id(), una.producto().id()), "Inventario inicial de " + lugar.nombre() + ": "
+                    loteDe(c, folio, una), "Inventario inicial de " + lugar.nombre() + ": "
                             + (lineas.size() == 1 ? una.producto().nombre() + " "
                             + Cantidades.formatear(una.producto().unidad(), una.cantidad()) : lineas.size() + " productos")
                             + " (costo " + Dinero.formatear(lineas.stream().mapToLong(l -> Dinero.importe(l.costoCentavos(),
-                            l.cantidad())).sum()) + ")", folio);
+                            l.cantidad())).sum()) + ")" + (corregidos.isEmpty() ? "" : " · Se corrigió "
+                            + String.join("; ", corregidos)), folio);
         });
+    }
+
+    /** Lo que se cargó en un lugar que no era: deja de estar ahí, como si no se hubiera cargado. Devuelve el folio. */
+    public String quitar(Sucursal lugar, ProductoCatalogo producto, Cargado cargado, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "corregir el inventario inicial");
+        return database.enTransaccion(c -> {
+            Permisos.exigirVigente(c, quien);
+            Cargado antes = sinMover(c, lugar.id(), producto.id());
+            exigirSinMover(antes, cargado, producto, lugar);
+            quitarLote(c, lugar, producto, antes, quien);
+            return bitacora.registrar(c, AccionBitacora.AJUSTE_INVENTARIO, quien, dispositivoId, "lotes", antes.loteId(),
+                    "Se quitó del inventario inicial de " + lugar.nombre() + ": " + producto.nombre() + " "
+                            + enPalabras(producto, antes) + ". Se había cargado por error");
+        });
+    }
+
+    /** Qué decir cuando ya no se puede corregir aquí. */
+    public static String yaSeMovio(ProductoCatalogo producto, Sucursal lugar) {
+        return producto.nombre() + " ya tiene movimientos en " + lugar.nombre()
+                + ". Si la cantidad no es la que hay, corrígela en «Ajustes de inventario».";
+    }
+
+    private static String loteDe(Connection c, String folio, Linea l) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT id FROM lotes WHERE folio = ? AND producto_id = ?")) {
+            ps.setString(1, folio);
+            ps.setString(2, l.producto().id());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
+    private static String enPalabras(ProductoCatalogo p, Cargado x) {
+        return Cantidades.formatear(p.unidad(), x.cantidad()) + " a " + Dinero.formatear(x.costoCentavos());
+    }
+
+    private static void exigirSinMover(Cargado ahora, Cargado visto, ProductoCatalogo producto, Sucursal lugar) {
+        if (ahora == null || ahora.cantidad().signum() <= 0) {
+            throw new IllegalStateException(yaSeMovio(producto, lugar));
+        }
+        if (!ahora.loteId().equals(visto.loteId())) {
+            throw new IllegalStateException(producto.nombre() + " lo acaba de corregir alguien más. Vuelve a elegirlo para ver cómo quedó.");
+        }
+    }
+
+    /** Lo último que se cargó ahí (en cero si se quitó); null si no se ha cargado o si ya pasó cualquier otra cosa. */
+    private Cargado sinMover(Connection c, String lugarId, String productoId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT l.id, l.costo_unitario_centavos, p.unidad,
+                       COALESCE((SELECT SUM(m.cantidad) FROM movimientos_inventario m WHERE m.lote_id = l.id), 0) AS queda
+                FROM lotes l JOIN productos p ON p.id = l.producto_id
+                WHERE l.producto_id = ?1 AND l.sucursal_id = ?2
+                  AND NOT EXISTS (SELECT 1 FROM lotes x WHERE x.producto_id = ?1 AND x.sucursal_id = ?2 AND x.origen <> 'INICIAL')
+                  AND NOT EXISTS (SELECT 1 FROM movimientos_inventario x
+                                  WHERE x.producto_id = ?1 AND x.sucursal_id = ?2 AND x.tipo <> 'ENTRADA')
+                ORDER BY queda > 0 DESC, l.fecha_ingreso DESC, l.rowid DESC LIMIT 1""")) {
+            ps.setString(1, productoId);
+            ps.setString(2, lugarId);
+            String lote;
+            long costo;
+            BigDecimal queda;
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                lote = rs.getString(1);
+                costo = rs.getLong(2);
+                queda = Unidad.valueOf(rs.getString(3)).normalizar(BigDecimal.valueOf(rs.getDouble(4)));
+            }
+            Map<String, Long> precios = new HashMap<>();
+            try (PreparedStatement suyos = c.prepareStatement(
+                    "SELECT presentacion_id, precio_centavos FROM lote_precios WHERE lote_id = ?")) {
+                suyos.setString(1, lote);
+                try (ResultSet rs = suyos.executeQuery()) {
+                    while (rs.next()) {
+                        precios.put(rs.getString(1), rs.getLong(2));
+                    }
+                }
+            }
+            return new Cargado(lote, queda, costo, precios, caducidades.fecha(c, lote));
+        }
+    }
+
+    /** Sale con el mismo tipo con que entró: no es una pérdida ni un ajuste, es que nunca estuvo así. */
+    private static void quitarLote(Connection c, Sucursal lugar, ProductoCatalogo producto, Cargado x, Usuario quien)
+            throws SQLException {
+        mover(c, id("quita", x.loteId()), producto.id(), lugar.id(), x.loteId(), x.cantidad().negate(), quien,
+                "Se corrigió el inventario inicial");
     }
 
     /** Lo que se había capturado aquí, si no es lo que va a quedar; null si es igual o aquí no estaba. */
@@ -189,6 +300,8 @@ public class InventarioInicialService {
                                       AND j.sucursal_id = l.sucursal_id AND j.fecha > b.fecha)
                       AND NOT EXISTS (SELECT 1 FROM bitacora n WHERE n.accion = 'CONTEO' AND n.entidad = ? || l.sucursal_id
                                       AND n.fecha > b.fecha)
+                      AND NOT EXISTS (SELECT 1 FROM movimientos_inventario q WHERE q.lote_id = l.id AND q.tipo = 'ENTRADA'
+                                      AND q.cantidad < 0) -- ya se corrigió en «Lo que ya tenía»
                     GROUP BY l.id ORDER BY s.nombre, p.nombre""")) {
                 ps.setString(1, AccionBitacora.INICIAL_DISTINTO.name());
                 ps.setString(2, ConteoService.entidad(""));
@@ -245,7 +358,11 @@ public class InventarioInicialService {
         }
     }
 
-    private static boolean yaTiene(Connection c, String lugarId, String productoId) throws SQLException {
+    /** Lo que se cargó y se quitó no cuenta: se puede volver a cargar. */
+    private static boolean yaTiene(Connection c, String lugarId, String productoId, Cargado cargado) throws SQLException {
+        if (cargado != null) {
+            return cargado.cantidad().signum() > 0;
+        }
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT 1 FROM lotes WHERE producto_id = ?1 AND sucursal_id = ?2
                 UNION ALL SELECT 1 FROM movimientos_inventario WHERE producto_id = ?1 AND sucursal_id = ?2 LIMIT 1""")) {
@@ -263,10 +380,11 @@ public class InventarioInicialService {
                 .toString();
     }
 
-    private void cargar(Connection c, String folio, Sucursal lugar, Linea l, Usuario quien) throws SQLException {
+    /** @param antes lo que se cargó mal ahí, si lo hubo: lo nuevo toma otro número, que sale de aquel */
+    private void cargar(Connection c, String folio, Sucursal lugar, Linea l, Cargado antes, Usuario quien) throws SQLException {
         String producto = l.producto().id();
         caducidades.exigirFecha(c, producto, l.producto().nombre(), l.caduca());
-        String lote = id("lote", lugar.id(), producto);
+        String lote = antes == null ? id("lote", lugar.id(), producto) : id("lote", lugar.id(), producto, antes.loteId());
         String ahora = Tiempo.ahora();
         BigDecimal cantidad = l.producto().unidad().normalizar(l.cantidad());
         try (PreparedStatement ps = c.prepareStatement("""
@@ -303,18 +421,25 @@ public class InventarioInicialService {
         if (l.caduca() != null) {
             caducidades.poner(c, lote, l.caduca(), quien.id());
         }
+        mover(c, antes == null ? id("entrada", lugar.id(), producto) : id("entrada", lote), producto, lugar.id(), lote, cantidad,
+                quien, "Inventario inicial");
+    }
+
+    private static void mover(Connection c, String id, String producto, String lugar, String lote, BigDecimal cantidad,
+                              Usuario quien, String notas) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO movimientos_inventario (id, producto_id, sucursal_id, lote_id, tipo, cantidad, referencia_id,
                                                     usuario_id, fecha, notas)
-                VALUES (?, ?, ?, ?, 'ENTRADA', ?, ?, ?, ?, 'Inventario inicial')""")) {
-            ps.setString(1, id("entrada", lugar.id(), producto));
+                VALUES (?, ?, ?, ?, 'ENTRADA', ?, ?, ?, ?, ?)""")) {
+            ps.setString(1, id);
             ps.setString(2, producto);
-            ps.setString(3, lugar.id());
+            ps.setString(3, lugar);
             ps.setString(4, lote);
             ps.setBigDecimal(5, cantidad);
             ps.setString(6, lote);
             ps.setString(7, quien.id());
-            ps.setString(8, ahora);
+            ps.setString(8, Tiempo.ahora());
+            ps.setString(9, notas);
             ps.executeUpdate();
         }
     }

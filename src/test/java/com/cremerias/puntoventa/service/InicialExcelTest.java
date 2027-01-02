@@ -1,5 +1,8 @@
 package com.cremerias.puntoventa.service;
 
+import com.cremerias.puntoventa.service.admin.InventarioInicialService;
+import java.math.BigDecimal;
+import java.util.Map;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.service.admin.InicialExcelService;
@@ -145,5 +148,49 @@ class InicialExcelTest extends EscenarioBase {
         var r = servicio.revisar(norte, lista, administrador);
         assertEquals(List.of(), r.problemas());
         assertEquals(3000L, r.lineas().getFirst().precios().get(leche.principal().id()));
+    }
+
+    private InventarioInicialService.Linea de(ProductoCatalogo p, String cuanto, long costo, InventarioInicialService.Cargado corrige) {
+        Map<String, Long> precios = new java.util.HashMap<>();
+        p.presentaciones().forEach(x -> precios.put(x.id(), 90000L));
+        return new InventarioInicialService.Linea(p, new BigDecimal(cuanto), costo, precios, null, corrige);
+    }
+
+    @Test
+    void loQueSeCargoMalSeCorrigeMientrasNadieLoMueva() {
+        var inicial = admin.inventarioInicial();
+        inicial.registrar(norte, List.of(de(leche, "24", 42000, null)), administrador);
+        var malo = inicial.sugerencia(norte, leche.id()).cargado();
+        assertEquals(42000, malo.costoCentavos());
+        // Sin decir que se corrige, no se carga dos veces.
+        assertThrows(IllegalStateException.class, () -> inicial.registrar(norte, List.of(de(leche, "20", 4200, null)), administrador));
+
+        inicial.registrar(norte, List.of(de(leche, "20", 4200, malo)), administrador);
+        mismo("20", existencia(leche.id(), norte.id()));
+        var bueno = inicial.sugerencia(norte, leche.id()).cargado();
+        assertEquals(4200, bueno.costoCentavos());
+        assertEquals(90000L, bueno.precios().get(leche.presentaciones().getFirst().id()));
+        // Otra persona con la ventana vieja abierta no lo pisa.
+        assertThrows(IllegalStateException.class, () -> inicial.registrar(norte, List.of(de(leche, "9", 100, malo)), administrador));
+        assertEquals(0, numero("SELECT COUNT(*) FROM ajustes_inventario WHERE sucursal_id = '" + norte.id() + "'"), "no es una pérdida");
+        assertTrue(consultar("SELECT descripcion FROM bitacora ORDER BY rowid DESC LIMIT 1").contains("antes 24 pzas a $420.00"));
+
+        // Era de otra tienda: se quita y se puede volver a cargar, las veces que haga falta.
+        for (int vez = 0; vez < 2; vez++) {
+            inicial.quitar(norte, leche, inicial.sugerencia(norte, leche.id()).cargado(), administrador);
+            mismo("0", existencia(leche.id(), norte.id()));
+            org.junit.jupiter.api.Assertions.assertFalse(inicial.sugerencia(norte, leche.id()).yaTiene());
+            inicial.registrar(norte, List.of(de(leche, "7", 4200, null)), administrador);
+            mismo("7", existencia(leche.id(), norte.id()));
+        }
+
+        // Ya con un movimiento, se ajusta.
+        var ultimo = inicial.sugerencia(norte, leche.id()).cargado();
+        new AjusteService(db, dispositivo).registrar(com.cremerias.puntoventa.util.Ids.nuevo(), norte, leche, AjusteService.Motivo.FALTANTE,
+                new BigDecimal("-1"), null, null, null, administrador);
+        var ya = inicial.sugerencia(norte, leche.id());
+        assertTrue(ya.yaTiene() && ya.cargado() == null);
+        assertThrows(IllegalStateException.class, () -> inicial.registrar(norte, List.of(de(leche, "20", 4200, ultimo)), administrador));
+        assertThrows(RuntimeException.class, () -> inicial.quitar(norte, leche, ultimo, supervisor));
     }
 }
