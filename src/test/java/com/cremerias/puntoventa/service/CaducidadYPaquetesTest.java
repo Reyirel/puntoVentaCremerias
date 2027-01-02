@@ -195,4 +195,16 @@ class CaducidadYPaquetesTest extends EscenarioBase {
         servicio.quitar(administrador, paquete);
         assertTrue(servicio.listar(administrador).isEmpty());
     }
+
+    /** Al crear un paquete nuevo no se pregunta cuánto pesa: es lo que suma todo lo que lleva. */
+    @Test
+    void loQuePesaUnPaqueteEsLoQueSumaTodoLoQueLleva() {
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        ProductoCatalogo queso = catalogoAdmin(QUESO);
+        BigDecimal esperado = leche.gramajeGramos().multiply(BigDecimal.TWO).add(new BigDecimal("250"));
+        mismo(esperado.toPlainString(), com.cremerias.puntoventa.service.admin.PaqueteService.peso(List.of(
+                new Parte(leche.id(), BigDecimal.TWO), new Parte(queso.id(), new BigDecimal("0.250"))), List.of(leche, queso)));
+        assertThrows(IllegalArgumentException.class, () -> com.cremerias.puntoventa.service.admin.PaqueteService.peso(
+                List.of(new Parte(leche.id(), BigDecimal.ONE)), List.of(queso)));
+    }
 }

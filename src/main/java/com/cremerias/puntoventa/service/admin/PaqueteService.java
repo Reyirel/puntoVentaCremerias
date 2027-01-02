@@ -2,6 +2,7 @@ package com.cremerias.puntoventa.service.admin;
 
 import com.cremerias.puntoventa.db.Database;
 import com.cremerias.puntoventa.model.AccionBitacora;
+import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
@@ -98,6 +99,22 @@ public class PaqueteService {
             }
         }
         return List.copyOf(paquetes.values());
+    }
+
+    /** Lo que pesa un paquete en gramos: lo que suma todo lo que lleva. */
+    public static BigDecimal peso(List<Parte> partes, List<ProductoCatalogo> productos) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (Parte parte : partes) {
+            ProductoCatalogo p = productos.stream().filter(x -> x.id().equals(parte.productoId())).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Uno de los productos que lleva ya no está en tus productos."));
+            BigDecimal uno = p.gramajeGramos() != null ? p.gramajeGramos()
+                    : p.unidad() == Unidad.KG ? new BigDecimal("1000") : BigDecimal.ZERO;
+            if (uno.signum() <= 0) {
+                throw new IllegalArgumentException("A " + p.nombre() + " le falta cuánto pesa. Ponlo en «Productos» y vuelve a intentarlo.");
+            }
+            total = total.add(uno.multiply(parte.cantidad()));
+        }
+        return total.setScale(3, RoundingMode.HALF_UP).stripTrailingZeros();
     }
 
     /** Dice qué lleva el paquete; lo que tenía antes se reemplaza. */

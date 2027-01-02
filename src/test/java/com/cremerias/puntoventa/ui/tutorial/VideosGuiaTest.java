@@ -25,9 +25,9 @@ class VideosGuiaTest {
 
     @Test
     void cadaPuestoVeSoloLoSuyo() {
-        assertEquals(List.of("06", "07", "08"), numeros(Rol.CAJERO));
-        assertEquals(List.of("05", "06", "07", "08"), numeros(Rol.SUPERVISOR));
-        assertEquals(14, numeros(Rol.ADMINISTRADOR).size());
+        assertEquals(List.of("06", "07", "17", "18", "08", "20"), numeros(Rol.CAJERO));
+        assertEquals(List.of("05", "06", "07", "17", "18", "08", "20", "19"), numeros(Rol.SUPERVISOR));
+        assertEquals(27, numeros(Rol.ADMINISTRADOR).size());
     }
 
     /** Ni un video en la lista sin su archivo, ni un archivo que nadie puede ver ocupando lugar. */

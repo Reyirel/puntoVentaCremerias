@@ -879,7 +879,8 @@ final class DialogoCompra {
             caja.getChildren().setAll(l.caduca);
             d.marcarCambios();
             l.caduca.requestFocus();
-            l.caduca.show();
+            // Ya acomodado en su lugar: si no, el calendario salía en otra parte.
+            javafx.application.Platform.runLater(l.caduca::show);
         });
         return caja;
     }

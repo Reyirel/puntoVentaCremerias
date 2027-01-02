@@ -218,7 +218,7 @@ public final class GuiasTareas {
                     "Una despensa o una charola con varios productos.", ADMIN,
                     "Armar no se deshace con un botón: fíjate en el número. Si te equivocas, se corrige en «Ajustes de inventario».",
                     "Una despensa lleva 2 leches y 1 queso. Si armas 10, salen del almacén 20 leches y 10 quesos y entran 10 despensas.",
-                    en("paquetes", "Nuevo paquete", "Di qué lleva", "Elige qué producto es el paquete, o dalo de alta ahí mismo, y agrega lo que lleva uno solo."),
+                    en("paquetes", "Nuevo paquete", "Di qué lleva", "Ponle nombre y agrega lo que lleva uno solo. Lo que pesa se suma solo; si ya lo tenías como producto, elígelo."),
                     y("Armar|@tabla", "Ármalo", "En su renglón, «Armar» y cuántos. Te dice para cuántos alcanza con lo que hay en el almacén."),
                     en("surtidos", "Nuevo surtido", "Mándalo a la tienda", "Se surte y se cobra como cualquier otro producto.")),
             tarea("proveedor", "mdi2k-keyboard-return", "Devolverle algo al proveedor",

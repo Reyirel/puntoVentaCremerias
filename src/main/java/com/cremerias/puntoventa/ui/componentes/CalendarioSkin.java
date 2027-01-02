@@ -22,12 +22,11 @@ public final class CalendarioSkin extends DatePickerSkin {
 
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("EEE d 'de' MMMM", Locale.of("es", "MX"));
 
-    private final DatePicker fecha;
+    /** Sin valor inicial a propósito: si se pide abrir antes de dibujarse, {@code show()} corre dentro de {@code super}. */
     private Button hoy;
 
     public CalendarioSkin(DatePicker fecha) {
         super(fecha);
-        this.fecha = fecha;
     }
 
     @Override
@@ -37,8 +36,8 @@ public final class CalendarioSkin extends DatePickerSkin {
             hoy = new Button();
             hoy.getStyleClass().addAll("flat", "accent", "small", "calendario-hoy");
             hoy.setOnAction(e -> {
-                fecha.setValue(LocalDate.now());
-                fecha.hide();
+                fecha().setValue(LocalDate.now());
+                fecha().hide();
             });
             Region hueco = new Region();
             HBox.setHgrow(hueco, Priority.ALWAYS);
@@ -58,8 +57,13 @@ public final class CalendarioSkin extends DatePickerSkin {
         }
     }
 
+    private DatePicker fecha() {
+        return (DatePicker) getSkinnable();
+    }
+
     /** Si la pantalla apagó ese día (p. ej. una fecha que ya pasó), «Hoy» tampoco lo deja. */
     private boolean sePuede(LocalDate dia) {
+        DatePicker fecha = fecha();
         if (fecha.getDayCellFactory() == null) {
             return true;
         }

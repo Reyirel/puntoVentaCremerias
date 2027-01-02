@@ -1170,6 +1170,7 @@ public class RutasPagina extends Pagina {
                 return true;
             }, x -> {
                 d.cerrar();
+                a.ctx().sincronizador().revisarAhora(); // para que la ruta ya salga al agregar a su chofer
                 a.avisos().exito(nueva ? "Ruta «" + nom + "» creada. Ahora ponle correo y contraseña con el celular de su renglón."
                         : "Ruta guardada.");
                 RutasPagina.this.cargar(); // también «Para que salga tu primer camión»

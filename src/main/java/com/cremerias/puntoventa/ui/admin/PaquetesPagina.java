@@ -1,10 +1,14 @@
 package com.cremerias.puntoventa.ui.admin;
 
+import com.cremerias.puntoventa.model.Disponibilidad;
+import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Unidad;
+import com.cremerias.puntoventa.service.admin.PaqueteService;
 import com.cremerias.puntoventa.service.admin.PaqueteService.Componente;
 import com.cremerias.puntoventa.service.admin.PaqueteService.Paquete;
 import com.cremerias.puntoventa.service.admin.PaqueteService.Parte;
+import com.cremerias.puntoventa.service.admin.ProductoAdminService;
 import com.cremerias.puntoventa.ui.componentes.BarraHerramientas;
 import com.cremerias.puntoventa.ui.componentes.Campos;
 import com.cremerias.puntoventa.ui.componentes.Cargador;
@@ -14,7 +18,9 @@ import com.cremerias.puntoventa.ui.componentes.Diseno;
 import com.cremerias.puntoventa.ui.componentes.EstadoVacio;
 import com.cremerias.puntoventa.ui.componentes.Etiqueta;
 import com.cremerias.puntoventa.ui.componentes.Formulario;
+import com.cremerias.puntoventa.ui.componentes.NombreParecido;
 import com.cremerias.puntoventa.ui.componentes.PanelDetalle;
+import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos;
 import com.cremerias.puntoventa.ui.componentes.TablaDatos.Accion;
 import com.cremerias.puntoventa.ui.componentes.Texto;
@@ -86,7 +92,7 @@ public class PaquetesPagina extends Pagina {
             }
         });
         tabla.setVacio(new EstadoVacio("mdi2p-package-variant", "Todavía no hay paquetes.",
-                "Di qué producto es el paquete y qué lleva. Si todavía no existe, ahí mismo lo das de alta.")
+                "Ponle nombre y di qué lleva. Lo que pesa se suma solo.")
                 .accion("Nuevo paquete", "mdi2p-plus", () -> editar(null)));
         tabla.setSinResultados(EstadoVacio.sinResultados("No encontramos ese paquete.", () -> barra.limpiar()));
         VBox panel = Ui.panelTabla(barra, tabla);
@@ -199,6 +205,16 @@ public class PaquetesPagina extends Pagina {
                 .filter(p -> p.unidad() == Unidad.PZA).toList());
         paquete.setMaxWidth(Double.MAX_VALUE);
         paquete.setId("paquete-producto");
+        Segmentado<Boolean> esNuevo = new Segmentado<Boolean>().opcion(true, "Es nuevo", "mdi2p-plus")
+                .opcion(false, "Ya está en mis productos", "mdi2p-package-variant-closed");
+        esNuevo.setValor(actual == null);
+        TextField nombre = new TextField();
+        nombre.setId("paquete-nombre");
+        nombre.setPromptText("Ej. Despensa básica");
+        Formulario.Campo campoNombre = Formulario.campo("Nombre del paquete", nombre);
+        TextField codigo = new TextField();
+        codigo.setId("paquete-codigo");
+        codigo.setPromptText("Escanéalo si tiene");
         ComboBox<ProductoCatalogo> producto = SelectorProducto.crear(productos);
         producto.setMaxWidth(Double.MAX_VALUE);
         producto.setId("paquete-componente");
@@ -245,7 +261,7 @@ public class PaquetesPagina extends Pagina {
         Runnable accionAgregar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             BigDecimal c = p == null ? null : DialogoCompra.base(p, cantidad.getText()).orElse(null);
-            ProductoCatalogo elPaquete = SelectorProducto.valor(paquete);
+            ProductoCatalogo elPaquete = esNuevo.getValor() ? null : SelectorProducto.valor(paquete);
             String problema = p == null ? SelectorProducto.falta(producto) : c == null ? "Escribe cuánto lleva."
                     : elPaquete != null && elPaquete.id().equals(p.id()) || actual != null && actual.productoId().equals(p.id())
                     ? "Un paquete no puede llevarse a sí mismo." : null;
@@ -267,27 +283,33 @@ public class PaquetesPagina extends Pagina {
         cantidad.setOnAction(e -> accionAgregar.run());
         VBox componentes = Formulario.seccionSeparada("Qué lleva", null, new VBox(8, producto, fila), error, lista);
         if (actual == null) {
-            // Si todavía no existe se da de alta aquí mismo y queda elegido.
-            Button productoNuevo = Ui.secundario("Producto nuevo", "mdi2p-plus-box-outline");
-            productoNuevo.setMinWidth(Region.USE_PREF_SIZE);
-            productoNuevo.setOnAction(x -> DialogoProducto.nuevoSinSalir(a, paquete.getValue() == null
-                    ? paquete.getEditor().getText() : null, () -> {
-                List<ProductoCatalogo> yaEstaban = SelectorProducto.todos(paquete);
-                a.admin().productos().listar().stream().filter(p -> p.activo() && p.unidad() == Unidad.PZA)
-                        .filter(n -> yaEstaban.stream().noneMatch(v -> v.id().equals(n.id())))
-                        .findFirst().ifPresent(n -> SelectorProducto.agregarYElegir(paquete, n));
-            }));
-            HBox.setHgrow(paquete, javafx.scene.layout.Priority.ALWAYS);
-            HBox filaPaquete = new HBox(8, paquete, productoNuevo);
-            filaPaquete.setAlignment(Pos.CENTER_LEFT);
-            d.setContenido(Formulario.campo("Paquete", filaPaquete).ayuda("Es un producto por pieza. Si es nuevo, su peso es lo que suma todo lo que lleva; puede ser aproximado."), componentes);
+            // Lo normal es que no exista: se escribe su nombre y al guardar se da de alta con lo que pesa todo lo que lleva.
+            Formulario.Campo campoExistente = Formulario.campo("Producto", paquete).ayuda("Es un producto por pieza que ya tienes.");
+            HBox datosNuevo = Formulario.fila(campoNombre, Formulario.opcional("Código de barras", codigo));
+            VBox cual = new VBox(12, esNuevo, datosNuevo);
+            esNuevo.valorProperty().addListener((o, x, si) -> {
+                d.limpiarError();
+                cual.getChildren().setAll(esNuevo, si ? datosNuevo : campoExistente);
+                (si ? nombre : paquete).requestFocus();
+            });
+            nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
+            NombreParecido.vigilar(nombre, campoNombre, () -> productos.stream().map(ProductoCatalogo::nombre).toList(), null, "un producto");
+            d.vigilarCambios(nombre, codigo);
+            d.setContenido(cual, componentes);
         } else {
             d.setContenido(componentes);
         }
+        String idNuevo = Ids.nuevo();
         Runnable guardar = () -> {
-            ProductoCatalogo elegido = actual == null ? SelectorProducto.valor(paquete) : null;
-            if (actual == null && elegido == null) {
-                d.mostrarError("Paquete: " + SelectorProducto.falta(paquete));
+            boolean crear = esNuevo.getValor();
+            if (crear && nombre.getText().isBlank()) {
+                campoNombre.setError("Escribe cómo se llama el paquete.");
+                nombre.requestFocus();
+                return;
+            }
+            ProductoCatalogo elegido = actual == null && !crear ? SelectorProducto.valor(paquete) : null;
+            if (actual == null && !crear && elegido == null) {
+                d.mostrarError("Producto: " + SelectorProducto.falta(paquete));
                 return;
             }
             // Lo elegido sin pulsar «Agregar» también cuenta.
@@ -301,20 +323,27 @@ public class PaquetesPagina extends Pagina {
                 d.mostrarError("Agrega al menos un producto de los que lleva.");
                 return;
             }
-            String id = actual == null ? elegido.id() : actual.productoId();
-            String nombre = actual == null ? elegido.nombre() : actual.nombre();
+            String id = crear ? idNuevo : actual == null ? elegido.id() : actual.productoId();
+            String comoSeLlama = crear ? nombre.getText().strip() : actual == null ? elegido.nombre() : actual.nombre();
             List<Parte> datos = partes.values().stream().map(c -> new Parte(c.productoId(), c.cantidad())).toList();
-            a.guardar(d, nombre + " guardado", () -> {
+            String barras = codigo.getText();
+            a.guardar(d, "Paquete guardado: " + comoSeLlama, () -> a.ctx().todoJunto(() -> {
+                if (crear) {
+                    a.admin().productos().guardar(new ProductoAdminService.Datos(null, comoSeLlama, null, null, null, null,
+                            Unidad.PZA, false, Disponibilidad.REGULAR, null, List.of(new Presentacion(null, null, "Pieza",
+                            false, BigDecimal.ONE, barras, true, true)), List.of(), PaqueteService.peso(datos, productos),
+                            null, null), id, a.usuario());
+                }
                 a.admin().paquetes().guardar(a.usuario(), id, datos);
                 return null;
-            }, this::cargar);
+            }), this::cargar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");
         d.setAlCancelar(d::cerrar);
         SelectorProducto.alLeer(paquete, producto);
         SelectorProducto.alLeer(d, producto, cantidad);
-        d.setFocoInicial(actual == null ? paquete : producto);
+        d.setFocoInicial(actual == null ? nombre : producto);
         a.dialogos().mostrar(d);
     }
 }
