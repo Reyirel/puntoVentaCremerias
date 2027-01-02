@@ -101,7 +101,7 @@ public class CaducidadRepository {
     }
 
     /** Cuándo caduca esa entrada, o {@code null} si no se sabe. */
-    private static LocalDate fecha(Connection c, String loteId) throws SQLException {
+    public LocalDate fecha(Connection c, String loteId) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("SELECT caduca_el FROM caducidades_lote WHERE id = ?")) {
             ps.setString(1, loteId);
             try (ResultSet rs = ps.executeQuery()) {

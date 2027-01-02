@@ -126,6 +126,7 @@ public final class GuiasTareas {
                     "Compras 10 cajas y te regalan 1: escribes 10 y pones 1 en «De regalo». Entran 11 y cada una te sale más barata.",
                     en("compras", "Nueva compra", "Pulsa «Nueva compra»", "Elige al proveedor y escribe el número de su nota. Si te dio su factura en XML, «Leer factura» llena todo."),
                     y("Nueva compra", "Lo que llegó", "Escanea cada producto y escribe cuántos y a qué costo. Debajo de cada uno puedes «Anotar caducidad»."),
+                    y("@tabla", "Si te equivocaste", "En el menú ⋯ de su renglón, «Corregir» la abre ya llena: cambias lo que está mal y guardas. Solo mientras todo siga en el almacén."),
                     y("Proveedores", "Tus proveedores", "En esta pestaña están sus datos."),
                     y("Quién vende más barato", "Compara antes de comprar", "Lo último que te cobró cada proveedor por el mismo producto.")),
             tarea("surtir", "mdi2t-truck-delivery-outline", "Mandar mercancía a una tienda",

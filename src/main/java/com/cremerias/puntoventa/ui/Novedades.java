@@ -65,8 +65,8 @@ final class Novedades {
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
                 new Novedad("mdi2p-package-variant", "Armar un paquete es más corto",
                         "En «Inventario del almacén», pestaña «Paquetes»: le pones nombre y dices qué lleva. Lo que pesa se suma solo."),
-                new Novedad("mdi2t-tune-vertical", "Mínimos y máximos en kilos",
-                        "Lo que se vende por kilo ya no se pone en gramos: para 13 kilos escribe 13, y para medio kilo 0.5. Lo que ya tenías guardado no cambia."));
+                new Novedad("mdi2p-pencil-outline", "Una compra mal puesta se corrige",
+                        "En «Compras», menú ⋯ de su renglón, «Corregir» la abre ya llena: cambias el costo o la cantidad y guardas. Solo mientras todo siga en el almacén."));
     }
 
     static void mostrar(Dialogos dialogos, Rol rol) {

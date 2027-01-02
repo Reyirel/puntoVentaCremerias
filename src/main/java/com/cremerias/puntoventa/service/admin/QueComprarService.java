@@ -169,7 +169,7 @@ public class QueComprarService {
                 FROM compra_detalle d
                 JOIN compras k ON k.id = d.compra_id
                 JOIN proveedores v ON v.id = k.proveedor_id AND v.activo = 1 AND v.eliminado_en IS NULL
-                ORDER BY k.fecha, k.rowid""");
+                WHERE""" + CompraService.VALE + "ORDER BY k.fecha, k.rowid");
              ResultSet rs = ps.executeQuery()) {
             Map<String, Origen> mapa = new HashMap<>();
             while (rs.next()) {

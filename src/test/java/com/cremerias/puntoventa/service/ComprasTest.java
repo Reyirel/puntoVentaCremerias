@@ -221,4 +221,67 @@ class ComprasTest extends EscenarioBase {
         assertTrue(admin.compras().conDocumento("otro", "F-1001").isEmpty());
         assertTrue(admin.compras().conDocumento(lala.id(), " ").isEmpty(), "sin número no hay con qué comparar");
     }
+
+    @Test
+    void corregirUnaCompraDejaSoloLaBuena() {
+        ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
+        ProductoCatalogo queso = catalogoAdmin("Queso Oaxaca");
+        BigDecimal antes = existencia(leche.id(), almacen.id());
+        BigDecimal quesoAntes = existencia(queso.id(), almacen.id());
+        comprar(linea("Leche entera 1 L", caja(), "1", "0", 30000));
+        CompraService.Detalle mala = admin.compras().registrar(Ids.nuevo(), lala, "F-2002", LocalDate.now(), List.of(
+                new CompraService.Linea(leche, caja(), new BigDecimal("10"), BigDecimal.ZERO, 300000, LocalDate.now().plusDays(20), null),
+                linea("Queso Oaxaca", null, "5", "0", 13500)), "x", administrador);
+
+        CompraService.ParaCorregir datos = admin.compras().paraCorregir(mala.resumen().id());
+        assertEquals(LocalDate.now().plusDays(20), datos.caducidades().get(mala.lineas().getFirst().loteId()));
+        // Lo que costaba antes de la que está mal, para no comparar contra el error.
+        assertEquals(30000L, admin.compras().ultimoCosto(leche.id(), caja().id(), mala.resumen().id()).orElseThrow());
+
+        String nuevaId = Ids.nuevo();
+        List<CompraService.Linea> buenas = List.of(linea("Leche entera 1 L", caja(), "10", "0", 30000));
+        for (int vez = 0; vez < 2; vez++) { // doble clic: no se repite
+            CompraService.Detalle nueva = admin.compras().corregir(mala.resumen().id(), nuevaId, lala, "F-2002",
+                    LocalDate.now(), buenas, null, administrador);
+            assertEquals(300000, nueva.resumen().totalCentavos());
+            assertEquals(mala.resumen().fecha(), nueva.resumen().fecha());
+        }
+        mismo(antes.add(new BigDecimal("132")).toPlainString(), existencia(leche.id(), almacen.id()));
+        mismo(quesoAntes.toPlainString(), existencia(queso.id(), almacen.id()));
+        List<String> ids = admin.compras().listar(LocalDate.now(), LocalDate.now(), null).stream()
+                .map(CompraService.Resumen::id).toList();
+        assertTrue(ids.contains(nuevaId) && !ids.contains(mala.resumen().id()));
+        assertEquals(nuevaId, admin.compras().conDocumento(lala.id(), "F-2002").orElseThrow().id());
+        assertTrue(admin.compras().devolucionesProveedor(LocalDate.now(), LocalDate.now()).isEmpty());
+        assertEquals(30000L, admin.compras().ultimoCosto(leche.id(), caja().id()).orElseThrow());
+        assertThrows(IllegalStateException.class, () -> admin.compras().quitar(mala.resumen().id(), administrador));
+    }
+
+    @Test
+    void siLaBuenaNoSePuedeGuardarLaDeAntesSeQueda() {
+        CompraService.Detalle mala = comprar(linea("Queso Oaxaca", null, "5", "0", 13500));
+        BigDecimal hay = existencia(catalogoAdmin("Queso Oaxaca").id(), almacen.id());
+        assertThrows(IllegalArgumentException.class, () -> admin.compras().corregir(mala.resumen().id(), Ids.nuevo(), lala,
+                null, LocalDate.now(), List.of(linea("Queso Oaxaca", null, "0", "0", 100)), null, administrador));
+        mismo(hay.toPlainString(), existencia(catalogoAdmin("Queso Oaxaca").id(), almacen.id()));
+        assertEquals(1, admin.compras().listar(LocalDate.now(), LocalDate.now(), null).size());
+        assertThrows(RuntimeException.class, () -> admin.compras().quitar(mala.resumen().id(), supervisor));
+    }
+
+    @Test
+    void noSeCorrigeSiYaSalioDelAlmacen() {
+        CompraService.Detalle compra = comprar(linea("Queso Oaxaca", null, "5", "0", 13500));
+        admin.compras().devolverAProveedor(Ids.nuevo(), lala, compra.resumen().id(), List.of(new CompraService.LineaDevolucion(
+                        catalogoAdmin("Queso Oaxaca"), null, BigDecimal.ONE)), "Roto", CompraService.Tratamiento.POR_DEFINIR, null,
+                administrador);
+        assertThrows(IllegalStateException.class, () -> admin.compras().paraCorregir(compra.resumen().id()));
+        // Una entrada que ya se surtió en parte tampoco.
+        CompraService.Detalle otra = comprar(linea("Queso Oaxaca", null, "5", "0", 13500));
+        admin.compras().devolverAProveedor(Ids.nuevo(), lala, null, List.of(new CompraService.LineaDevolucion(
+                        catalogoAdmin("Queso Oaxaca"), otra.lineas().getFirst().loteId(), BigDecimal.ONE)), "Roto",
+                CompraService.Tratamiento.POR_DEFINIR, null, administrador);
+        String dice = assertThrows(IllegalStateException.class, () -> admin.compras().quitar(otra.resumen().id(), administrador))
+                .getMessage();
+        assertTrue(dice.contains("Ya salió del almacén"), dice);
+    }
 }

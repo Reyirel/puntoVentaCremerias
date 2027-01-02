@@ -257,7 +257,9 @@ public class ComprasPagina extends Pagina {
                     mostrarDetalle(c);
                     maestro.abrir();
                 }),
-                Accion.<CompraService.Resumen>menu("mdi2k-keyboard-return", c -> "Devolver al proveedor", this::devolver));
+                Accion.<CompraService.Resumen>menu("mdi2p-pencil-outline", c -> "Corregir", this::corregir),
+                Accion.<CompraService.Resumen>menu("mdi2k-keyboard-return", c -> "Devolver al proveedor", this::devolver),
+                Accion.<CompraService.Resumen>menu("mdi2t-trash-can-outline", c -> "Eliminar", this::eliminar));
         compras.setVacio(new EstadoVacio("mdi2c-cart-outline", "No hay compras en estas fechas.",
                 "Aquí queda la mercancía que llega de tus proveedores.")
                 .accion("Nueva compra", "mdi2p-plus", this::nuevaCompra));
@@ -322,7 +324,10 @@ public class ComprasPagina extends Pagina {
         detalle.setContenido(cifras, lineas);
         Button devolver = Ui.secundario("Devolver al proveedor", "mdi2k-keyboard-return");
         devolver.setOnAction(e -> devolver(c));
-        detalle.setAcciones(devolver);
+        Button corregir = Ui.secundario("Corregir", "mdi2p-pencil-outline");
+        corregir.setTooltip(new javafx.scene.control.Tooltip("Cambia un costo, una cantidad o un producto que se capturó mal"));
+        corregir.setOnAction(e -> corregir(c));
+        detalle.setAcciones(corregir, devolver);
         cargaDetalle.cargar(() -> a.admin().compras().detalle(c.id()), d -> {
             List<Node> filas = new ArrayList<>();
             for (CompraService.DetalleLinea l : d.lineas()) {
@@ -486,6 +491,25 @@ public class ComprasPagina extends Pagina {
         String[] partes = presentacion.strip().split(" ", 2);
         return partes[0].isEmpty() ? presentacion : com.cremerias.puntoventa.model.Producto.enPlural(partes[0])
                 + (partes.length > 1 ? " " + partes[1] : "");
+    }
+
+    /** La compra corregida es otra: se cierra el panel, que enseñaba la que estaba mal. */
+    private void corregir(CompraService.Resumen c) {
+        DialogoCompra.corregir(a, c, () -> {
+            maestro.cerrar();
+            cargar();
+        });
+    }
+
+    private void eliminar(CompraService.Resumen c) {
+        DialogoConfirmacion.mostrar(a.dialogos(), "¿Eliminar la compra " + c.folio() + "?",
+                "De " + c.proveedor() + " por " + Dinero.formatear(c.totalCentavos()) + ". Su mercancía sale del almacén y la compra "
+                        + "deja de contar. Úsalo si se capturó dos veces; si solo tiene un dato mal, mejor «Corregir».",
+                "Eliminar compra", true, () -> a.enFondo("Compra eliminada", () -> a.admin().compras().quitar(c.id(), a.usuario()),
+                        () -> {
+                            maestro.cerrar();
+                            cargar();
+                        }));
     }
 
     private void devolver(CompraService.Resumen compra) {

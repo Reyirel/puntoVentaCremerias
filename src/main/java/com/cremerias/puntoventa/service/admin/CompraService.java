@@ -143,7 +143,7 @@ public class CompraService {
                           PoliticaBonificacion politica, boolean conBonificacion) {
     }
 
-    public record DetalleLinea(String productoId, String producto, Unidad unidad, String presentacion, BigDecimal factor,
+    public record DetalleLinea(String productoId, String producto, Unidad unidad, String presentacionId, String presentacion, BigDecimal factor,
                                BigDecimal cantidadPagada, BigDecimal cantidadBonificada, long costoUnitarioCentavos,
                                long importeCentavos, BigDecimal recibidaBase, long costoBaseCentavos, String loteId,
                                String loteBonificadoId) {
@@ -151,6 +151,16 @@ public class CompraService {
 
     public record Detalle(Resumen resumen, List<DetalleLinea> lineas, String notas) {
     }
+
+    /** Una compra para volver a capturarla bien; {@code caducidades} va por lote, solo lo que tiene fecha. */
+    public record ParaCorregir(Detalle detalle, Map<String, LocalDate> caducidades) {
+    }
+
+    /** Con este motivo se marca lo que se quitó por estar mal capturado: esa compra ya no cuenta en ningún lado. */
+    public static final String MAL_CAPTURADA = "Compra mal capturada: ya no cuenta";
+    /** Para las consultas que leen {@code compras k}: deja fuera las que se corrigieron o se quitaron. */
+    static final String VALE = " k.id NOT IN (SELECT x.compra_id FROM devoluciones_proveedor x"
+            + " WHERE x.compra_id IS NOT NULL AND x.motivo = '" + MAL_CAPTURADA + "') ";
 
     /** Línea a devolver al proveedor; {@code loteId} nulo = de los lotes de la compra o los más antiguos. */
     public record LineaDevolucion(ProductoCatalogo producto, String loteId, BigDecimal cantidad) {
@@ -171,6 +181,8 @@ public class CompraService {
     private final CaducidadRepository caducidades = new CaducidadRepository();
     private final InventarioRepository inventario = new InventarioRepository();
     private final BitacoraRepository bitacora = new BitacoraRepository();
+    private final com.cremerias.puntoventa.repository.ProductoRepository productos =
+            new com.cremerias.puntoventa.repository.ProductoRepository();
 
     public CompraService(Database database, String dispositivoId, String almacenId) {
         this.database = database;
@@ -285,6 +297,11 @@ public class CompraService {
      */
     public Detalle registrar(String compraId, Proveedor proveedor, String documento, LocalDate fechaDocumento,
                              List<Linea> capturadas, String notas, Usuario quien) {
+        return registrar(compraId, proveedor, documento, fechaDocumento, capturadas, notas, quien, null);
+    }
+
+    private Detalle registrar(String compraId, Proveedor proveedor, String documento, LocalDate fechaDocumento,
+                              List<Linea> capturadas, String notas, Usuario quien, Instant cuando) {
         Permisos.exigirAdministrador(quien, "registrar compras");
         if (compraId == null || compraId.isBlank()) {
             throw new IllegalArgumentException("Algo falló al guardar. Cierra esta ventana y vuelve a intentarlo.");
@@ -327,7 +344,7 @@ public class CompraService {
                 ps.setLong(8, total);
                 ps.setString(9, vacio(notas));
                 ps.setString(10, quien.id());
-                ps.setString(11, Tiempo.ahora());
+                ps.setString(11, cuando == null ? Tiempo.ahora() : Tiempo.formatear(cuando));
                 ps.executeUpdate();
             }
             int renglon = 1;
@@ -346,6 +363,85 @@ public class CompraService {
             return null;
         });
         return detalle(compraId);
+    }
+
+    /** Los datos de una compra mal capturada, para abrirla ya llena. Si ya no se puede corregir, dice por qué. */
+    public ParaCorregir paraCorregir(String compraId) {
+        return database.con(c -> {
+            Detalle d = detalle(compraId);
+            exigirCompleta(c, d);
+            Map<String, LocalDate> fechas = new java.util.HashMap<>();
+            for (DetalleLinea l : d.lineas()) {
+                LocalDate caduca = caducidades.fecha(c, l.loteId());
+                if (caduca != null) {
+                    fechas.put(l.loteId(), caduca);
+                }
+            }
+            return new ParaCorregir(d, fechas);
+        });
+    }
+
+    /**
+     * Cambia una compra mal capturada por la buena, con la misma fecha: o quedan las dos cosas, o ninguna. Solo si
+     * todo sigue en el almacén. Si {@code nuevaId} ya está registrada no se repite.
+     */
+    public Detalle corregir(String malaId, String nuevaId, Proveedor proveedor, String documento, LocalDate fechaDocumento,
+                            List<Linea> lineas, String notas, Usuario quien) {
+        return database.todoJunto(() -> {
+            if (!database.<Boolean>con(c -> existe(c, "compras", nuevaId))) {
+                Instant cuando = detalle(malaId).resumen().fecha();
+                quitar(malaId, quien);
+                registrar(nuevaId, proveedor, documento, fechaDocumento, lineas, notas, quien, cuando);
+            }
+            return detalle(nuevaId);
+        });
+    }
+
+    /** Quita una compra que no era (se capturó dos veces): su mercancía sale del almacén y deja de contar. */
+    public String quitar(String compraId, Usuario quien) {
+        Permisos.exigirAdministrador(quien, "corregir compras");
+        return database.todoJunto(() -> {
+            Detalle d = detalle(compraId);
+            database.con(c -> {
+                exigirCompleta(c, d);
+                return null;
+            });
+            Map<String, LineaDevolucion> todo = new java.util.LinkedHashMap<>();
+            for (DetalleLinea l : d.lineas()) {
+                ProductoCatalogo p = database.con(c -> productos.porId(c, l.productoId())).orElseThrow();
+                todo.merge(p.id(), new LineaDevolucion(p, null, l.recibidaBase()),
+                        (x, y) -> new LineaDevolucion(p, null, x.cantidad().add(y.cantidad())));
+            }
+            Resumen r = d.resumen();
+            return devolverAProveedor(Ids.nuevo(), new Proveedor(r.proveedorId(), r.proveedor(), null, null, null, null, true),
+                    compraId, List.copyOf(todo.values()), MAL_CAPTURADA, Tratamiento.SIN_COMPENSACION, null, quien);
+        });
+    }
+
+    /** Solo se corrige lo que sigue entero en el almacén: lo que ya salió lleva su costo a otro lado. */
+    private void exigirCompleta(Connection c, Detalle d) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT motivo FROM devoluciones_proveedor WHERE compra_id = ?")) {
+            ps.setString(1, d.resumen().id());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    throw new IllegalStateException(MAL_CAPTURADA.equals(rs.getString(1)) ? "Esa compra ya se había corregido."
+                            : "De esta compra ya se regresó algo al proveedor, así que ya no se puede corregir aquí. "
+                            + "Si sobra o falta mercancía, arréglala en «Ajustes».");
+                }
+            }
+        }
+        for (DetalleLinea l : d.lineas()) {
+            BigDecimal queda = BigDecimal.ZERO;
+            for (LoteRepository.Lote lote : lotes.deProducto(c, l.productoId(), almacenId)) {
+                if (lote.id().equals(l.loteId()) || lote.id().equals(l.loteBonificadoId())) {
+                    queda = queda.add(lote.existencia());
+                }
+            }
+            if (queda.compareTo(l.recibidaBase()) < 0) {
+                throw new IllegalStateException("Ya salió del almacén parte de «" + l.producto() + "» de esta compra, así que ya "
+                        + "no se puede corregir aquí. Si sobra o falta mercancía, arréglala en «Ajustes».");
+            }
+        }
     }
 
     private void registrarLinea(Connection c, String compraId, String folio, int renglon, Linea l,
@@ -430,7 +526,7 @@ public class CompraService {
         ZoneId zona = ZoneId.systemDefault();
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement(SELECT_RESUMEN + """
-                     WHERE k.fecha >= ? AND k.fecha < ? AND (? IS NULL OR k.proveedor_id = ?)
+                     WHERE k.fecha >= ? AND k.fecha < ? AND (? IS NULL OR k.proveedor_id = ?) AND""" + VALE + """
                      ORDER BY k.fecha DESC""")) {
                 ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
                 ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
@@ -491,7 +587,8 @@ public class CompraService {
                                                         WHERE x.compra_id = k.id AND x.tratamiento = 'NOTA_CREDITO'), 0),
                            k.folio
                     FROM compras k
-                    JOIN proveedores v ON v.id = k.proveedor_id WHERE k.documento IS NOT NULL ORDER BY k.fecha""");
+                    JOIN proveedores v ON v.id = k.proveedor_id WHERE k.documento IS NOT NULL AND""" + VALE
+                    + "ORDER BY k.fecha");
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     String clave = claveNota(rs.getString(1), rs.getString(2));
@@ -574,7 +671,7 @@ public class CompraService {
                     SELECT k.proveedor_id
                     FROM compra_detalle d
                     JOIN compras k ON k.id = d.compra_id
-                    WHERE d.producto_id = ? AND k.proveedor_id IS NOT NULL
+                    WHERE d.producto_id = ? AND k.proveedor_id IS NOT NULL AND""" + VALE + """
                     ORDER BY k.fecha DESC, k.rowid DESC
                     LIMIT 1""")) {
                 ps.setString(1, productoId);
@@ -590,6 +687,11 @@ public class CompraService {
      * unidad del producto). Sirve de propuesta al capturar una compra nueva: casi siempre se repite.
      */
     public Optional<Long> ultimoCosto(String productoId, String presentacionId) {
+        return ultimoCosto(productoId, presentacionId, null);
+    }
+
+    /** @param sinContar la compra que se está corrigiendo: su costo es justo el que puede estar mal; nula si ninguna */
+    public Optional<Long> ultimoCosto(String productoId, String presentacionId, String sinContar) {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT d.costo_unitario_centavos
@@ -597,10 +699,12 @@ public class CompraService {
                     JOIN compras k ON k.id = d.compra_id
                     WHERE d.producto_id = ? AND d.presentacion_id IS ? AND d.cantidad_pagada > 0
                       AND d.costo_unitario_centavos > 0 -- lo regalado no dice cuánto cuesta
+                      AND k.id IS NOT ? AND""" + VALE + """
                     ORDER BY k.fecha DESC, k.rowid DESC
                     LIMIT 1""")) {
                 ps.setString(1, productoId);
                 ps.setString(2, presentacionId);
+                ps.setString(3, sinContar);
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() ? Optional.of(rs.getLong(1)) : Optional.<Long>empty();
                 }
@@ -633,7 +737,7 @@ public class CompraService {
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT DISTINCT d.producto_id, d.presentacion_id FROM compra_detalle d
-                    WHERE d.compra_id = (SELECT k.id FROM compras k WHERE k.proveedor_id = ?
+                    WHERE d.compra_id = (SELECT k.id FROM compras k WHERE k.proveedor_id = ? AND""" + VALE + """
                                          ORDER BY k.fecha DESC, k.rowid DESC LIMIT 1)
                     ORDER BY d.renglon""")) {
                 ps.setString(1, proveedorId);
@@ -655,7 +759,7 @@ public class CompraService {
         }
         return database.con(c -> {
             try (PreparedStatement ps = c.prepareStatement(SELECT_RESUMEN + """
-                     WHERE k.proveedor_id = ? AND k.documento IS NOT NULL
+                     WHERE k.proveedor_id = ? AND k.documento IS NOT NULL AND""" + VALE + """
                      ORDER BY k.fecha DESC""")) {
                 ps.setString(1, proveedorId);
                 String numero = numeroDeNota(documento);
@@ -688,7 +792,7 @@ public class CompraService {
             }
             List<DetalleLinea> lineas = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT d.producto_id, p.nombre, p.unidad, pr.nombre AS presentacion, d.factor, d.cantidad_pagada,
+                    SELECT d.producto_id, p.nombre, p.unidad, d.presentacion_id, pr.nombre AS presentacion, d.factor, d.cantidad_pagada,
                            d.cantidad_bonificada, d.costo_unitario_centavos, d.importe_centavos, d.cantidad_recibida_base,
                            d.costo_base_centavos, d.lote_id, d.lote_bonificado_id
                     FROM compra_detalle d
@@ -700,7 +804,7 @@ public class CompraService {
                     while (rs.next()) {
                         Unidad unidad = Unidad.valueOf(rs.getString("unidad"));
                         lineas.add(new DetalleLinea(rs.getString("producto_id"), rs.getString("nombre"), unidad,
-                                rs.getString("presentacion"), decimal(rs, "factor"), decimal(rs, "cantidad_pagada"),
+                                rs.getString("presentacion_id"), rs.getString("presentacion"), decimal(rs, "factor"), decimal(rs, "cantidad_pagada"),
                                 decimal(rs, "cantidad_bonificada"), rs.getLong("costo_unitario_centavos"),
                                 rs.getLong("importe_centavos"), decimal(rs, "cantidad_recibida_base"),
                                 rs.getLong("costo_base_centavos"), rs.getString("lote_id"),
@@ -807,12 +911,23 @@ public class CompraService {
                 }
             }
             bitacora.registrar(c, AccionBitacora.DEVOLUCION_PROVEEDOR, quien, dispositivoId, "devoluciones_proveedor",
-                    devolucionId, "A " + proveedor.nombre() + ": "
+                    devolucionId, MAL_CAPTURADA.equals(motivoLimpio) ? "Se quitó la compra " + detalleFolio(c, compraId) + " de "
+                            + proveedor.nombre() + " (" + Dinero.formatear(total) + ") porque se capturó mal"
+                            : "A " + proveedor.nombre() + ": "
                             + EnPalabras.plural(lineas.size(), "producto", "productos") + ", costo "
                             + Dinero.formatear(total) + " · " + (tratamiento == null ? Tratamiento.POR_DEFINIR : tratamiento)
                             .nombre().toLowerCase() + " · " + motivoLimpio, folio);
             return folio;
         });
+    }
+
+    private static String detalleFolio(Connection c, String compraId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT folio FROM compras WHERE id = ?")) {
+            ps.setString(1, compraId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : "";
+            }
+        }
     }
 
     /** Lotes de donde sale la devolución: el elegido, los de la compra o los más antiguos del almacén. */
@@ -875,7 +990,8 @@ public class CompraService {
                     JOIN proveedores v ON v.id = d.proveedor_id
                     LEFT JOIN compras k ON k.id = d.compra_id
                     JOIN usuarios u ON u.id = d.usuario_id
-                    WHERE d.fecha >= ? AND d.fecha < ? ORDER BY d.fecha DESC""")) {
+                    WHERE d.fecha >= ? AND d.fecha < ? AND d.motivo <> ? ORDER BY d.fecha DESC""")) {
+                ps.setString(3, MAL_CAPTURADA); // corregir una compra no es regresarle nada al proveedor
                 ps.setString(1, Tiempo.formatear(desde.atStartOfDay(zona).toInstant()));
                 ps.setString(2, Tiempo.formatear(hasta.plusDays(1).atStartOfDay(zona).toInstant()));
                 try (ResultSet rs = ps.executeQuery()) {

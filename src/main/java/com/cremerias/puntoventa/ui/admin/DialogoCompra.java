@@ -166,22 +166,33 @@ final class DialogoCompra {
         abrir(a, iniciales, false, alTerminar);
     }
 
+    /** La compra que se capturó mal, ya llena: se cambia lo que estaba mal y se guarda en su lugar. */
+    static void corregir(AdminContexto a, CompraService.Resumen mala, Runnable alTerminar) {
+        Cargador.ejecutar(() -> a.admin().compras().paraCorregir(mala.id()),
+                corrige -> mostrar(a, a.admin().compras().proveedores(), List.of(), corrige, false, alTerminar),
+                e -> a.avisos().error(AdminContexto.mensaje(e)));
+    }
+
     private static void abrir(AdminContexto a, List<ProductoCatalogo> iniciales, boolean decirQueSigue,
                               Runnable alTerminar) {
         Cargador.ejecutar(() -> a.admin().compras().proveedores(),
                 lista -> {
                     // Sin proveedores también se abre: el primero se da de alta con «Nuevo» junto al campo.
-                    mostrar(a, lista, iniciales, decirQueSigue, alTerminar);
+                    mostrar(a, lista, iniciales, null, decirQueSigue, alTerminar);
                 }, e -> a.avisos().error("No se pudo abrir la compra: " + AdminContexto.mensaje(e)));
     }
 
     private static void mostrar(AdminContexto a, List<CompraService.Proveedor> proveedores,
-                                List<ProductoCatalogo> iniciales,
+                                List<ProductoCatalogo> iniciales, CompraService.ParaCorregir corrige,
                                 boolean decirQueSigue, Runnable alTerminar) {
         // El id se genera al abrir: si «Registrar» se manda dos veces, la compra no se duplica.
         String compraId = Ids.nuevo();
-        Dialogo d = new Dialogo("Nueva compra", "La mercancía entra al almacén con lo que costó.",
-                "mdi2c-cart-arrow-down", Dialogo.Tono.ACENTO);
+        CompraService.Resumen mala = corrige == null ? null : corrige.detalle().resumen();
+        String boton = mala == null ? "Registrar compra" : "Guardar corrección";
+        Dialogo d = mala == null ? new Dialogo("Nueva compra", "La mercancía entra al almacén con lo que costó.",
+                "mdi2c-cart-arrow-down", Dialogo.Tono.ACENTO)
+                : new Dialogo("Corregir compra", "Cambia lo que estaba mal. Esta compra queda en lugar de la " + mala.folio() + ".",
+                "mdi2p-pencil-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(1160);
         d.sceneProperty().addListener((o, x, escena) -> {
             if (escena != null) {
@@ -360,8 +371,10 @@ final class DialogoCompra {
             l.costo.setAccessibleText("Lo que costó cada uno de " + p.nombre());
             l.costo.textProperty().addListener((o, x, y) -> recalcular[0].run());
             // Propuesta: el costo de la última compra de este producto en esta presentación (casi siempre se repite).
-            a.admin().compras().ultimoCosto(p.id(), pr == null ? null : pr.id())
-                    .or(() -> a.admin().compras().costoEnAlmacen(p.id(), pr == null ? BigDecimal.ONE : pr.factor())).ifPresent(costo -> {
+            // Al corregir no se compara con la compra que está mal: «Bajó 90 %» asustaría justo por arreglarla.
+            a.admin().compras().ultimoCosto(p.id(), pr == null ? null : pr.id(), mala == null ? null : mala.id())
+                    .or(() -> mala != null ? Optional.empty()
+                            : a.admin().compras().costoEnAlmacen(p.id(), pr == null ? BigDecimal.ONE : pr.factor())).ifPresent(costo -> {
                 l.ultimoCosto = costo;
                 l.costo.setCentavos(costo);
                 l.costo.setTooltip(new Tooltip("Propuesto: el costo de la última compra. Cámbialo si subió o bajó."));
@@ -613,6 +626,17 @@ final class DialogoCompra {
             agregarLinea.apply(p, activas.size() <= 1 ? null
                     : activas.contains(p.principal()) ? p.principal() : activas.getFirst());
         }
+        if (corrige != null) {
+            llenar(corrige, a.admin().productos().listar(), proveedor, documento, fechaDocumento, notas, agregarLinea);
+        }
+        java.util.function.Supplier<List<Object>> loEscrito = () -> {
+            List<Object> todo = new ArrayList<>(java.util.Arrays.asList(proveedor.getValue(), documento.getText(),
+                    fechaDocumento.getValue(), notas.getText()));
+            lineas.forEach(l -> todo.addAll(java.util.Arrays.asList(l.producto.id(), l.presentacion == null ? "" : l.presentacion.id(),
+                    l.pagada().stripTrailingZeros(), l.bonificada().stripTrailingZeros(), l.costo.centavosOCero(), l.caduca.getValue())));
+            return todo;
+        };
+        List<Object> comoEstaba = loEscrito.get();
         alCambiarLineas[0] = ofrecerRepetir;
         redibujar[0].run();
 
@@ -645,6 +669,10 @@ final class DialogoCompra {
             if (lineas.stream().allMatch(Linea::enBlanco)) {
                 d.mostrarError("Escribe cuánto llegó de cada producto.");
                 lineas.getFirst().pagada.requestFocus();
+                return;
+            }
+            if (mala != null && loEscrito.get().equals(comoEstaba)) {
+                d.mostrarError("Todavía no has cambiado nada.");
                 return;
             }
             // De lo que se puso al repetir la última compra, lo que quedó en blanco esta vez no llegó.
@@ -681,7 +709,7 @@ final class DialogoCompra {
                     if (base.compareTo(MUCHO) > 0) {
                         cantidadesRevisadas[0] = cantidades;
                         d.mostrarError("¿De verdad llegaron " + Cantidades.formatear(l.producto.unidad(), base) + " de "
-                                + l.producto.nombre() + "? Si es correcto, pulsa «Registrar compra» otra vez.");
+                                + l.producto.nombre() + "? Si es correcto, pulsa «" + boton + "» otra vez.");
                         l.pagada.requestFocus();
                         return;
                     }
@@ -701,7 +729,7 @@ final class DialogoCompra {
                         d.mostrarError("¿Está bien el costo de " + l.producto.nombre() + "? Pusiste "
                                 + Dinero.formatear(nuevo) + " y la última vez fue " + Dinero.formatear(antes)
                                 + (nuevo > antes ? " (más del triple)." : " (menos de la tercera parte).")
-                                + " Si es correcto, pulsa «Registrar compra» otra vez.");
+                                + " Si es correcto, pulsa «" + boton + "» otra vez.");
                         l.costo.requestFocus();
                         return;
                     }
@@ -712,18 +740,20 @@ final class DialogoCompra {
             String notaRevisada = elegido.id() + ":" + doc;
             if (!notaRevisada.equals(documentoRevisado[0])) {
                 Optional<CompraService.Resumen> repetida = a.admin().compras().conDocumento(elegido.id(), doc);
-                if (repetida.isPresent()) {
+                if (repetida.isPresent() && (mala == null || !repetida.get().id().equals(mala.id()))) {
                     documentoRevisado[0] = notaRevisada;
                     d.mostrarError("«" + doc.strip() + "» de " + elegido.nombre() + " ya está registrada (folio "
                             + repetida.get().folio() + ", " + Formatos.fechaHora(repetida.get().fecha())
-                            + "). Si es otra compra, pulsa «Registrar compra» otra vez.");
+                            + "). Si es otra compra, pulsa «" + boton + "» otra vez.");
                     return;
                 }
             }
             LocalDate fecha = fechaDocumento.getValue();
             String textoNotas = notas.getText();
             List<CompraService.Linea> datos = llegaron.stream().map(Linea::aRegistrar).toList();
-            d.enviar(() -> a.admin().compras().registrar(compraId, elegido, doc, fecha, datos, textoNotas, a.usuario()),
+            d.enviar(() -> mala == null
+                            ? a.admin().compras().registrar(compraId, elegido, doc, fecha, datos, textoNotas, a.usuario())
+                            : a.admin().compras().corregir(mala.id(), compraId, elegido, doc, fecha, datos, textoNotas, a.usuario()),
                     detalle -> {
                         d.cerrar();
                         // Un proveedor sin RFC se queda con el de su factura: la siguiente ya lo reconoce sola.
@@ -734,7 +764,7 @@ final class DialogoCompra {
                         }
                         llegaron.stream().filter(l -> l.huella != null).forEach(l ->
                                 a.ctx().preferencias().recordarProductoDeFactura(l.huella, l.producto.id()));
-                        a.avisos().exito("Compra registrada · Folio " + detalle.resumen().folio() + " · "
+                        a.avisos().exito((mala == null ? "Compra registrada" : "Compra corregida") + " · Folio " + detalle.resumen().folio() + " · "
                                 + Dinero.formatear(detalle.resumen().totalCentavos()));
                         a.refrescarContadores().run();
                         alTerminar.run();
@@ -752,7 +782,7 @@ final class DialogoCompra {
         });
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.separarBotones();
-        d.agregarBoton("Registrar compra", "mdi2c-check", registrar, "accent", "large");
+        d.agregarBoton(boton, "mdi2c-check", registrar, "accent", "large");
         d.setAlCancelar(d::cerrar);
         // Enter avanza como en una hoja: producto → Agregar → cuánto compraste → cuánto costó → el siguiente que falte, o
         // otro producto. El regalo se brinca (se llega con Tab o un clic): casi nunca hay, y quien seguía escribiendo el
@@ -793,6 +823,35 @@ final class DialogoCompra {
                 : lineas.isEmpty() ? selector : lineas.getFirst().pagada);
         d.vigilarCambios(proveedor, documento, fechaDocumento, notas);
         a.dialogos().mostrar(d);
+    }
+
+    /** Pone en la ventana lo que decía la compra que se va a corregir. */
+    private static void llenar(CompraService.ParaCorregir corrige, List<ProductoCatalogo> productos,
+                               ComboBox<CompraService.Proveedor> proveedor, TextField documento, DatePicker fechaDocumento,
+                               TextField notas, java.util.function.BiFunction<ProductoCatalogo, Presentacion, Linea> agregarLinea) {
+        CompraService.Resumen r = corrige.detalle().resumen();
+        proveedor.setValue(proveedor.getItems().stream().filter(p -> p.id().equals(r.proveedorId())).findFirst().orElse(null));
+        documento.setText(r.documento());
+        fechaDocumento.setValue(r.fechaDocumento());
+        notas.setText(corrige.detalle().notas());
+        for (CompraService.DetalleLinea x : corrige.detalle().lineas()) {
+            ProductoCatalogo p = productos.stream().filter(y -> y.id().equals(x.productoId())).findFirst().orElse(null);
+            if (p == null) {
+                continue;
+            }
+            Linea l = agregarLinea.apply(p, p.presentaciones().stream().filter(y -> y.id().equals(x.presentacionId()))
+                    .findFirst().orElse(null));
+            l.pagada.setText(x.cantidadPagada().stripTrailingZeros().toPlainString());
+            if (x.cantidadBonificada().signum() > 0) {
+                l.bonificada.setText(x.cantidadBonificada().stripTrailingZeros().toPlainString());
+            }
+            l.costo.setCentavos(x.costoUnitarioCentavos());
+            l.costo.setTooltip(null);
+            l.importeFactura = x.importeCentavos(); // mientras no se cambie ese renglón, su importe no se mueve ni un centavo
+            l.pagadaFactura = x.cantidadPagada();
+            l.costoFactura = x.costoUnitarioCentavos();
+            l.caduca.setValue(corrige.caducidades().get(x.loteId()));
+        }
     }
 
     private static void elegirFactura(Dialogo d, java.util.function.Consumer<FacturaXml.Factura> alLeer) {

@@ -252,7 +252,7 @@ public class ControlService {
                     JOIN compras k ON k.id = d.compra_id
                     JOIN proveedores v ON v.id = k.proveedor_id
                     JOIN productos p ON p.id = d.producto_id
-                    WHERE k.fecha >= ? AND d.importe_centavos > 0 AND v.activo = 1 AND p.eliminado_en IS NULL
+                    WHERE k.fecha >= ? AND d.importe_centavos > 0 AND v.activo = 1 AND p.eliminado_en IS NULL AND""" + CompraService.VALE + """
                     ORDER BY p.nombre COLLATE NOCASE, k.fecha DESC, k.rowid DESC""")) {
                 ps.setString(1, Tiempo.formatear(LocalDate.now().minusDays(DIAS_DE_COSTOS)
                         .atStartOfDay(ZoneId.systemDefault()).toInstant()));
