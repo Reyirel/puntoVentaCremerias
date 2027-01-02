@@ -4,6 +4,7 @@ import atlantafx.base.controls.ToggleSwitch;
 import com.cremerias.puntoventa.model.ProductoCatalogo;
 import com.cremerias.puntoventa.model.Presentacion;
 import com.cremerias.puntoventa.model.Sucursal;
+import com.cremerias.puntoventa.service.admin.SurtidoService;
 import com.cremerias.puntoventa.service.admin.TrasladoService;
 import com.cremerias.puntoventa.ui.componentes.UnaSolaComputadora;
 import com.cremerias.puntoventa.ui.componentes.Campos;
@@ -40,7 +41,17 @@ final class DialogoTraslado {
     }
 
     /** Un envío ya llenado: solo falta revisarlo. */
-    record Propuesta(String origenId, String destinoId, String productoId, BigDecimal cantidad) {
+    record Propuesta(String origenId, String destinoId, List<SurtidoService.CantidadSurtida> lineas, Boolean conDeuda) {
+
+        Propuesta(String origenId, String destinoId, String productoId, BigDecimal cantidad) {
+            this(origenId, destinoId, List.of(new SurtidoService.CantidadSurtida(productoId, cantidad)), null);
+        }
+    }
+
+    /** Otra vez lo de un envío que ya se había hecho: de la misma tienda, con lo mismo y con la misma deuda. */
+    static void repetir(AdminContexto a, String origenId, SurtidoService.Resumen anterior, Runnable alGuardar) {
+        mostrar(a, new Propuesta(origenId, anterior.sucursalId(), a.admin().surtidos().cantidades(anterior.id()),
+                anterior.formaPago() == SurtidoService.FormaPago.CREDITO), alGuardar);
     }
 
     static void mostrar(AdminContexto a, Runnable alGuardar) {
@@ -112,12 +123,23 @@ final class DialogoTraslado {
                     lineas.remove(l.producto().id());
                     dibujar[0].run();
                 });
+                Button cambiar = Ui.boton(null, "mdi2p-pencil-outline", "flat", "boton-icono");
+                cambiar.setAccessibleText("Cambiar la cantidad de " + l.producto().nombre());
+                cambiar.setTooltip(new javafx.scene.control.Tooltip("Cambiar la cantidad"));
+                cambiar.setOnAction(e -> {
+                    lineas.remove(l.producto().id());
+                    dibujar[0].run();
+                    producto.setValue(l.producto());
+                    cantidad.setText(Cantidades.aCaptura(l.producto().unidad(), l.cantidad()));
+                    cantidad.requestFocus();
+                    cantidad.selectAll();
+                });
                 Map<String, Long> precios = a.admin().traslados().precios(origen.getValue(), destino.getValue(), l.producto());
                 Presentacion principal = l.producto().principal();
                 Long precio = principal == null ? null : precios.get(principal.id());
                 lista.getChildren().add(PanelDetalle.filaLista(l.producto().nombre(),
                         precio == null ? "Sin precio" : "Allá se vende a " + Dinero.formatear(precio),
-                        Cantidades.formatear(l.producto().unidad(), l.cantidad()), quitar));
+                        Cantidades.formatear(l.producto().unidad(), l.cantidad()), new HBox(4, cambiar, quitar)));
             }
             if (lineas.isEmpty()) {
                 lista.getChildren().add(Ui.texto("Agrega lo que se manda.", "campo-ayuda"));
@@ -232,11 +254,16 @@ final class DialogoTraslado {
         if (propuesta != null) {
             datos.tiendas().stream().filter(s -> s.id().equals(propuesta.origenId())).findFirst().ifPresent(origen::setValue);
             datos.tiendas().stream().filter(s -> s.id().equals(propuesta.destinoId())).findFirst().ifPresent(destino::setValue);
-            datos.productos().stream().filter(p -> p.id().equals(propuesta.productoId())).findFirst().ifPresent(p -> {
-                producto.setValue(p);
-                cantidad.setText(Cantidades.aCaptura(p.unidad(), propuesta.cantidad()));
-                accionAgregar.run();
-            });
+            for (SurtidoService.CantidadSurtida x : propuesta.lineas()) {
+                datos.productos().stream().filter(p -> p.id().equals(x.productoId())).findFirst().ifPresent(p -> {
+                    producto.setValue(p);
+                    cantidad.setText(Cantidades.aCaptura(p.unidad(), x.cantidad()));
+                    accionAgregar.run();
+                });
+            }
+            if (propuesta.conDeuda() != null) {
+                deuda.setSelected(propuesta.conDeuda());
+            }
         }
         d.vigilarCambios(origen, destino, deuda);
         a.dialogos().mostrar(d);

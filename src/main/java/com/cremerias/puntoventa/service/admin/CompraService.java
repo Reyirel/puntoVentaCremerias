@@ -320,15 +320,17 @@ public class CompraService {
             throw new IllegalStateException("No hay almacén central para recibir la compra.");
         }
         List<Linea> lineas = capturadas.stream().map(Linea::sinPagar).toList();
+        // Al corregir, el proveedor o el producto pudieron deshabilitarse después: esa compra sí se hizo.
+        boolean corrige = cuando != null;
         for (Linea l : lineas) {
-            validar(l);
+            validar(l, corrige);
         }
         database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
             if (existe(c, "compras", compraId)) {
                 return null; // Ya se registró (doble clic o reintento): no se repite.
             }
-            if (!proveedorActivo(c, proveedor.id())) {
+            if (!corrige && !proveedorActivo(c, proveedor.id())) {
                 throw new IllegalArgumentException("El proveedor " + proveedor.nombre() + " no está activo.");
             }
             PoliticaBonificacion politica = PoliticaBonificacion.PRORRATEAR;
@@ -492,12 +494,12 @@ public class CompraService {
         return BigDecimal.valueOf(importe).divide(unidadesBase, 0, RoundingMode.HALF_UP).longValueExact();
     }
 
-    private static void validar(Linea l) {
+    private static void validar(Linea l, boolean corrige) {
         if (l.producto() == null) {
             throw new IllegalArgumentException("Elige el producto de cada línea.");
         }
         String nombre = l.producto().nombre();
-        if (!l.producto().sePuedeSurtir()) {
+        if (!corrige && !l.producto().sePuedeSurtir()) {
             throw new IllegalArgumentException(nombre + " no está activo.");
         }
         if (l.presentacion() != null && !l.presentacion().productoId().equals(l.producto().id())) {

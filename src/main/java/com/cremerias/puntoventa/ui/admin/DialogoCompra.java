@@ -830,6 +830,10 @@ final class DialogoCompra {
                                ComboBox<CompraService.Proveedor> proveedor, TextField documento, DatePicker fechaDocumento,
                                TextField notas, java.util.function.BiFunction<ProductoCatalogo, Presentacion, Linea> agregarLinea) {
         CompraService.Resumen r = corrige.detalle().resumen();
+        if (proveedor.getItems().stream().noneMatch(p -> p.id().equals(r.proveedorId()))) {
+            // Lo deshabilitaron después: la compra sigue siendo suya.
+            proveedor.getItems().add(new CompraService.Proveedor(r.proveedorId(), r.proveedor(), null, null, null, null, false));
+        }
         proveedor.setValue(proveedor.getItems().stream().filter(p -> p.id().equals(r.proveedorId())).findFirst().orElse(null));
         documento.setText(r.documento());
         fechaDocumento.setValue(r.fechaDocumento());
@@ -839,17 +843,22 @@ final class DialogoCompra {
             if (p == null) {
                 continue;
             }
-            Linea l = agregarLinea.apply(p, p.presentaciones().stream().filter(y -> y.id().equals(x.presentacionId()))
-                    .findFirst().orElse(null));
-            l.pagada.setText(x.cantidadPagada().stripTrailingZeros().toPlainString());
+            Presentacion como = p.presentaciones().stream().filter(y -> y.id().equals(x.presentacionId())
+                    && y.factor().compareTo(x.factor()) == 0).findFirst().orElse(null);
+            Linea l = agregarLinea.apply(p, como);
+            // Si la caja de 12 ya se quitó o ahora trae 10, se abre por piezas: 5 cajas son 60, no 5.
+            BigDecimal veces = como == null ? x.factor() : BigDecimal.ONE;
+            BigDecimal pagada = x.cantidadPagada().multiply(veces);
+            long costo = BigDecimal.valueOf(x.costoUnitarioCentavos()).divide(veces, 0, java.math.RoundingMode.HALF_UP).longValue();
+            l.pagada.setText(pagada.stripTrailingZeros().toPlainString());
             if (x.cantidadBonificada().signum() > 0) {
-                l.bonificada.setText(x.cantidadBonificada().stripTrailingZeros().toPlainString());
+                l.bonificada.setText(x.cantidadBonificada().multiply(veces).stripTrailingZeros().toPlainString());
             }
-            l.costo.setCentavos(x.costoUnitarioCentavos());
+            l.costo.setCentavos(costo);
             l.costo.setTooltip(null);
             l.importeFactura = x.importeCentavos(); // mientras no se cambie ese renglón, su importe no se mueve ni un centavo
-            l.pagadaFactura = x.cantidadPagada();
-            l.costoFactura = x.costoUnitarioCentavos();
+            l.pagadaFactura = pagada;
+            l.costoFactura = costo;
             l.caduca.setValue(corrige.caducidades().get(x.loteId()));
         }
     }

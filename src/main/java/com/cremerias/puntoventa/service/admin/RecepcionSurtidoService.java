@@ -653,6 +653,11 @@ public class RecepcionSurtidoService {
         return database.con(c -> traslado(c, surtidoId).map(Traslado::origen));
     }
 
+    /** Lo mismo, con su identificador: para volver a abrir ese envío desde la tienda de donde salió. */
+    public Optional<String> idDeLaQueLoMando(String surtidoId) {
+        return database.con(c -> traslado(c, surtidoId).map(Traslado::origenId));
+    }
+
     /**
      * Lo que no llegó de un envío entre tiendas se quedó en la que lo mandaba: vuelve a las entradas de donde salió y, si se
      * le había descontado de su deuda, esa parte la vuelve a deber.

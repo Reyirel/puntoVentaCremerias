@@ -49,6 +49,32 @@ class EnviosYLoQueYaTeniaTest extends EscenarioBase {
     }
 
     @Test
+    void unEnvioMalCapturadoSeCorrigeYVuelveASalirDeLaTiendaNoDelAlmacen() {
+        Sucursal norte = norte();
+        ProductoCatalogo leche = catalogoAdmin(LECHE);
+        surtirYRecibir(leche, "10");
+        BigDecimal enMatriz = existencia(leche.id(), matriz.id());
+        BigDecimal enAlmacen = existencia(leche.id(), almacen.id());
+        long debeMatriz = admin.credito().saldo(matriz.id());
+        String mal = Ids.nuevo();
+        admin.traslados().enviar(mal, matriz, norte, List.of(new TrasladoService.Linea(leche, new BigDecimal("6"))), true, administrador);
+
+        admin.recepciones().cancelar(Ids.nuevo(), mal, "Se capturó mal", administrador);
+        assertEquals(0, enMatriz.compareTo(existencia(leche.id(), matriz.id())));
+        assertEquals(debeMatriz, admin.credito().saldo(matriz.id()));
+        assertEquals(0, admin.credito().saldo(norte.id()));
+        // Cancelado todavía se sabe de qué tienda salió y qué llevaba.
+        assertEquals(matriz.id(), admin.recepciones().idDeLaQueLoMando(mal).orElseThrow());
+        assertEquals(0, new BigDecimal("6").compareTo(admin.surtidos().cantidades(mal).getFirst().cantidad()));
+
+        admin.traslados().enviar(Ids.nuevo(), matriz, norte, List.of(new TrasladoService.Linea(leche, new BigDecimal("4"))), true,
+                administrador);
+        assertEquals(0, enMatriz.subtract(new BigDecimal("4")).compareTo(existencia(leche.id(), matriz.id())));
+        assertEquals(0, enAlmacen.compareTo(existencia(leche.id(), almacen.id())));
+        assertEquals(debeMatriz, admin.credito().saldo(matriz.id()) + admin.credito().saldo(norte.id()));
+    }
+
+    @Test
     void loQueNoLlegoDeUnEnvioRegresaALaTiendaQueLoMandoConSuDeuda() {
         Sucursal norte = norte();
         ProductoCatalogo leche = catalogoAdmin(LECHE);

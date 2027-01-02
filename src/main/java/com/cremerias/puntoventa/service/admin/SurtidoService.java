@@ -230,6 +230,11 @@ public class SurtidoService {
                 : precios.preciosPublicosSugeridos(producto, costo, sucursalId, LocalDate.now());
     }
 
+    /** Lo de un surtido cancelado va al final: muchas veces se canceló justo por llevar mal el precio. Va con {@code lotes l}. */
+    private static final String CANCELADO = " " + """
+            l.id IN (SELECT d.lote_destino_id FROM surtido_detalle d
+                     JOIN cancelaciones_surtido x ON x.surtido_id = d.surtido_id)""";
+
     /** Últimos precios de cada presentación en la sucursal (para sugerirlos al surtir). */
     public Map<String, Long> preciosSugeridos(String sucursalId, String productoId) {
         return database.con(c -> {
@@ -237,7 +242,8 @@ public class SurtidoService {
                     SELECT lp.presentacion_id, lp.precio_centavos
                     FROM lote_precios lp JOIN lotes l ON l.id = lp.lote_id
                     WHERE l.sucursal_id = ? AND l.producto_id = ?
-                    ORDER BY l.fecha_ingreso DESC, l.creado_en DESC""")) {
+                    ORDER BY """ + CANCELADO + """
+                             , l.fecha_ingreso DESC, l.creado_en DESC""")) {
                 ps.setString(1, sucursalId);
                 ps.setString(2, productoId);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -277,7 +283,8 @@ public class SurtidoService {
                     SELECT lp.presentacion_id, lp.precio_centavos, l.costo_unitario_centavos, lp.cambiado_en
                     FROM lote_precios lp JOIN lotes l ON l.id = lp.lote_id
                     WHERE l.sucursal_id = ? AND l.producto_id = ?
-                    ORDER BY l.fecha_ingreso DESC, l.creado_en DESC""")) {
+                    ORDER BY """ + CANCELADO + """
+                             , l.fecha_ingreso DESC, l.creado_en DESC""")) {
                 ps.setString(1, sucursalId);
                 ps.setString(2, producto.id());
                 try (ResultSet rs = ps.executeQuery()) {
@@ -701,6 +708,85 @@ public class SurtidoService {
                 }
             }
         });
+    }
+
+    /**
+     * Lo que se escribió a mano en un surtido, para corregirlo sin volver a ponerlo todo.
+     *
+     * @param precios    producto → presentación → precio de venta
+     * @param especiales producto → lo que se le cobra a la tienda por kilo o por pieza, si no era lo de siempre
+     */
+    public record Escrito(long envioCentavos, String notas, Map<String, Map<String, Long>> precios,
+                          Map<String, Especial> especiales) {
+
+        public static final Escrito NADA = new Escrito(0, null, Map.of(), Map.of());
+    }
+
+    public record Especial(long cobroCentavos, String porQue) {
+    }
+
+    private static final java.util.regex.Pattern ENVIO = java.util.regex.Pattern.compile(
+            "(?:^| · )Envío \\$([\\d,]+\\.\\d{2}) \\(no se le cobra a la tienda\\)$");
+
+    public Escrito escrito(String surtidoId, Map<String, ProductoCatalogo> productos) {
+        record Cobrado(BigDecimal cantidad, long interno) {
+        }
+        Map<String, Cobrado> cobrados = new HashMap<>();
+        Map<String, Map<String, Long>> puestos = new HashMap<>();
+        String[] textos = database.con(c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT d.producto_id, d.lote_destino_id, d.cantidad, COALESCE(d.importe_interno_centavos, d.costo_total_centavos)
+                    FROM surtido_detalle d WHERE d.surtido_id = ?""")) {
+                ps.setString(1, surtidoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        cobrados.merge(rs.getString(1), new Cobrado(BigDecimal.valueOf(rs.getDouble(3)), rs.getLong(4)),
+                                (x, y) -> new Cobrado(x.cantidad().add(y.cantidad()), x.interno() + y.interno()));
+                        try (PreparedStatement pp = c.prepareStatement(
+                                "SELECT presentacion_id, precio_centavos FROM lote_precios WHERE lote_id = ?")) {
+                            pp.setString(1, rs.getString(2));
+                            try (ResultSet rp = pp.executeQuery()) {
+                                while (rp.next()) {
+                                    puestos.computeIfAbsent(rs.getString(1), k -> new HashMap<>()).put(rp.getString(1), rp.getLong(2));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT t.notas, (SELECT b.descripcion FROM bitacora b WHERE b.accion = 'SURTIDO' AND b.entidad_id = t.id)
+                    FROM surtidos t WHERE t.id = ?""")) {
+                ps.setString(1, surtidoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? new String[]{rs.getString(1), rs.getString(2)} : new String[2];
+                }
+            }
+        });
+        String notas = textos[0];
+        long envio = 0;
+        var m = ENVIO.matcher(notas == null ? "" : notas);
+        if (m.find()) {
+            envio = new BigDecimal(m.group(1).replace(",", "")).movePointRight(2).longValueExact();
+            notas = notas.substring(0, m.start());
+        }
+        Map<String, Especial> especiales = new HashMap<>();
+        String hecho = textos[1] == null ? "" : textos[1];
+        cobrados.forEach((id, x) -> {
+            ProductoCatalogo p = productos.get(id);
+            String marca = p == null ? null : p.nombre() + " a ";
+            int i = marca == null || !hecho.contains(". Precio especial a la tienda: ") ? -1
+                    : hecho.indexOf(marca, hecho.indexOf(". Precio especial a la tienda: "));
+            int motivo = i < 0 ? -1 : hecho.indexOf("). Motivo: ", i);
+            if (motivo >= 0) {
+                String resto = hecho.substring(motivo + "). Motivo: ".length());
+                // Detrás puede venir el de otro producto: «; Queso a $90.00 por kilo (lo normal eran…».
+                String porQue = resto.split("; [^;]+ a \\$[\\d,.]+ por (?:kilo|pieza) \\(lo normal eran ", 2)[0];
+                especiales.put(id, new Especial(BigDecimal.valueOf(x.interno()).divide(x.cantidad(), 0, RoundingMode.HALF_UP)
+                        .longValue(), porQue));
+            }
+        });
+        return new Escrito(envio, notas == null || notas.isBlank() ? null : notas, puestos, especiales);
     }
 
     /** Producto y cantidad (en su unidad base) de un surtido, en el orden en que se capturó. */

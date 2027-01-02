@@ -269,6 +269,17 @@ class ComprasTest extends EscenarioBase {
     }
 
     @Test
+    void seCorrigeAunqueDespuesSeDeshabilitaraElProveedorOElProducto() {
+        CompraService.Detalle mala = comprar(linea("Queso Oaxaca", null, "5", "0", 13500));
+        admin.compras().cambiarActivoProveedor(lala, false, administrador);
+        admin.productos().cambiarActivo(catalogoAdmin("Queso Oaxaca"), false, administrador);
+        CompraService.Linea buena = linea("Queso Oaxaca", null, "4", "0", 13500);
+        assertEquals(54000, admin.compras().corregir(mala.resumen().id(), Ids.nuevo(), lala, "F-1001", LocalDate.now(),
+                List.of(buena), null, administrador).resumen().totalCentavos());
+        assertThrows(IllegalArgumentException.class, () -> comprar(buena)); // una compra nueva sí los pide activos
+    }
+
+    @Test
     void noSeCorrigeSiYaSalioDelAlmacen() {
         CompraService.Detalle compra = comprar(linea("Queso Oaxaca", null, "5", "0", 13500));
         admin.compras().devolverAProveedor(Ids.nuevo(), lala, compra.resumen().id(), List.of(new CompraService.LineaDevolucion(

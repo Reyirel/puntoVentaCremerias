@@ -173,4 +173,31 @@ class DeshacerDevolucionesTest extends EscenarioBase {
         mismo(contado.toPlainString(), existencia(queso.id(), matriz.id()));
         assertEquals(debia * 10, debe());
     }
+
+    @Test
+    void alCorregirUnSurtidoNoSePierdeLoQueSeEscribioAMano() {
+        ProductoCatalogo leche = catalogoAdmin("Leche entera 1 L");
+        java.util.Map<String, ProductoCatalogo> productos = java.util.Map.of(queso.id(), queso, leche.id(), leche);
+        var antes = admin.surtidos().preciosSugeridos(matriz.id(), queso.id());
+        var deQueso = queso.presentaciones().stream().collect(Collectors.toMap(x -> x.id(), x -> 99900L));
+        var deLeche = leche.presentaciones().stream().collect(Collectors.toMap(x -> x.id(), x -> 5000L));
+        String id = admin.surtidos().registrarConOrdenes(matriz, SurtidoService.FormaPago.CREDITO, List.of(
+                new SurtidoService.Linea(queso, new BigDecimal("2"), deQueso, 7500L, "Va golpeado; se vende hoy"),
+                new SurtidoService.Linea(leche, new BigDecimal("3"), deLeche, 1000L, "Cliente de años")), "Frágil · con hielo", null,
+                administrador, List.of(), 123450).resumen().id();
+        admin.recepciones().cancelar(Ids.nuevo(), id, "Se capturó mal", administrador);
+
+        SurtidoService.Escrito e = admin.surtidos().escrito(id, productos);
+        assertEquals(123450, e.envioCentavos());
+        assertEquals("Frágil · con hielo", e.notas());
+        assertEquals(deQueso, e.precios().get(queso.id()));
+        assertEquals(new SurtidoService.Especial(7500, "Va golpeado; se vende hoy"), e.especiales().get(queso.id()));
+        assertEquals(new SurtidoService.Especial(1000, "Cliente de años"), e.especiales().get(leche.id()));
+        // Se canceló: ese precio ya no se propone en el siguiente surtido.
+        assertEquals(antes, admin.surtidos().preciosSugeridos(matriz.id(), queso.id()));
+
+        String normal = surtir("1");
+        assertEquals(0, admin.surtidos().escrito(normal, productos).envioCentavos());
+        assertTrue(admin.surtidos().escrito(normal, productos).especiales().isEmpty());
+    }
 }

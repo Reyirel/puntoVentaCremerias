@@ -198,7 +198,7 @@ public class SurtidosPagina extends Pagina {
                 Accion.<SurtidoService.Resumen>menu("mdi2p-pencil-outline", s -> "Corregir…", this::corregir)
                         .si(s -> estado(s) == RecepcionSurtidoService.Estado.ENVIADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2r-repeat", s -> "Surtir lo mismo otra vez",
-                        s -> DialogoSurtido.repetir(a, s, this::cargar))
+                        this::repetir)
                         .si(s -> estado(s) != RecepcionSurtidoService.Estado.CANCELADO),
                 Accion.<SurtidoService.Resumen>menu("mdi2k-keyboard-return", s -> "Regresar mercancía al almacén…",
                         s -> DialogoDevolucionSucursal.mostrar(a, new DialogoDevolucionSucursal.Propuesta(s.sucursalId(), null,
@@ -408,7 +408,7 @@ public class SurtidosPagina extends Pagina {
         acciones.add(enCamino ? 1 : 0, ticket);
         if (llegoCancelado) {
             Button otraVez = Ui.principal("Surtir lo mismo otra vez", "mdi2r-repeat");
-            otraVez.setOnAction(e -> DialogoSurtido.repetir(a, s, this::cargar));
+            otraVez.setOnAction(e -> repetir(s));
             acciones.add(0, otraVez);
         }
         if (enCamino) {
@@ -465,8 +465,15 @@ public class SurtidosPagina extends Pagina {
     private void corregir(SurtidoService.Resumen s) {
         cancelar(a, s.id(), s.folio(), s.sucursal() + " · " + Dinero.formatear(s.costoCentavos()), "Se capturó mal", true, () -> {
             cargar();
-            DialogoSurtido.corregir(a, s, this::cargar);
+            a.admin().recepciones().idDeLaQueLoMando(s.id()).ifPresentOrElse(
+                    tienda -> DialogoTraslado.repetir(a, tienda, s, this::cargar), () -> DialogoSurtido.corregir(a, s, this::cargar));
         });
+    }
+
+    /** Lo que mandó una tienda vuelve a salir de ella, no del almacén. */
+    private void repetir(SurtidoService.Resumen s) {
+        a.admin().recepciones().idDeLaQueLoMando(s.id()).ifPresentOrElse(
+                tienda -> DialogoTraslado.repetir(a, tienda, s, this::cargar), () -> DialogoSurtido.repetir(a, s, this::cargar));
     }
 
     /** Cancela un surtido que la sucursal no ha recibido ni tocado: todo regresa a los lotes del almacén. */
@@ -487,7 +494,7 @@ public class SurtidosPagina extends Pagina {
         motivo.textProperty().addListener((o, x, y) -> campoMotivo.setError(null));
         if (corregir) {
             d.setContenido(Formulario.nota("mdi2i-information-outline", "Este surtido se cancela y se abre otro con lo mismo, para "
-                    + "que cambies lo que está mal. No se manda nada hasta que pulses «Surtir». Si el chofer ya escaneó el QR, "
+                    + "que cambies lo que está mal. No se manda nada hasta que lo confirmes. Si el chofer ya escaneó el QR, "
                     + "enséñale el nuevo.", "aviso"));
         } else {
             d.setContenido(Formulario.nota("mdi2a-alert-outline", "La mercancía sale de la sucursal y regresa a "
@@ -509,7 +516,7 @@ public class SurtidosPagina extends Pagina {
                         && a.admin().recepciones().sinSubir(surtidoId) ? null : apartado;
             }, apartado -> {
                 if (apartado == null) {
-                    a.guardar(d, corregir ? "Cambia lo que está mal y pulsa «Surtir»" : "Surtido " + folio + " cancelado",
+                    a.guardar(d, corregir ? "Cambia lo que está mal y mándalo otra vez" : "Surtido " + folio + " cancelado",
                             () -> a.admin().recepciones().cancelar(cancelacionId, surtidoId, texto, a.usuario()), despues);
                 } else if (apartado.estado() == com.cremerias.puntoventa.sync.Apartados.Apartado.Estado.DE_OTRA_CAJA) {
                     d.mostrarError("La tienda ya lo recibió o lo está recibiendo (" + apartado.otraCaja()

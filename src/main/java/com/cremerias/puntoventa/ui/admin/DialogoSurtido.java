@@ -362,7 +362,7 @@ final class DialogoSurtido {
             }
             // Por nombre: así se palomea el ticket contra la caja, y no en el orden en que llegaron los pedidos.
             lineas.sort(Map.Entry.comparingByKey(java.util.Comparator.comparing(ProductoCatalogo::nombre, Texto.ORDEN)));
-            mostrar(a, sucursal, lineas, porProducto, false, false, alTerminar, quienes, alFinal);
+            mostrar(a, sucursal, lineas, porProducto, false, false, alTerminar, quienes, SurtidoService.Escrito.NADA, alFinal);
             if (!sinAlmacen.isEmpty()) {
                 a.avisos().advertencia("Sin existencia en el almacén: " + nombres(sinAlmacen) + ". "
                         + (sinAlmacen.size() == 1 ? "Su pedido sigue pendiente." : "Sus pedidos siguen pendientes."));
@@ -411,17 +411,17 @@ final class DialogoSurtido {
      * antes de surtir (la sucursal, las cantidades y los precios, que se recalculan con el costo de hoy).
      */
     static void repetir(AdminContexto a, SurtidoService.Resumen anterior, Runnable alTerminar) {
-        repetir(a, anterior, false, SIN_ENCARGADOS, alTerminar);
+        repetir(a, anterior, false, SIN_ENCARGADOS, false, alTerminar);
     }
 
     /** El que se canceló por ir mal: también se queda cómo se paga y quién lo prepara y lo lleva. */
     static void corregir(AdminContexto a, SurtidoService.Resumen anterior, Runnable alTerminar) {
         repetir(a, anterior, anterior.formaPago() == SurtidoService.FormaPago.CREDITO,
-                a.admin().surtidos().detalle(anterior.id()).encargados(), alTerminar);
+                a.admin().surtidos().detalle(anterior.id()).encargados(), true, alTerminar);
     }
 
     private static void repetir(AdminContexto a, SurtidoService.Resumen anterior, boolean credito, Encargados quienes,
-                                Runnable alTerminar) {
+                                boolean conLoEscrito, Runnable alTerminar) {
         java.util.Map<String, ProductoCatalogo> activos = new java.util.HashMap<>();
         a.admin().productos().listar().stream().filter(ProductoCatalogo::sePuedeSurtir).forEach(p -> activos.put(p.id(), p));
         List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> iniciales = new ArrayList<>();
@@ -436,7 +436,8 @@ final class DialogoSurtido {
         }
         Sucursal destino = a.admin().sucursales().activas().stream()
                 .filter(s -> s.id().equals(anterior.sucursalId())).findFirst().orElse(null);
-        mostrar(a, destino, iniciales, Map.of(), false, credito, alTerminar, quienes, e -> { });
+        mostrar(a, destino, iniciales, Map.of(), false, credito, alTerminar, quienes, conLoEscrito
+                ? a.admin().surtidos().escrito(anterior.id(), activos) : SurtidoService.Escrito.NADA, e -> { });
         if (fuera > 0) {
             a.avisos().info(Texto.plural(fuera, "producto ya no está activo", "productos ya no están activos")
                     + " y no se copió.");
@@ -446,13 +447,14 @@ final class DialogoSurtido {
     private static void mostrar(AdminContexto a, Sucursal sucursalFija,
                                 List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> iniciales,
                                 Map<String, String> ordenes, boolean llenar, Runnable alTerminar) {
-        mostrar(a, sucursalFija, iniciales, ordenes, llenar, false, alTerminar, SIN_ENCARGADOS, e -> { });
+        mostrar(a, sucursalFija, iniciales, ordenes, llenar, false, alTerminar, SIN_ENCARGADOS, SurtidoService.Escrito.NADA,
+                e -> { });
     }
 
     private static void mostrar(AdminContexto a, Sucursal sucursalFija,
                                 List<java.util.Map.Entry<ProductoCatalogo, BigDecimal>> iniciales,
                                 Map<String, String> ordenes, boolean llenar, boolean credito, Runnable alTerminar,
-                                Encargados deAntes, java.util.function.Consumer<Encargados> alFinal) {
+                                Encargados deAntes, SurtidoService.Escrito escrito, java.util.function.Consumer<Encargados> alFinal) {
         List<Sucursal> destinos = a.admin().sucursales().activas();
         if (destinos.isEmpty()) {
             a.avisos().conAccion("Primero crea la sucursal a la que le vas a surtir.", "Nueva sucursal",
@@ -1036,7 +1038,12 @@ final class DialogoSurtido {
         HBox encargadosFila = new HBox(8, encargados.preparo, encargados.llevo);
         // Casi siempre van vacíos.
         HBox masOpciones = new HBox(8, envio, notas);
-        Button verMas = Ui.masOpciones("Más opciones: costo del envío y notas", masOpciones, false);
+        if (escrito.envioCentavos() > 0) {
+            envio.setCentavos(escrito.envioCentavos());
+        }
+        notas.setText(escrito.notas());
+        Button verMas = Ui.masOpciones("Más opciones: costo del envío y notas", masOpciones,
+                escrito.envioCentavos() > 0 || escrito.notas() != null);
 
         // Llena de un clic lo que la sucursal tiene en su mínimo, hasta su máximo (sin pasar de lo que hay en el almacén).
         // Solo aparece cuando sirve: una sucursal elegida con productos en su mínimo (antes era un botón gris sin explicación).
@@ -1217,6 +1224,16 @@ final class DialogoSurtido {
         enBloque[0] = true;
         try {
             iniciales.forEach(e -> agregarLinea.accept(e.getKey(), e.getValue()));
+            for (Linea l : lineas) {
+                Map<String, Long> puestos = escrito.precios().getOrDefault(l.producto.id(), Map.of());
+                l.precios.putAll(puestos);
+                l.automaticos.removeAll(puestos.keySet());
+                SurtidoService.Especial especial = escrito.especiales().get(l.producto.id());
+                if (especial != null) {
+                    l.cobro = especial.cobroCentavos();
+                    l.cobroPorQue = especial.porQue();
+                }
+            }
         } finally {
             escaneando[0] = false;
             enBloque[0] = false;
