@@ -11,6 +11,7 @@ import com.cremerias.puntoventa.model.Unidad;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.ProductoRepository;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Masa;
@@ -109,6 +110,7 @@ public class ProductoAdminService {
                             + ". Usa otro: con el mismo, se cobraría uno y se surtiría el otro.");
                 }
             }
+            ProductoCatalogo antes = d.id() == null ? null : productos.porId(c, d.id()).orElse(null);
             if (d.id() != null) {
                 // Sus códigos se sueltan primero: así uno puede pasar de una presentación a otra del mismo producto.
                 pasarCodigos(c, d);
@@ -157,6 +159,10 @@ public class ProductoAdminService {
                     exigirQueTraigaLoMismo(c, normal, d.unidad());
                     productos.actualizarPresentacion(c, normal);
                 }
+            }
+            if (antes != null) {
+                return bitacora.registrar(c, AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos", id,
+                        d.nombre().strip() + ": " + queCambio(antes, productos.porId(c, id).orElse(antes)));
             }
             return bitacora.registrar(c, nuevo ? AccionBitacora.PRODUCTO_CREADO : AccionBitacora.PRODUCTO_EDITADO,
                     quien, dispositivoId, "productos", id, d.nombre().strip() + " · "
@@ -618,5 +624,63 @@ public class ProductoAdminService {
                 throw new IllegalArgumentException("El código " + p.codigoBarras() + " está repetido.");
             }
         }
+    }
+
+    /** Para el Historial: solo lo que se movió, con cómo estaba y cómo quedó. */
+    private static String queCambio(ProductoCatalogo antes, ProductoCatalogo ahora) {
+        Cambios x = new Cambios()
+                .dato("nombre", antes.nombre(), ahora.nombre())
+                .dato("categoría", antes.categoria(), ahora.categoria())
+                .dato("marca", antes.marca(), ahora.marca())
+                .dato("clave", antes.clave(), ahora.clave())
+                .dato("código de inventario", antes.codigoInventario(), ahora.codigoInventario())
+                .dato("cuándo se vende:", cuandoSeVende(antes), cuandoSeVende(ahora))
+                .dato("peso", peso(antes), peso(ahora))
+                .si(!antes.sujetoMerma() && ahora.sujetoMerma(), "ahora lleva merma")
+                .si(antes.sujetoMerma() && !ahora.sujetoMerma(), "ya no lleva merma")
+                .dato("aviso si no se vende en", aviso(antes.avisoSinVenta()), aviso(ahora.avisoSinVenta()));
+        for (Presentacion p : ahora.presentaciones()) {
+            Presentacion v = antes.presentaciones().stream().filter(a -> a.id().equals(p.id())).findFirst().orElse(null);
+            if (v == null) {
+                x.si(true, "se agregó la presentación " + p.nombre());
+                continue;
+            }
+            String de = antes.presentaciones().size() == 1 && ahora.presentaciones().size() == 1 ? "" : " de " + p.nombre();
+            x.dato("presentación", v.nombre(), p.nombre())
+                    .dato("código de barras" + de, v.codigoBarras(), p.codigoBarras())
+                    .dato("contenido" + de, numero(v.factor()), numero(p.factor()))
+                    .dato("merma" + de, porcentaje(v.mermaPct()), porcentaje(p.mermaPct()))
+                    .si(!v.principal() && p.principal(), "la principal ahora es " + p.nombre())
+                    .si(v.activo() && !p.activo(), "ya no se vende la presentación " + p.nombre())
+                    .si(!v.activo() && p.activo(), "se vuelve a vender la presentación " + p.nombre());
+        }
+        for (Presentacion v : antes.presentaciones()) {
+            x.si(ahora.presentaciones().stream().noneMatch(p -> p.id().equals(v.id())),
+                    "se quitó la presentación " + v.nombre());
+        }
+        return x.texto();
+    }
+
+    private static String cuandoSeVende(ProductoCatalogo p) {
+        Temporada t = p.temporada();
+        return p.disponibilidad() != Disponibilidad.TEMPORADA || t == null ? p.disponibilidad().nombre()
+                : "del " + EnPalabras.fecha(t.desde()) + " al " + EnPalabras.fecha(t.fin())
+                + (t.repite() ? ", " + t.describirRepeticion() : "");
+    }
+
+    private static String peso(ProductoCatalogo p) {
+        return p.gramajeGramos() == null || p.gramajeGramos().signum() == 0 ? null : Masa.formatear(p.gramajeGramos());
+    }
+
+    private static String aviso(com.cremerias.puntoventa.model.AvisoSinVenta a) {
+        return a == null ? null : a.describir() + " (" + a.destinatarios() + ")";
+    }
+
+    private static String numero(BigDecimal n) {
+        return n == null ? null : n.stripTrailingZeros().toPlainString();
+    }
+
+    private static String porcentaje(BigDecimal n) {
+        return n == null || n.signum() == 0 ? null : numero(n) + " %";
     }
 }

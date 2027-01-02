@@ -9,6 +9,7 @@ import com.cremerias.puntoventa.model.DiaEspecial;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.CalendarioRepository;
 import com.cremerias.puntoventa.repository.DispositivoRepository;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
@@ -133,7 +134,11 @@ public class AccesoService {
     private String guardarHorario(Connection c, Usuario empleado, List<HorarioDia> semana, Integer tolerancia, Usuario quien)
             throws SQLException {
         String ahora = Tiempo.ahora();
+        Map<DayOfWeek, HorarioDia> antes = horario(c, empleado.id());
+        Cambios cambios = new Cambios();
         for (HorarioDia dia : semana) {
+            HorarioDia era = antes.get(dia.dia());
+            cambios.dato(dia.nombreDia().toLowerCase(java.util.Locale.ROOT), era == null ? "descansa" : horas(era), horas(dia));
             try (PreparedStatement ps = c.prepareStatement("""
                     INSERT INTO horarios (id, usuario_id, dia_semana, labora, entrada, salida, descanso_inicio,
                                           descanso_fin, creado_en, actualizado_en)
@@ -163,7 +168,14 @@ public class AccesoService {
                 empleado.id(), "Horario de " + empleado.nombreCompleto() + ": "
                         + (dias == 0 ? "sin horario, entra a cualquier hora"
                         : EnPalabras.plural(dias, "día laborable", "días laborables"))
-                        + (tolerancia == null || dias == 0 || tolerancia == 0 ? "" : ", " + tolerancia + " min de tolerancia"));
+                        + (tolerancia == null || dias == 0 || tolerancia == 0 ? "" : ", " + tolerancia + " min de tolerancia")
+                        + (cambios.hay() ? " (" + cambios.texto() + ")" : ""));
+    }
+
+    /** «08:00 a 16:00», con su descanso si lo tiene. */
+    private static String horas(HorarioDia d) {
+        return !d.labora() ? "descansa" : d.entrada() + " a " + d.salida()
+                + (d.tieneDescanso() ? " con descanso de " + d.descansoInicio() + " a " + d.descansoFin() : "");
     }
 
     public int tolerancia(String empleadoId) {

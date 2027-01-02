@@ -88,6 +88,9 @@ public class CaducidadService {
         Permisos.exigirAdministrador(quien, "decidir qué lleva fecha de caducidad");
         database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
+            if (caducidades.obligatorios(c).contains(productoId) == pedir) {
+                return null; // al guardar un producto siempre se pasa por aquí: sin cambio no se anota nada
+            }
             caducidades.pedirSiempre(c, productoId, pedir, quien.id());
             bitacora.registrar(c, com.cremerias.puntoventa.model.AccionBitacora.PRODUCTO_EDITADO, quien, dispositivoId, "productos",
                     productoId, dato(c, "SELECT nombre FROM productos WHERE id = ?", productoId)

@@ -10,6 +10,7 @@ import com.cremerias.puntoventa.repository.IndicadoresRepository;
 import com.cremerias.puntoventa.service.admin.CreditoService;
 import com.cremerias.puntoventa.service.admin.GastoService;
 import com.cremerias.puntoventa.service.admin.NominaService;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.EnPalabras;
 import com.cremerias.puntoventa.util.Masa;
@@ -119,9 +120,12 @@ public class IndicadoresService {
                                     long saldoCreditoCentavos) {
     }
 
-    /** Una fila del consolidado (todas las sucursales), con el mismo cálculo que {@link #calcularUtilidad}. */
+    /**
+     * Una fila del consolidado (todas las sucursales), con el mismo cálculo que {@link #calcularUtilidad}.
+     * {@code seRestaCentavos} es todo lo que va de la ganancia a lo que queda: gastos, sueldos, comisiones y pérdidas.
+     */
     public record ConsolidadoFila(Sucursal sucursal, long ventaNeta, long costoVenta, long utilidadBruta,
-                                  long gastosCentavos, long utilidadNeta, Optional<Double> cumplimientoPct,
+                                  long seRestaCentavos, long utilidadNeta, Optional<Double> cumplimientoPct,
                                   Optional<Double> avanceTotalPonderado) {
     }
 
@@ -381,7 +385,8 @@ public class IndicadoresService {
             UtilidadResumen u = calcularUtilidad(quien, s.id(), desde, hasta, r);
             KpisResumen kpis = calcularKpis(quien, s.id(), desde, hasta, r,
                     calcularVentasDetalle(quien, s.id(), desde, hasta), calcularKilos(quien, s.id(), desde, hasta));
-            filas.add(new ConsolidadoFila(s, r.ventaNeta(), r.costoVenta(), r.utilidadBruta(), u.gastosCentavos(),
+            filas.add(new ConsolidadoFila(s, r.ventaNeta(), r.costoVenta(), r.utilidadBruta(),
+                    r.utilidadBruta() - u.utilidadNeta(),
                     u.utilidadNeta(), r.cumplimientoPct(), kpis.avanceTotalPonderado()));
         }
         return filas;
@@ -418,10 +423,35 @@ public class IndicadoresService {
         }
         return database.enTransaccion(c -> {
             Permisos.exigirVigente(c, quien);
+            var antes = indicadores.meta(c, sucursalId, anio, mes);
             indicadores.guardarMeta(c, sucursalId, anio, mes, metaCentavos, kilosGramos, articulosTicket, utilidadPct);
             return bitacora.registrar(c, AccionBitacora.META_MENSUAL_ACTUALIZADA, quien, dispositivoId,
-                    "metas_sucursal", sucursalId, "Meta de " + EnPalabras.mes(anio, mes) + ": " + Dinero.formatear(metaCentavos));
+                    "metas_sucursal", sucursalId, nombreSucursal(c, sucursalId) + ": meta de " + EnPalabras.mes(anio, mes) + " "
+                            + Dinero.formatear(metaCentavos) + antes.map(m -> " (" + new Cambios()
+                            .dato("venta", Dinero.formatear(m.ventaCentavos()), Dinero.formatear(metaCentavos))
+                            .dato("kilos", m.kilosGramos() == null ? null : Masa.formatear(m.kilosGramos()),
+                                    kilosGramos == null ? null : Masa.formatear(kilosGramos))
+                            .dato("artículos por ticket", numero(m.articulosTicket()), numero(articulosTicket))
+                            .dato("ganancia", porcentaje(m.utilidadPct()), porcentaje(utilidadPct))
+                            .texto() + ")").orElse(""));
         });
+    }
+
+    private static String nombreSucursal(java.sql.Connection c, String id) throws java.sql.SQLException {
+        try (var ps = c.prepareStatement("SELECT nombre FROM sucursales WHERE id = ?")) {
+            ps.setString(1, id);
+            try (var rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : "Sucursal";
+            }
+        }
+    }
+
+    private static String numero(BigDecimal n) {
+        return n == null ? null : n.stripTrailingZeros().toPlainString();
+    }
+
+    private static String porcentaje(Double n) {
+        return n == null ? null : numero(BigDecimal.valueOf(n)) + " %";
     }
 
     private static void validarAlcance(Usuario quien, String sucursalId) {

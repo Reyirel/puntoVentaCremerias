@@ -379,12 +379,12 @@ final class DialogoProducto {
             String categoriaElegida = categoria.getEditor().getText();
             String id = nuevo ? Ids.nuevo() : p.id();
             a.guardar(d, (nuevo ? "Producto creado: " : "Producto actualizado: ") + nombre.getText().strip(),
-                    () -> {
+                    () -> a.ctx().todoJunto(() -> {
                         String folio = a.admin().productos().guardar(datos, id, a.usuario());
                         a.admin().clavesSat().guardar(a.usuario(), id, claveSat.getText());
                         a.admin().caducidades().pedirSiempre(a.usuario(), id, pideCaducidad.isSelected());
                         return folio;
-                    }, () -> {
+                    }), () -> {
                         alGuardar.run();
                         int seguidos = alta.seguidos() + 1;
                         if (otro) {

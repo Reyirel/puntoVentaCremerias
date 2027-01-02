@@ -1,6 +1,7 @@
 module com.cremerias.puntoventa {
     requires javafx.controls;
     requires javafx.fxml;
+    requires javafx.media;
     requires java.sql;
     requires java.net.http;
     requires java.desktop;

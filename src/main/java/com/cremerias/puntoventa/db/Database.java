@@ -24,6 +24,8 @@ public class Database {
     private static final int GUARDADAS = 3;
     private final Deque<Connection> libres = new ArrayDeque<>();
     private boolean reusar;
+    /** La transacción de {@link #todoJunto} de este hilo, si hay una. */
+    private final ThreadLocal<Connection> juntas = new ThreadLocal<>();
 
     public Database(Path archivo) {
         this.archivo = archivo;
@@ -73,6 +75,10 @@ public class Database {
 
     /** Ejecuta una operación de solo lectura (o de una sola sentencia). */
     public <T> T con(SqlFunction<T> operacion) {
+        Connection junta = juntas.get();
+        if (junta != null) {
+            return enLaJunta(junta, operacion);
+        }
         try {
             Connection conexion = tomar();
             boolean bien = false;
@@ -135,7 +141,37 @@ public class Database {
         return transaccion(configInmediata, operacion);
     }
 
+    /**
+     * Junta varios guardados en uno: o quedan todos, o ninguno. Lo que se llame adentro, en este mismo hilo,
+     * usa la misma transacción. Si uno falla hay que dejar salir el error, para que se deshaga lo demás.
+     */
+    public <T> T todoJunto(java.util.function.Supplier<T> guardados) {
+        if (juntas.get() != null) {
+            return guardados.get();
+        }
+        return enTransaccion(c -> {
+            juntas.set(c);
+            try {
+                return guardados.get();
+            } finally {
+                juntas.remove();
+            }
+        });
+    }
+
+    private static <T> T enLaJunta(Connection junta, SqlFunction<T> operacion) {
+        try {
+            return operacion.aplicar(junta);
+        } catch (SQLException e) {
+            throw new DatabaseException("Error en la base de datos local", e);
+        }
+    }
+
     private <T> T transaccion(SQLiteConfig configuracion, SqlFunction<T> operacion) {
+        Connection junta = juntas.get();
+        if (junta != null) {
+            return enLaJunta(junta, operacion);
+        }
         try (Connection conexion = configuracion.createConnection("jdbc:sqlite:" + archivo.toAbsolutePath())) {
             conexion.setAutoCommit(false);
             try {

@@ -547,13 +547,13 @@ public class NominaPagina extends Pagina {
                         : "Escribe el sueldo o la comida de al menos un empleado.");
                 return;
             }
-            a.guardar(d, "Nómina de la semana guardada: " + Texto.plural(aGuardar.size(), "empleado", "empleados"), () -> {
+            a.guardar(d, "Nómina de la semana guardada: " + Texto.plural(aGuardar.size(), "empleado", "empleados"), () -> a.ctx().todoJunto(() -> {
                 for (var e : aGuardar) {
                     a.admin().nomina().guardar(a.usuario(), s.id(), e.getKey().id(), sem,
                             e.getValue()[0].centavosOCero(), e.getValue()[1].centavosOCero());
                 }
                 return null;
-            }, () -> {
+            }), () -> {
                 cargar();
                 siguiente(sem);
             });

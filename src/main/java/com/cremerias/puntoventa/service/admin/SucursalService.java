@@ -7,6 +7,7 @@ import com.cremerias.puntoventa.model.Sucursal;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.service.Permisos;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
 
@@ -202,6 +203,7 @@ public class SucursalService {
                 return bitacora.registrar(c, AccionBitacora.SUCURSAL_CREADA, quien, dispositivoId, "sucursales", nuevo,
                         "Sucursal " + nom + " (" + cod + ")");
             }
+            String[] antes = comoEstaba(c, "SELECT codigo, nombre, direccion, telefono FROM sucursales WHERE id = ?", id, 4);
             try (PreparedStatement ps = c.prepareStatement("""
                     UPDATE sucursales SET codigo = ?, nombre = ?, direccion = ?, telefono = ?, actualizado_en = ?
                     WHERE id = ? AND es_almacen = 0""")) {
@@ -214,8 +216,25 @@ public class SucursalService {
                 ps.executeUpdate();
             }
             return bitacora.registrar(c, AccionBitacora.SUCURSAL_EDITADA, quien, dispositivoId, "sucursales", id,
-                    "Sucursal " + nom + " (" + cod + ")");
+                    nom + ": " + new Cambios().dato("código", antes[0], cod).dato("nombre", antes[1], nom)
+                            .dato("dirección", antes[2], direccion).dato("teléfono", antes[3], telefono).texto());
         });
+    }
+
+    /** Los datos de ese registro, en el orden pedido; vacíos si no está. */
+    private static String[] comoEstaba(Connection c, String consulta, String id, int cuantos) throws SQLException {
+        String[] datos = new String[cuantos];
+        try (PreparedStatement ps = c.prepareStatement(consulta)) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    for (int i = 0; i < cuantos; i++) {
+                        datos[i] = rs.getString(i + 1);
+                    }
+                }
+            }
+        }
+        return datos;
     }
 
     public String cambiarActivo(Sucursal sucursal, boolean activo, Usuario quien) {

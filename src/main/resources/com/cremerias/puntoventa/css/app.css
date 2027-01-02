@@ -4774,6 +4774,9 @@ HBox:con-pendientes .accion-texto {
 /* Guías por tarea: cuántos pasos tiene cada una, o si ya se vio */
 .guia-estado { -fx-font-size: 12.5px; -fx-text-fill: -texto-secundario; }
 .guia-estado.vista { -fx-text-fill: -exito; -fx-font-family: "Inter SemiBold"; }
+.video-marco { -fx-background-color: -color-bg-subtle; }
+.video-grande { -fx-background-color: black; }
+.video-salir { -fx-background-color: rgba(0,0,0,0.65); -fx-text-fill: white; -fx-background-radius: 6; -fx-padding: 6 12 6 12; -fx-cursor: hand; }
 
 /* ===== Tocar con el dedo: 44 px en lo que usa la tienda ===== */
 .button.button-icon.boton-cantidad { -fx-min-width: 40; -fx-pref-width: 40; -fx-max-width: 40; -fx-min-height: 44; -fx-pref-height: 44; -fx-max-height: 44; }

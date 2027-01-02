@@ -4,8 +4,10 @@ import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.ui.componentes.ArchivoListo;
 import com.cremerias.puntoventa.ui.componentes.Dialogo;
 import com.cremerias.puntoventa.ui.componentes.Dialogos;
+import com.cremerias.puntoventa.ui.componentes.Segmentado;
 import com.cremerias.puntoventa.ui.componentes.Texto;
 import com.cremerias.puntoventa.ui.tutorial.GuiasTareas.Tarea;
+import com.cremerias.puntoventa.ui.tutorial.VideosGuia.Video;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
@@ -24,11 +26,13 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
-/** «¿Qué quieres hacer?»: las guías que le tocan a cada puesto, con buscador. Se elige una y empieza. */
+/** «¿Qué quieres hacer?»: las guías y los videos que le tocan a cada puesto, con buscador. Se elige uno y empieza. */
 final class VentanaGuias {
 
     private static final double ALTO_FILA = 58;
+    private static final String VISTA = "✓ Visto";
 
     private VentanaGuias() {
     }
@@ -54,9 +58,18 @@ final class VentanaGuias {
         return d.toArray(String[]::new);
     }
 
-    static void mostrar(Dialogos dialogos, Rol rol, Predicate<Tarea> vista, Consumer<Tarea> abrir) {
+    /** Un renglón de la lista, sea guía o video. */
+    private record Opcion(String icono, String nombre, String paraQue, String estado, Runnable abrir) {
+    }
+
+    /**
+     * @param vista  si esta persona ya vio esa guía o video, por su clave
+     * @param videos si abre en los videos
+     */
+    static void mostrar(Dialogos dialogos, Rol rol, Predicate<String> vista, Consumer<Tarea> abrir, Consumer<Video> ver,
+                        boolean videos) {
         List<Tarea> tareas = GuiasTareas.para(rol);
-        Dialogo d = new Dialogo("¿Qué quieres hacer?", "Elige una: te lleva a la pantalla y te señala cada botón.",
+        Dialogo d = new Dialogo("¿Qué quieres hacer?", "Elige: te lleva a la pantalla y te señala cada botón, o míralo en video.",
                 "mdi2s-school-outline", Dialogo.Tono.ACENTO);
         d.setPrefWidth(600);
 
@@ -66,28 +79,47 @@ final class VentanaGuias {
         buscar.setLeft(new FontIcon("mdi2m-magnify"));
         buscar.getStyleClass().add("ir-a-buscar");
 
-        ObservableList<Tarea> visibles = FXCollections.observableArrayList(tareas);
-        ListView<Tarea> lista = new ListView<>(visibles);
+        Segmentado<Boolean> modo = new Segmentado<Boolean>()
+                .opcion(false, "Paso a paso", "mdi2c-cursor-default-click-outline")
+                .opcion(true, "Videos", "mdi2p-play-circle-outline");
+        modo.setValor(videos);
+        HBox arriba = new HBox(10, modo, buscar);
+        arriba.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(buscar, Priority.ALWAYS);
+
+        Supplier<List<Opcion>> opciones = () -> modo.getValor()
+                ? VideosGuia.buscar(VideosGuia.para(rol), buscar.getText()).stream().map(v -> new Opcion(
+                        "mdi2p-play-circle-outline", v.titulo(), v.paraQue(),
+                        vista.test(v.clave()) ? VISTA : v.duracion(), () -> ver.accept(v))).toList()
+                : buscar(tareas, buscar.getText()).stream().map(t -> new Opcion(t.icono(), t.titulo(), t.paraQue(),
+                        vista.test("tarea." + t.id()) ? VISTA : Texto.plural(t.pasos().size(), "paso", "pasos"),
+                        () -> abrir.accept(t))).toList();
+        ObservableList<Opcion> visibles = FXCollections.observableArrayList(opciones.get());
+        ListView<Opcion> lista = new ListView<>(visibles);
         lista.getStyleClass().add("ir-a-lista");
         lista.setFixedCellSize(ALTO_FILA);
         // Se encoge en pantallas chicas: así solo la lista se recorre, no toda la ventana.
-        d.ajustarAlto(lista, 100, ALTO_FILA * 3, ALTO_FILA * 6 + 4);
-        lista.setCellFactory(l -> new Celda(vista));
-        Label nada = new Label("No hay una guía con esa palabra. Prueba con otra.");
-        lista.setPlaceholder(nada);
+        d.ajustarAlto(lista, 110, ALTO_FILA * 3, ALTO_FILA * 6 + 4);
+        lista.setCellFactory(l -> new Celda());
+        lista.setPlaceholder(new Label("No hay nada con esa palabra. Prueba con otra."));
         lista.getSelectionModel().selectFirst();
 
         Runnable elegir = () -> {
-            Tarea t = lista.getSelectionModel().getSelectedItem();
+            Opcion t = lista.getSelectionModel().getSelectedItem();
             if (t != null) {
                 d.cerrar();
-                abrir.accept(t);
+                t.abrir().run();
             }
         };
-        buscar.textProperty().addListener((o, a, texto) -> {
-            visibles.setAll(buscar(tareas, texto));
+        Runnable llenar = () -> {
+            visibles.setAll(opciones.get());
             lista.getSelectionModel().selectFirst();
             lista.scrollTo(0);
+        };
+        buscar.textProperty().addListener((o, a, texto) -> llenar.run());
+        modo.valorProperty().addListener((o, a, v) -> {
+            llenar.run();
+            buscar.requestFocus();
         });
         // Las flechas mueven la selección sin salir del buscador.
         buscar.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
@@ -120,7 +152,7 @@ final class VentanaGuias {
             }
         });
 
-        d.setContenido(new VBox(10, buscar, lista));
+        d.setContenido(new VBox(10, arriba, lista));
         d.agregarBoton("Guardar las guías en PDF", "mdi2f-file-pdf-box", () -> {
             com.cremerias.puntoventa.ui.componentes.Cargador.ejecutar(() -> {
                 java.nio.file.Path archivo = ArchivoListo.nuevo(GuiaImpresa.titulo(rol), "pdf");
@@ -137,17 +169,15 @@ final class VentanaGuias {
         dialogos.mostrar(d);
     }
 
-    private static final class Celda extends ListCell<Tarea> {
+    private static final class Celda extends ListCell<Opcion> {
 
-        private final Predicate<Tarea> vista;
         private final FontIcon icono = new FontIcon();
         private final Label nombre = new Label();
         private final Label paraQue = new Label();
         private final Label estado = new Label();
         private final HBox fila;
 
-        Celda(Predicate<Tarea> vista) {
-            this.vista = vista;
+        Celda() {
             icono.getStyleClass().add("ir-a-icono");
             nombre.getStyleClass().add("ir-a-nombre");
             paraQue.getStyleClass().add("ir-a-grupo");
@@ -164,7 +194,7 @@ final class VentanaGuias {
         }
 
         @Override
-        protected void updateItem(Tarea t, boolean vacio) {
+        protected void updateItem(Opcion t, boolean vacio) {
             super.updateItem(t, vacio);
             setText(null);
             if (vacio || t == null) {
@@ -172,17 +202,17 @@ final class VentanaGuias {
                 setAccessibleText(null);
                 return;
             }
-            boolean yaVista = vista.test(t);
+            boolean yaVista = VISTA.equals(t.estado());
             icono.setIconLiteral(t.icono());
-            nombre.setText(t.titulo());
+            nombre.setText(t.nombre());
             paraQue.setText(t.paraQue());
-            estado.setText(yaVista ? "✓ Vista" : Texto.plural(t.pasos().size(), "paso", "pasos"));
+            estado.setText(t.estado());
             estado.getStyleClass().remove("vista");
             if (yaVista) {
                 estado.getStyleClass().add("vista");
             }
             setGraphic(fila);
-            setAccessibleText(t.titulo() + ". " + t.paraQue() + (yaVista ? " Ya la viste." : ""));
+            setAccessibleText(t.nombre() + ". " + t.paraQue() + (yaVista ? " Ya lo viste." : ""));
         }
     }
 }

@@ -507,7 +507,8 @@ public class IndicadoresVista {
         tablaConsolidado.dinero("Venta", IndicadoresService.ConsolidadoFila::ventaNeta).ancho(140);
         tablaConsolidado.dinero("Costo", IndicadoresService.ConsolidadoFila::costoVenta).ancho(140);
         tablaConsolidado.dinero("Ganancia", IndicadoresService.ConsolidadoFila::utilidadBruta).ancho(140);
-        tablaConsolidado.dinero("Gastos", IndicadoresService.ConsolidadoFila::gastosCentavos).ancho(140);
+        tablaConsolidado.dinero("Gastos y pérdidas", IndicadoresService.ConsolidadoFila::seRestaCentavos).ancho(150)
+                .ayuda("Gastos, nómina, comisiones ya pagadas y lo que se perdió.");
         tablaConsolidado.dinero("Te queda", IndicadoresService.ConsolidadoFila::utilidadNeta).ancho(140)
                 .ayuda("La ganancia, menos gastos, nómina, comisiones ya pagadas y pérdidas.");
         tablaConsolidado.formato("Meta venta", f -> f.cumplimientoPct().orElse(-1.0), (f, v) -> v < 0 ? "—" : porcentaje(v))
@@ -637,7 +638,7 @@ public class IndicadoresVista {
                     totalGanancia.setValor(Dinero.formatear(filas.stream()
                             .mapToLong(IndicadoresService.ConsolidadoFila::utilidadBruta).sum())).setContexto("La venta menos lo que costó");
                     totalQueda.setValor(Dinero.formatear(filas.stream()
-                            .mapToLong(IndicadoresService.ConsolidadoFila::utilidadNeta).sum())).setContexto("Ya sin gastos ni sueldos");
+                            .mapToLong(IndicadoresService.ConsolidadoFila::utilidadNeta).sum())).setContexto("Ya sin gastos, sueldos ni pérdidas");
                     boolean hayVentas = filas.stream().anyMatch(f -> f.ventaNeta() != 0);
                     if (!hayVentas) {
                         zonaComparacion.getChildren().setAll(new EstadoVacio("mdi2c-chart-bar",

@@ -398,7 +398,7 @@ public class BarraHerramientas extends VBox {
     }
 
     /** Cada sistema abre un archivo con su propio comando. */
-    static List<String> ordenAbrir(String sistema, String ruta) {
+    public static List<String> ordenAbrir(String sistema, String ruta) {
         if (sistema.startsWith("Windows")) {
             return List.of("cmd", "/c", "start", "", ruta);
         }

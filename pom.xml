@@ -36,6 +36,12 @@
             <artifactId>javafx-fxml</artifactId>
             <version>${javafx.version}</version>
         </dependency>
+        <!-- Los videos de «Guías» -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-media</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
         <!-- Tema moderno (Primer / Nord / Cupertino) y controles extra -->
         <dependency>
             <groupId>io.github.mkpaz</groupId>

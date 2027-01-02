@@ -161,7 +161,26 @@ public final class GuiaPantalla {
             return;
         }
         RecorridoGuiado.cerrarActual();
-        VentanaGuias.mostrar(dialogos, rol, t -> yaVista("tarea." + t.id()), GuiaPantalla::mostrarTarea);
+        VentanaGuias.mostrar(dialogos, rol, GuiaPantalla::yaVista, GuiaPantalla::mostrarTarea, GuiaPantalla::mostrarVideo, false);
+    }
+
+    private static void mostrarVideo(VideosGuia.Video v) {
+        Dialogos d = dialogos;
+        d.cuandoNoHayaAbiertos(() -> {
+            if (d != dialogos) {
+                return;
+            }
+            VentanaVideo.mostrar(d, rol, v, () -> {
+                if (d == dialogos) {
+                    VentanaGuias.mostrar(d, rol, GuiaPantalla::yaVista, GuiaPantalla::mostrarTarea,
+                            GuiaPantalla::mostrarVideo, true);
+                }
+            }, visto -> {
+                if (preferencias != null && usuarioId != null) {
+                    preferencias.guardarGuiaVista(usuarioId, visto.clave());
+                }
+            });
+        });
     }
 
     private static void mostrarTarea(GuiasTareas.Tarea t) {

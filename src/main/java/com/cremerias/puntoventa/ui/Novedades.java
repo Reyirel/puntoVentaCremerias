@@ -16,7 +16,7 @@ import java.util.List;
 final class Novedades {
 
     /** Cambia con cada lista nueva: así vuelve a salir una vez a cada persona. */
-    static final String EDICION = "2026-12-30";
+    static final String EDICION = "2027-01-01";
 
     record Novedad(String icono, String titulo, String detalle) {
     }
@@ -35,8 +35,8 @@ final class Novedades {
                 "Cuentas los billetes y monedas del cajón y listo. La sede principal revisa si cuadra.");
         Novedad fondo = new Novedad("mdi2c-cash-multiple", "Di con cuánto empiezas",
                 "Al abrir tu turno escribes el dinero que hay para dar cambio. La siguiente vez ya sale escrito.");
-        Novedad guias = new Novedad("mdi2s-school-outline", "Guías: dime qué quieres hacer",
-                "Abajo, junto a «Atajos», o con Ctrl + G. Eliges qué quieres hacer, te lleva y te señala cada botón. También se imprimen.");
+        Novedad guias = new Novedad("mdi2s-school-outline", "Guías: paso a paso o en video",
+                "Abajo, junto a «Atajos», o con Ctrl + G. Eliges qué quieres hacer, te lleva y te señala cada botón. En «Videos» lo ves hecho de principio a fin.");
         Novedad cursor = new Novedad("mdi2c-cursor-default-outline", "Pon el cursor y te dice qué hace",
                 "Si no sabes para qué es un botón, una pestaña o una opción del menú, deja el cursor encima un momento.");
         if (rol == Rol.SUPERVISOR) {

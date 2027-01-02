@@ -11,6 +11,7 @@ import com.cremerias.puntoventa.repository.InventarioRepository;
 import com.cremerias.puntoventa.repository.CaducidadRepository;
 import com.cremerias.puntoventa.repository.LoteRepository;
 import com.cremerias.puntoventa.service.Permisos;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.EnPalabras;
@@ -214,6 +215,8 @@ public class CompraService {
             }
             boolean nuevo = id == null;
             String proveedorId = nuevo ? Ids.nuevo() : id;
+            String[] antes = nuevo ? null : comoEstaba(c,
+                    "SELECT nombre, rfc, telefono, contacto, notas FROM proveedores WHERE id = ?", id, 5);
             String ahora = Tiempo.ahora();
             String sql = nuevo
                     ? "INSERT INTO proveedores (nombre, rfc, telefono, contacto, notas, creado_en, actualizado_en, id) "
@@ -236,8 +239,26 @@ public class CompraService {
                 ps.executeUpdate();
             }
             return bitacora.registrar(c, nuevo ? AccionBitacora.PROVEEDOR_CREADO : AccionBitacora.PROVEEDOR_EDITADO,
-                    quien, dispositivoId, "proveedores", proveedorId, nom);
+                    quien, dispositivoId, "proveedores", proveedorId, antes == null ? nom : nom + ": " + new Cambios()
+                            .dato("nombre", antes[0], nom).dato("RFC", antes[1], rfc).dato("teléfono", antes[2], telefono)
+                            .dato("contacto", antes[3], contacto).dato("notas", antes[4], notas).texto());
         });
+    }
+
+    /** Los datos de ese registro, en el orden pedido; vacíos si no está. */
+    private static String[] comoEstaba(Connection c, String consulta, String id, int cuantos) throws SQLException {
+        String[] datos = new String[cuantos];
+        try (PreparedStatement ps = c.prepareStatement(consulta)) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    for (int i = 0; i < cuantos; i++) {
+                        datos[i] = rs.getString(i + 1);
+                    }
+                }
+            }
+        }
+        return datos;
     }
 
     public String cambiarActivoProveedor(Proveedor proveedor, boolean activo, Usuario quien) {

@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.UsuarioRepository;
 import com.cremerias.puntoventa.security.PasswordHasher;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
 
@@ -108,8 +109,21 @@ public class UsuarioService {
                 ps.executeUpdate();
             }
             return bitacora.registrar(c, AccionBitacora.USUARIO_EDITADO, quien, dispositivoId, "usuarios",
-                    original.id(), nombre.strip() + " (" + usuario.strip() + "), " + rol.nombre());
+                    original.id(), nombre.strip() + ": " + new Cambios()
+                            .dato("nombre", original.nombreCompleto(), nombre)
+                            .dato("usuario", original.usuario(), usuario)
+                            .dato("puesto", original.rol().nombre(), rol.nombre())
+                            .dato("sucursal", sucursal(c, original.sucursalId()), sucursal(c, sucursalId)).texto());
         });
+    }
+
+    private static String sucursal(Connection c, String id) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT nombre FROM sucursales WHERE id = ?")) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
     }
 
     public String cambiarPassword(Usuario usuario, char[] password, Usuario quien) {

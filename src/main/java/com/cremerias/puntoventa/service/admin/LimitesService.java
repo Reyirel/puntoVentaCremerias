@@ -11,6 +11,7 @@ import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.ProductoRepository;
 import com.cremerias.puntoventa.repository.SuspensionRepository;
 import com.cremerias.puntoventa.service.ReabastecimientoAutomatico;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.Cantidades;
 import com.cremerias.puntoventa.util.Ids;
 import com.cremerias.puntoventa.util.Tiempo;
@@ -263,13 +264,14 @@ public class LimitesService {
         cambios.forEach(x -> validar(x.producto().nombre(), x.minimo(), x.maximo()));
         exigirSinCambios(c, cambios.stream().map(x -> new Vigilado(x.producto().id(), x.producto().nombre(),
                 sucursal.id(), x.producto(), x.minimo(), x.maximo(), x.antes())).toList());
+        String que = cambios.size() == 1 ? queCambio(c, sucursal.id(), cambios.getFirst())
+                : "se cambiaron " + cambios.size() + " productos: " + nombres(cambios);
         for (Cambio cambio : cambios) {
             escribir(c, sucursal.id(), cambio.producto().id(), cambio.minimo(), cambio.maximo());
             dejarDePedir(c, sucursal.id(), cambio.producto().id(), cambio.maximo(), quien);
         }
         String folio = bitacora.registrar(c, AccionBitacora.LIMITES_ACTUALIZADOS, quien, dispositivoId,
-                "limites_sucursal", sucursal.id(), sucursal.nombre() + ": "
-                        + (cambios.size() == 1 ? "se cambió 1 producto" : "se cambiaron " + cambios.size() + " productos"));
+                "limites_sucursal", sucursal.id(), sucursal.nombre() + ": " + que);
         int ordenes = reabastecimiento.revisarSucursal(c, sucursal.id(), quien, dispositivoId);
         return new Guardado(folio, ordenes);
     }
@@ -360,6 +362,34 @@ public class LimitesService {
                     "limites_sucursal", producto.id(), producto.nombre() + cambiados + dejados);
             return new Guardado(folio, ordenes);
         });
+    }
+
+    /** «Bolillo, mínimo 20 pzas → 30 pzas». */
+    private static String queCambio(Connection c, String sucursalId, Cambio x) throws SQLException {
+        BigDecimal minimo = BigDecimal.ZERO;
+        BigDecimal maximo = BigDecimal.ZERO;
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT minimo, maximo FROM limites_sucursal WHERE sucursal_id = ? AND producto_id = ?")) {
+            ps.setString(1, sucursalId);
+            ps.setString(2, x.producto().id());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    minimo = decimal(rs.getDouble(1));
+                    maximo = decimal(rs.getDouble(2));
+                }
+            }
+        }
+        Unidad u = x.producto().unidad();
+        return x.producto().nombre() + ", " + new Cambios()
+                .dato("mínimo", Cantidades.formatear(u, minimo), Cantidades.formatear(u, x.minimo()))
+                .dato("máximo", Cantidades.formatear(u, maximo), Cantidades.formatear(u, x.maximo())).texto();
+    }
+
+    /** Los primeros por su nombre; de una lista larga basta saber cuántos más. */
+    private static String nombres(List<Cambio> cambios) {
+        int caben = cambios.size() <= 6 ? cambios.size() : 5;
+        return String.join(", ", cambios.subList(0, caben).stream().map(x -> x.producto().nombre()).toList())
+                + (cambios.size() > caben ? " y " + (cambios.size() - caben) + " más" : "");
     }
 
     private record Vigilado(String id, String nombre, String sucursalId, ProductoCatalogo producto, BigDecimal minimo,

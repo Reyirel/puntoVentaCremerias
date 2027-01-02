@@ -53,7 +53,7 @@ public final class PasosTutorial {
         }
 
         pasos.add(new Paso("¿No sabes cómo hacer algo?",
-                "Pulsa «Guías» (abajo, o Ctrl + G), elige qué quieres hacer y te lleva paso a paso. Este tutorial lo "
+                "Pulsa «Guías» (abajo, o Ctrl + G), elige qué quieres hacer y te lleva paso a paso, o míralo en video. Este tutorial lo "
                         + "repites en el menú de tu cuenta, arriba a la derecha, con «Ver tutorial».",
                 Ilustraciones::volverAVer, id("botonGuias")));
         return List.copyOf(pasos);

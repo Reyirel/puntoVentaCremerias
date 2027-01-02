@@ -355,6 +355,12 @@ class IndicadoresServiceTest {
         assertEquals(170000L, u.nominaCentavos());
         assertEquals(13300L, u.mermasCentavos());
         assertEquals(900L - 50000L - 170000L - 13300L, u.utilidadNeta());
+
+        // En la tabla de todas las tiendas la cuenta también sale: la ganancia menos lo que se resta es lo que queda.
+        IndicadoresService.ConsolidadoFila fila = indicadores.calcularConsolidado(admin, List.of(sucursalMatriz()), lunes,
+                lunes.plusDays(6)).getFirst();
+        assertEquals(50000L + 170000L + 13300L, fila.seRestaCentavos());
+        assertEquals(fila.utilidadBruta() - fila.seRestaCentavos(), fila.utilidadNeta());
     }
 
     /**

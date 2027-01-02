@@ -37,6 +37,18 @@ public class GastoRepository {
         }
     }
 
+    public java.util.Optional<Gasto> porId(Connection c, String id) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT g.id, g.folio, g.sucursal_id, g.fecha, g.categoria, g.tipo, g.concepto, g.monto_centavos,
+                       g.nota, g.usuario_id, u.nombre_completo
+                FROM gastos g JOIN usuarios u ON u.id = g.usuario_id WHERE g.id = ?""")) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? java.util.Optional.of(mapear(rs)) : java.util.Optional.empty();
+            }
+        }
+    }
+
     /** Suma de gastos (fijos y variables) del periodo, para la utilidad neta del módulo Indicadores. */
     public long sumar(Connection c, String sucursalId, Instant desde, Instant hastaExclusivo) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("""

@@ -458,6 +458,11 @@ public final class AppContext implements AutoCloseable {
         return reconciliacion;
     }
 
+    /** Varios guardados como uno solo: o quedan todos, o ninguno. */
+    public <T> T todoJunto(java.util.function.Supplier<T> guardados) {
+        return database.todoJunto(guardados);
+    }
+
     /** Productos que llevan su plazo sin venderse (avisos para ofertarlos). */
     public SinVentaService sinVenta() {
         return sinVenta;

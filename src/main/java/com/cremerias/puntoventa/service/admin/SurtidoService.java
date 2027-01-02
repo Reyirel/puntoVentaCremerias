@@ -643,7 +643,8 @@ public class SurtidoService {
                 reabastecimiento.revisar(c, sucursal.id(), l.producto().id(), quien, dispositivoId);
             }
         }
-        String orden = folios.isEmpty() ? ""
+        // Con cientos de pedidos, la lista de folios tapaba lo demás: cada pedido ya guarda qué surtido lo llevó.
+        String orden = folios.isEmpty() ? "" : folios.size() > 5 ? " · surte " + folios.size() + " pedidos"
                 : (folios.size() == 1 ? " · surte el pedido " : " · surte los pedidos ") + String.join(", ", folios);
         bitacora.registrar(c, AccionBitacora.SURTIDO, quien, dispositivoId, "surtidos", surtidoId,
                 "A " + sucursal.nombre() + " (" + formaPago.nombre().toLowerCase() + "): "

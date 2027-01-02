@@ -31,6 +31,7 @@ class NominaServiceTest {
     @TempDir
     Path carpeta;
 
+    private Database db;
     private NominaService nomina;
     private Usuario admin;
     private Usuario supervisor;
@@ -38,7 +39,7 @@ class NominaServiceTest {
 
     @BeforeEach
     void preparar() {
-        Database db = new Database(carpeta.resolve("nomina.db"));
+        db = new Database(carpeta.resolve("nomina.db"));
         new Migraciones(db).aplicar();
         PasswordHasher hasher = new PasswordHasher(4);
         matriz = new DatosIniciales(db, hasher).sembrarSiVacia();
@@ -59,6 +60,20 @@ class NominaServiceTest {
         assertTrue(semanas.stream().allMatch(l -> !l.isBefore(LocalDate.of(2026, 10, 1))
                 && !l.isAfter(LocalDate.of(2026, 10, 31))));
         assertEquals(4, semanas.size()); // octubre 2026: lunes 5, 12, 19 y 26
+    }
+
+    @Test
+    void laSemanaDeVariosQuedaCompletaONoQueda() {
+        LocalDate lunes = LocalDate.of(2026, 10, 5);
+        assertThrows(IllegalArgumentException.class, () -> db.todoJunto(() -> {
+            nomina.guardar(admin, matriz, supervisor.id(), lunes, 150000, 20000);
+            assertTrue(nomina.capturada(admin, matriz, supervisor.id(), lunes).isPresent(), "adentro ya se ve");
+            return nomina.guardar(admin, matriz, admin.id(), lunes, -1, 0);
+        }));
+        assertTrue(nomina.capturada(admin, matriz, supervisor.id(), lunes).isEmpty());
+        // Después de un error todo sigue guardando normal.
+        db.todoJunto(() -> nomina.guardar(admin, matriz, supervisor.id(), lunes, 150000, 20000));
+        assertTrue(nomina.capturada(admin, matriz, supervisor.id(), lunes).isPresent());
     }
 
     @Test

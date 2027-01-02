@@ -7,6 +7,7 @@ import com.cremerias.puntoventa.model.Rol;
 import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.GastoRepository;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.Ids;
 
@@ -179,13 +180,15 @@ public class GastoService {
             String folioBitacora = bitacora.siguienteFolio(c, AccionBitacora.GASTO_CREADO.prefijo(), dispositivoId);
             Gasto aGuardar = nuevo ? new Gasto(Ids.nuevo(), folioBitacora, g.sucursalId(), g.fecha(), g.categoria(),
                     g.tipo(), g.concepto(), g.montoCentavos(), g.nota(), quien.id(), quien.nombreCompleto()) : g;
+            Gasto antes = nuevo ? null : gastos.porId(c, g.id()).orElse(null);
             if (nuevo) {
                 gastos.insertar(c, aGuardar);
             } else {
                 gastos.actualizar(c, aGuardar);
             }
             return bitacora.registrar(c, nuevo ? AccionBitacora.GASTO_CREADO : AccionBitacora.GASTO_EDITADO, quien,
-                    dispositivoId, "gastos", aGuardar.id(), descripcion(aGuardar), folioBitacora);
+                    dispositivoId, "gastos", aGuardar.id(), descripcion(aGuardar)
+                            + (antes == null ? "" : " (" + queCambio(antes, aGuardar) + ")"), folioBitacora);
         });
     }
 
@@ -208,6 +211,21 @@ public class GastoService {
             return bitacora.registrar(c, AccionBitacora.GASTO_EDITADO, quien, dispositivoId, "gastos", g.id(),
                     "Se deshizo la eliminación: " + descripcion(g));
         });
+    }
+
+    private static String queCambio(Gasto antes, Gasto ahora) {
+        return new Cambios()
+                .dato("monto", Dinero.formatear(antes.montoCentavos()), Dinero.formatear(ahora.montoCentavos()))
+                .dato("concepto", antes.concepto(), ahora.concepto())
+                .dato("categoría", antes.categoria().nombre(), ahora.categoria().nombre())
+                .dato("tipo", antes.tipo().nombre(), ahora.tipo().nombre())
+                .dato("fecha", dia(antes.fecha()), dia(ahora.fecha()))
+                .si(!antes.sucursalId().equals(ahora.sucursalId()), "se pasó a otra sucursal")
+                .dato("nota", antes.nota(), ahora.nota()).texto();
+    }
+
+    private static String dia(java.time.Instant fecha) {
+        return com.cremerias.puntoventa.util.EnPalabras.fecha(fecha.atZone(java.time.ZoneId.systemDefault()).toLocalDate());
     }
 
     private static String descripcion(Gasto g) {

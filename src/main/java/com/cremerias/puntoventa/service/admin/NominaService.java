@@ -8,6 +8,7 @@ import com.cremerias.puntoventa.model.Usuario;
 import com.cremerias.puntoventa.repository.BitacoraRepository;
 import com.cremerias.puntoventa.repository.NominaRepository;
 import com.cremerias.puntoventa.repository.PagoPersonalRepository;
+import com.cremerias.puntoventa.util.Cambios;
 import com.cremerias.puntoventa.util.Dinero;
 import com.cremerias.puntoventa.util.EnPalabras;
 
@@ -108,7 +109,11 @@ public class NominaService {
             nomina.guardar(c, sucursalId, usuarioId, semanaInicio, salarioCentavos, comidaCentavos);
             return bitacora.registrar(c, existia ? AccionBitacora.NOMINA_EDITADA : AccionBitacora.NOMINA_CAPTURADA,
                     quien, dispositivoId, "nomina_semanal", sucursalId, nombre(c, usuarioId) + "semana del " + EnPalabras.fecha(semanaInicio) + ": "
-                            + Dinero.formatear(salarioCentavos + comidaCentavos));
+                            + Dinero.formatear(salarioCentavos + comidaCentavos)
+                            + antes.map(n -> " (" + new Cambios()
+                            .dato("sueldo", Dinero.formatear(n.salarioCentavos()), Dinero.formatear(salarioCentavos))
+                            .dato("comida", Dinero.formatear(n.comidaCentavos()), Dinero.formatear(comidaCentavos))
+                            .texto() + ")").orElse(""));
         });
     }
 
