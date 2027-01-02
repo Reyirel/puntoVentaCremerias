@@ -20,12 +20,18 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Combustible de cada camión. El rendimiento de una carga son los kilómetros desde la carga anterior de ese camión
  * entre los litros que se le pusieron.
  */
 public class CombustibleService {
+
+    /** Fuera de esto no hay gasolina ni diésel: es un error al escribir. */
+    private static final long LITRO_BARATO = 1_200;
+    private static final long LITRO_CARO = 4_500;
+    private static final int SALTO_KM = 5_000;
 
     /**
      * @param id         nulo al registrarla
@@ -173,5 +179,23 @@ public class CombustibleService {
                         + " ese camión tenía " + String.format(java.util.Locale.US, "%,d", otra.kilometraje()) + " km.");
             }
         }
+    }
+
+    /**
+     * Lo que casi siempre es un número de más o de menos: litros e importe que no cuadran, o un kilometraje que brinca.
+     *
+     * @param ultimoKm lo último que se supo del camión, o null
+     */
+    public static Optional<String> raro(Carga g, Integer ultimoKm) {
+        long porLitro = BigDecimal.valueOf(g.importeCentavos()).divide(g.litros(), 0, java.math.RoundingMode.HALF_UP).longValue();
+        if (porLitro < LITRO_BARATO || porLitro > LITRO_CARO) {
+            return Optional.of("Con esos litros y ese importe, el litro sale en " + Dinero.formatear(porLitro)
+                    + ". Revisa que no falte ni sobre un número.");
+        }
+        if (ultimoKm != null && ultimoKm > 0 && g.kilometraje() - ultimoKm > SALTO_KM) {
+            return Optional.of("Son " + String.format("%,d", g.kilometraje() - ultimoKm) + " km más que la última vez ("
+                    + String.format("%,d", ultimoKm) + "). Revísalo en el tablero.");
+        }
+        return Optional.empty();
     }
 }

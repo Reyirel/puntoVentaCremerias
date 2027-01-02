@@ -325,6 +325,7 @@ public class NominaPagina extends Pagina {
                 Formulario.fila(Formulario.campo("Sueldo", salario), Formulario.campo("Comida", comida)),
                 Formulario.resumen("Total de la semana", total));
 
+        String[] revisado = {null};
         Runnable guardar = () -> {
             Usuario u = empleado.getValue();
             LocalDate sem = semana.getValue();
@@ -336,6 +337,13 @@ public class NominaPagina extends Pagina {
             long com = comida.centavosOCero();
             if (nueva && sal + com == 0) {
                 d.mostrarError("Escribe el sueldo o la comida.");
+                return;
+            }
+            Optional<String> raro = a.admin().nomina().sueldoRaro(a.usuario(), lugar.apply(u), u, sem, sal);
+            if (raro.isPresent() && !(u.id() + sal).equals(revisado[0])) {
+                revisado[0] = u.id() + sal;
+                d.mostrarError(raro.get() + " Si es correcto, pulsa «Guardar» otra vez.");
+                salario.requestFocus();
                 return;
             }
             a.guardar(d, (nueva ? "Nómina capturada: " : "Nómina actualizada: ") + u.nombreCompleto(),
@@ -536,6 +544,7 @@ public class NominaPagina extends Pagina {
         scroll.setPrefViewportHeight(Math.min(360, 62.0 * empleados.size() + 40));
         d.setContenido(Formulario.campo("Semana", semana), origen, scroll, Formulario.resumen("Total de la semana", totalSemana));
 
+        java.util.Set<String> revisados = new java.util.HashSet<>();
         Runnable guardar = () -> {
             LocalDate sem = semana.getValue();
             // A quien ya estaba capturado y se dejó en blanco se le guarda en cero: si no, seguiría contando.
@@ -546,6 +555,15 @@ public class NominaPagina extends Pagina {
                 d.mostrarError(pagados.size() == campos.size() ? "Esta semana ya está pagada para todos."
                         : "Escribe el sueldo o la comida de al menos un empleado.");
                 return;
+            }
+            for (var e : aGuardar) {
+                long sal = e.getValue()[0].centavosOCero();
+                Optional<String> raro = a.admin().nomina().sueldoRaro(a.usuario(), s.id(), e.getKey(), sem, sal);
+                if (raro.isPresent() && revisados.add(e.getKey().id() + sal)) {
+                    d.mostrarError(raro.get() + " Si es correcto, pulsa «Guardar la semana» otra vez.");
+                    e.getValue()[0].requestFocus();
+                    return;
+                }
             }
             a.guardar(d, "Nómina de la semana guardada: " + Texto.plural(aGuardar.size(), "empleado", "empleados"), () -> a.ctx().todoJunto(() -> {
                 for (var e : aGuardar) {

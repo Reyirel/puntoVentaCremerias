@@ -361,6 +361,7 @@ public class AjustesPagina extends Pagina {
                 Formulario.fila(campoDireccion, campoCantidad), resumen, campoDocumento, campoNota);
         var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         Runnable[] otraVez = new Runnable[1];
+        BigDecimal[] revisada = {null};
         Runnable guardar = () -> {
             ProductoCatalogo p = SelectorProducto.valor(producto);
             AjusteService.Motivo m = motivo.getValue();
@@ -388,6 +389,16 @@ public class AjustesPagina extends Pagina {
             }
             Sucursal s = lugar.getValue();
             if (!valido || s == null || m == null || peso.pregunta(p, cantidad.textProperty(), otraVez[0])) {
+                return;
+            }
+            // Lo que sale no puede pasar de lo que hay; lo que entra no tiene tope, y un cero de más inventa mercancía.
+            if (direccion.getValor() == Direccion.ENTRA && actual[0] != null && actual[0].signum() > 0
+                    && c.get().compareTo(actual[0].multiply(BigDecimal.TEN)) >= 0 && !c.get().equals(revisada[0])) {
+                revisada[0] = c.get();
+                d.mostrarError("¿De verdad entran " + Cantidades.formatear(p.unidad(), c.get()) + " de " + p.nombre()
+                        + "? Ahora hay " + Cantidades.formatear(p.unidad(), actual[0])
+                        + ". Si está bien, pulsa «Registrar ajuste» otra vez.");
+                cantidad.requestFocus();
                 return;
             }
             BigDecimal conSigno = direccion.getValor() == Direccion.SALE ? c.get().negate() : c.get();

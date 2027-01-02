@@ -32,6 +32,7 @@ public class NominaService {
 
     /** Más que esto en una semana es un dedazo (un cero de más), no un sueldo. */
     static final long MAXIMO_SEMANAL = 100_000_00L;
+    private static final long PRIMER_SUELDO_ALTO = 1_000_000;
 
     private final Database database;
     private final String dispositivoId;
@@ -192,6 +193,16 @@ public class NominaService {
             ultima = ultima.isPresent() ? ultima : n;
         }
         return ultima;
+    }
+
+    /** Un sueldo que casi siempre es un cero de más: el triple del anterior, o muy alto si es el primero. Vacío si es normal. */
+    public Optional<String> sueldoRaro(Usuario quien, String sucursalId, Usuario empleado, LocalDate semana, long salario) {
+        long antes = propuesta(quien, sucursalId, empleado.id(), semana, lunes -> false).map(Nomina::salarioCentavos).orElse(0L);
+        if (antes > 0 ? salario < antes * 3 : salario <= PRIMER_SUELDO_ALTO) {
+            return Optional.empty();
+        }
+        return Optional.of("¿Está bien el sueldo de " + empleado.nombreCompleto() + "? Son " + Dinero.formatear(salario)
+                + " en una semana" + (antes > 0 ? " y antes fue " + Dinero.formatear(antes) : "") + ".");
     }
 
     private static void validarAdmin(Usuario quien) {

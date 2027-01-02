@@ -288,6 +288,12 @@ final class GasolinaVista {
                         "Sí, está bien", false, anotar);
                 return;
             }
+            java.util.Optional<String> raro = com.cremerias.puntoventa.service.admin.CombustibleService.raro(datos,
+                    nueva ? ultimo : null);
+            if (raro.isPresent()) {
+                DialogoConfirmacion.mostrar(a.dialogos(), "Revisa la carga", raro.get(), "Sí, está bien", false, anotar);
+                return;
+            }
             anotar.run();
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");

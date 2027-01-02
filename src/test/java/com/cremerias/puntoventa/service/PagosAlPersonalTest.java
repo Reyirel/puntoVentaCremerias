@@ -170,6 +170,17 @@ class PagosAlPersonalTest extends EscenarioBase {
     }
 
     @Test
+    void preguntaSiAlSueldoLeSobraUnCero() {
+        var quien = cajero.usuario();
+        assertTrue(admin.nomina().sueldoRaro(administrador, matriz.id(), quien, lunes, 250000).isEmpty());
+        assertTrue(admin.nomina().sueldoRaro(administrador, matriz.id(), quien, lunes, 2500000).isPresent());
+        admin.nomina().guardar(administrador, matriz.id(), quien.id(), lunes.minusWeeks(1), 250000, 0);
+        assertTrue(admin.nomina().sueldoRaro(administrador, matriz.id(), quien, lunes, 300000).isEmpty());
+        assertTrue(admin.nomina().sueldoRaro(administrador, matriz.id(), quien, lunes, 2500000).orElseThrow()
+                .contains("$2,500.00"));
+    }
+
+    @Test
     void laSemanaPagadaNoSeCambiaHastaQuitarleLoPagado() {
         admin.nomina().guardar(administrador, matriz.id(), cajero.usuario().id(), lunes, 200000, 30000);
         Nomina n = admin.nomina().capturada(administrador, matriz.id(), cajero.usuario().id(), lunes).orElseThrow();

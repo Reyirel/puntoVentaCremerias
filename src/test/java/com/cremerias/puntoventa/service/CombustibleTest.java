@@ -1,5 +1,6 @@
 package com.cremerias.puntoventa.service;
 
+import com.cremerias.puntoventa.service.admin.CombustibleService;
 import com.cremerias.puntoventa.service.admin.CombustibleService.Carga;
 import org.junit.jupiter.api.Test;
 
@@ -10,6 +11,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CombustibleTest extends EscenarioBase {
 
@@ -50,5 +52,19 @@ class CombustibleTest extends EscenarioBase {
                 () -> s.guardar(carga(null, "1", HOY.minusDays(5), 10500, "38"), administrador));
         assertThrows(IllegalArgumentException.class, () -> s.guardar(carga(null, "1", HOY, 10380, "0"), administrador));
         assertThrows(RuntimeException.class, () -> s.guardar(carga(null, "1", HOY, 10380, "38"), cajero.usuario()));
+    }
+
+    private static Carga carga(int km, String litros, long importe) {
+        return new Carga(null, null, LocalDate.now(), "v", "C-07", km,
+                new BigDecimal(litros), importe, "Carlos", null);
+    }
+
+    @Test
+    void preguntaSiLosLitrosElImporteOElKilometrajeTraenUnNumeroDeMas() {
+        assertTrue(CombustibleService.raro(carga(85310, "40", 96000), 85000).isEmpty());
+        assertTrue(CombustibleService.raro(carga(85310, "4", 96000), 85000).isPresent());
+        assertTrue(CombustibleService.raro(carga(85310, "40", 9600), 85000).isPresent());
+        assertTrue(CombustibleService.raro(carga(853100, "40", 96000), 85000).isPresent());
+        assertTrue(CombustibleService.raro(carga(85310, "40", 96000), null).isEmpty());
     }
 }
