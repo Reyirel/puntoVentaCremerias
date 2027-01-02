@@ -594,6 +594,7 @@ public class RecepcionVista {
         d.setContenido(bloqueEscaner, scroll, pieLista, bloqueNoVenia, fotosYNotas);
         recalcular.run();
 
+        java.util.Set<String> muchoAceptado = new java.util.HashSet<>();
         Runnable confirmar = () -> {
             if (tomarLectura[0].getAsBoolean()) {
                 return;
@@ -620,6 +621,16 @@ public class RecepcionVista {
                 Optional<BigDecimal> llego = leer(l.unidad(), campos.get(i).getText());
                 if (llego.isEmpty()) {
                     d.mostrarError("Escribe cuánto llegó de " + l.producto() + ". Si no llegó nada, pon 0.");
+                    campos.get(i).requestFocus();
+                    return;
+                }
+                // «500» por «50»: lo que llega de más lo aclara la sede, y un dedazo la pone a buscar mercancía que no existe.
+                String escrito = i + ":" + campos.get(i).getText();
+                if (l.enviada().signum() > 0 && llego.get().compareTo(l.enviada().multiply(BigDecimal.valueOf(3))) >= 0
+                        && muchoAceptado.add(escrito)) {
+                    d.mostrarError("¿De verdad llegaron " + Cantidades.formatear(l.unidad(), llego.get()) + " de " + l.producto()
+                            + "? Mandaron " + Cantidades.formatear(l.unidad(), l.enviada()) + ". Si está bien, pulsa «"
+                            + botonConfirmar[0].getText() + "» otra vez.");
                     campos.get(i).requestFocus();
                     return;
                 }

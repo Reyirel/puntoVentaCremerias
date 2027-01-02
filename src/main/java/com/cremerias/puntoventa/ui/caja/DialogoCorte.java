@@ -31,6 +31,7 @@ public final class DialogoCorte {
 
     /** Más de esto de una sola denominación casi seguro es dinero escrito donde van las piezas. */
     private static final long MUCHAS_PIEZAS = 200;
+    private static final long MUCHOS_BILLETES_GRANDES = 50;
 
     private static final PseudoClass FALTANTE = PseudoClass.getPseudoClass("faltante");
     private static final PseudoClass SOBRANTE = PseudoClass.getPseudoClass("sobrante");
@@ -182,7 +183,7 @@ public final class DialogoCorte {
             for (int i = 0; i < DENOMINACIONES.length; i++) {
                 String t = campos.get(i).getText();
                 long piezas = t == null || t.isBlank() ? 0 : Long.parseLong(t);
-                if (piezas <= MUCHAS_PIEZAS || (i + ":" + t).equals(muchosAceptados[0])) {
+                if (piezas <= limite(DENOMINACIONES[i]) || (i + ":" + t).equals(muchosAceptados[0])) {
                     continue;
                 }
                 muchosAceptados[0] = i + ":" + t;
@@ -237,6 +238,11 @@ public final class DialogoCorte {
         });
         d.setFocoInicial(campos.getFirst());
         dialogos.mostrar(d);
+    }
+
+    /** Un dedazo en los billetes grandes (80 por 8) pesa mucho más. No dice nada de cuánto se espera en la caja. */
+    private static long limite(long denominacion) {
+        return denominacion >= 10000 ? MUCHOS_BILLETES_GRANDES : MUCHAS_PIEZAS;
     }
 
     /** Lo que se vendió y lo que debe haber en el cajón: solo para la sede principal. */
