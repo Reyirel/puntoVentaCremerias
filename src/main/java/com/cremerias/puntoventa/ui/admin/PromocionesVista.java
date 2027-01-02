@@ -128,9 +128,23 @@ final class PromocionesVista {
                 : "A " + Dinero.formatear(e.precioCentavos());
     }
 
-    private static String rango(long menor, long mayor) {
+    static String rango(long menor, long mayor) {
         return menor == mayor ? "a " + Dinero.formatear(menor)
                 : "de " + Dinero.formatear(menor) + " a " + Dinero.formatear(mayor);
+    }
+
+    /** Si con esos datos algo se vendería por debajo de su costo, lo dice y pregunta; si no, sigue de una vez. */
+    static void avisarSiPierde(AdminContexto a, PreciosService.DatosEscala datos, String titulo, String boton,
+                               Runnable registrar) {
+        var perdida = a.admin().precios().pierdeCon(datos);
+        if (perdida.isEmpty()) {
+            registrar.run();
+            return;
+        }
+        PreciosService.Perdida x = perdida.get();
+        DialogoConfirmacion.mostrar(a.dialogos(), titulo,
+                x.producto() + " te costó " + Dinero.formatear(x.costoCentavos()) + " y se vendería en "
+                        + Dinero.formatear(x.precioCentavos()) + " en " + x.sucursal() + ".", boton, true, registrar);
     }
 
     private String producto(String id) {
@@ -301,6 +315,10 @@ final class PromocionesVista {
             } else if (precio.centavosOCero() <= 0) {
                 campoPrecio.setError("Escribe el precio.");
                 valido = false;
+            } else if (hoyVale[0] != null && precio.centavosOCero() >= hoyVale[0][1]) {
+                // Se cobra siempre lo más barato: una promoción más cara que el precio de hoy no haría nada.
+                campoPrecio.setError("Hoy se vende " + rango(hoyVale[0][0], hoyVale[0][1]) + ": pon un precio más bajo.");
+                valido = false;
             }
             if (hasta.getValue().isBefore(desde.getValue()) || hasta.getValue().isBefore(hoy)) {
                 campoHasta.setError("Debe ser hoy o después, y no antes del primer día.");
@@ -316,16 +334,7 @@ final class PromocionesVista {
                     fijo ? precio.centavosOCero() : null, desde.getValue(), hasta.getValue());
             Runnable registrar = () -> a.guardar(d, "Promoción lista para " + p.nombre(),
                     () -> a.admin().precios().guardarEscala(datos, a.usuario()), this::cargar);
-            var perdida = a.admin().precios().pierdeCon(datos);
-            if (perdida.isPresent()) {
-                PreciosService.Perdida x = perdida.get();
-                DialogoConfirmacion.mostrar(a.dialogos(), "Con esa promoción pierdes dinero",
-                        x.producto() + " te costó " + Dinero.formatear(x.costoCentavos()) + " y se vendería en "
-                                + Dinero.formatear(x.precioCentavos()) + " en " + x.sucursal() + ".",
-                        "Ponerla de todos modos", true, registrar);
-            } else {
-                registrar.run();
-            }
+            avisarSiPierde(a, datos, "Con esa promoción pierdes dinero", "Ponerla de todos modos", registrar);
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Poner promoción", "mdi2c-check", guardar, "accent");

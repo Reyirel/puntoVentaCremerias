@@ -212,6 +212,9 @@ public class PaquetesPagina extends Pagina {
         nombre.setId("paquete-nombre");
         nombre.setPromptText("Ej. Despensa básica");
         Formulario.Campo campoNombre = Formulario.campo("Nombre del paquete", nombre);
+        Formulario.Campo campoExistente = Formulario.campo("¿Cuál es?", paquete);
+        campoExistente.ayuda("Un producto por pieza que ya tienes.");
+        paquete.getEditor().textProperty().addListener((o, x, y) -> campoExistente.setError(null));
         TextField codigo = new TextField();
         codigo.setId("paquete-codigo");
         codigo.setPromptText("Escanéalo si tiene");
@@ -270,7 +273,9 @@ public class PaquetesPagina extends Pagina {
             if (problema != null) {
                 return;
             }
-            partes.put(p.id(), new Componente(p.id(), p.nombre(), p.unidad(), c, BigDecimal.ZERO));
+            // Agregado dos veces, se suma: reemplazarlo perdía lo primero sin decirlo.
+            Componente ya = partes.get(p.id());
+            partes.put(p.id(), new Componente(p.id(), p.nombre(), p.unidad(), ya == null ? c : ya.cantidad().add(c), BigDecimal.ZERO));
             producto.getEditor().clear();
             producto.setValue(null);
             cantidad.clear();
@@ -284,7 +289,6 @@ public class PaquetesPagina extends Pagina {
         VBox componentes = Formulario.seccionSeparada("Qué lleva", null, new VBox(8, producto, fila), error, lista);
         if (actual == null) {
             // Lo normal es que no exista: se escribe su nombre y al guardar se da de alta con lo que pesa todo lo que lleva.
-            Formulario.Campo campoExistente = Formulario.campo("Producto", paquete).ayuda("Es un producto por pieza que ya tienes.");
             HBox datosNuevo = Formulario.fila(campoNombre, Formulario.opcional("Código de barras", codigo));
             VBox cual = new VBox(12, esNuevo, datosNuevo);
             esNuevo.valorProperty().addListener((o, x, si) -> {
@@ -294,6 +298,10 @@ public class PaquetesPagina extends Pagina {
             });
             nombre.textProperty().addListener((o, x, y) -> campoNombre.setError(null));
             NombreParecido.vigilar(nombre, campoNombre, () -> productos.stream().map(ProductoCatalogo::nombre).toList(), null, "un producto");
+            Campos.sinCodigos(nombre, leido -> {
+                codigo.setText(leido);
+                (nombre.getText().isBlank() ? nombre : producto).requestFocus();
+            });
             d.vigilarCambios(nombre, codigo);
             d.setContenido(cual, componentes);
         } else {
@@ -307,9 +315,15 @@ public class PaquetesPagina extends Pagina {
                 nombre.requestFocus();
                 return;
             }
+            if (crear && productos.stream().anyMatch(p -> Texto.normalizar(p.nombre()).equals(Texto.normalizar(nombre.getText())))) {
+                campoNombre.setError("Ya tienes un producto que se llama así. Ponle otro nombre o, si es ese, elige «Ya está en mis productos».");
+                nombre.requestFocus();
+                return;
+            }
             ProductoCatalogo elegido = actual == null && !crear ? SelectorProducto.valor(paquete) : null;
             if (actual == null && !crear && elegido == null) {
-                d.mostrarError("Producto: " + SelectorProducto.falta(paquete));
+                campoExistente.setError(SelectorProducto.falta(paquete));
+                paquete.requestFocus();
                 return;
             }
             // Lo elegido sin pulsar «Agregar» también cuenta.

@@ -812,6 +812,14 @@ public class PreciosPagina extends Pagina {
                     campoPresentacion.setError("Un precio fijo es por presentación: elígela.");
                     valido = false;
                 }
+                // Se cobra siempre lo más barato: un mayoreo más caro que el precio de hoy no haría nada.
+                long[] hoyVale = !valido ? null : a.admin().precios().precioHoy(p.id(), presentacion.getValue().id(),
+                        sucursal.getValue() == null ? null : sucursal.getValue().id()).orElse(null);
+                if (hoyVale != null && precio.centavosOCero() >= hoyVale[1]) {
+                    campoPrecio.setError("Hoy se vende " + PromocionesVista.rango(hoyVale[0], hoyVale[1])
+                            + ": pon un precio más bajo.");
+                    valido = false;
+                }
             }
             if (conFin.isSelected() && hasta.getValue() == null) {
                 campoHasta.setError("Elige la fecha final o apaga «Termina en una fecha».");
@@ -830,8 +838,9 @@ public class PreciosPagina extends Pagina {
                     tipo.getValor(), tipo.getValor() == Escala.Tipo.DESCUENTO_PCT ? pct.get() : null,
                     tipo.getValor() == Escala.Tipo.PRECIO_FIJO ? precio.centavosOCero() : null, desde.getValue(),
                     conFin.isSelected() ? hasta.getValue() : null);
-            a.guardar(d, "Mayoreo guardado para " + p.nombre(),
-                    () -> a.admin().precios().guardarEscala(datos, a.usuario()), this::cargar);
+            PromocionesVista.avisarSiPierde(a, datos, "Con ese mayoreo pierdes dinero", "Guardarlo de todos modos",
+                    () -> a.guardar(d, "Mayoreo guardado para " + p.nombre(),
+                            () -> a.admin().precios().guardarEscala(datos, a.usuario()), this::cargar));
         };
         d.agregarBoton("Cancelar", null, d::cancelar, "flat");
         d.agregarBoton("Guardar", "mdi2c-check", guardar, "accent");

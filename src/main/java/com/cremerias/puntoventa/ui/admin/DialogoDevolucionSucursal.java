@@ -79,7 +79,7 @@ final class DialogoDevolucionSucursal {
         cantidad.setAlignment(Pos.CENTER_RIGHT);
         cantidad.setPromptText("Cantidad");
         UnidadCaptura unidad = new UnidadCaptura(cantidad, null);
-        producto.valueProperty().addListener((o, x, p) -> unidad.setUnidad(p == null ? null : p.unidad()));
+        Label hay = Ui.texto("", "campo-ayuda");
         ComboBox<DevolucionService.EstadoProducto> estado = new ComboBox<>(FXCollections.observableArrayList(
                 DevolucionService.EstadoProducto.values()));
         estado.setConverter(Combos.de(DevolucionService.EstadoProducto::corto));
@@ -87,7 +87,7 @@ final class DialogoDevolucionSucursal {
         estado.setPrefWidth(150);
         Button agregar = Ui.boton("Agregar", "mdi2p-plus");
         agregar.setMinWidth(Region.USE_PREF_SIZE);
-        HBox detalleCaptura = new HBox(8, cantidad, unidad, estado, agregar);
+        HBox detalleCaptura = new HBox(8, cantidad, unidad, estado, agregar, hay);
         detalleCaptura.setAlignment(Pos.CENTER_LEFT);
         VBox captura = new VBox(8, producto, detalleCaptura);
         Label error = Ui.texto("", "campo-error");
@@ -112,6 +112,8 @@ final class DialogoDevolucionSucursal {
             if (lineas.isEmpty()) {
                 lista.getChildren().add(Ui.texto("Agrega lo que regresa la sucursal.", "campo-ayuda"));
             }
+            // Cambiar de sucursal con productos puestos cambiaría lo que hay.
+            origen.setDisable(!lineas.isEmpty() && origen.getValue() != null);
         };
         if (propuesta != null) {
             datos.sucursales().stream().filter(s -> s.id().equals(propuesta.sucursalId())).findFirst().ifPresent(origen::setValue);
@@ -123,11 +125,33 @@ final class DialogoDevolucionSucursal {
         dibujar[0].run();
         var peso = new com.cremerias.puntoventa.ui.componentes.KilosOGramos(a.dialogos());
         Runnable[] otraVez = new Runnable[1];
+        java.util.function.Function<ProductoCatalogo, BigDecimal> queda = p -> {
+            boolean bueno = estado.getValue() == DevolucionService.EstadoProducto.VENDIBLE;
+            BigDecimal tiene = bueno ? a.admin().almacen().paraMandar(p.id(), origen.getValue().id())
+                    : a.admin().almacen().existencia(p.id(), origen.getValue().id());
+            return lineas.stream().filter(l -> l.producto().id().equals(p.id()) && (!bueno || l.estado() == estado.getValue()))
+                    .map(DevolucionSucursalService.Linea::cantidad).reduce(tiene, BigDecimal::subtract).max(BigDecimal.ZERO);
+        };
+        Runnable verExistencia = () -> {
+            ProductoCatalogo p = SelectorProducto.valor(producto);
+            unidad.setUnidad(p == null ? null : p.unidad());
+            hay.setText(p == null || origen.getValue() == null ? "" : "Hay " + Cantidades.formatear(p.unidad(), queda.apply(p)));
+        };
+        producto.valueProperty().addListener((o, x, y) -> verExistencia.run());
+        origen.valueProperty().addListener((o, x, y) -> verExistencia.run());
+        estado.valueProperty().addListener((o, x, y) -> verExistencia.run());
         Runnable accionAgregar = () -> {
+            if (origen.getValue() == null) {
+                campoOrigen.setError("Elige la sucursal.");
+                return;
+            }
             ProductoCatalogo p = SelectorProducto.valor(producto);
             BigDecimal c = p == null ? null : DialogoCompra.base(p, cantidad.getText()).orElse(null);
-            if (p == null || c == null) {
-                error.setText(p == null ? SelectorProducto.falta(producto) : "Escribe la cantidad.");
+            BigDecimal puede = p == null || c == null ? null : queda.apply(p);
+            if (puede == null || c.compareTo(puede) > 0) {
+                error.setText(p == null ? SelectorProducto.falta(producto) : c == null ? "Escribe la cantidad."
+                        : "No alcanza: en " + origen.getValue().nombre() + " hay " + Cantidades.formatear(p.unidad(), puede)
+                        + (estado.getValue() == DevolucionService.EstadoProducto.VENDIBLE ? " en buen estado." : "."));
                 error.setVisible(true);
                 return;
             }

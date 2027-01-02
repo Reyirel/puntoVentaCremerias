@@ -23,12 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class DialogoEnterTest {
 
     @BeforeAll
-    static void abrirJavaFx() {
+    static void abrirJavaFx() throws InterruptedException {
         try {
             Platform.startup(() -> { });
         } catch (IllegalStateException yaIniciado) {
             // otra prueba ya abrió JavaFX
         }
+        // Si otra prueba acaba de «escanear», la ventana toma el primer Enter como el del lector (400 ms).
+        Thread.sleep(450);
     }
 
     private static List<String> recorrer(boolean confirma) throws Exception {

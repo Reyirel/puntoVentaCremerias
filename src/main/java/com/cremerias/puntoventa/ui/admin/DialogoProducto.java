@@ -411,11 +411,13 @@ final class DialogoProducto {
                 SiguientePaso.trasVariosProductos(a, alta.seguidos(), alGuardar); // ya no hubo otro que agregar
             }
         });
-        d.setAlEscanear(codigo -> {
+        java.util.function.Consumer<String> alLeer = codigo -> {
             if (!presentaciones.leer(codigo)) {
-                d.mostrarError("Se leyó un código de barras donde va un número. Pon el cursor en «Código de barras» y escanéalo otra vez.");
+                d.mostrarError("Se leyó un código de barras donde no va. Pon el cursor en «Código de barras» y escanéalo otra vez.");
             }
-        });
+        };
+        d.setAlEscanear(alLeer);
+        Campos.sinCodigos(nombre, alLeer);
         d.setFocoInicial(conNombre ? categoria : nombre);
         if (nuevo && modelo != null) {
             // En una copia lo primero es cambiar el nombre: queda seleccionado para escribir encima.

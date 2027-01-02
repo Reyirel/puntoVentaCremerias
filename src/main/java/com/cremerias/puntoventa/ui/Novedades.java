@@ -63,8 +63,8 @@ final class Novedades {
                         "Lo de las tiendas y también lo que lleva para vender. Si algo falta no sale hasta que le contestes en «Rutas y camiones», pestaña «Entregas»."),
                 new Novedad("mdi2c-cash-clock", "La tienda debe solo lo que recibió",
                         "Se le cobra al recibir, no al mandar. Si algo se perdió, tú decides en «Surtir sucursales» quién lo paga."),
-                new Novedad("mdi2d-dots-horizontal", "Menú más corto",
-                        "A la izquierda queda lo de todos los días. Gastos, indicadores, ganancias, sucursales, usuarios y lo demás están abajo, en «Más opciones»."),
+                new Novedad("mdi2p-package-variant", "Armar un paquete es más corto",
+                        "En «Inventario del almacén», pestaña «Paquetes»: le pones nombre y dices qué lleva. Lo que pesa se suma solo."),
                 new Novedad("mdi2t-tune-vertical", "Mínimos y máximos en kilos",
                         "Lo que se vende por kilo ya no se pone en gramos: para 13 kilos escribe 13, y para medio kilo 0.5. Lo que ya tenías guardado no cambia."));
     }

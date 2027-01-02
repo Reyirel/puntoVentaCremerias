@@ -3,8 +3,12 @@ package com.cremerias.puntoventa.ui.componentes;
 import javafx.application.Platform;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Ayudas para campos de captura numérica. */
@@ -12,7 +16,45 @@ public final class Campos {
 
     private static final String DE_NUMEROS = "campos.deNumeros";
 
+    /** Un nombre no termina en tantos números: eso lo escribió el lector. */
+    private static final Pattern CON_CODIGO = Pattern.compile("^(.*?)(\\d{8,14})$");
+
     private Campos() {
+    }
+
+    /** Un código escaneado con el cursor en el nombre va a {@code alLeer} y el nombre se queda como estaba. */
+    public static void sinCodigos(TextField nombre, Consumer<String> alLeer) {
+        String[] antes = {nombre.getText()};
+        nombre.textProperty().addListener((o, x, y) -> {
+            // Con el nombre seleccionado, el lector escribe encima: se guarda lo último que no eran puros números.
+            if (y != null && !y.isBlank() && !y.matches("\\d+")) {
+                antes[0] = y;
+            } else if (y == null || y.isEmpty()) {
+                antes[0] = "";
+            }
+        });
+        Runnable apartar = () -> {
+            Matcher m = CON_CODIGO.matcher(nombre.getText() == null ? "" : nombre.getText().strip());
+            if (!m.matches()) {
+                return;
+            }
+            String resto = m.group(1).isBlank() ? antes[0] : m.group(1).strip();
+            nombre.setText(resto == null ? "" : resto);
+            nombre.end();
+            Dialogo.codigoLeido();
+            alLeer.accept(m.group(2));
+        };
+        nombre.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ENTER && CON_CODIGO.matcher(nombre.getText().strip()).matches()) {
+                e.consume();
+                apartar.run();
+            }
+        });
+        nombre.focusedProperty().addListener((o, x, enfocado) -> {
+            if (!enfocado) {
+                apartar.run();
+            }
+        });
     }
 
     /** Si el campo solo acepta números (cantidades, dinero): ahí nunca va un código de barras. */
